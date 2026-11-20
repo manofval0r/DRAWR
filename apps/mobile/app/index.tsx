@@ -21,6 +21,7 @@ import {
   type CircleSummary,
   type TurnMode,
 } from '@drawr/shared';
+import { HowToPlayDrawer } from '../src/components/HowToPlayDrawer';
 import { LivingClover } from '../src/components/LivingClover';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../src/components/PushTopDrawer';
@@ -51,6 +52,7 @@ import {
   saveSettings,
   type AppSettings,
 } from '../src/settings';
+import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -65,7 +67,7 @@ export default function HomeDeskScreen() {
   const [joinCode, setJoinCode] = useState('');
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>([]);
 
-  const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'ranks' | 'settings'>('none');
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'rules' | 'ranks' | 'settings'>('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [clockTickDeg, setClockTickDeg] = useState(0);
   const [creatingCircle, setCreatingCircle] = useState(false);
@@ -100,6 +102,7 @@ export default function HomeDeskScreen() {
     void loadSettings(AsyncStorage).then((s) => {
       setSettings(s);
       setHapticsEnabled(s.hapticsEnabled);
+      setSoundEnabled(s.soundEnabled);
       void probeServer(s.serverHost);
     });
   }, []);
@@ -135,6 +138,10 @@ export default function HomeDeskScreen() {
     const saved = await saveSettings(AsyncStorage, { ...settings, ...patch });
     setSettings(saved);
     setHapticsEnabled(saved.hapticsEnabled);
+    setSoundEnabled(saved.soundEnabled);
+    if (patch.soundEnabled === true) {
+      playSound('accept');
+    }
     if (patch.serverHost !== undefined) {
       void probeServer(saved.serverHost);
     }
@@ -385,10 +392,16 @@ export default function HomeDeskScreen() {
 
   return (
     <PushBottomDrawer
-      open={activeDrawer === 'create'}
+      open={activeDrawer === 'create' || activeDrawer === 'rules'}
       onClose={() => !creatingCircle && setActiveDrawer('none')}
-      drawerHeight={415}
-      drawerContent={createDrawerNode}
+      drawerHeight={activeDrawer === 'rules' ? 320 : 415}
+      drawerContent={
+        activeDrawer === 'rules' ? (
+          <HowToPlayDrawer onClose={() => setActiveDrawer('none')} />
+        ) : (
+          createDrawerNode
+        )
+      }
     >
       <PushTopDrawer
         open={activeDrawer === 'ranks' || activeDrawer === 'settings'}
@@ -470,15 +483,28 @@ export default function HomeDeskScreen() {
                 </View>
               </View>
 
-              <Pressable
-                onPress={() => {
-                  hapticSelect();
-                  setActiveDrawer('settings');
-                }}
-                style={styles.settingsChip}
-              >
-                <GearIcon size={18} color={COLORS.ink} />
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <Pressable
+                  accessibilityLabel="How Drawr Works"
+                  onPress={() => {
+                    hapticSelect();
+                    setActiveDrawer('rules');
+                  }}
+                  style={styles.settingsChip}
+                >
+                  <Text style={styles.rulesGlyph}>?</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="Desk Settings"
+                  onPress={() => {
+                    hapticSelect();
+                    setActiveDrawer('settings');
+                  }}
+                  style={styles.settingsChip}
+                >
+                  <GearIcon size={18} color={COLORS.ink} />
+                </Pressable>
+              </View>
             </View>
           )}
 
@@ -820,6 +846,11 @@ const styles = StyleSheet.create({
   },
   settingsChipText: {
     fontSize: 16,
+    color: COLORS.ink,
+  },
+  rulesGlyph: {
+    fontSize: 16,
+    fontWeight: '900',
     color: COLORS.ink,
   },
   heroCenter: {
