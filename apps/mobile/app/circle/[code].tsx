@@ -35,9 +35,15 @@ import {
   type OlaDeltaResult,
   type PlayerSeat,
   type RarityTier,
+  type ReactionId,
   type TurnMode,
 } from '@drawr/shared';
 import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
+import {
+  ChalkReactionBar,
+  ChalkReactionOverlay,
+  type ActiveReactionBurst,
+} from '../../src/components/ChalkReactions';
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
 import { MechanicalClock } from '../../src/components/MechanicalClock';
@@ -53,6 +59,7 @@ import {
 import { computeCrewPositions } from '../../src/crew-layout';
 import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
+import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
@@ -128,6 +135,8 @@ export default function CircleBoardScreen() {
   const [showStandingsDrawer, setShowStandingsDrawer] = useState(false);
   const [topDrawerTab, setTopDrawerTab] = useState<'standings' | 'history'>('standings');
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
+  const [locker, setLocker] = useState(DEFAULT_LOCKER);
+  const [reactions, setReactions] = useState<ActiveReactionBurst[]>([]);
   const lastUrgentSecRef = useRef<number>(-1);
   const lastPromptIdRef = useRef<string | null>(null);
 
@@ -180,6 +189,7 @@ export default function CircleBoardScreen() {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
     });
+    void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
 
@@ -332,6 +342,11 @@ export default function CircleBoardScreen() {
                     prev.map((s) =>
                       s.playerId === data.playerId ? { ...s, liveTyping: data.text } : s,
                     ),
+                  );
+                } else if (data.type === 'reaction_burst' && data.reactionId) {
+                  spawnReactionBurst(
+                    String(data.username ?? 'Player'),
+                    data.reactionId as ReactionId,
                   );
                 } else if (data.type === 'answer_result') {
                   if (!data.valid && data.playerId === p.playerId) {
@@ -558,6 +573,25 @@ export default function CircleBoardScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clockPhase, matchStatus]);
 
+  const spawnReactionBurst = (username: string, reactionId: ReactionId) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const offsetX = Math.floor(Math.random() * 88);
+    setReactions((prev) => [...prev.slice(-4), { id, username, reactionId, offsetX }]);
+    setTimeout(() => {
+      setReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 1450);
+  };
+
+  const handleSendReaction = (reactionId: ReactionId) => {
+    hapticSelect();
+    playSound('reaction');
+    if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'reaction', reactionId }));
+      return;
+    }
+    spawnReactionBurst(profile?.username ?? 'You', reactionId);
+  };
+
   const showStamp = (title: string, sub: string, color: string) => {
     setStampBanner({ title, sub, color });
     setTimeout(() => setStampBanner(null), 1600);
@@ -748,6 +782,18 @@ export default function CircleBoardScreen() {
     if (playerId === profile?.playerId) {
       const isObscurePlus =
         scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
+      if (isObscurePlus && !wsConnected) {
+        const botPeer = seats.find((s) => s.playerId.startsWith('bot_'));
+        if (botPeer) {
+          setTimeout(() => {
+            playSound('reaction');
+            spawnReactionBurst(
+              botPeer.username,
+              scored.tier === 'drawn_once' || scored.tier === 'phantom' ? 'respect' : 'spark',
+            );
+          }, 480);
+        }
+      }
       void recordProgressEvent(AsyncStorage, {
         categoryPlayed: currentPrompt.category,
         obscureOrRarer: isObscurePlus ? 1 : 0,
@@ -951,6 +997,7 @@ export default function CircleBoardScreen() {
   );
 
   const podiumOpen = Boolean(matchStatus === 'finished' && matchWinners);
+  const activeTheme = resolveActiveDeskTheme(locker);
 
   return (
     <PushBottomDrawer
@@ -979,7 +1026,12 @@ export default function CircleBoardScreen() {
       drawerHeight={Math.min(340, 130 + standings.length * 36)}
       drawerContent={standingsDrawerNode}
     >
-      <SafeAreaView style={[styles.deskBg, isYourTurn && styles.deskBgMyTurn]}>
+      <SafeAreaView
+        style={[
+          styles.deskBg,
+          { backgroundColor: isYourTurn ? activeTheme.wood.deskActiveBg : activeTheme.wood.deskBg },
+        ]}
+      >
       <View
         style={[
           styles.root,
@@ -1077,6 +1129,9 @@ export default function CircleBoardScreen() {
               lossTrigger={lossTrigger}
               isWaiting={matchStatus !== 'playing'}
               size={clockDiameter}
+              dialBg={activeTheme.clock.dialBg}
+              rimColor={activeTheme.clock.rimColor}
+              tickColor={activeTheme.clock.tickColor}
             />
 
             {seats.map((seat, idx) => {
@@ -1118,13 +1173,27 @@ export default function CircleBoardScreen() {
 
           {/* Wax-Seal / Rarity Stamp Overlay */}
           {stampBanner && (
-            <View style={[styles.stampPopup, { borderColor: stampBanner.color }]}>
-              <Text style={[styles.stampTitle, { color: stampBanner.color }]}>
+            <View
+              style={[
+                styles.stampPopup,
+                { borderColor: stampBanner.color === COLORS.rarity.drawn_once ? activeTheme.ink.color : stampBanner.color },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.stampTitle,
+                  { color: stampBanner.color === COLORS.rarity.drawn_once ? activeTheme.ink.color : stampBanner.color },
+                ]}
+              >
                 {stampBanner.title}
               </Text>
               <Text style={styles.stampSub}>{stampBanner.sub}</Text>
             </View>
           )}
+
+          {/* Live SVG Chalk Reactions */}
+          <ChalkReactionOverlay bursts={reactions} />
+          {matchStatus === 'playing' && <ChalkReactionBar onReact={handleSendReaction} />}
         </View>
 
         {/* CONTROLS RAIL: Waiting Lobby Start OR Split-Thumb Landscape / Portrait Chalkboard + Keyboard */}

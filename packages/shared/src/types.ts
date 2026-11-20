@@ -26,6 +26,8 @@ export type MascotId =
   | 'cassette'
   | 'mask';
 
+export type ReactionId = 'clap' | 'spark' | 'respect';
+
 export interface PlayerSeat {
   playerId: string;
   username: string;
@@ -83,11 +85,13 @@ export type ClientMessage =
   | { type: 'start_game' }
   | { type: 'typing'; text: string }
   | { type: 'submit_answer'; text: string }
+  | { type: 'reaction'; reactionId: ReactionId }
   | { type: 'update_config'; config: Partial<CircleConfig> };
 
 export type ServerMessage =
   | { type: 'error'; message: string }
   | { type: 'typing_update'; playerId: string; text: string }
+  | { type: 'reaction_burst'; playerId: string; username: string; reactionId: ReactionId }
   | {
       type: 'answer_result';
       playerId: string;

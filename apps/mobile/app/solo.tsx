@@ -51,6 +51,7 @@ import {
 } from '../src/components/UiIcons';
 import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
 import { recordDrawnOnceDiscovery } from '../src/ledger';
+import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
 import { loadSettings, type TypingAssistMode } from '../src/settings';
@@ -96,6 +97,7 @@ export default function SoloAfterHoursScreen() {
   }, [filteredPool]);
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
+  const [locker, setLocker] = useState(DEFAULT_LOCKER);
   const [progressStats, setProgressStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
   const [ghost, setGhost] = useState<SoloGhostRun | null>(null);
   const [soloMode, setSoloMode] = useState<'endless' | 'daily'>('endless');
@@ -148,6 +150,7 @@ export default function SoloAfterHoursScreen() {
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadProgressStats(AsyncStorage).then(setProgressStats);
+    void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadSettings(AsyncStorage).then((s) => {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
@@ -499,6 +502,8 @@ export default function SoloAfterHoursScreen() {
     </View>
   );
 
+  const activeTheme = resolveActiveDeskTheme(locker);
+
   return (
     <PushBottomDrawer
       open={showCatDrawer}
@@ -506,7 +511,7 @@ export default function SoloAfterHoursScreen() {
       drawerHeight={375}
       drawerContent={catDrawerContent}
     >
-    <SafeAreaView style={styles.deskBg}>
+    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
       <View
         style={[
           styles.root,
@@ -581,6 +586,9 @@ export default function SoloAfterHoursScreen() {
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
               size={isLandscape ? 118 : 138}
+              dialBg={activeTheme.clock.dialBg}
+              rimColor={activeTheme.clock.rimColor}
+              tickColor={activeTheme.clock.tickColor}
             />
 
             {/* Your Seat + Living Clover */}
