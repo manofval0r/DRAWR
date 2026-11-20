@@ -107,10 +107,10 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Write and pass validation, fuzzy-matching, and rarity scoring test suite
 
 ### Round 3: Realtime multiplayer server (`apps/server` on PartyServer / Durable Objects)
-- [ ] Implement `CircleRoom` Durable Object (authoritative clock, Sequence/Random modes, turn timers, timeout elimination, live keystroke broadcast)
-- [ ] Implement `LobbyDirectory` Durable Object (Public Circles browser, min/max seats, room code lookup)
-- [ ] Configure `wrangler.toml` for local dev (`wrangler dev`) and Cloudflare free-tier deploy
-- [ ] Write and pass multiplayer room lifecycle, timer, and host migration integration tests
+- [x] Implement `CircleRoom` Durable Object (authoritative clock, Sequence/Random modes, turn timers, timeout elimination, live keystroke broadcast)
+- [x] Implement `LobbyDirectory` Durable Object (Public Circles browser, min/max seats, room code lookup)
+- [x] Configure `wrangler.toml` for local dev (`wrangler dev`) and Cloudflare free-tier deploy
+- [x] Write and pass multiplayer room lifecycle, timer, and host migration integration tests
 
 ### Round 4: Expo Go mobile shell, guest profile, and Circles lobby (`apps/mobile`)
 - [ ] Scaffold Expo Router app with `pnpm` (strictly Expo Go compatible packages)
