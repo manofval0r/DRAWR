@@ -42,6 +42,36 @@ The mobile build has no top navigation bar and no UI clutter. The classroom boar
 - Guest profiles: display name and doodle mascot saved locally on device, no login required.
 - Discovery and host migration: join via deep link, short room code, or global Public Circles browser; creator chooses min-to-start and max seats (2 to 10); if the creator leaves or skips the next round, host transfers automatically to the earliest-joined active player.
 
+## Solo mode: "After Hours" (play against yourself)
+
+Solo mode works offline using the local pre-indexed category packs and gives players two distinct loops on the same classroom board:
+
+1. **Beat the Bell (endless escalating run):** You start with 3 clover leaves and face waves of questions. Each question sets a rarity point quota (for example, 14 points on "Countries ending with an A"): you can scramble safe Common answers or drop one Phantom to clear it fast and bank leftover clock seconds into the next wave. Every 5th prompt is a **Boss Question** (a Tight-pool prompt where Common answers are crossed off the chalkboard); clearing it regrows a lost leaf or sprouts a golden 4th leaf.
+2. **Ghost Seat (race Past You):** Drawr saves your best run locally. On future attempts, a faint pencil-sketch seat of Past You sits across the table, replaying your own previous words and timestamps live on its sticky-note slip so you literally play against yourself.
+3. **Daily Chalkboard:** Five shared daily prompts (same seed worldwide), one attempt per day, ending with a shareable clover and rarity stamp card.
+
+## Ola rating and rank system (chess Elo, floor 900)
+
+Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can never drop below `900`) and a starting rating of `1000`.
+
+- **Multiplayer calculation (pairwise Elo for 2 to 10 seats):** Each match blends 45% Survival placement and 55% Rarity Leaderboard placement into a match score, then runs pairwise Elo comparisons against every other seat in the Circle (beating higher-Ola players awards more; losing to much higher-Ola players costs very little).
+- **Rarity kicker:** Landing a `Drawn Once` adds a flat `+6 Ola` bonus.
+- **K-factor tuning:** `K = 40` for the first 10 provisional matches, `K = 24` standard, `K = 16` above `1800 Ola`. Final rating is always clamped with `Math.max(900, Math.round(current + delta))`.
+- **Solo safeguard:** Solo runs can award small Ola gains up to a `1200 Ola` cap so beginners can warm up, while climbing higher ranks requires live multiplayer Circles.
+
+### Ola rank ladder (classroom desk pins)
+
+| Ola range | Rank | Desk pin |
+| :--- | :--- | :--- |
+| 900 to 1049 | Doodler | Yellow #2 pencil stub |
+| 1050 to 1199 | Note-Passer | Folded paper crane |
+| 1200 to 1349 | Front Row | Brass paperclip and star |
+| 1350 to 1499 | Chalkhand | Forest-green slate and chalk |
+| 1500 to 1699 | Archivist | Blue fountain-pen nib |
+| 1700 to 1899 | Clockmaker | Spun-brass watch gear |
+| 1900 to 2099 | Phantom | Burnished gold wax seal |
+| 2100+ | Drawn Once | Crimson and gold 4-leaf seal |
+
 ## Architecture and stack (`pnpm` + Expo Go + Cloudflare Free Tier)
 
 - Package manager: `pnpm` workspaces (`apps/mobile`, `apps/server`, `packages/shared`).
@@ -104,7 +134,12 @@ The mobile build has no top navigation bar and no UI clutter. The classroom boar
 - [ ] Add `Phantom` and `Drawn Once` physical stamp slams (leaving ink marks on board), first-drawer attribution, and under-1.5s buzzer-beater cue
 - [ ] End-to-end multi-client playtest in Expo Go on physical phones
 
-### Round 7: Cloudflare free-tier deployment and release readiness
+### Round 7: Solo mode ("After Hours") and Ola rating engine
+- [ ] Implement pairwise multiplayer Ola rating calculator (900 floor, K-factors, `Drawn Once` kicker, rank ladder) + unit tests in `packages/shared`
+- [ ] Implement Beat the Bell wave quota, Boss Question lockouts, Past-You Ghost Seat replay recorder, and Daily Chalkboard seed engine
+- [ ] Build Solo Desk UI and Ola rank pin display on player nameplates
+
+### Round 8: Cloudflare free-tier deployment and release readiness
 - [ ] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP
 - [ ] Deploy `apps/server` to Cloudflare edge and verify live WebSocket latency
 - [ ] Final regression test pass across all suites and clean production README
