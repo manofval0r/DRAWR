@@ -1,4 +1,4 @@
-import type { PlayerProgressStats } from '@drawr/shared';
+import type { PlayerProgressStats } from '@deepcut/shared';
 import type { StorageLike } from './profile';
 
 export type DeskWoodId = 'oak' | 'pine' | 'hanok_cedar' | 'midnight_walnut';
@@ -154,7 +154,7 @@ export const DEFAULT_LOCKER: LockerSelection = {
   inkId: 'wax_crimson',
 };
 
-const LOCKER_STORAGE_KEY = 'drawr.desk_locker.v1';
+const LOCKER_STORAGE_KEY = 'deepcut.desk_locker.v1';
 
 export async function loadLockerSelection(storage: StorageLike): Promise<LockerSelection> {
   const raw = await storage.getItem(LOCKER_STORAGE_KEY);

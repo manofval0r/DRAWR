@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import {
   computeClockSweepAngle,
   type ClockUrgencyPhase,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { COLORS } from '../theme';
 
 interface MechanicalClockProps {

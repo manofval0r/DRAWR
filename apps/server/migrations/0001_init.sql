@@ -1,4 +1,4 @@
--- Drawr D1 schema (free-tier SQLite)
+-- Deepcut D1 schema (free-tier SQLite)
 -- Tracks global Drawn Once first-drawer credit and write-through LLM validations.
 
 CREATE TABLE IF NOT EXISTS drawn_once_ledger (

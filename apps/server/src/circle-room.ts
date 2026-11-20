@@ -21,7 +21,7 @@ import {
   type RarityTier,
   type ServerMessage,
   type SpectatorSeat,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import type { CuratedQuestion } from './packs/types';
 import { getQuestionsForCategories } from './packs';
 import type { AnswerValidator, ValidateAnswerResult } from './validator';

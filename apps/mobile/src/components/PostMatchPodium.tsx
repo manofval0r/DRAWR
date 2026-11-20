@@ -7,7 +7,7 @@ import {
   type MatchWinners,
   type OlaDeltaResult,
   type PlayerSeat,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { COLORS } from '../theme';
 import { LivingClover } from './LivingClover';
 import { MatchOverIllustration, type MatchOverVariant } from './MatchOverIllustration';

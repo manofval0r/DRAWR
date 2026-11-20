@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { RarityTier } from '@drawr/shared';
+import type { RarityTier } from '@deepcut/shared';
 import { COLORS } from '../theme';
 
 export interface DrawnWordEntry {

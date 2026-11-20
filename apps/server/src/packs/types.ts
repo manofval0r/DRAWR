@@ -1,4 +1,4 @@
-import type { QuestionPrompt } from '@drawr/shared';
+import type { QuestionPrompt } from '@deepcut/shared';
 
 export interface CuratedAnswer {
   canonical: string;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
-import type { CategoryId } from '@drawr/shared';
+import type { CategoryId } from '@deepcut/shared';
 import { CATEGORY_META, COLORS } from '../theme';
 
 interface CategoryBoardArtProps {

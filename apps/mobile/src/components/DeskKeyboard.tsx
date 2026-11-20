@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import type { AutocompleteSuggestion } from '@drawr/shared';
+import type { AutocompleteSuggestion } from '@deepcut/shared';
 import { hapticImpact, hapticSelect } from '../haptics';
 import { playSound } from '../sound';
 import { COLORS } from '../theme';

@@ -60,9 +60,9 @@ describe('Mobile guest profile & deep-link helpers', () => {
   });
 
   it('parses deep links and sanitizes room codes', () => {
-    expect(parseCircleDeepLink('drawr://c/k7m2')).toBe('K7M2');
-    expect(parseCircleDeepLink('https://drawr.app/c/C4R9?invite=1')).toBe('C4R9');
-    expect(parseCircleDeepLink('https://drawr.app/home')).toBeNull();
+    expect(parseCircleDeepLink('deepcut://c/k7m2')).toBe('K7M2');
+    expect(parseCircleDeepLink('https://deepcut.app/c/C4R9?invite=1')).toBe('C4R9');
+    expect(parseCircleDeepLink('https://deepcut.app/home')).toBeNull();
     expect(sanitizeRoomCode(' k7-m2 ')).toBe('K7M2');
   });
 
@@ -77,10 +77,10 @@ describe('Mobile guest profile & deep-link helpers', () => {
       http: 'http://172.20.10.13:8787',
       ws: 'ws://172.20.10.13:8787',
     });
-    expect(getServerBaseUrls('drawr-api.workers.dev')).toEqual({
-      host: 'drawr-api.workers.dev',
-      http: 'https://drawr-api.workers.dev',
-      ws: 'wss://drawr-api.workers.dev',
+    expect(getServerBaseUrls('deepcut-api.workers.dev')).toEqual({
+      host: 'deepcut-api.workers.dev',
+      http: 'https://deepcut-api.workers.dev',
+      ws: 'wss://deepcut-api.workers.dev',
     });
   });
 
@@ -114,12 +114,12 @@ describe('Mobile guest profile & deep-link helpers', () => {
     await saveSettings(storage, {
       hapticsEnabled: false,
       soundEnabled: true,
-      serverHost: 'drawr.workers.dev',
+      serverHost: 'deepcut.workers.dev',
       typingAssist: 'casual_hints',
     });
     const s2 = await loadSettings(storage);
     expect(s2.hapticsEnabled).toBe(false);
-    expect(s2.serverHost).toBe('drawr.workers.dev');
+    expect(s2.serverHost).toBe('deepcut.workers.dev');
     expect(s2.typingAssist).toBe('casual_hints');
 
     await recordDrawnOnceDiscovery(storage, {

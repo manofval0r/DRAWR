@@ -1,5 +1,5 @@
 /**
- * Procedural Tabletop Sound Engine for Drawr:
+ * Procedural Tabletop Sound Engine for Deepcut:
  * - Web: zero-latency Web Audio API synthesis (brass clock ticks, chalk key taps,
  *   wooden thud on miss, harmonic chime on accept, wax-seal stamp on Phantom/Drawn Once,
  *   warm classroom school bell on wave clear / timeout).

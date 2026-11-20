@@ -2,10 +2,10 @@ import {
   EMPTY_PROGRESS_STATS,
   type CategoryId,
   type PlayerProgressStats,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import type { StorageLike } from './profile';
 
-export const PROGRESS_STORAGE_KEY = 'drawr.progress_stats.v1';
+export const PROGRESS_STORAGE_KEY = 'deepcut.progress_stats.v1';
 
 export async function loadProgressStats(
   storage: StorageLike,

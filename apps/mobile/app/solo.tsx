@@ -35,7 +35,7 @@ import {
   type GhostEvent,
   type PlayerProgressStats,
   type SoloGhostRun,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
@@ -60,7 +60,7 @@ import { loadSettings, type TypingAssistMode } from '../src/settings';
 import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
-const GHOST_STORAGE_KEY = 'drawr.solo_ghost.v1';
+const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
 export default function SoloAfterHoursScreen() {

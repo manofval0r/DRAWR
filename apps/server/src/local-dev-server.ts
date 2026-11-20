@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { CircleConfig, ClientMessage, DailyLeaderboardEntry } from '@drawr/shared';
+import type { CircleConfig, ClientMessage, DailyLeaderboardEntry } from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
@@ -305,5 +305,5 @@ wss.on('connection', (ws, req) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Drawr local multiplayer server running on http://0.0.0.0:${PORT}`);
+  console.log(`Deepcut local multiplayer server running on http://0.0.0.0:${PORT}`);
 });

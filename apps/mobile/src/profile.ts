@@ -1,4 +1,4 @@
-import type { MascotId } from '@drawr/shared';
+import type { MascotId } from '@deepcut/shared';
 
 export interface GuestProfile {
   playerId: string;
@@ -7,7 +7,7 @@ export interface GuestProfile {
   ola: number;
 }
 
-export const PROFILE_STORAGE_KEY = 'drawr.guest_profile.v1';
+export const PROFILE_STORAGE_KEY = 'deepcut.guest_profile.v1';
 
 export const AVAILABLE_MASCOTS: readonly MascotId[] = [
   'plane',

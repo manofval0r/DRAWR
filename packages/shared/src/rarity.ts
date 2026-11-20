@@ -32,7 +32,7 @@ export function getRarityMeta(tier: RarityTier): RarityMeta {
 export interface ResolveRarityInput {
   /** Normalized 0..1 rarity score (higher = rarer). */
   baseRarityScore: number;
-  /** Number of times this canonical answer has been submitted globally in Drawr. */
+  /** Number of times this canonical answer has been submitted globally in Deepcut. */
   globalDrawCount: number;
 }
 

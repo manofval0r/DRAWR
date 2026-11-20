@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Drawr",
-    "slug": "drawr",
+    "name": "Deepcut",
+    "slug": "deepcut",
     "version": "0.1.0",
-    "scheme": "drawr",
+    "scheme": "deepcut",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -15,13 +15,13 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.drawr.game",
+      "bundleIdentifier": "com.deepcut.game",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "android": {
-      "package": "com.drawr.game",
+      "package": "com.deepcut.game",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#c39059"
