@@ -154,7 +154,7 @@ export function PostMatchPodium({
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
             >
               <Text style={styles.primaryText}>
-                {isHost ? 'Play Next Round →' : 'Ready for Next →'}
+                {isHost ? 'Play Next Round' : 'Ready for Next'}
               </Text>
             </Pressable>
           </View>

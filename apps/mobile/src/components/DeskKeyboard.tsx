@@ -1,7 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { hapticImpact, hapticSelect } from '../haptics';
 import { COLORS } from '../theme';
+import { BackspaceIcon } from './UiIcons';
 
 const ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -34,29 +36,29 @@ export function DeskKeyboard({
 }: DeskKeyboardProps) {
   const handleKey = (ch: string) => {
     if (typingLocked || value.length >= 28) return;
-    void Haptics.selectionAsync();
+    hapticSelect();
     const formatted = value.length === 0 ? ch : ch.toLowerCase();
     onChangeText(value + formatted);
   };
 
   const handleSpace = () => {
     if (typingLocked || value.length === 0 || value.endsWith(' ')) return;
-    void Haptics.selectionAsync();
+    hapticSelect();
     onChangeText(`${value} `);
   };
 
   const handleBackspace = () => {
     if (typingLocked || value.length === 0) return;
-    void Haptics.selectionAsync();
+    hapticSelect();
     onChangeText(value.slice(0, -1));
   };
 
   const handleSubmit = () => {
     if (!canSubmit || typingLocked) {
-      void Haptics.selectionAsync();
+      hapticSelect();
       return;
     }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     onSubmit();
   };
 
@@ -148,7 +150,7 @@ export function DeskKeyboard({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.wideKeyText}>⌫</Text>
+                  <BackspaceIcon size={16} color={COLORS.ink} />
                 </Pressable>
               )}
             </View>
