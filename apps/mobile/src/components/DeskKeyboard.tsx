@@ -15,7 +15,10 @@ interface DeskKeyboardProps {
   onSubmit: () => void;
   useSystemKeyboard: boolean;
   onToggleSystemKeyboard: () => void;
-  disabled?: boolean;
+  /** Players can ALWAYS pre-type their draft; only submitting is gated on isMyTurn! */
+  canSubmit: boolean;
+  /** True while spectating or lobby hasn't started */
+  typingLocked?: boolean;
   compact?: boolean;
 }
 
@@ -25,36 +28,40 @@ export function DeskKeyboard({
   onSubmit,
   useSystemKeyboard,
   onToggleSystemKeyboard,
-  disabled = false,
+  canSubmit,
+  typingLocked = false,
   compact = false,
 }: DeskKeyboardProps) {
   const handleKey = (ch: string) => {
-    if (disabled || value.length >= 28) return;
+    if (typingLocked || value.length >= 28) return;
     void Haptics.selectionAsync();
     const formatted = value.length === 0 ? ch : ch.toLowerCase();
     onChangeText(value + formatted);
   };
 
   const handleSpace = () => {
-    if (disabled || value.length === 0 || value.endsWith(' ')) return;
+    if (typingLocked || value.length === 0 || value.endsWith(' ')) return;
     void Haptics.selectionAsync();
     onChangeText(`${value} `);
   };
 
   const handleBackspace = () => {
-    if (disabled || value.length === 0) return;
+    if (typingLocked || value.length === 0) return;
     void Haptics.selectionAsync();
     onChangeText(value.slice(0, -1));
   };
 
   const handleSubmit = () => {
-    if (disabled) return;
+    if (!canSubmit || typingLocked) {
+      void Haptics.selectionAsync();
+      return;
+    }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onSubmit();
   };
 
   return (
-    <View style={[styles.tray, compact && styles.trayCompact]}>
+    <View style={[styles.tray, compact && styles.trayCompact, canSubmit && styles.trayMyTurn]}>
       <View style={styles.inputRow}>
         {useSystemKeyboard ? (
           <TextInput
@@ -62,18 +69,20 @@ export function DeskKeyboard({
             value={value}
             onChangeText={onChangeText}
             onSubmitEditing={handleSubmit}
-            placeholder="Type your answer..."
+            placeholder={canSubmit ? 'Type & tap DRAW!' : 'Pre-type your answer...'}
             placeholderTextColor="#9eb5a6"
             autoCorrect={false}
-            autoFocus
-            editable={!disabled}
-            returnKeyType="send"
+            editable={!typingLocked}
+            returnKeyType={canSubmit ? 'send' : 'done'}
           />
         ) : (
-          <View style={styles.chalkField}>
+          <View style={[styles.chalkField, canSubmit && styles.chalkFieldActive]}>
             <Text style={styles.chalkValue} numberOfLines={1}>
-              {value || (disabled ? 'Waiting for turn...' : 'Tap keys to draw...')}
+              {value || (canSubmit ? 'Your turn — type to draw!' : 'Pre-type early while waiting...')}
             </Text>
+            {!canSubmit && value.length > 0 && (
+              <Text style={styles.draftTag}>DRAFT</Text>
+            )}
           </View>
         )}
 
@@ -86,14 +95,14 @@ export function DeskKeyboard({
 
         <Pressable
           onPress={handleSubmit}
-          disabled={disabled}
+          disabled={!canSubmit || typingLocked}
           style={({ pressed }) => [
             styles.drawBtn,
-            disabled && styles.drawBtnDisabled,
-            pressed && styles.pressed,
+            (!canSubmit || typingLocked) && styles.drawBtnLocked,
+            pressed && canSubmit && styles.pressed,
           ]}
         >
-          <Text style={styles.drawBtnText}>DRAW!</Text>
+          <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
         </Pressable>
       </View>
 
@@ -152,16 +161,19 @@ export function DeskKeyboard({
 
 const styles = StyleSheet.create({
   tray: {
-    backgroundColor: '#52341b',
+    backgroundColor: '#4c3018',
     borderWidth: 2,
     borderColor: '#8c5e35',
     borderRadius: 16,
-    padding: 8,
-    gap: 6,
+    padding: 7,
+    gap: 5,
   },
   trayCompact: {
-    padding: 6,
+    padding: 5,
     gap: 4,
+  },
+  trayMyTurn: {
+    borderColor: COLORS.brass,
   },
   inputRow: {
     flexDirection: 'row',
@@ -176,7 +188,13 @@ const styles = StyleSheet.create({
     borderColor: '#7d532d',
     borderRadius: 9,
     paddingHorizontal: 10,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  chalkFieldActive: {
+    borderColor: COLORS.brass,
   },
   systemInput: {
     flex: 1,
@@ -187,13 +205,23 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingHorizontal: 10,
     color: COLORS.chalkText,
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   chalkValue: {
+    flex: 1,
     color: COLORS.chalkText,
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
+  },
+  draftTag: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#f4e6b4',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 5,
   },
   modeBtn: {
     height: 36,
@@ -220,12 +248,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  drawBtnDisabled: {
-    opacity: 0.45,
+  drawBtnLocked: {
+    backgroundColor: '#69533f',
+    borderColor: '#8d735b',
+    opacity: 0.72,
   },
   drawBtnText: {
     color: '#fff9ef',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
@@ -235,7 +265,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3.5,
   },
   key: {
     flex: 1,
@@ -248,20 +278,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keyCompact: {
-    height: 28,
+    height: 27,
   },
   wideKey: {
-    flex: 1.5,
+    flex: 1.45,
     backgroundColor: '#e9dec9',
   },
   keyText: {
     color: COLORS.ink,
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   wideKeyText: {
     color: COLORS.ink,
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '800',
   },
   pressed: {
