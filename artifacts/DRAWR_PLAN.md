@@ -29,10 +29,11 @@ The mobile build has no top navigation bar and no UI clutter. The classroom boar
 
 - Turn modes: Sequence (spins once for first player, then ticks clockwise) and Random (spins with momentum to a random surviving player each turn).
 - Starter categories (6): Sports, Countries, Movies, Famous People, Music, Superheroes. Prompts are broad and uneven in difficulty (for example under Countries: "Countries ending with an A", "Countries that fought in WWI", "Countries that banned Attack on Titan").
-- Pool-size question expiration:
-  - Tight (5 to 12 answers): expires at 5 valid answers, or 1st fail plus 1 final turn.
-  - Medium (15 to 50 answers): expires at 10 valid answers, or 2 fails plus 1 final turn.
-  - Open (100+ answers): expires at 18 valid answers or 3 fails; after 10 answers, turn timer trims 1s every 3 turns.
+- Dynamic question expiration (`QuestionLifecycleEngine` in `packages/shared`): instead of fixed answer limits, each question's lifespan scales dynamically from three inputs: `alivePlayers` (`A`, 2 to 10), the question's `poolSize` (`tight`, `medium`, `open`), and a bounded random jitter so players cannot count exact turns to game the final seat.
+  - Tight pool (5 to 12 answers): `maxAnswers = clamp(round(A * 0.75) + jitter(-1..+1), 3, min(8, floor(estimatedCount * 0.7)))`; 1st failure gives 1 grace turn, then expires.
+  - Medium pool (15 to 50 answers): `maxAnswers = clamp(round(A * 1.4) + jitter(-1..+2), 5, 14)`; 2nd failure gives 1 grace turn, then expires.
+  - Open pool (100+ answers): `maxAnswers = clamp(round(A * 2.0) + jitter(-2..+2), 6, 20)` so 2 players rotate every 4 to 6 answers and 10 players rotate cleanly after ~2 full cycles; once past 65% of `maxAnswers`, base turn time trims 1s every `max(2, floor(A / 2))` turns (floor `4.5s`).
+  - All thresholds live in a single typed config object (`LifecycleConfig`) passed into pure state-transition functions so every variable is testable and easy to tune.
 - Five-tier rarity scale: `Common` (1 pt), `Clever` (3 pts), `Obscure` (8 pts), `Phantom` (16 pts), `Drawn Once` (30 pts, ultra-rare and first time ever submitted in Drawr).
 - Dual winners: Survivor (last player with a clover leaf) and Rarity Winner (highest rarity points even if eliminated earlier).
 - Leaderboard perks (2 to 10 players):
@@ -44,6 +45,9 @@ The mobile build has no top navigation bar and no UI clutter. The classroom boar
 ## Architecture and stack (`pnpm` + Expo Go + Cloudflare Free Tier)
 
 - Package manager: `pnpm` workspaces (`apps/mobile`, `apps/server`, `packages/shared`).
+- Project structure and local vs. tracked boundary:
+  - Committed to Git: `apps/mobile/`, `apps/server/` (code, seeded packs, `wrangler.toml` without secrets), `packages/shared/`, `artifacts/`, `references/README.md`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.env.example`, `.gitignore`.
+  - Kept strictly local (`.gitignore`): `.env`, `.env.local`, `.dev.vars` (API keys), `.wrangler/` (local Durable Object SQLite & dev cache), `node_modules/`, `.expo/`, `dist/`, `coverage/`, OS/editor caches, and heavy local media scratch files.
 - Mobile client: React Native + Expo (Expo Go compatible: Expo Router, TypeScript, `react-native-reanimated`, `react-native-gesture-handler`, `react-native-svg`, `expo-haptics`, `@react-native-async-storage/async-storage`, `partysocket`). Supports both landscape and portrait with an adaptive custom keyboard tray and a one-tap toggle to the system keyboard.
 - Realtime server: Cloudflare Workers + Durable Objects (`PartyServer`) on the Workers Free plan (100k req/day, SQLite storage, WebSocket hibernation), runnable locally via `wrangler dev` when offline.
   - Incremental cached leaderboard: room state maintains a pre-sorted score map updated on each turn to keep ranking compute near zero.
