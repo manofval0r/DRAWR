@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LivingClover } from '../src/components/LivingClover';
+import { BackArrowIcon } from '../src/components/UiIcons';
 import { loadDrawnOnceLedger, type DrawnOnceDiscovery } from '../src/ledger';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
@@ -20,7 +21,8 @@ export default function DrawnOnceLedgerScreen() {
       <ScrollView contentContainerStyle={styles.wrap}>
         <View style={styles.topRow}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Text style={styles.backText}>← Home Desk</Text>
+            <BackArrowIcon size={16} color={COLORS.ink} />
+            <Text style={styles.backText}>Home Desk</Text>
           </Pressable>
           <LivingClover leaves={4} size={32} />
         </View>
@@ -77,6 +79,9 @@ const styles = StyleSheet.create({
   wrap: { padding: 16, gap: 14 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,

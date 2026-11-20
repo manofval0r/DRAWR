@@ -7,24 +7,30 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
   ALL_QUESTION_PACKS,
+  EMPTY_PROGRESS_STATS,
   applyCloverReward,
   canAcceptSoloTier,
   computeBankedMs,
   computeSoloOlaUpdate,
+  evaluateAchievements,
   findCuratedMatch,
   formatDailyShareCard,
   getClockUrgencyPhase,
   getDailyChalkboardPrompts,
   getGhostEventAtTime,
+  getOlaRankProgress,
+  getQuestionsForCategories,
   getSoloWaveSpec,
   scoreAnswer,
+  type CategoryId,
   type GhostEvent,
+  type PlayerProgressStats,
   type SoloGhostRun,
 } from '@drawr/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
@@ -32,24 +38,48 @@ import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { LivingClover } from '../src/components/LivingClover';
 import { MechanicalClock } from '../src/components/MechanicalClock';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import {
+  BackArrowIcon,
+  ForwardArrowIcon,
+  GridCardsIcon,
+  TrophyIcon,
+} from '../src/components/UiIcons';
+import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
 import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
+import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const GHOST_STORAGE_KEY = 'drawr.solo_ghost.v1';
+const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
 export default function SoloAfterHoursScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ cats?: string }>();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
 
+  const initialCats = useMemo<CategoryId[]>(() => {
+    if (!params.cats) return ['countries', 'korea', 'movies', 'sports'];
+    const parsed = params.cats
+      .split(',')
+      .filter((c): c is CategoryId => c in CATEGORY_META);
+    return parsed.length > 0 ? parsed : ['countries', 'korea'];
+  }, [params.cats]);
+
+  const [selectedCats, setSelectedCats] = useState<CategoryId[]>(initialCats);
   const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const dailyDeck = useMemo(
     () => getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5),
     [dateKey],
   );
+  const endlessDeck = useMemo(() => {
+    const filtered = getQuestionsForCategories(selectedCats);
+    return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
+  }, [selectedCats]);
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
+  const [progressStats, setProgressStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
   const [ghost, setGhost] = useState<SoloGhostRun | null>(null);
   const [soloMode, setSoloMode] = useState<'endless' | 'daily'>('endless');
   const [phaseState, setPhaseState] = useState<'ready' | 'playing' | 'ended'>('ready');
@@ -78,11 +108,12 @@ export default function SoloAfterHoursScreen() {
   const expiredGuardRef = useRef(false);
 
   const waveSpec = useMemo(() => getSoloWaveSpec(wave, bankedMs), [wave, bankedMs]);
-  const deck = soloMode === 'daily' ? dailyDeck : ALL_QUESTION_PACKS;
+  const deck = soloMode === 'daily' ? dailyDeck : endlessDeck;
   const currentPrompt = deck[(wave - 1) % deck.length] ?? ALL_QUESTION_PACKS[0]!;
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
+    void loadProgressStats(AsyncStorage).then(setProgressStats);
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
@@ -92,8 +123,19 @@ export default function SoloAfterHoursScreen() {
     });
   }, []);
 
+  const toggleSoloCategory = (cat: CategoryId) => {
+    hapticSelect();
+    setSelectedCats((prev) =>
+      prev.includes(cat)
+        ? prev.length > 1
+          ? prev.filter((c) => c !== cat)
+          : prev
+        : [...prev, cat],
+    );
+  };
+
   const startRun = (selectedMode: 'endless' | 'daily') => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     setSoloMode(selectedMode);
     usedKeysRef.current.clear();
     runEventsRef.current = [];
@@ -116,7 +158,6 @@ export default function SoloAfterHoursScreen() {
     setPhaseState('playing');
   };
 
-  // Wave timer ticker
   useEffect(() => {
     if (phaseState !== 'playing') return;
     const interval = setInterval(() => {
@@ -162,7 +203,6 @@ export default function SoloAfterHoursScreen() {
     }
   };
 
-  // Time up on current wave
   useEffect(() => {
     if (phaseState !== 'playing' || clockPhase !== 'expired' || expiredGuardRef.current) return;
     expiredGuardRef.current = true;
@@ -176,7 +216,7 @@ export default function SoloAfterHoursScreen() {
         void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
       }, 950);
     } else {
-      setNotice('Bell rang! Lost a clover leaf — fresh wave.');
+      setNotice('Bell rang. Lost a clover leaf, fresh wave.');
       setTimeout(() => {
         advanceWave(0, nextLeaves);
       }, 1050);
@@ -210,9 +250,13 @@ export default function SoloAfterHoursScreen() {
 
     const match = findCuratedMatch(currentPrompt, raw);
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      hapticNotify(Haptics.NotificationFeedbackType.Warning);
       setDraft('');
-      setNotice(match ? `"${match.answer.canonical}" already drawn!` : `"${raw}" didn't match — keep trying!`);
+      setNotice(
+        match
+          ? `"${match.answer.canonical}" already drawn.`
+          : `"${raw}" did not match. Keep trying.`,
+      );
       return;
     }
 
@@ -224,9 +268,9 @@ export default function SoloAfterHoursScreen() {
     });
 
     if (!canAcceptSoloTier(waveSpec, scored.tier)) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      hapticNotify(Haptics.NotificationFeedbackType.Warning);
       setDraft('');
-      setNotice('Boss Wave: Common words are locked out! Go rarer.');
+      setNotice('Boss Wave: Common words are locked out. Go rarer.');
       return;
     }
 
@@ -242,6 +286,15 @@ export default function SoloAfterHoursScreen() {
       tier: scored.tier,
       points: scored.points,
     });
+
+    const isObscurePlus =
+      scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
+
+    void recordProgressEvent(AsyncStorage, {
+      categoryPlayed: currentPrompt.category,
+      obscureOrRarer: isObscurePlus ? 1 : 0,
+      drawnOnce: scored.tier === 'drawn_once' ? 1 : 0,
+    }).then(setProgressStats);
 
     if (scored.tier === 'drawn_once') {
       setDrawnOnceCount((c) => c + 1);
@@ -263,13 +316,20 @@ export default function SoloAfterHoursScreen() {
     setTotalPoints(nextTotal);
 
     if (nextWavePts >= waveSpec.quotaPoints) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      hapticNotify(Haptics.NotificationFeedbackType.Success);
       const banked = computeBankedMs(remainingMs);
       const rewardedLeaves = waveSpec.isBossWave ? applyCloverReward(leaves) : leaves;
+
+      void recordProgressEvent(AsyncStorage, {
+        soloWaveCleared: 1,
+        bossWaveCleared: waveSpec.isBossWave ? 1 : 0,
+        fourLeafBloom: rewardedLeaves >= 4 && leaves < 4 ? 1 : 0,
+      }).then(setProgressStats);
+
       setNotice(
         waveSpec.isBossWave
-          ? `Boss cleared! +1 Clover Leaf & +${(banked / 1000).toFixed(1)}s banked`
-          : `Wave ${wave} cleared! +${(banked / 1000).toFixed(1)}s banked`,
+          ? `Boss cleared. +1 Clover Leaf and +${(banked / 1000).toFixed(1)}s banked.`
+          : `Wave ${wave} cleared. +${(banked / 1000).toFixed(1)}s banked.`,
       );
       advanceWave(banked, rewardedLeaves);
     }
@@ -277,6 +337,11 @@ export default function SoloAfterHoursScreen() {
 
   const elapsedMs = Math.max(0, totalTurnMs - remainingMs);
   const ghostEvt = getGhostEventAtTime(ghost, wave, elapsedMs);
+
+  const olaProgress = getOlaRankProgress(profile?.ola ?? 1000);
+  const achievements = evaluateAchievements(progressStats);
+  const nextMilestone =
+    achievements.find((a) => !a.unlocked) ?? achievements[achievements.length - 1]!;
 
   const shareDaily = async () => {
     const text = formatDailyShareCard({
@@ -296,18 +361,25 @@ export default function SoloAfterHoursScreen() {
         <View style={styles.boardCard}>
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
-            categories={[currentPrompt.category]}
+            categories={soloMode === 'daily' ? [currentPrompt.category] : selectedCats}
           />
 
           <View style={styles.floatingRow}>
             <Pressable onPress={() => router.back()} style={styles.floatBtn}>
-              <Text style={styles.floatBtnText}>←</Text>
+              <BackArrowIcon size={16} color={COLORS.ink} />
             </Pressable>
             <View style={[styles.floatBtn, styles.floatPill]}>
               <Text style={styles.floatBtnText}>
-                {soloMode === 'daily' ? `Daily · ${wave}/5` : `Wave ${wave}`} · {totalPoints} pts
+                {soloMode === 'daily' ? `Daily ${wave}/5` : `Wave ${wave}`} · {totalPoints} pts
               </Text>
             </View>
+            <Pressable
+              onPress={() => router.push('/progress')}
+              style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto' }]}
+            >
+              <TrophyIcon size={14} color={COLORS.ink} />
+              <Text style={styles.floatBtnText}>{olaProgress.currentOla} Ola</Text>
+            </Pressable>
           </View>
 
           <View style={styles.soloStage}>
@@ -338,7 +410,7 @@ export default function SoloAfterHoursScreen() {
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
-              size={isLandscape ? 120 : 140}
+              size={isLandscape ? 118 : 138}
             />
 
             {/* Your Seat + Living Clover */}
@@ -352,18 +424,96 @@ export default function SoloAfterHoursScreen() {
 
         {/* Controls Column */}
         <View style={[styles.controlsCol, isLandscape && styles.controlsColLandscape]}>
+          {/* Live Visual Ola + Next Milestone Strip */}
+          <Pressable
+            onPress={() => router.push('/progress')}
+            style={styles.liveProgressStrip}
+          >
+            <View style={styles.progHalf}>
+              <Text style={styles.progLabel}>
+                {olaProgress.nextRank
+                  ? `${olaProgress.pointsToNext} Ola to ${olaProgress.nextRank.label}`
+                  : 'Max Ola Rank'}
+              </Text>
+              <View style={styles.progTrack}>
+                <View
+                  style={[
+                    styles.progFillGreen,
+                    { width: `${Math.max(8, Math.round(olaProgress.ratio * 100))}%` },
+                  ]}
+                />
+              </View>
+            </View>
+
+            <View style={styles.progDivider} />
+
+            <View style={styles.progHalf}>
+              <Text style={styles.progLabel} numberOfLines={1}>
+                {nextMilestone.title} ({nextMilestone.current}/{nextMilestone.target})
+              </Text>
+              <View style={styles.progTrack}>
+                <View
+                  style={[
+                    styles.progFillBrass,
+                    { width: `${Math.max(6, Math.round(nextMilestone.ratio * 100))}%` },
+                  ]}
+                />
+              </View>
+            </View>
+          </Pressable>
+
           {phaseState === 'ready' ? (
             <View style={styles.chalkCard}>
-              <Text style={styles.title}>After Hours (Solo)</Text>
+              <View style={styles.readyHead}>
+                <Text style={styles.title}>After Hours (Solo)</Text>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/categories',
+                      params: { target: 'solo', cats: selectedCats.join(',') },
+                    })
+                  }
+                  style={styles.galleryBtn}
+                >
+                  <GridCardsIcon size={13} color="#f4e6b4" />
+                  <Text style={styles.galleryBtnText}>Board Art</Text>
+                </Pressable>
+              </View>
+
               <Text style={styles.sub}>
-                Hit each wave&apos;s rarity quota before the bell rings. Bank leftover seconds, beat Boss Waves where Common words are locked out, and race your own Ghost Seat.
+                Pick categories for Endless waves, hit each rarity quota to bank seconds, clear Boss Waves for extra clover leaves, and race Past You.
               </Text>
+
+              <View style={styles.catChips}>
+                {ALL_CATEGORIES.map((cat) => {
+                  const active = selectedCats.includes(cat);
+                  return (
+                    <Pressable
+                      key={cat}
+                      onPress={() => toggleSoloCategory(cat)}
+                      style={[
+                        styles.catChip,
+                        active && { backgroundColor: CATEGORY_META[cat].tint, borderColor: '#f4e6b4' },
+                      ]}
+                    >
+                      <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
+                        {CATEGORY_META[cat].label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               <Pressable
                 onPress={() => startRun('endless')}
                 style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.primaryBtnText}>Start Beat the Bell (Endless)</Text>
+                <Text style={styles.primaryBtnText}>
+                  Start Beat the Bell ({selectedCats.length} categories)
+                </Text>
+                <ForwardArrowIcon size={16} color="#fffdf7" />
               </Pressable>
+
               <Pressable
                 onPress={() => startRun('daily')}
                 style={({ pressed }) => [styles.dailyBtn, pressed && styles.pressed]}
@@ -374,15 +524,16 @@ export default function SoloAfterHoursScreen() {
           ) : phaseState === 'ended' ? (
             <View style={styles.chalkCard}>
               <Text style={styles.title}>
-                {soloMode === 'daily' ? 'Daily Chalkboard Done' : `Bell Rang on Wave ${wave}`}
+                {soloMode === 'daily' ? 'Daily Chalkboard Complete' : `Bell Rang on Wave ${wave}`}
               </Text>
               <Text style={styles.sub}>
-                Final score: {totalPoints} pts · {drawnOnceCount} Drawn Once · {phantomCount} Phantom
+                Score: {totalPoints} pts · {drawnOnceCount} Drawn Once · {phantomCount} Phantom
               </Text>
               {olaSummary && (
                 <View style={styles.olaBox}>
                   <Text style={styles.olaBoxText}>
-                    {olaSummary.nextOla} Ola ({olaSummary.delta >= 0 ? `+${olaSummary.delta}` : olaSummary.delta})
+                    {olaSummary.nextOla} Ola (
+                    {olaSummary.delta >= 0 ? `+${olaSummary.delta}` : olaSummary.delta})
                     {olaSummary.capped ? ' · Solo Cap 1500' : ''}
                   </Text>
                 </View>
@@ -393,7 +544,8 @@ export default function SoloAfterHoursScreen() {
                 </Pressable>
               )}
               <Pressable onPress={() => startRun(soloMode)} style={styles.primaryBtn}>
-                <Text style={styles.primaryBtnText}>Run Again (Race Past You) →</Text>
+                <Text style={styles.primaryBtnText}>Run Again (Race Past You)</Text>
+                <ForwardArrowIcon size={16} color="#fffdf7" />
               </Pressable>
             </View>
           ) : (
@@ -479,11 +631,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(248, 242, 230, 0.94)',
     borderWidth: 1.5,
     borderColor: 'rgba(34, 48, 62, 0.25)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 5,
   },
   floatPill: { paddingHorizontal: 10 },
-  floatBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.ink },
+  floatBtnText: { fontSize: 11.5, fontWeight: '800', color: COLORS.ink },
   soloStage: {
     flex: 1,
     alignItems: 'center',
@@ -493,7 +647,7 @@ const styles = StyleSheet.create({
   ghostSeat: { alignItems: 'center', gap: 2 },
   ghostLabel: { fontSize: 11, fontWeight: '800', color: COLORS.inkSoft },
   ghostSlip: {
-    backgroundColor: 'rgba(32, 54, 42, 0.82)',
+    backgroundColor: 'rgba(32, 54, 42, 0.85)',
     borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -501,8 +655,30 @@ const styles = StyleSheet.create({
   ghostSlipText: { color: '#f4e6b4', fontSize: 10.5, fontWeight: '800' },
   mySeat: { alignItems: 'center', gap: 2 },
   myName: { fontSize: 12, fontWeight: '900', color: COLORS.ink },
-  controlsCol: { gap: 8 },
-  controlsColLandscape: { width: 320, justifyContent: 'space-between' },
+  controlsCol: { gap: 7 },
+  controlsColLandscape: { width: 324, justifyContent: 'space-between' },
+  liveProgressStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 13,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  progHalf: { flex: 1, gap: 4 },
+  progDivider: { width: 1.5, height: 24, backgroundColor: '#d3c4ab' },
+  progLabel: { fontSize: 10.5, fontWeight: '900', color: COLORS.ink },
+  progTrack: {
+    height: 6,
+    borderRadius: 99,
+    backgroundColor: '#e5d8c0',
+    overflow: 'hidden',
+  },
+  progFillGreen: { height: '100%', backgroundColor: COLORS.clover, borderRadius: 99 },
+  progFillBrass: { height: '100%', backgroundColor: COLORS.brass, borderRadius: 99 },
   chalkCard: {
     backgroundColor: COLORS.chalkBg,
     borderWidth: 3,
@@ -511,8 +687,37 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
-  title: { color: COLORS.chalkText, fontSize: 20, fontWeight: '900' },
-  sub: { color: COLORS.chalkDim, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },
+  readyHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  galleryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(244,230,180,0.4)',
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  galleryBtnText: { color: '#f4e6b4', fontSize: 11, fontWeight: '800' },
+  title: { color: COLORS.chalkText, fontSize: 19, fontWeight: '900' },
+  sub: { color: COLORS.chalkDim, fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  catChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  catChip: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  catChipText: { color: COLORS.chalkDim, fontSize: 11.5, fontWeight: '800' },
+  catChipTextActive: { color: COLORS.ink },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metaText: { color: COLORS.chalkDim, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
   quotaBadge: {
@@ -525,7 +730,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   bossBadge: { backgroundColor: COLORS.rarity.drawn_once, color: '#fffdf7' },
-  promptText: { color: COLORS.chalkText, fontSize: 16.5, fontWeight: '800', lineHeight: 21 },
+  promptText: { color: COLORS.chalkText, fontSize: 16, fontWeight: '800', lineHeight: 20 },
   progressTrack: {
     height: 6,
     borderRadius: 99,
@@ -557,9 +762,12 @@ const styles = StyleSheet.create({
     borderColor: '#f4e6b4',
     borderRadius: 12,
     paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  primaryBtnText: { color: '#fffdf7', fontSize: 14.5, fontWeight: '900' },
+  primaryBtnText: { color: '#fffdf7', fontSize: 14, fontWeight: '900' },
   dailyBtn: {
     backgroundColor: COLORS.brass,
     borderRadius: 12,

@@ -37,8 +37,14 @@ import { MechanicalClock } from '../../src/components/MechanicalClock';
 import { PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
 import { CrewSeatAvatar } from '../../src/components/RankGlyphAvatar';
+import {
+  BackArrowIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+} from '../../src/components/UiIcons';
 import { computeCrewPositions } from '../../src/crew-layout';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
+import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
 import { CATEGORY_META, COLORS } from '../../src/theme';
@@ -569,6 +575,16 @@ export default function CircleBoardScreen() {
       }
     }
 
+    if (playerId === profile?.playerId) {
+      const isObscurePlus =
+        scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
+      void recordProgressEvent(AsyncStorage, {
+        categoryPlayed: currentPrompt.category,
+        obscureOrRarer: isObscurePlus ? 1 : 0,
+        drawnOnce: scored.tier === 'drawn_once' ? 1 : 0,
+      });
+    }
+
     const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid');
     if (nextLifecycle.expired) {
       usedKeysRef.current.clear();
@@ -701,7 +717,7 @@ export default function CircleBoardScreen() {
           {/* Quiet floating corner controls (zero top bar!) */}
           <View style={styles.floatingRow}>
             <Pressable onPress={() => router.back()} style={styles.floatBtn}>
-              <Text style={styles.floatBtnText}>←</Text>
+              <BackArrowIcon size={16} color={COLORS.ink} />
             </Pressable>
             <Pressable onPress={handleShareInvite} style={[styles.floatBtn, styles.floatPill]}>
               <Text style={styles.floatBtnText}>#{code}</Text>
@@ -717,11 +733,16 @@ export default function CircleBoardScreen() {
             {!isLandscape && (
               <Pressable
                 onPress={() => setShowStandingsDrawer((v) => !v)}
-                style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto' }]}
+                style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto', flexDirection: 'row', gap: 4 }]}
               >
                 <Text style={styles.floatBtnText}>
-                  {showStandingsDrawer ? 'Hide ↑' : 'Standings ↓'}
+                  {showStandingsDrawer ? 'Hide' : 'Standings'}
                 </Text>
+                {showStandingsDrawer ? (
+                  <ChevronUpIcon size={13} color={COLORS.ink} />
+                ) : (
+                  <ChevronDownIcon size={13} color={COLORS.ink} />
+                )}
               </Pressable>
             )}
           </View>

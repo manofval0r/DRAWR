@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import {
   getOlaRank,
+  getOlaRankProgress,
   OLA_RANKS,
   type CategoryId,
   type CircleSummary,
@@ -23,6 +24,15 @@ import {
 import { LivingClover } from '../src/components/LivingClover';
 import { PushTopDrawer } from '../src/components/PushTopDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import {
+  BookIcon,
+  ClockSmallIcon,
+  ForwardArrowIcon,
+  GearIcon,
+  GridCardsIcon,
+  TrophyIcon,
+} from '../src/components/UiIcons';
+import { hapticImpact, hapticSelect, setHapticsEnabled } from '../src/haptics';
 import {
   loadGuestProfile,
   saveGuestProfile,
@@ -92,6 +102,7 @@ export default function HomeDeskScreen() {
     });
     void loadSettings(AsyncStorage).then((s) => {
       setSettings(s);
+      setHapticsEnabled(s.hapticsEnabled);
       void fetchPublicCircles(s.serverHost)
         .then((list) => {
           if (list.length > 0) setPublicCircles(list);
@@ -130,6 +141,7 @@ export default function HomeDeskScreen() {
   const updateSettings = async (patch: Partial<AppSettings>) => {
     const saved = await saveSettings(AsyncStorage, { ...settings, ...patch });
     setSettings(saved);
+    setHapticsEnabled(saved.hapticsEnabled);
   };
 
   const handleHostCircle = async () => {
@@ -164,6 +176,7 @@ export default function HomeDeskScreen() {
   };
 
   const myRank = getOlaRank(profile?.ola ?? 1000);
+  const myOlaProg = getOlaRankProgress(profile?.ola ?? 1000);
 
   const drawerNode =
     activeDrawer === 'create' ? (
@@ -226,7 +239,8 @@ export default function HomeDeskScreen() {
           onPress={handleHostCircle}
           style={({ pressed }) => [styles.sheetLaunchBtn, pressed && styles.pressed]}
         >
-          <Text style={styles.sheetLaunchText}>Open Circle Lobby →</Text>
+          <Text style={styles.sheetLaunchText}>Open Circle Lobby</Text>
+          <ForwardArrowIcon size={17} color="#fffdf7" />
         </Pressable>
       </View>
     ) : activeDrawer === 'settings' ? (
@@ -333,7 +347,7 @@ export default function HomeDeskScreen() {
             <View style={styles.nametagBar}>
               <Pressable
                 onPress={() => {
-                  void Haptics.selectionAsync();
+                  hapticSelect();
                   setActiveDrawer('ranks');
                 }}
                 style={styles.glyphTap}
@@ -353,7 +367,7 @@ export default function HomeDeskScreen() {
                 />
                 <Pressable
                   onPress={() => {
-                    void Haptics.selectionAsync();
+                    hapticSelect();
                     setActiveDrawer('ranks');
                   }}
                   style={styles.olaRow}
@@ -362,18 +376,28 @@ export default function HomeDeskScreen() {
                   <Text style={styles.olaText}>
                     {profile.ola} Ola · {myRank.label}
                   </Text>
-                  <Text style={styles.olaMore}>Ranks →</Text>
+                  <Text style={styles.olaMore}>
+                    {myOlaProg.nextRank ? `${myOlaProg.pointsToNext} to ${myOlaProg.nextRank.label}` : 'Max Rank'}
+                  </Text>
                 </Pressable>
+                <View style={styles.nametagBarTrack}>
+                  <View
+                    style={[
+                      styles.nametagBarFill,
+                      { width: `${Math.max(8, Math.round(myOlaProg.ratio * 100))}%` },
+                    ]}
+                  />
+                </View>
               </View>
 
               <Pressable
                 onPress={() => {
-                  void Haptics.selectionAsync();
+                  hapticSelect();
                   setActiveDrawer('settings');
                 }}
                 style={styles.settingsChip}
               >
-                <Text style={styles.settingsChipText}>⚙</Text>
+                <GearIcon size={18} color={COLORS.ink} />
               </Pressable>
             </View>
           )}
@@ -434,16 +458,16 @@ export default function HomeDeskScreen() {
           {/* Primary Action: Host a Circle */}
           <Pressable
             onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
               setActiveDrawer('create');
             }}
             style={({ pressed }) => [styles.hostCta, pressed && styles.pressed]}
           >
             <View>
               <Text style={styles.hostCtaTitle}>Host a Circle</Text>
-              <Text style={styles.hostCtaSub}>Pick categories, 2–10 seats, you control Start</Text>
+              <Text style={styles.hostCtaSub}>Pick categories, 2 to 10 seats, you control Start</Text>
             </View>
-            <Text style={styles.hostCtaArrow}>→</Text>
+            <ForwardArrowIcon size={22} color="#f5d87a" />
           </Pressable>
 
           {/* Direct Chalk-Slate Room Code Bar */}
@@ -464,22 +488,57 @@ export default function HomeDeskScreen() {
             </Pressable>
           </View>
 
-          {/* Quick Actions Row: Solo After Hours, Drawn Once Ledger, Practice Sandbox */}
-          <View style={styles.quickModesRow}>
+          {/* 2x2 Tabletop Desk Grid: Solo, Category Showcase, Progress & Ola, The Ledger */}
+          <View style={styles.deskTileGrid}>
             <Pressable
               onPress={() => router.push('/solo')}
-              style={({ pressed }) => [styles.soloChip, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.deskTile, pressed && styles.pressed]}
             >
-              <Text style={styles.soloChipTitle}>After Hours (Solo)</Text>
-              <Text style={styles.soloChipSub}>Beat the Bell · Ghost Seat</Text>
+              <View style={styles.deskTileHead}>
+                <ClockSmallIcon size={17} color={COLORS.cloverDeep} />
+                <Text style={styles.deskTileTitle}>After Hours</Text>
+              </View>
+              <Text style={styles.deskTileSub}>Solo waves · Ghost Seat</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/categories',
+                  params: { target: 'circle', cats: selectedCats.join(',') },
+                })
+              }
+              style={({ pressed }) => [styles.deskTile, styles.deskTileKorea, pressed && styles.pressed]}
+            >
+              <View style={styles.deskTileHead}>
+                <GridCardsIcon size={17} color="#9e2a3b" />
+                <Text style={styles.deskTileTitle}>Categories</Text>
+              </View>
+              <Text style={styles.deskTileSub}>7 boards · Korea added</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/progress')}
+              style={({ pressed }) => [styles.deskTile, pressed && styles.pressed]}
+            >
+              <View style={styles.deskTileHead}>
+                <TrophyIcon size={17} color={COLORS.brassDark} />
+                <Text style={styles.deskTileTitle}>Progress</Text>
+              </View>
+              <Text style={styles.deskTileSub}>Ola track · 6 milestones</Text>
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/ledger')}
-              style={({ pressed }) => [styles.ledgerChip, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.deskTile, styles.deskTileLedger, pressed && styles.pressed]}
             >
-              <Text style={styles.ledgerChipTitle}>The Ledger</Text>
-              <Text style={styles.ledgerChipSub}>Drawn Once firsts</Text>
+              <View style={styles.deskTileHead}>
+                <BookIcon size={17} color={COLORS.rarity.drawn_once} />
+                <Text style={[styles.deskTileTitle, { color: COLORS.rarity.drawn_once }]}>
+                  The Ledger
+                </Text>
+              </View>
+              <Text style={styles.deskTileSub}>Drawn Once firsts</Text>
             </Pressable>
           </View>
 
@@ -989,13 +1048,65 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.ink,
   },
+  nametagBarTrack: {
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: '#e5d8c0',
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  nametagBarFill: {
+    height: '100%',
+    backgroundColor: COLORS.clover,
+    borderRadius: 99,
+  },
+  deskTileGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 9,
+  },
+  deskTile: {
+    width: '48.4%',
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 15,
+    padding: 11,
+    gap: 3,
+  },
+  deskTileKorea: {
+    backgroundColor: '#fdf2f4',
+    borderColor: '#9e2a3b',
+  },
+  deskTileLedger: {
+    backgroundColor: '#fff5f2',
+    borderColor: COLORS.rarity.drawn_once,
+  },
+  deskTileHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  deskTileTitle: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  deskTileSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
   sheetLaunchBtn: {
     backgroundColor: COLORS.clover,
     borderWidth: 2.5,
     borderColor: COLORS.ink,
     borderRadius: 14,
     paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   sheetLaunchText: {
     color: '#fffdf7',
