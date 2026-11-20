@@ -97,7 +97,7 @@ describe('Fast answer validator and Drawn Once ledger', () => {
   it('uses optional LLM fallback on cache miss and writes through to local cache', async () => {
     const fallback = vi.fn(async () => ({
       valid: true,
-      canonical: 'Saint Lucia',
+      canonical: 'Abkhazia',
       baseRarityScore: 0.94,
     }));
 
@@ -105,7 +105,7 @@ describe('Fast answer validator and Drawn Once ledger', () => {
 
     const first = await validator.validate({
       questionId: 'countries-ending-a',
-      rawInput: 'Saint Lucia',
+      rawInput: 'Abkhazia',
       playerName: 'Nadia',
       usedCanonicalKeys: new Set(),
       remainingMs: 4000,
@@ -116,7 +116,7 @@ describe('Fast answer validator and Drawn Once ledger', () => {
     // Second lookup hits write-through cache without calling fallback again
     const second = await validator.validate({
       questionId: 'countries-ending-a',
-      rawInput: 'saint lucia',
+      rawInput: 'abkhazia',
       playerName: 'Sam',
       usedCanonicalKeys: new Set(),
       remainingMs: 4000,

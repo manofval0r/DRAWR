@@ -48,19 +48,20 @@ function createLiveRoom(config: Partial<CircleConfig>): LiveRoom {
   const engine = new CircleRoomEngine(fullConfig, validator, ALL_QUESTION_PACKS);
   const live: LiveRoom = { engine, sockets: new Map(), turnStartedAt: Date.now() };
   rooms.set(code, live);
-  syncDirectory(live);
+  syncDirectory(live, true);
   return live;
 }
 
-function syncDirectory(live: LiveRoom) {
+function syncDirectory(live: LiveRoom, keepIfWaiting = false) {
   const snap = live.engine.getSnapshot();
+  const connected = snap.seats.filter((s) => s.connected).length;
   directory.upsert({
     code: snap.config.code,
     title: snap.config.title,
     isPublic: snap.config.isPublic,
     categories: snap.config.categories,
     mode: snap.config.mode,
-    playerCount: snap.seats.filter((s) => s.connected).length,
+    playerCount: keepIfWaiting && snap.status === 'waiting' ? Math.max(1, connected) : connected,
     maxPlayers: snap.config.maxPlayers,
     status: snap.status === 'playing' ? 'playing' : 'waiting',
   });

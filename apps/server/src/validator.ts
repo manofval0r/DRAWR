@@ -1,43 +1,13 @@
-import { scoreAnswer, type RarityTier } from '@drawr/shared';
+import {
+  findCuratedMatch,
+  normalizeGuess,
+  scoreAnswer,
+  type RarityTier,
+} from '@drawr/shared';
 import type { CuratedAnswer, CuratedQuestion } from './packs/types';
 
 export function normalizeAnswer(raw: string): string {
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[-_]/g, ' ')
-    .replace(/[^a-z0-9\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^(the|a|an)\s+/, '');
-}
-
-function levenshtein(a: string, b: string): number {
-  if (a === b) return 0;
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return n;
-  if (n === 0) return m;
-
-  let prev = new Array<number>(n + 1);
-  let curr = new Array<number>(n + 1);
-  for (let j = 0; j <= n; j++) prev[j] = j;
-
-  for (let i = 1; i <= m; i++) {
-    curr[0] = i;
-    const ai = a.charCodeAt(i - 1);
-    for (let j = 1; j <= n; j++) {
-      const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
-      curr[j] = Math.min(
-        (prev[j] ?? 0) + 1,
-        (curr[j - 1] ?? 0) + 1,
-        (prev[j - 1] ?? 0) + cost,
-      );
-    }
-    [prev, curr] = [curr, prev];
-  }
-  return prev[n] ?? 0;
+  return normalizeGuess(raw);
 }
 
 export interface DrawnRecord {
@@ -188,19 +158,16 @@ export class AnswerValidator {
     let matched: IndexedEntry | undefined = qIndex.exactMap.get(normalized);
     let source: 'exact' | 'fuzzy' | 'cache' | 'fallback' = 'exact';
 
-    // Fuzzy typo match (<=1 edit for 4..7 chars, <=2 edits for 8+ chars)
-    if (!matched && normalized.length >= 4) {
-      const maxEdits = normalized.length >= 8 ? 2 : 1;
-      let bestDist = maxEdits + 1;
-      for (const candidate of qIndex.allKeys) {
-        if (Math.abs(candidate.key.length - normalized.length) > maxEdits) continue;
-        const dist = levenshtein(normalized, candidate.key);
-        if (dist < bestDist) {
-          bestDist = dist;
-          matched = candidate.entry;
-          source = 'fuzzy';
-          if (dist === 1) break;
-        }
+    // Smart phonetic, prefix-autocomplete, and typo-tolerant match ("kong" -> "Congo", "kore" -> "South Korea")
+    if (!matched) {
+      const smart = findCuratedMatch(qIndex.question, input.rawInput, input.usedCanonicalKeys);
+      if (smart) {
+        matched = {
+          canonical: smart.answer.canonical,
+          canonicalKey: smart.canonicalKey,
+          baseRarityScore: smart.answer.baseRarityScore,
+        };
+        source = smart.exact ? 'exact' : 'fuzzy';
       }
     }
 
@@ -211,11 +178,16 @@ export class AnswerValidator {
         rawInput: input.rawInput,
       });
       if (fb.valid && fb.canonical) {
-        matched = this.addEntryToIndex(qIndex.exactMap, qIndex.allKeys, {
+        const added: CuratedAnswer = {
           canonical: fb.canonical,
           aliases: [input.rawInput],
           baseRarityScore: fb.baseRarityScore ?? 0.7,
-        });
+        };
+        qIndex.question = {
+          ...qIndex.question,
+          answers: [...qIndex.question.answers, added],
+        };
+        matched = this.addEntryToIndex(qIndex.exactMap, qIndex.allKeys, added);
         source = 'fallback';
       }
     }
