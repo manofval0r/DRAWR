@@ -137,8 +137,8 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 
 ### Round 7: Solo mode ("After Hours"), Drawn Once Ledger, and Ola engine
 - [x] Implement pairwise multiplayer Ola rating calculator (900 floor, 60/40 Rarity/Survival split, 6-rank ladder) + unit tests in `packages/shared`
-- [ ] Implement Beat the Bell wave quota, Boss Question common-word lockouts, Past-You Ghost Seat replay recorder, and Daily Chalkboard seed engine
-- [ ] Build Solo Desk screen (`app/solo.tsx`) and Drawn Once Hall of Firsts ("The Ledger" screen)
+- [x] Implement Beat the Bell wave quota, Boss Question common-word lockouts, Past-You Ghost Seat replay recorder, and Daily Chalkboard seed engine
+- [x] Build Solo Desk screen (`app/solo.tsx`) and Drawn Once Hall of Firsts ("The Ledger" screen)
 
 ### Round 8: Cloudflare free-tier deployment and release readiness
 - [ ] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP
