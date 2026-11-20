@@ -39,4 +39,5 @@ export const CATEGORY_META = {
   famous_people: { label: 'Famous People', tint: '#f9f0de', accent: '#9e7226' },
   music: { label: 'Music', tint: '#ebf7ee', accent: '#2f7a44' },
   superheroes: { label: 'Heroes', tint: '#fef4d8', accent: '#c53a27' },
+  korea: { label: 'Korea', tint: '#faeef0', accent: '#b83244' },
 } as const;

@@ -4,7 +4,8 @@ export type CategoryId =
   | 'movies'
   | 'famous_people'
   | 'music'
-  | 'superheroes';
+  | 'superheroes'
+  | 'korea';
 
 export type TurnMode = 'sequence' | 'random';
 

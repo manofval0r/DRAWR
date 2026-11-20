@@ -9,6 +9,7 @@ const REQUIRED_CATEGORIES: CategoryId[] = [
   'famous_people',
   'music',
   'superheroes',
+  'korea',
 ];
 
 describe('Curated 6-category question packs', () => {
