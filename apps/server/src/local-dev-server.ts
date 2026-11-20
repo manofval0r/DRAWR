@@ -88,7 +88,7 @@ function scheduleTurnTimer(live: LiveRoom) {
     broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
     syncDirectory(live);
     scheduleTurnTimer(live);
-  }, snap.turnDurationMs);
+  }, snap.turnDurationMs + snap.graceDurationMs);
 }
 
 // Seed 2 lively public tables for immediate discovery in Expo Go

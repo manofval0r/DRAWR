@@ -1,10 +1,11 @@
 import {
   CachedLeaderboard,
+  OLA_START,
   STARTING_CLOVER_LEAVES,
-  TOP_40_BONUS_TIME_MS,
   applyCloverReward,
+  computeGraceDurationMs,
+  computeTurnTimerPlan,
   createQuestionLifecycle,
-  getEffectiveTurnDurationMs,
   pickNextTurnPlayer,
   recordQuestionOutcome,
   resolveMatchWinners,
@@ -18,6 +19,7 @@ import {
   type QuestionLifecycleState,
   type RarityTier,
   type ServerMessage,
+  type SpectatorSeat,
 } from '@drawr/shared';
 import type { CuratedQuestion } from './packs/types';
 import { getQuestionsForCategories } from './packs';
@@ -36,8 +38,10 @@ export interface RoomSnapshot {
   hostId: string | null;
   status: 'waiting' | 'playing' | 'finished';
   seats: PlayerSeat[];
+  spectators: SpectatorSeat[];
   activePlayerId: string | null;
   turnDurationMs: number;
+  graceDurationMs: number;
   currentQuestion: {
     id: string;
     category: CuratedQuestion['category'];
@@ -58,10 +62,12 @@ export class CircleRoomEngine {
   private validator: AnswerValidator;
   private allPacks: CuratedQuestion[];
   private seats: PlayerSeat[] = [];
+  private spectators: SpectatorSeat[] = [];
   private hostId: string | null = null;
   private status: 'waiting' | 'playing' | 'finished' = 'waiting';
   private activePlayerId: string | null = null;
   private turnDurationMs: number;
+  private graceDurationMs = 2_200;
   private leaderboard: CachedLeaderboard;
   private questionPool: CuratedQuestion[] = [];
   private currentQuestion: CuratedQuestion | null = null;
@@ -84,15 +90,29 @@ export class CircleRoomEngine {
   }
 
   join(
-    player: { playerId: string; username: string; mascot: MascotId },
+    player: { playerId: string; username: string; mascot: MascotId; ola?: number },
     now = Date.now(),
-  ): { ok: boolean; reason?: string } {
+  ): { ok: boolean; role?: 'player' | 'spectator'; reason?: string } {
     const existing = this.seats.find((s) => s.playerId === player.playerId);
     if (existing) {
       existing.connected = true;
       existing.username = player.username;
       existing.mascot = player.mascot;
-      return { ok: true };
+      if (player.ola) existing.ola = player.ola;
+      return { ok: true, role: 'player' };
+    }
+
+    // Once a match has started, newcomers cannot enter active seats — they spectate!
+    if (this.status === 'playing') {
+      if (!this.spectators.some((sp) => sp.playerId === player.playerId)) {
+        this.spectators.push({
+          playerId: player.playerId,
+          username: player.username,
+          ola: player.ola ?? OLA_START,
+          joinedAt: now,
+        });
+      }
+      return { ok: true, role: 'spectator' };
     }
 
     if (this.seats.length >= this.config.maxPlayers) {
@@ -103,6 +123,7 @@ export class CircleRoomEngine {
       playerId: player.playerId,
       username: player.username,
       mascot: player.mascot,
+      ola: player.ola ?? OLA_START,
       joinedAt: now,
       connected: true,
       readyForNext: true,
@@ -120,7 +141,7 @@ export class CircleRoomEngine {
       this.hostId = seat.playerId;
     }
 
-    return { ok: true };
+    return { ok: true, role: 'player' };
   }
 
   disconnect(playerId: string): ServerMessage | null {
@@ -165,11 +186,12 @@ export class CircleRoomEngine {
     if (requesterId !== this.hostId) {
       return { ok: false, reason: 'Only the Circle host can start the match.' };
     }
+    const required = Math.max(2, this.config.minPlayers);
     const connected = this.seats.filter((s) => s.connected);
-    if (connected.length < this.config.minPlayers) {
+    if (connected.length < required) {
       return {
         ok: false,
-        reason: `Need at least ${this.config.minPlayers} players to start.`,
+        reason: `Need at least ${required} players to start.`,
       };
     }
 
@@ -314,8 +336,10 @@ export class CircleRoomEngine {
       hostId: this.hostId,
       status: this.status,
       seats: this.seats.map((s) => ({ ...s })),
+      spectators: this.spectators.map((sp) => ({ ...sp })),
       activePlayerId: this.activePlayerId,
       turnDurationMs: this.turnDurationMs,
+      graceDurationMs: this.graceDurationMs,
       currentQuestion:
         this.currentQuestion && this.lifecycle
           ? {
@@ -391,16 +415,24 @@ export class CircleRoomEngine {
   private refreshTurnDuration(): void {
     if (!this.lifecycle || !this.activePlayerId) {
       this.turnDurationMs = this.config.baseTurnDurationMs;
+      this.graceDurationMs = 2_200;
       return;
     }
-    const bonus = this.leaderboard.hasBonusTime(this.activePlayerId)
-      ? TOP_40_BONUS_TIME_MS
-      : 0;
-    this.turnDurationMs = getEffectiveTurnDurationMs(
-      this.lifecycle,
-      this.config.baseTurnDurationMs,
-      bonus,
-    );
+    const activeSeat = this.seats.find((s) => s.playerId === this.activePlayerId);
+    const hasTop40Bonus = this.leaderboard.hasBonusTime(this.activePlayerId);
+    const alivePlayers = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
+
+    const plan = computeTurnTimerPlan({
+      poolSize: this.lifecycle.poolSize,
+      validAnswersSoFar: this.lifecycle.validAnswers,
+      alivePlayers,
+      hasTop40Bonus,
+    });
+    this.turnDurationMs = plan.turnDurationMs;
+    this.graceDurationMs = computeGraceDurationMs({
+      leaves: activeSeat?.leaves ?? 1,
+      hasTop40Bonus,
+    });
   }
 
   private nextSeed(): number {
