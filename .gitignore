@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Secrets & local env (never commit)
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Cloudflare local dev state & SQLite
+.wrangler/
+
+# Expo / React Native local build caches
+.expo/
+.expo-shared/
+apps/mobile/ios/
+apps/mobile/android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Build outputs & coverage
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Logs & OS files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
