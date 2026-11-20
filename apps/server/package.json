@@ -4,11 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsx src/local-dev-server.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@drawr/shared": "workspace:*"
+    "@drawr/shared": "workspace:*",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/ws": "^8.18.0",
+    "tsx": "^4.19.3"
   }
 }

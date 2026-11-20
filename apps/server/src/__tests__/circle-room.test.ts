@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { CircleRoomEngine } from '../circle-room';
+import { LobbyDirectoryStore, generateRoomCode } from '../lobby-directory';
+import { ALL_QUESTION_PACKS } from '../packs';
+import { AnswerValidator } from '../validator';
+
+describe('LobbyDirectoryStore', () => {
+  it('generates 4-character unambiguous room codes without 0, O, 1, or I', () => {
+    for (let i = 0; i < 30; i++) {
+      const code = generateRoomCode();
+      expect(code).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+    }
+  });
+
+  it('lists only public circles and prunes empty rooms', () => {
+    const dir = new LobbyDirectoryStore();
+    dir.upsert({
+      code: 'K7M2',
+      title: 'Late Night Geo',
+      isPublic: true,
+      categories: ['countries'],
+      mode: 'sequence',
+      playerCount: 3,
+      maxPlayers: 8,
+      status: 'waiting',
+    });
+    dir.upsert({
+      code: 'P9X4',
+      title: 'Private Friends',
+      isPublic: false,
+      categories: ['movies'],
+      mode: 'random',
+      playerCount: 2,
+      maxPlayers: 4,
+      status: 'waiting',
+    });
+
+    expect(dir.listPublic()).toHaveLength(1);
+    expect(dir.listPublic()[0]?.code).toBe('K7M2');
+    expect(dir.getByCode('P9X4')?.title).toBe('Private Friends');
+
+    dir.upsert({
+      code: 'K7M2',
+      title: 'Late Night Geo',
+      isPublic: true,
+      categories: ['countries'],
+      mode: 'sequence',
+      playerCount: 0,
+      maxPlayers: 8,
+      status: 'waiting',
+    });
+    expect(dir.listPublic()).toHaveLength(0);
+  });
+});
+
+describe('CircleRoomEngine authoritative multiplayer loop', () => {
+  function createRoom() {
+    const validator = new AnswerValidator(ALL_QUESTION_PACKS);
+    return new CircleRoomEngine(
+      {
+        code: 'K7M2',
+        title: 'Test Desk',
+        isPublic: true,
+        minPlayers: 2,
+        maxPlayers: 6,
+        categories: ['countries'],
+        mode: 'sequence',
+        baseTurnDurationMs: 10_000,
+      },
+      validator,
+      ALL_QUESTION_PACKS,
+    );
+  }
+
+  it('assigns host to creator and migrates host FIFO when creator leaves', () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+    room.join({ playerId: 'p3', username: 'Kofi', mascot: 'eraser' }, 300);
+
+    expect(room.getSnapshot().hostId).toBe('p1');
+
+    const migration = room.disconnect('p1');
+    expect(migration?.type).toBe('host_migrated');
+    expect(room.getSnapshot().hostId).toBe('p2');
+  });
+
+  it('starts a match, streams live keystrokes for active player only, and scores valid answers', async () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+
+    const started = room.startMatch('p1', 42);
+    expect(started.ok).toBe(true);
+
+    const snap = room.getSnapshot();
+    expect(snap.status).toBe('playing');
+    expect(snap.currentQuestion).not.toBeNull();
+    const activeId = snap.activePlayerId!;
+    const inactiveId = activeId === 'p1' ? 'p2' : 'p1';
+
+    // Only active player can broadcast live typing
+    expect(room.setLiveTyping(inactiveId, 'China')).toBeNull();
+    const typingEvent = room.setLiveTyping(activeId, 'Ando');
+    expect(typingEvent).toEqual({ type: 'typing_update', playerId: activeId, text: 'Ando' });
+
+    // Force known question so test answer is deterministic
+    room.forceQuestionForTest('countries-ending-a');
+    const res = await room.submitAnswer(activeId, 'Andorra', 1200);
+    expect(res.valid).toBe(true);
+    if (res.valid) {
+      expect(res.tier).toBe('drawn_once');
+      expect(res.points).toBe(30);
+    }
+
+    const after = room.getSnapshot();
+    expect(after.activePlayerId).toBe(inactiveId);
+    const activeSeat = after.seats.find((s) => s.playerId === activeId)!;
+    expect(activeSeat.points).toBe(30);
+    expect(activeSeat.lastWord).toBe('Andorra');
+    expect(activeSeat.liveTyping).toBe('');
+  });
+
+  it('removes a clover leaf on timeout, eliminates at 0 leaves, and crowns dual winners', async () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+    room.startMatch('p1', 10);
+    room.forceQuestionForTest('countries-ending-a');
+
+    // Active player scores a Drawn Once (30 pts), then loses all 3 leaves via timeouts
+    const firstPlayer = room.getSnapshot().activePlayerId!;
+    const secondPlayer = firstPlayer === 'p1' ? 'p2' : 'p1';
+
+    await room.submitAnswer(firstPlayer, 'Andorra', 4000);
+    await room.submitAnswer(secondPlayer, 'China', 5000);
+
+    // 3 timeouts for firstPlayer -> eliminated, match ends with dual winners!
+    room.handleTimeout(firstPlayer);
+    await room.submitAnswer(secondPlayer, 'India', 5000);
+    room.handleTimeout(firstPlayer);
+    await room.submitAnswer(secondPlayer, 'Canada', 5000);
+    const finalEvent = room.handleTimeout(firstPlayer);
+
+    expect(finalEvent.eliminated).toBe(true);
+    const endSnap = room.getSnapshot();
+    expect(endSnap.status).toBe('finished');
+    expect(endSnap.winners?.survivorWinnerId).toBe(secondPlayer);
+    expect(endSnap.winners?.rarityWinnerId).toBe(firstPlayer);
+  });
+});

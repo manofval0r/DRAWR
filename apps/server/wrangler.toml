@@ -1,0 +1,14 @@
+name = "drawr-server"
+main = "src/worker.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[durable_objects]
+bindings = [
+  { name = "CIRCLE_ROOM", class_name = "CircleRoomDO" },
+  { name = "LOBBY_DIRECTORY", class_name = "LobbyDirectoryDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CircleRoomDO", "LobbyDirectoryDO"]
