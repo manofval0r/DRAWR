@@ -136,8 +136,7 @@ export function ChalkReactionBar({
             onPress={() => onReact(id)}
             style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
           >
-            <ReactionStampIcon id={id} size={13} color={meta.color} />
-            <Text style={[styles.chipText, { color: meta.color }]}>{meta.label}</Text>
+            <ReactionStampIcon id={id} size={14} color={meta.color} />
           </Pressable>
         );
       })}
@@ -148,10 +147,10 @@ export function ChalkReactionBar({
 const styles = StyleSheet.create({
   overlayWrap: {
     position: 'absolute',
-    bottom: 40,
+    top: 46,
     left: 0,
-    right: 0,
-    height: 90,
+    right: 46,
+    height: 110,
     zIndex: 35,
   },
   bubble: {
@@ -182,26 +181,21 @@ const styles = StyleSheet.create({
   },
   bar: {
     position: 'absolute',
-    bottom: 8,
+    top: 48,
     right: 8,
-    flexDirection: 'row',
-    gap: 5,
+    flexDirection: 'column',
+    gap: 6,
     zIndex: 26,
   },
   chip: {
-    flexDirection: 'row',
+    width: 32,
+    height: 32,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
     backgroundColor: 'rgba(248, 242, 230, 0.94)',
     borderWidth: 1.5,
     borderColor: 'rgba(34, 48, 62, 0.25)',
     borderRadius: 99,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
   },
-  chipText: {
-    fontSize: 10.5,
-    fontWeight: '900',
-  },
-  pressed: { transform: [{ scale: 0.94 }] },
+  pressed: { transform: [{ scale: 0.92 }] },
 });
