@@ -1,9 +1,12 @@
 import type { StorageLike } from './profile';
 
+export type TypingAssistMode = 'rescue_only' | 'casual_hints';
+
 export interface AppSettings {
   hapticsEnabled: boolean;
   soundEnabled: boolean;
   serverHost: string;
+  typingAssist: TypingAssistMode;
 }
 
 export const SETTINGS_STORAGE_KEY = 'drawr.settings.v1';
@@ -43,6 +46,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hapticsEnabled: true,
   soundEnabled: true,
   serverHost: detectLiveLanServerHost(),
+  typingAssist: 'rescue_only',
 };
 
 export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
@@ -52,7 +56,6 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppSettings>;
       let host = parsed.serverHost?.trim() || liveDefault;
-      // If a previously saved private LAN IP went stale after switching Wi-Fi/hotspot, auto-follow Expo's active LAN host.
       if (PRIVATE_IP_RE.test(host) && PRIVATE_IP_RE.test(liveDefault) && host !== liveDefault) {
         host = liveDefault;
       }
@@ -60,6 +63,8 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
         hapticsEnabled: parsed.hapticsEnabled ?? DEFAULT_SETTINGS.hapticsEnabled,
         soundEnabled: parsed.soundEnabled ?? DEFAULT_SETTINGS.soundEnabled,
         serverHost: host,
+        typingAssist:
+          parsed.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
       };
     }
   } catch {
@@ -76,6 +81,7 @@ export async function saveSettings(
     hapticsEnabled: Boolean(next.hapticsEnabled),
     soundEnabled: Boolean(next.soundEnabled),
     serverHost: next.serverHost.trim() || detectLiveLanServerHost(),
+    typingAssist: next.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
   };
   await storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(safe));
   return safe;

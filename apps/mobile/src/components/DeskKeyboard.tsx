@@ -6,10 +6,22 @@ import { hapticImpact, hapticSelect } from '../haptics';
 import { COLORS } from '../theme';
 import { BackspaceIcon } from './UiIcons';
 
-const ROWS = [
+const PORTRAIT_ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
   ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
   ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+];
+
+const SPLIT_LEFT_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T'],
+  ['A', 'S', 'D', 'F', 'G'],
+  ['Z', 'X', 'C', 'V', 'B'],
+];
+
+const SPLIT_RIGHT_ROWS = [
+  ['Y', 'U', 'I', 'O', 'P'],
+  ['H', 'J', 'K', 'L'],
+  ['N', 'M'],
 ];
 
 interface DeskKeyboardProps {
@@ -22,8 +34,9 @@ interface DeskKeyboardProps {
   canSubmit: boolean;
   /** True while spectating or lobby hasn't started */
   typingLocked?: boolean;
-  compact?: boolean;
-  /** Smart phonetic & prefix autocomplete suggestions shown once player types 3+ chars */
+  /** Enables two-handed split-thumb landscape ergonomics */
+  landscapeSplit?: boolean;
+  /** Optional casual-only Common/Clever hints (empty in Rescue Only / competitive mode) */
   suggestions?: AutocompleteSuggestion[];
   onSelectSuggestion?: (canonical: string) => void;
 }
@@ -36,12 +49,12 @@ export function DeskKeyboard({
   onToggleSystemKeyboard,
   canSubmit,
   typingLocked = false,
-  compact = false,
+  landscapeSplit = false,
   suggestions = [],
   onSelectSuggestion,
 }: DeskKeyboardProps) {
   const handleKey = (ch: string) => {
-    if (typingLocked || value.length >= 28) return;
+    if (typingLocked || value.length >= 30) return;
     hapticSelect();
     const formatted = value.length === 0 ? ch : ch.toLowerCase();
     onChangeText(value + formatted);
@@ -78,8 +91,143 @@ export function DeskKeyboard({
     }
   };
 
+  // LANDSCAPE SPLIT-THUMB MODE:
+  // Left thumb handles Q-T / A-G / Z-B + SPACE; right thumb handles Y-P / H-L / N-M + BKSP + DRAW!
+  // Center channel stays open for the live chalk input bar and casual hints.
+  if (landscapeSplit && !useSystemKeyboard) {
+    return (
+      <View style={[styles.splitTray, canSubmit && styles.trayMyTurn]}>
+        {/* Left Thumb Wing */}
+        <View style={styles.wing}>
+          {SPLIT_LEFT_ROWS.map((row, rIdx) => (
+            <View key={rIdx} style={styles.splitRow}>
+              {row.map((k) => (
+                <Pressable
+                  key={k}
+                  hitSlop={4}
+                  onPress={() => handleKey(k)}
+                  style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+                >
+                  <Text style={styles.splitKeyText}>{k}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ))}
+        </View>
+
+        {/* Center Chalk Channel */}
+        <View style={styles.splitCenter}>
+          <View style={[styles.chalkField, styles.splitChalkField, canSubmit && styles.chalkFieldActive]}>
+            <Text style={styles.chalkValue} numberOfLines={1}>
+              {value || (canSubmit ? 'Type & tap DRAW!' : 'Pre-type draft...')}
+            </Text>
+            {!canSubmit && value.length > 0 && <Text style={styles.draftTag}>DRAFT</Text>}
+          </View>
+
+          {!typingLocked && suggestions.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              contentContainerStyle={styles.suggestRow}
+            >
+              {suggestions.map((s) => (
+                <Pressable
+                  key={s.canonicalKey}
+                  onPress={() => handlePickSuggestion(s.canonical)}
+                  style={({ pressed }) => [styles.suggestPill, pressed && styles.pressed]}
+                >
+                  <Text style={styles.suggestText} numberOfLines={1}>
+                    {s.canonical}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : (
+            <View style={styles.splitUtilRow}>
+              <Pressable
+                hitSlop={4}
+                onPress={handleSpace}
+                style={({ pressed }) => [styles.splitSpaceBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.wideKeyText}>SPACE</Text>
+              </Pressable>
+              <Pressable
+                hitSlop={4}
+                onPress={onToggleSystemKeyboard}
+                style={({ pressed }) => [styles.splitOsBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.modeBtnText}>OS</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+
+        {/* Right Thumb Wing */}
+        <View style={styles.wing}>
+          <View style={styles.splitRow}>
+            {SPLIT_RIGHT_ROWS[0]!.map((k) => (
+              <Pressable
+                key={k}
+                hitSlop={4}
+                onPress={() => handleKey(k)}
+                style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+              >
+                <Text style={styles.splitKeyText}>{k}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.splitRow}>
+            {SPLIT_RIGHT_ROWS[1]!.map((k) => (
+              <Pressable
+                key={k}
+                hitSlop={4}
+                onPress={() => handleKey(k)}
+                style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+              >
+                <Text style={styles.splitKeyText}>{k}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              hitSlop={4}
+              onPress={handleBackspace}
+              style={({ pressed }) => [styles.splitKey, styles.wideKey, pressed && styles.pressed]}
+            >
+              <BackspaceIcon size={16} color={COLORS.ink} />
+            </Pressable>
+          </View>
+          <View style={styles.splitRow}>
+            {SPLIT_RIGHT_ROWS[2]!.map((k) => (
+              <Pressable
+                key={k}
+                hitSlop={4}
+                onPress={() => handleKey(k)}
+                style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+              >
+                <Text style={styles.splitKeyText}>{k}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              hitSlop={4}
+              onPress={handleSubmit}
+              disabled={!canSubmit || typingLocked}
+              style={({ pressed }) => [
+                styles.splitDrawBtn,
+                (!canSubmit || typingLocked) && styles.drawBtnLocked,
+                pressed && canSubmit && styles.pressed,
+              ]}
+            >
+              <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // PORTRAIT (AND OS KEYBOARD) MODE: Generous 43pt key height for fast, accurate thumb typing
   return (
-    <View style={[styles.tray, compact && styles.trayCompact, canSubmit && styles.trayMyTurn]}>
+    <View style={[styles.tray, canSubmit && styles.trayMyTurn]}>
       <View style={styles.inputRow}>
         {useSystemKeyboard ? (
           <TextInput
@@ -98,13 +246,12 @@ export function DeskKeyboard({
             <Text style={styles.chalkValue} numberOfLines={1}>
               {value || (canSubmit ? 'Your turn: type to draw!' : 'Pre-type early while waiting...')}
             </Text>
-            {!canSubmit && value.length > 0 && (
-              <Text style={styles.draftTag}>DRAFT</Text>
-            )}
+            {!canSubmit && value.length > 0 && <Text style={styles.draftTag}>DRAFT</Text>}
           </View>
         )}
 
         <Pressable
+          hitSlop={4}
           onPress={onToggleSystemKeyboard}
           style={({ pressed }) => [styles.modeBtn, pressed && styles.pressed]}
         >
@@ -112,6 +259,7 @@ export function DeskKeyboard({
         </Pressable>
 
         <Pressable
+          hitSlop={4}
           onPress={handleSubmit}
           disabled={!canSubmit || typingLocked}
           style={({ pressed }) => [
@@ -124,7 +272,7 @@ export function DeskKeyboard({
         </Pressable>
       </View>
 
-      {/* Live phonetic & prefix autocomplete strip */}
+      {/* Optional Casual Hints (Common/Clever only — never shown in Rescue Only / competitive mode) */}
       {!typingLocked && suggestions.length > 0 && (
         <ScrollView
           horizontal
@@ -148,17 +296,13 @@ export function DeskKeyboard({
 
       {!useSystemKeyboard && (
         <View style={styles.keysWrap}>
-          {ROWS.map((row, rIdx) => (
+          {PORTRAIT_ROWS.map((row, rIdx) => (
             <View key={rIdx} style={styles.row}>
               {rIdx === 2 && (
                 <Pressable
+                  hitSlop={4}
                   onPress={handleSpace}
-                  style={({ pressed }) => [
-                    styles.key,
-                    styles.wideKey,
-                    compact && styles.keyCompact,
-                    pressed && styles.pressed,
-                  ]}
+                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.pressed]}
                 >
                   <Text style={styles.wideKeyText}>SPACE</Text>
                 </Pressable>
@@ -167,12 +311,9 @@ export function DeskKeyboard({
               {row.map((k) => (
                 <Pressable
                   key={k}
+                  hitSlop={4}
                   onPress={() => handleKey(k)}
-                  style={({ pressed }) => [
-                    styles.key,
-                    compact && styles.keyCompact,
-                    pressed && styles.pressed,
-                  ]}
+                  style={({ pressed }) => [styles.key, pressed && styles.pressed]}
                 >
                   <Text style={styles.keyText}>{k}</Text>
                 </Pressable>
@@ -180,15 +321,11 @@ export function DeskKeyboard({
 
               {rIdx === 2 && (
                 <Pressable
+                  hitSlop={4}
                   onPress={handleBackspace}
-                  style={({ pressed }) => [
-                    styles.key,
-                    styles.wideKey,
-                    compact && styles.keyCompact,
-                    pressed && styles.pressed,
-                  ]}
+                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.pressed]}
                 >
-                  <BackspaceIcon size={16} color={COLORS.ink} />
+                  <BackspaceIcon size={18} color={COLORS.ink} />
                 </Pressable>
               )}
             </View>
@@ -205,12 +342,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#8c5e35',
     borderRadius: 16,
-    padding: 7,
-    gap: 5,
-  },
-  trayCompact: {
-    padding: 5,
-    gap: 4,
+    padding: 8,
+    gap: 6,
   },
   trayMyTurn: {
     borderColor: COLORS.brass,
@@ -222,12 +355,12 @@ const styles = StyleSheet.create({
   },
   chalkField: {
     flex: 1,
-    height: 36,
+    height: 42,
     backgroundColor: COLORS.chalkBg,
     borderWidth: 2,
     borderColor: '#7d532d',
-    borderRadius: 9,
-    paddingHorizontal: 10,
+    borderRadius: 10,
+    paddingHorizontal: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -238,20 +371,20 @@ const styles = StyleSheet.create({
   },
   systemInput: {
     flex: 1,
-    height: 36,
+    height: 42,
     backgroundColor: COLORS.chalkBg,
     borderWidth: 2,
     borderColor: '#7d532d',
-    borderRadius: 9,
-    paddingHorizontal: 10,
+    borderRadius: 10,
+    paddingHorizontal: 11,
     color: COLORS.chalkText,
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   chalkValue: {
     flex: 1,
     color: COLORS.chalkText,
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   draftTag: {
@@ -260,13 +393,13 @@ const styles = StyleSheet.create({
     color: '#f4e6b4',
     backgroundColor: 'rgba(255,255,255,0.14)',
     paddingHorizontal: 5,
-    paddingVertical: 1.5,
+    paddingVertical: 2,
     borderRadius: 5,
   },
   modeBtn: {
-    height: 36,
-    paddingHorizontal: 9,
-    borderRadius: 9,
+    height: 42,
+    paddingHorizontal: 11,
+    borderRadius: 10,
     backgroundColor: '#e9dec9',
     borderWidth: 1.5,
     borderColor: '#c7b59a',
@@ -274,14 +407,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modeBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 11.5,
+    fontWeight: '900',
     color: COLORS.ink,
   },
   drawBtn: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 9,
+    height: 42,
+    paddingHorizontal: 16,
+    borderRadius: 10,
     backgroundColor: '#c53a27',
     borderWidth: 2,
     borderColor: '#f0c975',
@@ -295,9 +428,9 @@ const styles = StyleSheet.create({
   },
   drawBtnText: {
     color: '#fff9ef',
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '900',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   suggestRow: {
     flexDirection: 'row',
@@ -310,49 +443,123 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLORS.brass,
     borderRadius: 99,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     maxWidth: 190,
   },
   suggestText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
     color: COLORS.ink,
   },
   keysWrap: {
-    gap: 4,
+    gap: 5,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 3.5,
+    gap: 4,
   },
   key: {
     flex: 1,
-    height: 34,
-    borderRadius: 7,
+    height: 43,
+    borderRadius: 8,
     backgroundColor: '#fbf6eb',
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: '#d9cbb3',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  keyCompact: {
-    height: 27,
-  },
   wideKey: {
-    flex: 1.45,
+    flex: 1.5,
     backgroundColor: '#e9dec9',
   },
   keyText: {
     color: COLORS.ink,
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '800',
   },
   wideKeyText: {
     color: COLORS.ink,
-    fontSize: 10,
+    fontSize: 10.5,
+    fontWeight: '900',
+  },
+  // Split-Thumb Landscape Tray
+  splitTray: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    backgroundColor: '#4c3018',
+    borderWidth: 2,
+    borderColor: '#8c5e35',
+    borderRadius: 16,
+    padding: 6,
+    gap: 8,
+  },
+  wing: {
+    flex: 1.15,
+    gap: 4,
+    justifyContent: 'space-between',
+  },
+  splitRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  splitKey: {
+    flex: 1,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#fbf6eb',
+    borderWidth: 1.2,
+    borderColor: '#d9cbb3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitKeyText: {
+    color: COLORS.ink,
+    fontSize: 14,
     fontWeight: '800',
+  },
+  splitCenter: {
+    flex: 0.95,
+    justifyContent: 'space-between',
+    gap: 5,
+  },
+  splitChalkField: {
+    flex: 1,
+    minHeight: 48,
+  },
+  splitUtilRow: {
+    flexDirection: 'row',
+    gap: 5,
+    height: 36,
+  },
+  splitSpaceBtn: {
+    flex: 1,
+    borderRadius: 8,
+    backgroundColor: '#e9dec9',
+    borderWidth: 1.2,
+    borderColor: '#c7b59a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitOsBtn: {
+    width: 44,
+    borderRadius: 8,
+    backgroundColor: '#e9dec9',
+    borderWidth: 1.2,
+    borderColor: '#c7b59a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitDrawBtn: {
+    flex: 2.3,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#c53a27',
+    borderWidth: 2,
+    borderColor: '#f0c975',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     transform: [{ scale: 0.95 }],
