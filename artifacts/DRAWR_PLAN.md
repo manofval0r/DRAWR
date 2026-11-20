@@ -141,6 +141,6 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Build Solo Desk screen (`app/solo.tsx`) and Drawn Once Hall of Firsts ("The Ledger" screen)
 
 ### Round 8: Cloudflare free-tier deployment and release readiness
-- [ ] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP
-- [ ] Deploy `apps/server` to Cloudflare edge and verify live WebSocket latency
-- [ ] Final regression test pass across all suites and clean production README
+- [x] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP (`drawr-db` created & migrated, `drawr-edge.workers.dev` subdomain reserved, `worker.ts` + `wrangler.toml` + `0001_init.sql` bundled and unit tested)
+- [ ] Deploy `apps/server` to Cloudflare edge and verify live WebSocket latency (blocked only on Cloudflare account email verification, error `10034`; ready for immediate `npx wrangler deploy` or MCP push once verified)
+- [x] Final regression test pass across all suites and clean production README
