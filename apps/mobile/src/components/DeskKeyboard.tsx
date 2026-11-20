@@ -110,8 +110,8 @@ export function DeskKeyboard({
                 <Pressable
                   key={k}
                   hitSlop={4}
-                  onPress={() => handleKey(k)}
-                  style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+                  onPressIn={() => handleKey(k)}
+                  style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
                 >
                   <Text style={styles.splitKeyText}>{k}</Text>
                 </Pressable>
@@ -175,8 +175,8 @@ export function DeskKeyboard({
               <Pressable
                 key={k}
                 hitSlop={4}
-                onPress={() => handleKey(k)}
-                style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+                onPressIn={() => handleKey(k)}
+                style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitKeyText}>{k}</Text>
               </Pressable>
@@ -187,16 +187,16 @@ export function DeskKeyboard({
               <Pressable
                 key={k}
                 hitSlop={4}
-                onPress={() => handleKey(k)}
-                style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+                onPressIn={() => handleKey(k)}
+                style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitKeyText}>{k}</Text>
               </Pressable>
             ))}
             <Pressable
               hitSlop={4}
-              onPress={handleBackspace}
-              style={({ pressed }) => [styles.splitKey, styles.wideKey, pressed && styles.pressed]}
+              onPressIn={handleBackspace}
+              style={({ pressed }) => [styles.splitKey, styles.wideKey, pressed && styles.keyPressed]}
             >
               <BackspaceIcon size={16} color={COLORS.ink} />
             </Pressable>
@@ -206,8 +206,8 @@ export function DeskKeyboard({
               <Pressable
                 key={k}
                 hitSlop={4}
-                onPress={() => handleKey(k)}
-                style={({ pressed }) => [styles.splitKey, pressed && styles.pressed]}
+                onPressIn={() => handleKey(k)}
+                style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitKeyText}>{k}</Text>
               </Pressable>
@@ -230,19 +230,21 @@ export function DeskKeyboard({
     );
   }
 
-  // PORTRAIT (AND OS KEYBOARD) MODE: Generous 43pt key height for fast, accurate thumb typing
+  // PORTRAIT (AND OS KEYBOARD) MODE: Tactile 48pt keycaps with instant onPressIn actuation
   return (
     <View style={[styles.tray, canSubmit && styles.trayMyTurn]}>
       <View style={styles.inputRow}>
         {useSystemKeyboard ? (
           <TextInput
-            style={styles.systemInput}
+            style={[styles.systemInput, canSubmit && styles.chalkFieldActive]}
             value={value}
             onChangeText={onChangeText}
             onSubmitEditing={handleSubmit}
             placeholder={canSubmit ? 'Type and tap DRAW!' : 'Pre-type your answer...'}
             placeholderTextColor="#9eb5a6"
+            autoFocus
             autoCorrect={false}
+            blurOnSubmit={false}
             editable={!typingLocked}
             returnKeyType={canSubmit ? 'send' : 'done'}
           />
@@ -306,8 +308,8 @@ export function DeskKeyboard({
               {rIdx === 2 && (
                 <Pressable
                   hitSlop={4}
-                  onPress={handleSpace}
-                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.pressed]}
+                  onPressIn={handleSpace}
+                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.keyPressed]}
                 >
                   <Text style={styles.wideKeyText}>SPACE</Text>
                 </Pressable>
@@ -317,8 +319,8 @@ export function DeskKeyboard({
                 <Pressable
                   key={k}
                   hitSlop={4}
-                  onPress={() => handleKey(k)}
-                  style={({ pressed }) => [styles.key, pressed && styles.pressed]}
+                  onPressIn={() => handleKey(k)}
+                  style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
                 >
                   <Text style={styles.keyText}>{k}</Text>
                 </Pressable>
@@ -327,10 +329,10 @@ export function DeskKeyboard({
               {rIdx === 2 && (
                 <Pressable
                   hitSlop={4}
-                  onPress={handleBackspace}
-                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.pressed]}
+                  onPressIn={handleBackspace}
+                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.keyPressed]}
                 >
-                  <BackspaceIcon size={18} color={COLORS.ink} />
+                  <BackspaceIcon size={19} color={COLORS.ink} />
                 </Pressable>
               )}
             </View>
@@ -458,35 +460,43 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   keysWrap: {
-    gap: 5,
+    gap: 6,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 4,
+    gap: 4.5,
   },
   key: {
     flex: 1,
-    height: 43,
-    borderRadius: 8,
-    backgroundColor: '#fbf6eb',
+    height: 48,
+    borderRadius: 9,
+    backgroundColor: '#fcf7ec',
     borderWidth: 1.2,
     borderColor: '#d9cbb3',
+    borderBottomWidth: 3.2,
+    borderBottomColor: '#b7a282',
     alignItems: 'center',
     justifyContent: 'center',
   },
   wideKey: {
     flex: 1.5,
-    backgroundColor: '#e9dec9',
+    backgroundColor: '#ebe0cc',
+    borderBottomColor: '#ab9574',
+  },
+  keyPressed: {
+    backgroundColor: '#f1e3c4',
+    borderBottomWidth: 1.5,
+    transform: [{ translateY: 1.5 }, { scale: 0.96 }],
   },
   keyText: {
     color: COLORS.ink,
-    fontSize: 15,
+    fontSize: 16.5,
     fontWeight: '800',
   },
   wideKeyText: {
     color: COLORS.ink,
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '900',
   },
   // Split-Thumb Landscape Tray
@@ -511,11 +521,13 @@ const styles = StyleSheet.create({
   },
   splitKey: {
     flex: 1,
-    height: 36,
+    height: 39,
     borderRadius: 8,
-    backgroundColor: '#fbf6eb',
+    backgroundColor: '#fcf7ec',
     borderWidth: 1.2,
     borderColor: '#d9cbb3',
+    borderBottomWidth: 2.8,
+    borderBottomColor: '#b7a282',
     alignItems: 'center',
     justifyContent: 'center',
   },
