@@ -1003,7 +1003,7 @@ export default function CircleBoardScreen() {
     <PushBottomDrawer
       open={podiumOpen}
       onClose={handleNextRound}
-      drawerHeight={Math.min(540, Math.round(height * 0.78))}
+      drawerHeight={Math.min(660, Math.round(height * 0.86))}
       drawerContent={
         matchWinners ? (
           <PostMatchPodium
@@ -1014,6 +1014,7 @@ export default function CircleBoardScreen() {
             myOlaDelta={myOlaDelta}
             inkMarks={inkMarks}
             isHost={isHost}
+            inkAccentColor={activeTheme.ink.color}
             onNextRound={handleNextRound}
             onLeaveDesk={() => router.back()}
           />

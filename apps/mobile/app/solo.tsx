@@ -40,6 +40,7 @@ import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
 import { LivingClover } from '../src/components/LivingClover';
+import { MatchOverIllustration } from '../src/components/MatchOverIllustration';
 import { MechanicalClock } from '../src/components/MechanicalClock';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
@@ -748,6 +749,19 @@ export default function SoloAfterHoursScreen() {
             </View>
           ) : phaseState === 'ended' ? (
             <View style={styles.chalkCard}>
+              <MatchOverIllustration
+                compact
+                variant={
+                  soloMode === 'daily' && leaves > 0
+                    ? 'double_crown'
+                    : drawnOnceCount > 0 || phantomCount > 0
+                      ? 'rarity_win'
+                      : 'bell_rang'
+                }
+                stampLabel={soloMode === 'daily' ? 'DAILY STAMPED' : `WAVE ${wave}`}
+                ribbonText={soloMode === 'daily' ? 'DAILY COMPLETE' : 'AFTER HOURS BELL'}
+                accentColor={activeTheme.ink.color}
+              />
               <Text style={styles.title}>
                 {soloMode === 'daily' ? 'Daily Chalkboard Complete' : `Bell Rang on Wave ${wave}`}
               </Text>
