@@ -7,7 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -54,6 +54,7 @@ import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
+import { submitDailyScore } from '../src/server-client';
 import { loadSettings, type TypingAssistMode } from '../src/settings';
 import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
@@ -247,6 +248,23 @@ export default function SoloAfterHoursScreen() {
           ola: update.nextOla,
         });
         setProfile(saved);
+      }
+
+      if (soloMode === 'daily') {
+        const appSettings = await loadSettings(AsyncStorage);
+        void submitDailyScore(
+          {
+            dateKey,
+            playerId: profile.playerId,
+            username: profile.username,
+            ola: update.nextOla,
+            score: finalScore,
+            leavesLeft: leaves,
+            drawnOnceCount: dOnce,
+            phantomCount,
+          },
+          appSettings.serverHost,
+        );
       }
     }
 
@@ -712,12 +730,21 @@ export default function SoloAfterHoursScreen() {
                 <ForwardArrowIcon size={16} color="#fffdf7" />
               </Pressable>
 
-              <Pressable
-                onPress={() => startRun('daily')}
-                style={({ pressed }) => [styles.dailyBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.dailyBtnText}>Play Daily Chalkboard ({dateKey})</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  onPress={() => startRun('daily')}
+                  style={({ pressed }) => [styles.dailyBtn, { flex: 1 }, pressed && styles.pressed]}
+                >
+                  <Text style={styles.dailyBtnText}>Daily Chalkboard ({dateKey})</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push('/daily-leaderboard' as Href)}
+                  style={({ pressed }) => [styles.boardBtn, pressed && styles.pressed]}
+                >
+                  <TrophyIcon size={14} color="#f4e6b4" />
+                  <Text style={styles.boardBtnText}>Global</Text>
+                </Pressable>
+              </View>
             </View>
           ) : phaseState === 'ended' ? (
             <View style={styles.chalkCard}>
@@ -737,9 +764,18 @@ export default function SoloAfterHoursScreen() {
                 </View>
               )}
               {soloMode === 'daily' && (
-                <Pressable onPress={shareDaily} style={styles.dailyBtn}>
-                  <Text style={styles.dailyBtnText}>Share Daily Stamp Card</Text>
-                </Pressable>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Pressable onPress={shareDaily} style={[styles.dailyBtn, { flex: 1 }]}>
+                    <Text style={styles.dailyBtnText}>Share Stamp Card</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => router.push('/daily-leaderboard' as Href)}
+                    style={styles.boardBtn}
+                  >
+                    <TrophyIcon size={14} color="#f4e6b4" />
+                    <Text style={styles.boardBtnText}>Standings</Text>
+                  </Pressable>
+                </View>
               )}
               <Pressable onPress={() => startRun(soloMode)} style={styles.primaryBtn}>
                 <Text style={styles.primaryBtnText}>Run Again (Race Past You)</Text>
@@ -983,6 +1019,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dailyBtnText: { color: COLORS.ink, fontSize: 14, fontWeight: '900' },
+  boardBtn: {
+    backgroundColor: 'rgba(244,230,180,0.14)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  boardBtnText: { color: '#f4e6b4', fontSize: 12.5, fontWeight: '900' },
   landscapePromptDock: {
     flex: 1,
     backgroundColor: COLORS.chalkBg,
