@@ -1,210 +1,609 @@
 import type { CuratedAnswer, CuratedQuestion } from './types';
+import { doubleMetaphoneToken, normalizeGuess, phoneticNormalize } from './phonetic';
 
-export function normalizeGuess(raw: string): string {
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[-_'’.,:!&/]/g, ' ')
-    .replace(/[^a-z0-9\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^(the|a|an)\s+/, '');
-}
+export { normalizeGuess, phoneticNormalize, doubleMetaphoneToken, phoneticPhraseSignature } from './phonetic';
+
+const STOPWORDS = new Set([
+  'the',
+  'a',
+  'an',
+  'of',
+  'and',
+  'in',
+  'on',
+  'to',
+  'for',
+  'with',
+  'at',
+  'by',
+  'from',
+  'is',
+  'it',
+  'as',
+  'or',
+  'my',
+  'you',
+  'your',
+  'our',
+  'not',
+  'be',
+  'no',
+  'into',
+  'part',
+  'movie',
+  'film',
+]);
 
 /**
- * Sound-alike phonetic normalization so intuitive spellings match cleanly:
- * e.g. "kong" / "kongo" -> "Congo", "kore" -> "Korea", "phrans" -> "France",
- * "jermany" -> "Germany", "tekwondo" -> "Taekwondo".
+ * Optimal String Alignment (Damerau-Levenshtein) distance.
+ * Counts adjacent character transpositions ("koera" -> "korea", "iwzard" -> "wizard")
+ * as distance 1 instead of 2.
  */
-export function phoneticNormalize(raw: string): string {
-  return normalizeGuess(raw)
-    .replace(/ph/g, 'f')
-    .replace(/ck/g, 'k')
-    .replace(/qu/g, 'k')
-    .replace(/c(?=[eiy])/g, 's')
-    .replace(/[cq]/g, 'k')
-    .replace(/z/g, 's')
-    .replace(/y/g, 'i')
-    .replace(/w/g, 'v')
-    .replace(/x/g, 'ks')
-    .replace(/kn/g, 'n')
-    .replace(/wr/g, 'r')
-    .replace(/gh/g, 'g')
-    .replace(/j/g, 'g')
-    .replace(/([a-z0-9])\1+/g, '$1');
-}
-
-function editDistance(a: string, b: string): number {
+export function damerauLevenshtein(a: string, b: string): number {
   if (a === b) return 0;
   const m = a.length;
   const n = b.length;
   if (m === 0) return n;
   if (n === 0) return m;
 
-  let prev = new Array<number>(n + 1);
-  let curr = new Array<number>(n + 1);
-  for (let j = 0; j <= n; j++) prev[j] = j;
+  const d: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) d[i]![0] = i;
+  for (let j = 0; j <= n; j++) d[0]![j] = j;
 
   for (let i = 1; i <= m; i++) {
-    curr[0] = i;
-    const ai = a.charCodeAt(i - 1);
     for (let j = 1; j <= n; j++) {
-      const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
-      curr[j] = Math.min(
-        (prev[j] ?? 0) + 1,
-        (curr[j - 1] ?? 0) + 1,
-        (prev[j - 1] ?? 0) + cost,
+      const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+      let val = Math.min(
+        d[i - 1]![j]! + 1,
+        d[i]![j - 1]! + 1,
+        d[i - 1]![j - 1]! + cost,
       );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a.charCodeAt(i - 1) === b.charCodeAt(j - 2) &&
+        a.charCodeAt(i - 2) === b.charCodeAt(j - 1)
+      ) {
+        val = Math.min(val, d[i - 2]![j - 2]! + 1);
+      }
+      d[i]![j] = val;
     }
-    [prev, curr] = [curr, prev];
   }
-  return prev[n] ?? 0;
+  return d[m]![n]!;
 }
 
-interface CandidateMatch {
+export function getMaxTypoDistance(length: number): number {
+  if (length <= 3) return 0;
+  if (length <= 7) return 1;
+  if (length <= 11) return 2;
+  return 3;
+}
+
+interface IndexedAnswer {
+  answer: CuratedAnswer;
+  canonicalKey: string;
+  keys: string[];
+  phoneticKeys: string[];
+  salientTokens: string[];
+  tokenMetaphones: Array<[string, string]>;
+}
+
+interface QuestionSearchIndex {
+  items: IndexedAnswer[];
+  exactMap: Map<string, IndexedAnswer>;
+  shorthandAliasMap: Map<string, IndexedAnswer>;
+  /** SymSpell 1-delete dictionary for O(1) sub-millisecond typo rescue */
+  deleteMap: Map<string, IndexedAnswer[]>;
+  /** Stopword-filtered inverted token index */
+  invertedTokens: Map<string, Set<IndexedAnswer>>;
+  /** Generic high-DF tokens blocked from solo 1-word shorthand */
+  genericTokens: Set<string>;
+  /** Unique token vocabulary for fast token-level typo rescue */
+  uniqueTokens: string[];
+  tokenMetaphoneMap: Map<string, Set<string>>;
+}
+
+const INDEX_CACHE = new WeakMap<CuratedQuestion, QuestionSearchIndex>();
+
+function extractSalientTokens(normalized: string): string[] {
+  const raw = normalized.split(' ').filter(Boolean);
+  const filtered = raw.filter((t) => !STOPWORDS.has(t));
+  return filtered.length > 0 ? filtered : raw;
+}
+
+function generateDeletes(word: string): string[] {
+  if (word.length <= 3 || word.length > 24) return [];
+  const out: string[] = [];
+  for (let i = 0; i < word.length; i++) {
+    out.push(word.slice(0, i) + word.slice(i + 1));
+  }
+  return out;
+}
+
+function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
+  const exactMap = new Map<string, IndexedAnswer>();
+  const shorthandAliasMap = new Map<string, IndexedAnswer>();
+  const deleteMap = new Map<string, IndexedAnswer[]>();
+  const invertedTokens = new Map<string, Set<IndexedAnswer>>();
+  const tokenMetaphoneMap = new Map<string, Set<string>>();
+  const surnameCounts = new Map<string, IndexedAnswer[]>();
+  const items: IndexedAnswer[] = [];
+
+  const registerDelete = (key: string, entry: IndexedAnswer) => {
+    for (const del of generateDeletes(key)) {
+      let bucket = deleteMap.get(del);
+      if (!bucket) {
+        bucket = [];
+        deleteMap.set(del, bucket);
+      }
+      if (!bucket.includes(entry)) bucket.push(entry);
+    }
+  };
+
+  for (const ans of question.answers) {
+    const canonicalKey = normalizeGuess(ans.canonical);
+    if (!canonicalKey) continue;
+
+    const keySet = new Set<string>([canonicalKey]);
+    for (const alias of ans.aliases ?? []) {
+      const ak = normalizeGuess(alias);
+      if (ak) keySet.add(ak);
+    }
+
+    // Automatic subtitle / colon split shorthands (e.g. "Star Wars: A New Hope" -> "star wars")
+    if (ans.canonical.includes(':')) {
+      for (const part of ans.canonical.split(':')) {
+        const pk = normalizeGuess(part);
+        if (pk && pk.length >= 4) keySet.add(pk);
+      }
+    }
+
+    // Compact space-stripped form for hyphenated / compound names ("spiderman", "kimbokjoo")
+    const compact = canonicalKey.replace(/\s+/g, '');
+    if (compact !== canonicalKey && compact.length >= 4) {
+      keySet.add(compact);
+    }
+
+    const keys = Array.from(keySet);
+    const phoneticKeys = keys.map(phoneticNormalize);
+    const salientTokens = extractSalientTokens(canonicalKey);
+    const tokenMetaphones = salientTokens.map(doubleMetaphoneToken);
+
+    const entry: IndexedAnswer = {
+      answer: ans,
+      canonicalKey,
+      keys,
+      phoneticKeys,
+      salientTokens,
+      tokenMetaphones,
+    };
+    items.push(entry);
+
+    for (const k of keys) {
+      if (!exactMap.has(k)) exactMap.set(k, entry);
+      registerDelete(k, entry);
+    }
+
+    // Track acronyms for multi-word titles >= 3 tokens (e.g. "Lord of the Rings" -> "lotr")
+    const fullTokens = canonicalKey.split(' ').filter(Boolean);
+    if (fullTokens.length >= 3) {
+      const acro = fullTokens.map((t) => t[0]).join('');
+      if (acro.length >= 3 && acro.length <= 6 && !shorthandAliasMap.has(acro)) {
+        shorthandAliasMap.set(acro, entry);
+      }
+    }
+
+    // Track unique surnames (last token >= 4 chars on 2-3 word names)
+    if (fullTokens.length >= 2 && fullTokens.length <= 3) {
+      const last = fullTokens[fullTokens.length - 1]!;
+      if (last.length >= 4 && !STOPWORDS.has(last)) {
+        const list = surnameCounts.get(last) ?? [];
+        list.push(entry);
+        surnameCounts.set(last, list);
+      }
+    }
+
+    // Populate stopword-filtered inverted token index + token metaphone map
+    const allTokenSet = new Set<string>(salientTokens);
+    for (const k of keys) {
+      for (const t of extractSalientTokens(k)) {
+        allTokenSet.add(t);
+      }
+    }
+    for (const tok of allTokenSet) {
+      let set = invertedTokens.get(tok);
+      if (!set) {
+        set = new Set();
+        invertedTokens.set(tok, set);
+      }
+      set.add(entry);
+
+      const [mp1, mp2] = doubleMetaphoneToken(tok);
+      for (const mp of [mp1, mp2]) {
+        if (!mp) continue;
+        let tokSet = tokenMetaphoneMap.get(mp);
+        if (!tokSet) {
+          tokSet = new Set();
+          tokenMetaphoneMap.set(mp, tokSet);
+        }
+        tokSet.add(tok);
+      }
+    }
+  }
+
+  // IDF Generic-Word Guard: tokens appearing in > 15% of answers (min 3 answers) cannot win solo
+  const genericTokens = new Set<string>();
+  const total = items.length;
+  for (const [tok, set] of invertedTokens.entries()) {
+    if (total >= 10 && set.size >= 3 && set.size / total > 0.15) {
+      genericTokens.add(tok);
+    }
+  }
+
+  // Register unique non-generic surnames as 0ms shorthand aliases
+  for (const [surname, list] of surnameCounts.entries()) {
+    if (
+      list.length === 1 &&
+      !genericTokens.has(surname) &&
+      !exactMap.has(surname) &&
+      !shorthandAliasMap.has(surname)
+    ) {
+      shorthandAliasMap.set(surname, list[0]!);
+    }
+  }
+
+  return {
+    items,
+    exactMap,
+    shorthandAliasMap,
+    deleteMap,
+    invertedTokens,
+    genericTokens,
+    uniqueTokens: Array.from(invertedTokens.keys()),
+    tokenMetaphoneMap,
+  };
+}
+
+export function prewarmQuestionIndex(question: CuratedQuestion): void {
+  getIndex(question);
+}
+
+function getIndex(question: CuratedQuestion): QuestionSearchIndex {
+  let cached = INDEX_CACHE.get(question);
+  if (!cached) {
+    cached = buildQuestionIndex(question);
+    INDEX_CACHE.set(question, cached);
+  }
+  return cached;
+}
+
+export type MatchMethod = 'exact' | 'alias' | 'shorthand' | 'phonetic' | 'prefix' | 'typo';
+
+export interface CuratedMatchResult {
   answer: CuratedAnswer;
   canonicalKey: string;
   exact: boolean;
-  score: number;
-  used: boolean;
+  rescued: boolean;
+  matchMethod: MatchMethod;
 }
 
-function scoreKeyAgainstInput(
-  norm: string,
-  pNorm: string,
-  key: string,
-  pKey: string,
-  allowShortPrefix: boolean,
-): { matched: boolean; exact: boolean; score: number } {
-  if (!key) return { matched: false, exact: false, score: 999 };
-
-  // 1. Exact normalized match
-  if (key === norm) {
-    return { matched: true, exact: true, score: 0 };
-  }
-
-  // 2. Exact phonetic match (e.g. "kongo" == "congo", "phrans" == "france")
-  if (pKey === pNorm && norm.length >= 3) {
-    return { matched: true, exact: false, score: 1 };
-  }
-
-  const minPrefixLen = allowShortPrefix ? 3 : 4;
-
-  // 3. Direct prefix or word-token prefix ("kore" -> "korea" / "south korea")
-  if (norm.length >= minPrefixLen) {
-    if (key.startsWith(norm)) {
-      return { matched: true, exact: false, score: 2 + (key.length - norm.length) * 0.05 };
-    }
-    const tokens = key.split(' ');
-    if (tokens.some((t) => t.length >= norm.length && t.startsWith(norm))) {
-      return { matched: true, exact: false, score: 3 + (key.length - norm.length) * 0.05 };
-    }
-  }
-
-  // 4. Phonetic prefix ("kong" -> "kongo" / "congo", "kore" -> "korea")
-  if (pNorm.length >= minPrefixLen) {
-    if (pKey.startsWith(pNorm)) {
-      return { matched: true, exact: false, score: 4 + (pKey.length - pNorm.length) * 0.05 };
-    }
-    const pTokens = pKey.split(' ');
-    if (pTokens.some((t) => t.length >= pNorm.length && t.startsWith(pNorm))) {
-      return { matched: true, exact: false, score: 5 + (pKey.length - pNorm.length) * 0.05 };
-    }
-  }
-
-  // 5. Fuzzy typo tolerance (standard + phonetic Levenshtein)
-  if (norm.length >= 4) {
-    const maxEdits = norm.length >= 11 ? 3 : norm.length >= 7 ? 2 : 1;
-
-    if (Math.abs(key.length - norm.length) <= maxEdits) {
-      const dist = editDistance(norm, key);
-      if (dist <= maxEdits) {
-        return { matched: true, exact: false, score: 10 + dist };
-      }
-    }
-
-    if (Math.abs(pKey.length - pNorm.length) <= maxEdits) {
-      const pDist = editDistance(pNorm, pKey);
-      if (pDist <= maxEdits) {
-        return { matched: true, exact: false, score: 14 + pDist };
-      }
-    }
-  }
-
-  return { matched: false, exact: false, score: 999 };
+function pickPreferred(
+  candidates: IndexedAnswer[],
+  usedKeys?: ReadonlySet<string>,
+): IndexedAnswer | null {
+  if (candidates.length === 0) return null;
+  const unused = usedKeys
+    ? candidates.filter((c) => !usedKeys.has(c.canonicalKey))
+    : candidates;
+  const pool = unused.length > 0 ? unused : candidates;
+  // Prefer cleaner/shorter canonical or more common well-known entry on ties
+  return [...pool].sort(
+    (a, b) =>
+      a.answer.baseRarityScore - b.answer.baseRarityScore ||
+      a.canonicalKey.length - b.canonicalKey.length,
+  )[0]!;
 }
 
 /**
- * Fast (<5ms) curated answer lookup with accent normalization, alias support,
- * phonetic sound-alike matching ("kong" -> "Congo"), prefix autocomplete
- * ("kore" -> "Korea" / "South Korea"), and typo tolerance.
- * When `usedKeys` is provided, prefers an unused valid match over a duplicate.
+ * Sub-millisecond Post-Submit Rescue & Curated Answer Matcher:
+ * 1. Exact canonical & alias lookup (<0.1ms)
+ * 2. Pre-computed shorthands (acronyms, subtitle splits, unique surnames)
+ * 3. SymSpell O(1) delete-neighborhood + Damerau-Levenshtein typo/transposition rescue
+ * 4. Phonetic & Double Metaphone sound-alike rescue ("kong" -> "Congo", "phrans" -> "France", "wisard" -> "The Wizard of Oz")
+ * 5. Prefix & Stopword-Filtered Inverted Token Index with IDF/Collision Guard ("kore" -> "South Korea", "wizard" -> "The Wizard of Oz")
  */
 export function findCuratedMatch(
   question: CuratedQuestion,
   rawInput: string,
   usedKeys?: ReadonlySet<string>,
-): { answer: CuratedAnswer; canonicalKey: string; exact: boolean } | null {
+): CuratedMatchResult | null {
   const norm = normalizeGuess(rawInput);
   if (!norm) return null;
-  const pNorm = phoneticNormalize(rawInput);
 
-  let bestUnused: CandidateMatch | null = null;
-  let bestUsed: CandidateMatch | null = null;
+  const index = getIndex(question);
 
-  for (const ans of question.answers) {
-    const canonicalKey = normalizeGuess(ans.canonical);
-    const used = Boolean(usedKeys?.has(canonicalKey));
-    const keys = [canonicalKey, ...(ans.aliases ?? []).map(normalizeGuess)];
-
-    let bestKeyScore = 999;
-    let isExact = false;
-
-    for (const k of keys) {
-      if (!k) continue;
-      const pk = phoneticNormalize(k);
-      const res = scoreKeyAgainstInput(norm, pNorm, k, pk, false);
-      if (res.matched && res.score < bestKeyScore) {
-        bestKeyScore = res.score;
-        isExact = res.exact;
-        if (res.score === 0) break;
-      }
-    }
-
-    if (bestKeyScore < 999) {
-      const cand: CandidateMatch = {
-        answer: ans,
-        canonicalKey,
-        exact: isExact,
-        score: bestKeyScore,
-        used,
-      };
-      if (used) {
-        if (!bestUsed || cand.score < bestUsed.score) bestUsed = cand;
-      } else {
-        if (!bestUnused || cand.score < bestUnused.score) bestUnused = cand;
-      }
-    }
-  }
-
-  // Exact duplicate should still report duplicate instead of snapping to an unrelated fuzzy guess
-  if (bestUsed && bestUsed.exact) {
+  // 1. Exact canonical / alias lookup (O(1))
+  const exactHit = index.exactMap.get(norm);
+  if (exactHit) {
+    const isCanon = exactHit.canonicalKey === norm;
     return {
-      answer: bestUsed.answer,
-      canonicalKey: bestUsed.canonicalKey,
+      answer: exactHit.answer,
+      canonicalKey: exactHit.canonicalKey,
       exact: true,
+      rescued: false,
+      matchMethod: isCanon ? 'exact' : 'alias',
     };
   }
 
-  const chosen = bestUnused ?? bestUsed;
-  return chosen
-    ? {
+  // 2. Pre-computed shorthand alias (unique surname / acronym like "lotr", "cloy", "sejong")
+  const shorthandHit = index.shorthandAliasMap.get(norm);
+  if (shorthandHit) {
+    return {
+      answer: shorthandHit.answer,
+      canonicalKey: shorthandHit.canonicalKey,
+      exact: false,
+      rescued: true,
+      matchMethod: 'shorthand',
+    };
+  }
+
+  const pNorm = phoneticNormalize(norm);
+
+  // 3. Exact phonetic match on full key ("kongo" == "congo", "phrans" == "france")
+  if (norm.length >= 3) {
+    const phoneticHits = index.items.filter((it) => it.phoneticKeys.includes(pNorm));
+    const chosen = pickPreferred(phoneticHits, usedKeys);
+    if (chosen) {
+      return {
         answer: chosen.answer,
         canonicalKey: chosen.canonicalKey,
-        exact: chosen.exact,
+        exact: false,
+        rescued: true,
+        matchMethod: 'phonetic',
+      };
+    }
+  }
+
+  // 4. SymSpell O(1) neighborhood + Damerau-Levenshtein transposition/typo rescue on full keys
+  let deferredUsedTypo: IndexedAnswer | null = null;
+  const maxDist = getMaxTypoDistance(norm.length);
+  if (maxDist > 0) {
+    const candidatePool = new Set<IndexedAnswer>();
+    for (const del of [norm, ...generateDeletes(norm)]) {
+      const list = index.deleteMap.get(del);
+      if (list) {
+        for (const item of list) candidatePool.add(item);
       }
-    : null;
+    }
+    // For longer words (maxDist >= 2), also check items within length band
+    if (maxDist >= 2 || candidatePool.size === 0) {
+      for (const item of index.items) {
+        if (item.keys.some((k) => Math.abs(k.length - norm.length) <= maxDist)) {
+          candidatePool.add(item);
+        }
+      }
+    }
+
+    let bestUnused: { item: IndexedAnswer; dist: number } | null = null;
+    let bestUsed: { item: IndexedAnswer; dist: number } | null = null;
+
+    for (const item of candidatePool) {
+      let minDist = 999;
+      for (const k of item.keys) {
+        if (Math.abs(k.length - norm.length) > maxDist) continue;
+        const d = damerauLevenshtein(norm, k);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist <= maxDist) {
+        const isUsed = Boolean(usedKeys?.has(item.canonicalKey));
+        if (isUsed) {
+          if (!bestUsed || minDist < bestUsed.dist) bestUsed = { item, dist: minDist };
+        } else {
+          if (!bestUnused || minDist < bestUnused.dist) bestUnused = { item, dist: minDist };
+        }
+      }
+    }
+
+    if (bestUnused) {
+      return {
+        answer: bestUnused.item.answer,
+        canonicalKey: bestUnused.item.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'typo',
+      };
+    }
+    // Defer `bestUsed` until prefix/shorthand steps check for an unused match!
+    if (bestUsed) {
+      deferredUsedTypo = bestUsed.item;
+    }
+  }
+
+  // 5. Prefix & Phonetic-Prefix Rescue ("kore" -> "South Korea", "kong" -> "Congo", "badlan" -> "Badlands")
+  if (norm.length >= 4 && !index.genericTokens.has(norm)) {
+    const directPrefixHits: IndexedAnswer[] = [];
+    const phoneticPrefixHits: IndexedAnswer[] = [];
+
+    for (const item of index.items) {
+      const directMatch =
+        item.keys.some((k) => k.startsWith(norm)) ||
+        item.salientTokens.some(
+          (t) => !index.genericTokens.has(t) && t.length >= norm.length && t.startsWith(norm),
+        );
+      if (directMatch) {
+        directPrefixHits.push(item);
+        continue;
+      }
+      if (pNorm.length >= 4) {
+        const pMatch =
+          item.phoneticKeys.some((pk) => pk.startsWith(pNorm)) ||
+          item.salientTokens.some((t) => {
+            if (index.genericTokens.has(t)) return false;
+            const pt = phoneticNormalize(t);
+            return pt.length >= pNorm.length && pt.startsWith(pNorm);
+          });
+        if (pMatch) phoneticPrefixHits.push(item);
+      }
+    }
+
+    const chosenDirect = pickPreferred(directPrefixHits, usedKeys);
+    if (chosenDirect && (!usedKeys?.has(chosenDirect.canonicalKey) || !deferredUsedTypo)) {
+      return {
+        answer: chosenDirect.answer,
+        canonicalKey: chosenDirect.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'prefix',
+      };
+    }
+
+    const chosenPhonetic = pickPreferred(phoneticPrefixHits, usedKeys);
+    if (chosenPhonetic && (!usedKeys?.has(chosenPhonetic.canonicalKey) || !deferredUsedTypo)) {
+      return {
+        answer: chosenPhonetic.answer,
+        canonicalKey: chosenPhonetic.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'phonetic',
+      };
+    }
+  }
+
+  // 6. Stopword-Filtered Inverted Token Index + Token-Level Typo & Metaphone Shorthand Rescue
+  // Handles "wizard" or "wisard" -> "The Wizard of Oz", "wicked west" -> "Wicked Witch of the West"
+  const inputTokens = extractSalientTokens(norm);
+  if (inputTokens.length === 1) {
+    const tok = inputTokens[0]!;
+    if (tok.length >= 4 && !index.genericTokens.has(tok)) {
+      const matchedTokens = new Set<string>();
+      if (index.invertedTokens.has(tok)) matchedTokens.add(tok);
+
+      // Token-level Double Metaphone match ("wisard" -> "wizard")
+      const [mp1, mp2] = doubleMetaphoneToken(tok);
+      for (const mp of [mp1, mp2]) {
+        if (!mp || mp.length < 3) continue;
+        const metaToks = index.tokenMetaphoneMap.get(mp);
+        if (metaToks) {
+          for (const mt of metaToks) {
+            if (!index.genericTokens.has(mt) && damerauLevenshtein(tok, mt) <= Math.max(1, getMaxTypoDistance(tok.length))) {
+              matchedTokens.add(mt);
+            }
+          }
+        }
+      }
+
+      // Token-level Damerau-Levenshtein (dist <= 1 for 5..7 chars, <= 2 for 8+)
+      const tokMax = tok.length >= 8 ? 2 : tok.length >= 5 ? 1 : 0;
+      if (matchedTokens.size === 0 && tokMax > 0) {
+        for (const vocabTok of index.uniqueTokens) {
+          if (index.genericTokens.has(vocabTok)) continue;
+          if (Math.abs(vocabTok.length - tok.length) > tokMax) continue;
+          if (damerauLevenshtein(tok, vocabTok) <= tokMax) {
+            matchedTokens.add(vocabTok);
+          }
+        }
+      }
+
+      const candidateSet = new Set<IndexedAnswer>();
+      for (const mt of matchedTokens) {
+        const entries = index.invertedTokens.get(mt);
+        if (entries) {
+          for (const e of entries) candidateSet.add(e);
+        }
+      }
+
+      const unusedCands = Array.from(candidateSet).filter(
+        (c) => !usedKeys?.has(c.canonicalKey),
+      );
+      // Collision Guard: accept immediately when 1 unused candidate matches, or <= 2 when exact salient token
+      if (unusedCands.length === 1) {
+        const only = unusedCands[0]!;
+        return {
+          answer: only.answer,
+          canonicalKey: only.canonicalKey,
+          exact: false,
+          rescued: true,
+          matchMethod: 'shorthand',
+        };
+      }
+      if (unusedCands.length === 2 && index.invertedTokens.has(tok)) {
+        const best = pickPreferred(unusedCands, usedKeys)!;
+        return {
+          answer: best.answer,
+          canonicalKey: best.canonicalKey,
+          exact: false,
+          rescued: true,
+          matchMethod: 'shorthand',
+        };
+      }
+    }
+  } else if (inputTokens.length >= 2) {
+    // Multi-token subset match (100% of player's salient tokens match candidate tokens with dist <= 1 or metaphone)
+    const subsetMatches: IndexedAnswer[] = [];
+    for (const item of index.items) {
+      const allTokensMatched = inputTokens.every((itok) => {
+        const [imp] = doubleMetaphoneToken(itok);
+        return item.salientTokens.some((ctok, idx) => {
+          if (ctok === itok) return true;
+          if (itok.length >= 4 && ctok.startsWith(itok)) return true;
+          const tMax = itok.length >= 5 ? 1 : 0;
+          if (tMax > 0 && Math.abs(ctok.length - itok.length) <= tMax && damerauLevenshtein(itok, ctok) <= tMax) {
+            return true;
+          }
+          const [cmp1, cmp2] = item.tokenMetaphones[idx] ?? ['', ''];
+          return Boolean(imp && imp.length >= 3 && (imp === cmp1 || imp === cmp2) && damerauLevenshtein(itok, ctok) <= 2);
+        });
+      });
+      if (allTokensMatched) subsetMatches.push(item);
+    }
+
+    const chosen = pickPreferred(subsetMatches, usedKeys);
+    if (chosen) {
+      return {
+        answer: chosen.answer,
+        canonicalKey: chosen.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'shorthand',
+      };
+    }
+  }
+
+  // 7. Final phonetic Damerau-Levenshtein fallback for tough foreign spellings ("swartzeneger", "gyongbokgung")
+  if (pNorm.length >= 5) {
+    const pMax = pNorm.length >= 9 ? 2 : 1;
+    let bestPhon: { item: IndexedAnswer; dist: number } | null = null;
+    for (const item of index.items) {
+      for (const pk of item.phoneticKeys) {
+        if (Math.abs(pk.length - pNorm.length) > pMax) continue;
+        const d = damerauLevenshtein(pNorm, pk);
+        if (d <= pMax && (!bestPhon || d < bestPhon.dist)) {
+          bestPhon = { item, dist: d };
+        }
+      }
+    }
+    if (bestPhon) {
+      return {
+        answer: bestPhon.item.answer,
+        canonicalKey: bestPhon.item.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'phonetic',
+      };
+    }
+  }
+
+  if (deferredUsedTypo) {
+    return {
+      answer: deferredUsedTypo.answer,
+      canonicalKey: deferredUsedTypo.canonicalKey,
+      exact: false,
+      rescued: true,
+      matchMethod: 'typo',
+    };
+  }
+
+  return null;
 }
 
 export interface AutocompleteSuggestion {
@@ -213,41 +612,44 @@ export interface AutocompleteSuggestion {
 }
 
 /**
- * Returns up to `limit` live autocomplete suggestions once the player has typed
- * at least 3 characters, skipping already-drawn answers.
+ * Optional Casual-Mode Hint Suggestions (NEVER spoils Obscure/Phantom/Drawn Once when
+ * `maxRarityScore` is capped at 0.59, preserving Drawr's competitive rarity integrity).
  */
 export function getAutocompleteSuggestions(
   question: CuratedQuestion,
   rawInput: string,
   usedKeys?: ReadonlySet<string>,
   limit = 3,
+  maxRarityScore = 0.59,
 ): AutocompleteSuggestion[] {
   const norm = normalizeGuess(rawInput);
   if (norm.length < 3) return [];
-  const pNorm = phoneticNormalize(rawInput);
+  const pNorm = phoneticNormalize(norm);
+  const index = getIndex(question);
 
   const ranked: Array<{ canonical: string; canonicalKey: string; score: number }> = [];
 
-  for (const ans of question.answers) {
-    const canonicalKey = normalizeGuess(ans.canonical);
-    if (usedKeys?.has(canonicalKey)) continue;
+  for (const item of index.items) {
+    if (usedKeys?.has(item.canonicalKey)) continue;
+    if (item.answer.baseRarityScore > maxRarityScore) continue;
 
-    const keys = [canonicalKey, ...(ans.aliases ?? []).map(normalizeGuess)];
     let bestScore = 999;
-
-    for (const k of keys) {
-      if (!k) continue;
-      const pk = phoneticNormalize(k);
-      const res = scoreKeyAgainstInput(norm, pNorm, k, pk, true);
-      if (res.matched && res.score < bestScore) {
-        bestScore = res.score;
+    for (const k of item.keys) {
+      if (k === norm) bestScore = Math.min(bestScore, 0);
+      else if (k.startsWith(norm)) bestScore = Math.min(bestScore, 2 + (k.length - norm.length) * 0.05);
+      else if (item.salientTokens.some((t) => t.startsWith(norm))) bestScore = Math.min(bestScore, 3);
+    }
+    if (bestScore >= 999 && pNorm.length >= 3) {
+      for (const pk of item.phoneticKeys) {
+        if (pk === pNorm) bestScore = Math.min(bestScore, 1);
+        else if (pk.startsWith(pNorm)) bestScore = Math.min(bestScore, 4 + (pk.length - pNorm.length) * 0.05);
       }
     }
 
     if (bestScore < 999) {
       ranked.push({
-        canonical: ans.canonical,
-        canonicalKey,
+        canonical: item.answer.canonical,
+        canonicalKey: item.canonicalKey,
         score: bestScore,
       });
     }
