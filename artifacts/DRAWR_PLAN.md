@@ -54,23 +54,21 @@ Solo mode works offline using the local pre-indexed category packs and gives pla
 
 Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can never drop below `900`) and a starting rating of `1000`.
 
-- **Multiplayer calculation (pairwise Elo for 2 to 10 seats):** Each match blends 45% Survival placement and 55% Rarity Leaderboard placement into a match score, then runs pairwise Elo comparisons against every other seat in the Circle (beating higher-Ola players awards more; losing to much higher-Ola players costs very little).
+- **Multiplayer calculation (pairwise Elo for 2 to 10 seats):** Each match blends 40% Survival placement and 60% Rarity Leaderboard placement into a match score, then runs pairwise Elo comparisons against every other seat in the Circle (beating higher-Ola players awards more; losing to much higher-Ola players costs very little).
 - **Rarity kicker:** Landing a `Drawn Once` adds a flat `+6 Ola` bonus.
 - **K-factor tuning:** `K = 40` for the first 10 provisional matches, `K = 24` standard, `K = 16` above `1800 Ola`. Final rating is always clamped with `Math.max(900, Math.round(current + delta))`.
-- **Solo safeguard:** Solo runs can award small Ola gains up to a `1200 Ola` cap so beginners can warm up, while climbing higher ranks requires live multiplayer Circles.
+- **Solo safeguard:** Solo runs can award small Ola gains up to a `1500 Ola` cap so players can warm up and climb early ranks offline, while pushing past `1500 Ola` requires live multiplayer Circles.
 
-### Ola rank ladder (classroom desk pins)
+### Ola rank ladder (6 classroom desk pins)
 
 | Ola range | Rank | Desk pin |
 | :--- | :--- | :--- |
-| 900 to 1049 | Doodler | Yellow #2 pencil stub |
-| 1050 to 1199 | Note-Passer | Folded paper crane |
-| 1200 to 1349 | Front Row | Brass paperclip and star |
-| 1350 to 1499 | Chalkhand | Forest-green slate and chalk |
-| 1500 to 1699 | Archivist | Blue fountain-pen nib |
-| 1700 to 1899 | Clockmaker | Spun-brass watch gear |
-| 1900 to 2099 | Phantom | Burnished gold wax seal |
-| 2100+ | Drawn Once | Crimson and gold 4-leaf seal |
+| 900 to 1099 | Doodler | Yellow #2 pencil stub |
+| 1100 to 1299 | Front Row | Brass paperclip and star |
+| 1300 to 1549 | Chalkhand | Forest-green slate and chalk |
+| 1550 to 1799 | Clockmaker | Spun-brass watch gear |
+| 1800 to 2049 | Phantom | Burnished gold wax seal |
+| 2050+ | Drawn Once | Crimson and gold 4-leaf seal |
 
 ## Architecture and stack (`pnpm` + Expo Go + Cloudflare Free Tier)
 
