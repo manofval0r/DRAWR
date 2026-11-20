@@ -126,16 +126,19 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Build adaptive custom Drawr keyboard tray + 1-tap OS keyboard switch
 - [x] Write and pass UI/interaction tests for board state and keyboard input
 
-### Round 6: Live multiplayer wiring, leaderboard transitions, and "it" factor polish
-- [ ] Wire `partysocket` client to `CircleRoom` and `LobbyDirectory` with reconnection handling
-- [ ] Implement smooth animated leaderboard drawer/rail with rank transitions and streak bars
-- [ ] Add `Phantom` and `Drawn Once` physical stamp slams (leaving ink marks on board), first-drawer attribution, and under-1.5s buzzer-beater cue
-- [ ] End-to-end multi-client playtest in Expo Go on physical phones
+### Round 6: Live multiplayer polish, push-down top drawers, splash screen, and post-match podium
+- [x] Share all 6 curated category packs and sub-5ms fuzzy matcher in `@drawr/shared` so both server and mobile run all 6 categories
+- [x] Switch wrong/duplicate submissions to instant rejection + retry until time (+ grace) expires (no clover lost on a missed guess)
+- [x] Replace blocking modals (Standings, Desk Setup, Ola Ranks) with Reanimated swipe-dismissible `PushTopDrawer` that slides the live screen down
+- [x] Build hand-crafted `IllustrativeSplash` (brass clock medallion, 4-leaf clover, hand-lettered `DRAWR` + tilted `DRAWN ONCE` wax seal)
+- [ ] Build Post-Match Podium & Ola Delta screen (crowns both Survivor and Rarity winners, animates Ola gains/rank-ups, highlights `Drawn Once` firsts, 1-tap Next Round with FIFO host handoff)
+- [ ] Build Audio, Haptics & Server Host settings top drawer
+- [ ] Wire full multi-phone WebSocket state reconciliation + Groq/Gemini Flash-Lite live LLM fallback with D1 write-through cache
 
-### Round 7: Solo mode ("After Hours") and Ola rating engine
-- [ ] Implement pairwise multiplayer Ola rating calculator (900 floor, K-factors, `Drawn Once` kicker, rank ladder) + unit tests in `packages/shared`
-- [ ] Implement Beat the Bell wave quota, Boss Question lockouts, Past-You Ghost Seat replay recorder, and Daily Chalkboard seed engine
-- [ ] Build Solo Desk UI and Ola rank pin display on player nameplates
+### Round 7: Solo mode ("After Hours"), Drawn Once Ledger, and Ola engine
+- [x] Implement pairwise multiplayer Ola rating calculator (900 floor, 60/40 Rarity/Survival split, 6-rank ladder) + unit tests in `packages/shared`
+- [ ] Implement Beat the Bell wave quota, Boss Question common-word lockouts, Past-You Ghost Seat replay recorder, and Daily Chalkboard seed engine
+- [ ] Build Solo Desk screen (`app/solo.tsx`) and Drawn Once Hall of Firsts ("The Ledger" screen)
 
 ### Round 8: Cloudflare free-tier deployment and release readiness
 - [ ] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP
