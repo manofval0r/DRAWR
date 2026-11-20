@@ -130,11 +130,11 @@ export function formatDailyShareCard(input: {
   drawnOnceCount: number;
   phantomCount: number;
 }): string {
-  const clovers = '☘'.repeat(Math.max(0, Math.min(5, input.leavesLeft))) || '✕';
+  const leafCount = Math.max(0, Math.min(5, input.leavesLeft));
   return [
-    `Drawr Daily Chalkboard · ${input.dateKey}`,
-    `Clovers: ${clovers} · ${input.totalPoints} pts`,
-    `Drawn Once: ${input.drawnOnceCount} · Phantom: ${input.phantomCount}`,
+    `Drawr Daily Chalkboard | ${input.dateKey}`,
+    `Clovers left: ${leafCount} | Score: ${input.totalPoints} pts`,
+    `Drawn Once: ${input.drawnOnceCount} | Phantom: ${input.phantomCount}`,
     `Rare words beat safe ones.`,
   ].join('\n');
 }
