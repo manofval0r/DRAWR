@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Drawr",
+    "slug": "drawr",
+    "version": "0.1.0",
+    "scheme": "drawr",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.drawr.game",
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
+    "android": {
+      "package": "com.drawr.game",
+      "adaptiveIcon": {
+        "backgroundColor": "#c69158"
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
