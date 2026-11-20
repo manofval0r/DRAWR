@@ -208,6 +208,7 @@ wss.on('connection', (ws, req) => {
           playerId: currentPlayerId,
           word: result.valid ? result.canonical : msg.text,
           valid: result.valid,
+          retryAllowed: result.retryAllowed,
           reason: result.valid ? undefined : result.reason,
           tier: result.valid ? result.tier : undefined,
           points: result.valid ? result.points : undefined,
@@ -217,7 +218,9 @@ wss.on('connection', (ws, req) => {
         });
         broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
         syncDirectory(live);
-        scheduleTurnTimer(live);
+        if (result.valid) {
+          scheduleTurnTimer(live);
+        }
       }
     } catch {
       ws.send(JSON.stringify({ type: 'error', message: 'Malformed message' }));

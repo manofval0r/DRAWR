@@ -170,4 +170,27 @@ describe('CircleRoomEngine authoritative multiplayer loop', () => {
     expect(room.getSnapshot().spectators).toHaveLength(1);
     expect(room.getSnapshot().spectators[0]?.username).toBe('LateSam');
   });
+
+  it('rejects wrong or duplicate answers without ending the turn so the player can retry until timeout', async () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+    room.startMatch('p1', 15);
+    room.forceQuestionForTest('countries-ending-a');
+
+    const activeId = room.getSnapshot().activePlayerId!;
+    const bad = await room.submitAnswer(activeId, 'Atlantis', 9000);
+    expect(bad.valid).toBe(false);
+    expect(bad.retryAllowed).toBe(true);
+
+    // Same player keeps their turn AND keeps all 3 leaves!
+    const snap = room.getSnapshot();
+    expect(snap.activePlayerId).toBe(activeId);
+    expect(snap.seats.find((s) => s.playerId === activeId)?.leaves).toBe(3);
+
+    // Next attempt succeeds cleanly and advances the turn
+    const good = await room.submitAnswer(activeId, 'Ghana', 7000);
+    expect(good.valid).toBe(true);
+    expect(room.getSnapshot().activePlayerId).not.toBe(activeId);
+  });
 });

@@ -257,14 +257,19 @@ export class CircleRoomEngine {
     playerId: string,
     rawInput: string,
     remainingMs: number,
-  ): Promise<ValidateAnswerResult & { questionExpired?: boolean; matchFinished?: boolean }> {
+  ): Promise<
+    ValidateAnswerResult & {
+      retryAllowed?: boolean;
+      questionExpired?: boolean;
+      matchFinished?: boolean;
+    }
+  > {
     if (this.status !== 'playing' || playerId !== this.activePlayerId || !this.currentQuestion || !this.lifecycle) {
-      return { valid: false, reason: 'invalid' };
+      return { valid: false, reason: 'invalid', retryAllowed: false };
     }
 
     const seat = this.seats.find((s) => s.playerId === playerId);
-    if (!seat) return { valid: false, reason: 'invalid' };
-    seat.liveTyping = '';
+    if (!seat) return { valid: false, reason: 'invalid', retryAllowed: false };
 
     const result = await this.validator.validate({
       questionId: this.currentQuestion.id,
@@ -274,31 +279,32 @@ export class CircleRoomEngine {
       remainingMs,
     });
 
-    if (result.valid) {
-      this.usedCanonicalKeys.add(result.canonicalKey);
-      seat.points += result.points;
-      seat.lastWord = result.canonical;
-      seat.lastTier = result.tier;
-      this.leaderboard.addPoints(seat.playerId, result.points);
-
-      if (result.leavesInkMark) {
-        this.inkMarks.push({
-          id: `${this.currentQuestion.id}-${result.canonicalKey}`,
-          word: result.canonical,
-          tier: result.tier,
-          playerName: seat.username,
-          firstDrawnBy: result.firstDrawnBy,
-        });
-      }
-
-      this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid');
-    } else {
-      seat.leaves = Math.max(0, seat.leaves - 1);
-      this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
+    if (!result.valid) {
+      // Wrong or duplicate answer: reject instantly so the player keeps trying until time runs out!
+      seat.liveTyping = '';
+      return { ...result, retryAllowed: true, questionExpired: false, matchFinished: false };
     }
 
+    seat.liveTyping = '';
+    this.usedCanonicalKeys.add(result.canonicalKey);
+    seat.points += result.points;
+    seat.lastWord = result.canonical;
+    seat.lastTier = result.tier;
+    this.leaderboard.addPoints(seat.playerId, result.points);
+
+    if (result.leavesInkMark) {
+      this.inkMarks.push({
+        id: `${this.currentQuestion.id}-${result.canonicalKey}`,
+        word: result.canonical,
+        tier: result.tier,
+        playerName: seat.username,
+        firstDrawnBy: result.firstDrawnBy,
+      });
+    }
+
+    this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid');
     const { questionExpired, matchFinished } = this.advanceAfterTurn();
-    return { ...result, questionExpired, matchFinished };
+    return { ...result, retryAllowed: false, questionExpired, matchFinished };
   }
 
   handleTimeout(playerId: string): {

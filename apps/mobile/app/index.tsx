@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +21,7 @@ import {
   type TurnMode,
 } from '@drawr/shared';
 import { LivingClover } from '../src/components/LivingClover';
+import { PushTopDrawer } from '../src/components/PushTopDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
   loadGuestProfile,
@@ -68,8 +68,7 @@ export default function HomeDeskScreen() {
   const [joinCode, setJoinCode] = useState('');
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>(SEEDED_TABLES);
 
-  const [showCreateSheet, setShowCreateSheet] = useState(false);
-  const [showRankSheet, setShowRankSheet] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'ranks'>('none');
   const [clockTickDeg, setClockTickDeg] = useState(0);
 
   // Create Circle configuration
@@ -120,7 +119,7 @@ export default function HomeDeskScreen() {
 
   const handleHostCircle = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setShowCreateSheet(false);
+    setActiveDrawer('none');
     try {
       const created = await createCircleOnServer({
         title: circleTitle,
@@ -148,8 +147,104 @@ export default function HomeDeskScreen() {
 
   const myRank = getOlaRank(profile?.ola ?? 1000);
 
+  const drawerNode =
+    activeDrawer === 'create' ? (
+      <View style={styles.drawerBody}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Set Up Your Desk</Text>
+          <Pressable onPress={() => setActiveDrawer('none')}>
+            <Text style={styles.sheetClose}>Done</Text>
+          </Pressable>
+        </View>
+
+        <TextInput
+          value={circleTitle}
+          onChangeText={setCircleTitle}
+          style={styles.sheetInput}
+          placeholder="Table name"
+          placeholderTextColor={COLORS.inkSoft}
+        />
+
+        <View style={styles.catGrid}>
+          {ALL_CATEGORIES.map((cat) => {
+            const active = selectedCats.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => toggleCategory(cat)}
+                style={[
+                  styles.catPill,
+                  { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
+                  active && styles.catPillActive,
+                ]}
+              >
+                <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.togglesRow}>
+          <Pressable
+            onPress={() => setMode(mode === 'sequence' ? 'random' : 'sequence')}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText}>
+              {mode === 'sequence' ? 'Sequence' : 'Random'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setMaxPlayers((m) => (m >= 10 ? 2 : m + 2))}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText}>Max {maxPlayers}</Text>
+          </Pressable>
+          <Pressable onPress={() => setIsPublic((p) => !p)} style={styles.toggleChip}>
+            <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
+          </Pressable>
+        </View>
+
+        <Pressable
+          onPress={handleHostCircle}
+          style={({ pressed }) => [styles.sheetLaunchBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.sheetLaunchText}>Open Circle Lobby →</Text>
+        </Pressable>
+      </View>
+    ) : (
+      <View style={styles.drawerBody}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Ola Rank Evolution</Text>
+          <Pressable onPress={() => setActiveDrawer('none')}>
+            <Text style={styles.sheetClose}>Done</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.rankSub}>
+          Floor 900 Ola · Your glyphic character evolves as your rank climbs.
+        </Text>
+        <View style={styles.rankGrid}>
+          {OLA_RANKS.map((r) => (
+            <View
+              key={r.id}
+              style={[styles.rankTile, myRank.id === r.id && styles.rankTileActive]}
+            >
+              <RankGlyph ola={r.minOla} size={36} />
+              <Text style={styles.rankName}>{r.label}</Text>
+              <Text style={styles.rankMin}>{r.minOla}+</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+
   return (
-    <SafeAreaView style={styles.deskSurface}>
+    <PushTopDrawer
+      open={activeDrawer !== 'none'}
+      onClose={() => setActiveDrawer('none')}
+      drawerHeight={activeDrawer === 'create' ? 355 : 330}
+      drawerContent={drawerNode}
+    >
+      <SafeAreaView style={styles.deskSurface}>
       {/* Subtle classroom desk wood grain & pencil doodle background */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 420 840" preserveAspectRatio="none">
@@ -181,7 +276,7 @@ export default function HomeDeskScreen() {
               <Pressable
                 onPress={() => {
                   void Haptics.selectionAsync();
-                  setShowRankSheet(true);
+                  setActiveDrawer('ranks');
                 }}
                 style={styles.glyphTap}
               >
@@ -201,7 +296,7 @@ export default function HomeDeskScreen() {
                 <Pressable
                   onPress={() => {
                     void Haptics.selectionAsync();
-                    setShowRankSheet(true);
+                    setActiveDrawer('ranks');
                   }}
                   style={styles.olaRow}
                 >
@@ -220,7 +315,7 @@ export default function HomeDeskScreen() {
             <Pressable
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowCreateSheet(true);
+                setActiveDrawer('create');
               }}
               style={({ pressed }) => [styles.heroClockWrap, pressed && styles.pressed]}
             >
@@ -272,7 +367,7 @@ export default function HomeDeskScreen() {
           <Pressable
             onPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setShowCreateSheet(true);
+              setActiveDrawer('create');
             }}
             style={({ pressed }) => [styles.hostCta, pressed && styles.pressed]}
           >
@@ -374,110 +469,8 @@ export default function HomeDeskScreen() {
           </View>
         </View>
       </ScrollView>
-
-      {/* HOST CIRCLE SETUP SHEET */}
-      <Modal
-        visible={showCreateSheet}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowCreateSheet(false)}
-      >
-        <View style={styles.sheetBackdrop}>
-          <View style={styles.sheetCard}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Set Up Your Desk</Text>
-              <Pressable onPress={() => setShowCreateSheet(false)}>
-                <Text style={styles.sheetClose}>Close</Text>
-              </Pressable>
-            </View>
-
-            <TextInput
-              value={circleTitle}
-              onChangeText={setCircleTitle}
-              style={styles.sheetInput}
-              placeholder="Table name"
-              placeholderTextColor={COLORS.inkSoft}
-            />
-
-            <Text style={styles.sheetLabel}>Stickers on the board</Text>
-            <View style={styles.catGrid}>
-              {ALL_CATEGORIES.map((cat) => {
-                const active = selectedCats.includes(cat);
-                return (
-                  <Pressable
-                    key={cat}
-                    onPress={() => toggleCategory(cat)}
-                    style={[
-                      styles.catPill,
-                      { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
-                      active && styles.catPillActive,
-                    ]}
-                  >
-                    <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.togglesRow}>
-              <Pressable
-                onPress={() => setMode(mode === 'sequence' ? 'random' : 'sequence')}
-                style={styles.toggleChip}
-              >
-                <Text style={styles.toggleChipText}>
-                  {mode === 'sequence' ? 'Sequence' : 'Random'}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setMaxPlayers((m) => (m >= 10 ? 2 : m + 2))}
-                style={styles.toggleChip}
-              >
-                <Text style={styles.toggleChipText}>Max {maxPlayers} seats</Text>
-              </Pressable>
-              <Pressable onPress={() => setIsPublic((p) => !p)} style={styles.toggleChip}>
-                <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
-              </Pressable>
-            </View>
-
-            <Pressable
-              onPress={handleHostCircle}
-              style={({ pressed }) => [styles.sheetLaunchBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.sheetLaunchText}>Open Circle Lobby →</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-
-      {/* OLA 6-RANK CHARACTER EVOLUTION PREVIEW */}
-      <Modal
-        visible={showRankSheet}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowRankSheet(false)}
-      >
-        <Pressable style={styles.rankBackdrop} onPress={() => setShowRankSheet(false)}>
-          <View style={styles.sheetCard}>
-            <Text style={styles.sheetTitle}>Ola Rank Evolution (Floor 900)</Text>
-            <Text style={styles.rankSub}>
-              Everyone starts as the same glyphic character — your look evolves as your Ola climbs.
-            </Text>
-            <View style={styles.rankGrid}>
-              {OLA_RANKS.map((r) => (
-                <View
-                  key={r.id}
-                  style={[styles.rankTile, myRank.id === r.id && styles.rankTileActive]}
-                >
-                  <RankGlyph ola={r.minOla} size={42} />
-                  <Text style={styles.rankName}>{r.label}</Text>
-                  <Text style={styles.rankMin}>{r.minOla}+</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        </Pressable>
-      </Modal>
     </SafeAreaView>
+    </PushTopDrawer>
   );
 }
 
@@ -759,6 +752,10 @@ const styles = StyleSheet.create({
     color: '#f5d87a',
     fontSize: 10,
     fontWeight: '800',
+  },
+  drawerBody: {
+    flex: 1,
+    gap: 10,
   },
   sheetBackdrop: {
     flex: 1,
