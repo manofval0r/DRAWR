@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal,
   Pressable,
   Share,
   StyleSheet,
@@ -13,11 +12,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
+  ALL_QUESTION_PACKS,
   CachedLeaderboard,
   computeGraceDurationMs,
   computeTurnTimerPlan,
   createQuestionLifecycle,
+  findCuratedMatch,
   getClockUrgencyPhase,
+  getQuestionsForCategories,
   pickNextTurnPlayer,
   recordQuestionOutcome,
   scoreAnswer,
@@ -28,73 +30,12 @@ import {
 import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { MechanicalClock } from '../../src/components/MechanicalClock';
+import { PushTopDrawer } from '../../src/components/PushTopDrawer';
 import { CrewSeatAvatar } from '../../src/components/RankGlyphAvatar';
 import { computeCrewPositions } from '../../src/crew-layout';
 import { loadGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
 import { CATEGORY_META, COLORS } from '../../src/theme';
-
-const PRACTICE_PROMPTS: Array<{
-  id: string;
-  category: CategoryId;
-  text: string;
-  poolSize: 'tight' | 'medium' | 'open';
-  estimatedAnswerCount: number;
-  answers: Array<{ canonical: string; score: number }>;
-}> = [
-  {
-    id: 'countries-banned-aot',
-    category: 'countries',
-    text: 'Countries that banned or censored Attack on Titan',
-    poolSize: 'tight',
-    estimatedAnswerCount: 6,
-    answers: [
-      { canonical: 'China', score: 0.25 },
-      { canonical: 'Malaysia', score: 0.58 },
-      { canonical: 'Russia', score: 0.66 },
-      { canonical: 'North Korea', score: 0.74 },
-      { canonical: 'South Korea', score: 0.86 },
-      { canonical: 'Iran', score: 0.94 },
-    ],
-  },
-  {
-    id: 'countries-ending-a',
-    category: 'countries',
-    text: 'Countries ending with the letter A',
-    poolSize: 'open',
-    estimatedAnswerCount: 68,
-    answers: [
-      { canonical: 'China', score: 0.12 },
-      { canonical: 'India', score: 0.15 },
-      { canonical: 'Nigeria', score: 0.25 },
-      { canonical: 'Ghana', score: 0.38 },
-      { canonical: 'Kenya', score: 0.4 },
-      { canonical: 'Croatia', score: 0.52 },
-      { canonical: 'Estonia', score: 0.7 },
-      { canonical: 'Namibia', score: 0.78 },
-      { canonical: 'Eritrea', score: 0.93 },
-      { canonical: 'Andorra', score: 0.96 },
-      { canonical: 'Micronesia', score: 0.97 },
-    ],
-  },
-  {
-    id: 'heroes-no-superpowers',
-    category: 'superheroes',
-    text: 'Superheroes with no superpowers of their own',
-    poolSize: 'medium',
-    estimatedAnswerCount: 35,
-    answers: [
-      { canonical: 'Batman', score: 0.1 },
-      { canonical: 'Iron Man', score: 0.14 },
-      { canonical: 'Hawkeye', score: 0.22 },
-      { canonical: 'Black Widow', score: 0.24 },
-      { canonical: 'Green Arrow', score: 0.38 },
-      { canonical: 'Punisher', score: 0.48 },
-      { canonical: 'Blue Beetle', score: 0.8 },
-      { canonical: 'Wildcat', score: 0.95 },
-    ],
-  },
-];
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
   { id: 'bot_aisha', name: 'Aisha', ola: 1840 },
@@ -127,6 +68,11 @@ export default function CircleBoardScreen() {
     return params.cats.split(',').filter((c): c is CategoryId => c in CATEGORY_META);
   }, [params.cats]);
 
+  const activeQuestionDeck = useMemo(() => {
+    const filtered = getQuestionsForCategories(categories);
+    return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
+  }, [categories]);
+
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [matchStatus, setMatchStatus] = useState<'waiting' | 'playing' | 'finished'>(
     params.spectate === '1' ? 'playing' : 'waiting',
@@ -139,16 +85,17 @@ export default function CircleBoardScreen() {
   const [lifecycle, setLifecycle] = useState(() =>
     createQuestionLifecycle({
       alivePlayers: 2,
-      poolSize: PRACTICE_PROMPTS[0]!.poolSize,
-      estimatedAnswerCount: PRACTICE_PROMPTS[0]!.estimatedAnswerCount,
+      poolSize: activeQuestionDeck[0]!.poolSize,
+      estimatedAnswerCount: activeQuestionDeck[0]!.estimatedAnswerCount,
       seed: 42,
     }),
   );
 
   // Pre-typing draft works anytime — only submission is gated on isYourTurn!
   const [draft, setDraft] = useState('');
+  const [retryNotice, setRetryNotice] = useState<string | null>(null);
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
-  const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+  const [showStandingsDrawer, setShowStandingsDrawer] = useState(false);
 
   // Exact full-circle clock + grace period state
   const [totalTurnMs, setTotalTurnMs] = useState(30_000);
@@ -171,7 +118,7 @@ export default function CircleBoardScreen() {
   const lbRef = useRef<CachedLeaderboard>(new CachedLeaderboard([]));
   const expiredHandledRef = useRef(false);
 
-  const currentPrompt = PRACTICE_PROMPTS[promptIdx % PRACTICE_PROMPTS.length]!;
+  const currentPrompt = activeQuestionDeck[promptIdx % activeQuestionDeck.length]!;
   const isHost = Boolean(profile && hostId === profile.playerId);
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && activePlayerId === profile.playerId,
@@ -495,7 +442,7 @@ export default function CircleBoardScreen() {
         if (i >= chosen.canonical.length) {
           clearInterval(typeInterval);
           setTimeout(() => {
-            commitWordForPlayer(activePlayerId, chosen.canonical, chosen.score);
+            commitWordForPlayer(activePlayerId, chosen.canonical, chosen.baseRarityScore);
           }, 320);
         }
       }, 170);
@@ -552,8 +499,8 @@ export default function CircleBoardScreen() {
     const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid');
     if (nextLifecycle.expired) {
       usedKeysRef.current.clear();
-      const nextIdx = (promptIdx + 1) % PRACTICE_PROMPTS.length;
-      const nextP = PRACTICE_PROMPTS[nextIdx]!;
+      const nextIdx = (promptIdx + 1) % activeQuestionDeck.length;
+      const nextP = activeQuestionDeck[nextIdx]!;
       const fresh = createQuestionLifecycle({
         alivePlayers: Math.max(2, seats.filter((s) => s.leaves > 0).length),
         poolSize: nextP.poolSize,
@@ -571,6 +518,7 @@ export default function CircleBoardScreen() {
   // Players can ALWAYS pre-type; only broadcast live keystrokes when it's YOUR turn!
   const handleTypingChange = (next: string) => {
     setDraft(next);
+    if (retryNotice) setRetryNotice(null);
     if (!isYourTurn || !profile) return;
     setSeats((prev) =>
       prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: next } : s)),
@@ -583,38 +531,31 @@ export default function CircleBoardScreen() {
   const handleSubmit = () => {
     if (!isYourTurn || !profile) return;
     const raw = draft.trim();
-    setDraft('');
     if (!raw) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
-    const lower = raw.toLowerCase();
-    const matched = currentPrompt.answers.find(
-      (a) => a.canonical.toLowerCase() === lower || a.canonical.toLowerCase().startsWith(lower),
-    );
+    const match = findCuratedMatch(currentPrompt, raw);
 
-    if (!matched || usedKeysRef.current.has(matched.canonical.toLowerCase())) {
-      setLossTrigger((n) => n + 1);
+    if (!match || usedKeysRef.current.has(match.canonicalKey)) {
+      // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setDraft('');
       setSeats((prev) =>
-        prev.map((s) =>
-          s.playerId === profile.playerId
-            ? { ...s, leaves: Math.max(0, s.leaves - 1), liveTyping: '' }
-            : s,
-        ),
+        prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
       );
-      showStamp(
-        matched ? 'DUPLICATE' : 'NOT VALID',
-        'Lost a clover leaf',
-        COLORS.rarity.drawn_once,
+      setRetryNotice(
+        match
+          ? `"${match.answer.canonical}" already drawn — try another!`
+          : `"${raw}" didn't match — keep trying!`,
       );
-      const nextLc = recordQuestionOutcome(lifecycle, 'fail');
-      setLifecycle(nextLc);
-      setTimeout(() => advanceTurn(nextLc), 950);
       return;
     }
 
-    commitWordForPlayer(profile.playerId, matched.canonical, matched.score);
+    setDraft('');
+    setRetryNotice(null);
+    commitWordForPlayer(profile.playerId, match.answer.canonical, match.answer.baseRarityScore);
   };
 
   const crewPoints = useMemo(
@@ -647,8 +588,38 @@ export default function CircleBoardScreen() {
     });
   };
 
+  const standingsDrawerNode = (
+    <View style={styles.standingsDrawer}>
+      <View style={styles.drawerHead}>
+        <Text style={styles.ledgerTitle}>Rarity Standings · Top 40% get +3s</Text>
+        <Pressable onPress={() => setShowStandingsDrawer(false)}>
+          <Text style={styles.drawerClose}>Done</Text>
+        </Pressable>
+      </View>
+      {standings.map((entry, idx) => {
+        const seat = seats.find((s) => s.playerId === entry.playerId);
+        return (
+          <View key={entry.playerId} style={[styles.lbRow, idx < 2 && styles.lbRowTop]}>
+            <Text style={styles.lbRank}>#{idx + 1}</Text>
+            <Text style={styles.lbName} numberOfLines={1}>
+              {seat?.username ?? entry.playerId}
+              {seat && seat.leaves <= 0 ? ' · Out' : ''}
+            </Text>
+            <Text style={styles.lbPts}>{entry.points} pts</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+
   return (
-    <SafeAreaView style={[styles.deskBg, isYourTurn && styles.deskBgMyTurn]}>
+    <PushTopDrawer
+      open={showStandingsDrawer}
+      onClose={() => setShowStandingsDrawer(false)}
+      drawerHeight={Math.min(340, 130 + standings.length * 36)}
+      drawerContent={standingsDrawerNode}
+    >
+      <SafeAreaView style={[styles.deskBg, isYourTurn && styles.deskBgMyTurn]}>
       <View style={[styles.root, isLandscape ? styles.rootLandscape : styles.rootPortrait]}>
         {/* FULL-SCREEN CLASSROOM BOARD */}
         <View style={styles.boardCard}>
@@ -672,10 +643,12 @@ export default function CircleBoardScreen() {
             )}
             {!isLandscape && (
               <Pressable
-                onPress={() => setShowLeaderboardModal(true)}
+                onPress={() => setShowStandingsDrawer((v) => !v)}
                 style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto' }]}
               >
-                <Text style={styles.floatBtnText}>Standings</Text>
+                <Text style={styles.floatBtnText}>
+                  {showStandingsDrawer ? 'Hide ↑' : 'Standings ↓'}
+                </Text>
               </Pressable>
             )}
           </View>
@@ -855,49 +828,30 @@ export default function CircleBoardScreen() {
                   </Text>
                 </View>
               ) : (
-                <DeskKeyboard
-                  value={draft}
-                  onChangeText={handleTypingChange}
-                  onSubmit={handleSubmit}
-                  useSystemKeyboard={useSystemKeyboard}
-                  onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
-                  canSubmit={isYourTurn}
-                  typingLocked={matchStatus !== 'playing'}
-                  compact={isLandscape}
-                />
+                <>
+                  {retryNotice && (
+                    <View style={styles.retryPill}>
+                      <Text style={styles.retryText}>{retryNotice}</Text>
+                    </View>
+                  )}
+                  <DeskKeyboard
+                    value={draft}
+                    onChangeText={handleTypingChange}
+                    onSubmit={handleSubmit}
+                    useSystemKeyboard={useSystemKeyboard}
+                    onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
+                    canSubmit={isYourTurn}
+                    typingLocked={matchStatus !== 'playing'}
+                    compact={isLandscape}
+                  />
+                </>
               )}
             </>
           )}
         </View>
       </View>
-
-      {/* Portrait Floating Leaderboard Sheet */}
-      <Modal
-        visible={showLeaderboardModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowLeaderboardModal(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShowLeaderboardModal(false)}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.ledgerTitle}>Rarity Standings (Top 40% get +3s)</Text>
-            {standings.map((entry, idx) => {
-              const seat = seats.find((s) => s.playerId === entry.playerId);
-              return (
-                <View key={entry.playerId} style={[styles.lbRow, idx < 2 && styles.lbRowTop]}>
-                  <Text style={styles.lbRank}>#{idx + 1}</Text>
-                  <Text style={styles.lbName}>{seat?.username ?? entry.playerId}</Text>
-                  <Text style={styles.lbPts}>{entry.points} pts</Text>
-                </View>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
     </SafeAreaView>
+    </PushTopDrawer>
   );
 }
 
@@ -1103,19 +1057,33 @@ const styles = StyleSheet.create({
   },
   spectatorTitle: { color: '#f4e6b4', fontSize: 13.5, fontWeight: '900' },
   spectatorSub: { color: COLORS.chalkDim, fontSize: 11.5, fontWeight: '600' },
-  modalBackdrop: {
+  standingsDrawer: {
     flex: 1,
-    backgroundColor: 'rgba(20, 16, 12, 0.55)',
-    justifyContent: 'center',
-    padding: 24,
+    gap: 6,
   },
-  modalCard: {
-    backgroundColor: COLORS.boardPaper,
-    borderWidth: 3,
-    borderColor: COLORS.ink,
-    borderRadius: 20,
-    padding: 16,
-    gap: 8,
+  drawerHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  drawerClose: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.cloverDeep,
+  },
+  retryPill: {
+    backgroundColor: '#fdf0ed',
+    borderWidth: 1.5,
+    borderColor: COLORS.rarity.drawn_once,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  retryText: {
+    color: '#9c2516',
+    fontSize: 12,
+    fontWeight: '800',
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });
