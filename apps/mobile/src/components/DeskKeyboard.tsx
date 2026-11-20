@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import * as Haptics from 'expo-haptics';
 import type { AutocompleteSuggestion } from '@drawr/shared';
 import { hapticImpact, hapticSelect } from '../haptics';
+import { playSound } from '../sound';
 import { COLORS } from '../theme';
 import { BackspaceIcon } from './UiIcons';
 
@@ -56,6 +57,7 @@ export function DeskKeyboard({
   const handleKey = (ch: string) => {
     if (typingLocked || value.length >= 30) return;
     hapticSelect();
+    playSound('key');
     const formatted = value.length === 0 ? ch : ch.toLowerCase();
     onChangeText(value + formatted);
   };
@@ -63,12 +65,14 @@ export function DeskKeyboard({
   const handleSpace = () => {
     if (typingLocked || value.length === 0 || value.endsWith(' ')) return;
     hapticSelect();
+    playSound('key');
     onChangeText(`${value} `);
   };
 
   const handleBackspace = () => {
     if (typingLocked || value.length === 0) return;
     hapticSelect();
+    playSound('key');
     onChangeText(value.slice(0, -1));
   };
 
@@ -84,6 +88,7 @@ export function DeskKeyboard({
   const handlePickSuggestion = (canonical: string) => {
     if (typingLocked) return;
     hapticSelect();
+    playSound('key');
     if (onSelectSuggestion) {
       onSelectSuggestion(canonical);
     } else {

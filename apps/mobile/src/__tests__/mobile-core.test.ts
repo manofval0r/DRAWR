@@ -15,6 +15,7 @@ import { computeCrewPositions } from '../crew-layout';
 import { loadSettings, saveSettings } from '../settings';
 import { loadDrawnOnceLedger, recordDrawnOnceDiscovery } from '../ledger';
 import { loadProgressStats, recordProgressEvent } from '../progress-store';
+import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -139,5 +140,16 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(p1.soloWavesCleared).toBe(2);
     const reloadedStats = await loadProgressStats(storage);
     expect(reloadedStats.obscureOrRarerCount).toBe(1);
+  });
+
+  it('toggles synthesized sound engine safely without throwing in headless environments', () => {
+    setSoundEnabled(false);
+    expect(isSoundEnabled()).toBe(false);
+    expect(() => playSound('key')).not.toThrow();
+
+    setSoundEnabled(true);
+    expect(isSoundEnabled()).toBe(true);
+    expect(() => playSound('rareStamp')).not.toThrow();
+    expect(() => playSound('bell')).not.toThrow();
   });
 });
