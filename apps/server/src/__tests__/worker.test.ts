@@ -93,4 +93,77 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     const afterData = (await listAfter.json()) as { circles: Array<{ code: string }> };
     expect(afterData.circles.some((c) => c.code === 'KR99')).toBe(true);
   });
+
+  it('stores and ranks Global Daily Chalkboard scores keeping each player best score', async () => {
+    const { env } = createMockEnv();
+    const dateKey = '2026-11-20';
+
+    const p1 = await worker.fetch(
+      new Request('https://drawr-server.drawr-edge.workers.dev/daily-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dateKey,
+          playerId: 'guest_tomi',
+          username: 'Tomi',
+          ola: 1420,
+          score: 88,
+          leavesLeft: 3,
+          drawnOnceCount: 1,
+          phantomCount: 2,
+        }),
+      }),
+      env,
+    );
+    expect(p1.status).toBe(200);
+
+    await worker.fetch(
+      new Request('https://drawr-server.drawr-edge.workers.dev/daily-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dateKey,
+          playerId: 'guest_mina',
+          username: 'Mina',
+          ola: 1680,
+          score: 124,
+          leavesLeft: 4,
+          drawnOnceCount: 2,
+          phantomCount: 1,
+        }),
+      }),
+      env,
+    );
+
+    // Lower retry by Tomi should NOT overwrite 88
+    await worker.fetch(
+      new Request('https://drawr-server.drawr-edge.workers.dev/daily-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dateKey,
+          playerId: 'guest_tomi',
+          username: 'Tomi',
+          ola: 1420,
+          score: 40,
+          leavesLeft: 1,
+        }),
+      }),
+      env,
+    );
+
+    const getRes = await worker.fetch(
+      new Request(`https://drawr-server.drawr-edge.workers.dev/daily-leaderboard?date=${dateKey}`),
+      env,
+    );
+    expect(getRes.status).toBe(200);
+    const board = (await getRes.json()) as {
+      dateKey: string;
+      entries: Array<{ playerId: string; score: number }>;
+    };
+    expect(board.entries[0]?.playerId).toBe('guest_mina');
+    expect(board.entries[0]?.score).toBe(124);
+    expect(board.entries[1]?.playerId).toBe('guest_tomi');
+    expect(board.entries[1]?.score).toBe(88);
+  });
 });

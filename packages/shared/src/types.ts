@@ -79,6 +79,18 @@ export interface CircleSummary {
   status: 'waiting' | 'playing';
 }
 
+export interface DailyLeaderboardEntry {
+  dateKey: string;
+  playerId: string;
+  username: string;
+  ola: number;
+  score: number;
+  leavesLeft: number;
+  drawnOnceCount: number;
+  phantomCount: number;
+  submittedAt: number;
+}
+
 export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId }
   | { type: 'ready'; ready: boolean }
