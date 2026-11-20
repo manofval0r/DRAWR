@@ -235,11 +235,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#c9b799',
-    paddingVertical: 14,
+    paddingVertical: 26,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
+    overflow: 'hidden',
   },
   previewMeta: {
     alignItems: 'center',
