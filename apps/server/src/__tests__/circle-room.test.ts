@@ -148,4 +148,26 @@ describe('CircleRoomEngine authoritative multiplayer loop', () => {
     expect(endSnap.winners?.survivorWinnerId).toBe(secondPlayer);
     expect(endSnap.winners?.rarityWinnerId).toBe(firstPlayer);
   });
+
+  it('requires host with >1 player to start, and routes mid-game newcomers to spectators', () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+
+    // Cannot start solo
+    expect(room.startMatch('p1').ok).toBe(false);
+
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+    // Non-host cannot start
+    expect(room.startMatch('p2').ok).toBe(false);
+    // Host starts with 2 players
+    expect(room.startMatch('p1').ok).toBe(true);
+
+    // Late joiner becomes a spectator, not an active seat
+    const lateJoin = room.join({ playerId: 'p3', username: 'LateSam', mascot: 'mug' }, 300);
+    expect(lateJoin.ok).toBe(true);
+    expect(lateJoin.role).toBe('spectator');
+    expect(room.getSnapshot().seats).toHaveLength(2);
+    expect(room.getSnapshot().spectators).toHaveLength(1);
+    expect(room.getSnapshot().spectators[0]?.username).toBe('LateSam');
+  });
 });
