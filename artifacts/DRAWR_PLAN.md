@@ -113,18 +113,18 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Write and pass multiplayer room lifecycle, timer, and host migration integration tests
 
 ### Round 4: Expo Go mobile shell, guest profile, and Circles lobby (`apps/mobile`)
-- [ ] Scaffold Expo Router app with `pnpm` (strictly Expo Go compatible packages)
-- [ ] Build local guest profile setup (username + classroom doodle mascot persisted via AsyncStorage)
-- [ ] Build Home desk screen, Create Circle flow (min/max seats, Public/Private, category stickers, mode), Join by Code, Deep Link handler, and live Public Circles browser
-- [ ] Write and pass component and state tests for profile and lobby flows
+- [x] Scaffold Expo Router app with `pnpm` (strictly Expo Go compatible packages)
+- [x] Build local guest profile setup (username + classroom doodle mascot persisted via AsyncStorage)
+- [x] Build Home desk screen, Create Circle flow (min/max seats, Public/Private, category stickers, mode), Join by Code, Deep Link handler, and live Public Circles browser
+- [x] Write and pass component and state tests for profile and lobby flows
 
 ### Round 5: Interactive classroom board, clock, clovers, and custom keyboard (`apps/mobile`)
-- [ ] Build responsive classroom desk + category-themed illustrated board (adaptive landscape and portrait layouts, zero topbar clutter, floating buttons)
-- [ ] Build high-definition botanical SVG living clovers (1 to 5 leaves + snap/sprout animations)
-- [ ] Build immersive mechanical brass clock (120fps Reanimated spring pointer, timer ring, wild-spin timeout + dual-hand point + seat fade-out, `expo-haptics`)
-- [ ] Build creative desk nameplate seat cards with doodle mascots and live keystroke sticky-note slips
-- [ ] Build adaptive custom Drawr keyboard tray + 1-tap OS keyboard switch
-- [ ] Write and pass UI/interaction tests for board state and keyboard input
+- [x] Build responsive classroom desk + category-themed illustrated board (adaptive landscape and portrait layouts, zero topbar clutter, floating buttons)
+- [x] Build high-definition botanical SVG living clovers (1 to 5 leaves + snap/sprout animations)
+- [x] Build immersive mechanical brass clock (120fps Reanimated spring pointer, timer ring, wild-spin timeout + dual-hand point + seat fade-out, `expo-haptics`)
+- [x] Build creative desk nameplate seat cards with doodle mascots and live keystroke sticky-note slips
+- [x] Build adaptive custom Drawr keyboard tray + 1-tap OS keyboard switch
+- [x] Write and pass UI/interaction tests for board state and keyboard input
 
 ### Round 6: Live multiplayer wiring, leaderboard transitions, and "it" factor polish
 - [ ] Wire `partysocket` client to `CircleRoom` and `LobbyDirectory` with reconnection handling
