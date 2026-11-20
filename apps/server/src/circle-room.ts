@@ -1,0 +1,410 @@
+import {
+  CachedLeaderboard,
+  STARTING_CLOVER_LEAVES,
+  TOP_40_BONUS_TIME_MS,
+  applyCloverReward,
+  createQuestionLifecycle,
+  getEffectiveTurnDurationMs,
+  pickNextTurnPlayer,
+  recordQuestionOutcome,
+  resolveMatchWinners,
+  transferHostFifo,
+  validateCircleCapacity,
+  type CircleConfig,
+  type LeaderboardEntry,
+  type MascotId,
+  type MatchWinners,
+  type PlayerSeat,
+  type QuestionLifecycleState,
+  type RarityTier,
+  type ServerMessage,
+} from '@drawr/shared';
+import type { CuratedQuestion } from './packs/types';
+import { getQuestionsForCategories } from './packs';
+import type { AnswerValidator, ValidateAnswerResult } from './validator';
+
+export interface InkStampMark {
+  id: string;
+  word: string;
+  tier: RarityTier;
+  playerName: string;
+  firstDrawnBy: string;
+}
+
+export interface RoomSnapshot {
+  config: CircleConfig;
+  hostId: string | null;
+  status: 'waiting' | 'playing' | 'finished';
+  seats: PlayerSeat[];
+  activePlayerId: string | null;
+  turnDurationMs: number;
+  currentQuestion: {
+    id: string;
+    category: CuratedQuestion['category'];
+    text: string;
+    poolSize: CuratedQuestion['poolSize'];
+    maxAnswers: number;
+    validAnswers: number;
+    failures: number;
+    graceTurnsRemaining: number | null;
+  } | null;
+  standings: LeaderboardEntry[];
+  inkMarks: InkStampMark[];
+  winners: MatchWinners | null;
+}
+
+export class CircleRoomEngine {
+  private config: CircleConfig;
+  private validator: AnswerValidator;
+  private allPacks: CuratedQuestion[];
+  private seats: PlayerSeat[] = [];
+  private hostId: string | null = null;
+  private status: 'waiting' | 'playing' | 'finished' = 'waiting';
+  private activePlayerId: string | null = null;
+  private turnDurationMs: number;
+  private leaderboard: CachedLeaderboard;
+  private questionPool: CuratedQuestion[] = [];
+  private currentQuestion: CuratedQuestion | null = null;
+  private lifecycle: QuestionLifecycleState | null = null;
+  private usedCanonicalKeys = new Set<string>();
+  private inkMarks: InkStampMark[] = [];
+  private winners: MatchWinners | null = null;
+  private seedCounter = 1;
+
+  constructor(
+    config: CircleConfig,
+    validator: AnswerValidator,
+    allPacks: CuratedQuestion[],
+  ) {
+    this.config = { ...config };
+    this.validator = validator;
+    this.allPacks = allPacks;
+    this.turnDurationMs = config.baseTurnDurationMs;
+    this.leaderboard = new CachedLeaderboard([]);
+  }
+
+  join(
+    player: { playerId: string; username: string; mascot: MascotId },
+    now = Date.now(),
+  ): { ok: boolean; reason?: string } {
+    const existing = this.seats.find((s) => s.playerId === player.playerId);
+    if (existing) {
+      existing.connected = true;
+      existing.username = player.username;
+      existing.mascot = player.mascot;
+      return { ok: true };
+    }
+
+    if (this.seats.length >= this.config.maxPlayers) {
+      return { ok: false, reason: 'Circle is full.' };
+    }
+
+    const seat: PlayerSeat = {
+      playerId: player.playerId,
+      username: player.username,
+      mascot: player.mascot,
+      joinedAt: now,
+      connected: true,
+      readyForNext: true,
+      leaves: STARTING_CLOVER_LEAVES,
+      points: 0,
+      lastWord: null,
+      lastTier: null,
+      liveTyping: '',
+    };
+
+    this.seats.push(seat);
+    this.leaderboard.addPlayer(seat.playerId, seat.joinedAt);
+
+    if (!this.hostId) {
+      this.hostId = seat.playerId;
+    }
+
+    return { ok: true };
+  }
+
+  disconnect(playerId: string): ServerMessage | null {
+    const seat = this.seats.find((s) => s.playerId === playerId);
+    if (!seat) return null;
+    seat.connected = false;
+
+    if (this.hostId === playerId) {
+      const nextHostId = transferHostFifo(this.seats, this.hostId, {
+        requireReady: false,
+      });
+      this.hostId = nextHostId;
+      if (nextHostId) {
+        const nextSeat = this.seats.find((s) => s.playerId === nextHostId);
+        return {
+          type: 'host_migrated',
+          newHostId: nextHostId,
+          newHostName: nextSeat?.username ?? 'Host',
+        };
+      }
+    }
+    return null;
+  }
+
+  updateConfig(
+    requesterId: string,
+    patch: Partial<CircleConfig>,
+  ): { ok: boolean; reason?: string } {
+    if (requesterId !== this.hostId) {
+      return { ok: false, reason: 'Only the Circle host can change settings.' };
+    }
+    const nextMin = patch.minPlayers ?? this.config.minPlayers;
+    const nextMax = patch.maxPlayers ?? this.config.maxPlayers;
+    const cap = validateCircleCapacity(nextMin, nextMax);
+    if (!cap.valid) return { ok: false, reason: cap.reason };
+
+    this.config = { ...this.config, ...patch };
+    return { ok: true };
+  }
+
+  startMatch(requesterId: string, seed = Date.now()): { ok: boolean; reason?: string } {
+    if (requesterId !== this.hostId) {
+      return { ok: false, reason: 'Only the Circle host can start the match.' };
+    }
+    const connected = this.seats.filter((s) => s.connected);
+    if (connected.length < this.config.minPlayers) {
+      return {
+        ok: false,
+        reason: `Need at least ${this.config.minPlayers} players to start.`,
+      };
+    }
+
+    this.seedCounter = seed;
+    this.status = 'playing';
+    this.winners = null;
+    this.inkMarks = [];
+
+    // Reset seats and cached leaderboard
+    for (const s of this.seats) {
+      s.leaves = STARTING_CLOVER_LEAVES;
+      s.points = 0;
+      s.lastWord = null;
+      s.lastTier = null;
+      s.liveTyping = '';
+    }
+    this.leaderboard = new CachedLeaderboard(
+      this.seats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
+    );
+
+    const matching = getQuestionsForCategories(this.config.categories);
+    this.questionPool = matching.length > 0 ? [...matching] : [...this.allPacks];
+
+    this.drawNextQuestion();
+    this.activePlayerId = pickNextTurnPlayer({
+      mode: 'random',
+      seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
+      currentPlayerId: null,
+      seed: this.nextSeed(),
+    });
+    this.refreshTurnDuration();
+
+    return { ok: true };
+  }
+
+  forceQuestionForTest(questionId: string): void {
+    const found = this.allPacks.find((q) => q.id === questionId);
+    if (!found) return;
+    this.currentQuestion = found;
+    this.usedCanonicalKeys.clear();
+    const aliveCount = this.seats.filter((s) => s.leaves > 0).length;
+    this.lifecycle = createQuestionLifecycle({
+      alivePlayers: aliveCount,
+      poolSize: found.poolSize,
+      estimatedAnswerCount: found.estimatedAnswerCount,
+      seed: this.nextSeed(),
+    });
+    this.refreshTurnDuration();
+  }
+
+  setLiveTyping(playerId: string, text: string): ServerMessage | null {
+    if (this.status !== 'playing' || playerId !== this.activePlayerId) {
+      return null;
+    }
+    const seat = this.seats.find((s) => s.playerId === playerId);
+    if (!seat) return null;
+    const trimmed = text.slice(0, 32);
+    seat.liveTyping = trimmed;
+    return { type: 'typing_update', playerId, text: trimmed };
+  }
+
+  async submitAnswer(
+    playerId: string,
+    rawInput: string,
+    remainingMs: number,
+  ): Promise<ValidateAnswerResult & { questionExpired?: boolean; matchFinished?: boolean }> {
+    if (this.status !== 'playing' || playerId !== this.activePlayerId || !this.currentQuestion || !this.lifecycle) {
+      return { valid: false, reason: 'invalid' };
+    }
+
+    const seat = this.seats.find((s) => s.playerId === playerId);
+    if (!seat) return { valid: false, reason: 'invalid' };
+    seat.liveTyping = '';
+
+    const result = await this.validator.validate({
+      questionId: this.currentQuestion.id,
+      rawInput,
+      playerName: seat.username,
+      usedCanonicalKeys: this.usedCanonicalKeys,
+      remainingMs,
+    });
+
+    if (result.valid) {
+      this.usedCanonicalKeys.add(result.canonicalKey);
+      seat.points += result.points;
+      seat.lastWord = result.canonical;
+      seat.lastTier = result.tier;
+      this.leaderboard.addPoints(seat.playerId, result.points);
+
+      if (result.leavesInkMark) {
+        this.inkMarks.push({
+          id: `${this.currentQuestion.id}-${result.canonicalKey}`,
+          word: result.canonical,
+          tier: result.tier,
+          playerName: seat.username,
+          firstDrawnBy: result.firstDrawnBy,
+        });
+      }
+
+      this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid');
+    } else {
+      seat.leaves = Math.max(0, seat.leaves - 1);
+      this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
+    }
+
+    const { questionExpired, matchFinished } = this.advanceAfterTurn();
+    return { ...result, questionExpired, matchFinished };
+  }
+
+  handleTimeout(playerId: string): {
+    eliminated: boolean;
+    remainingLeaves: number;
+    questionExpired: boolean;
+    matchFinished: boolean;
+  } {
+    const seat = this.seats.find((s) => s.playerId === playerId);
+    if (!seat || this.status !== 'playing' || playerId !== this.activePlayerId || !this.lifecycle) {
+      return { eliminated: false, remainingLeaves: seat?.leaves ?? 0, questionExpired: false, matchFinished: false };
+    }
+
+    seat.liveTyping = '';
+    seat.leaves = Math.max(0, seat.leaves - 1);
+    const eliminated = seat.leaves === 0;
+    if (eliminated) {
+      seat.lastWord = 'Out · 0s';
+    }
+
+    this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
+    const { questionExpired, matchFinished } = this.advanceAfterTurn();
+
+    return {
+      eliminated,
+      remainingLeaves: seat.leaves,
+      questionExpired,
+      matchFinished,
+    };
+  }
+
+  getSnapshot(): RoomSnapshot {
+    return {
+      config: { ...this.config },
+      hostId: this.hostId,
+      status: this.status,
+      seats: this.seats.map((s) => ({ ...s })),
+      activePlayerId: this.activePlayerId,
+      turnDurationMs: this.turnDurationMs,
+      currentQuestion:
+        this.currentQuestion && this.lifecycle
+          ? {
+              id: this.currentQuestion.id,
+              category: this.currentQuestion.category,
+              text: this.currentQuestion.text,
+              poolSize: this.currentQuestion.poolSize,
+              maxAnswers: this.lifecycle.maxAnswers,
+              validAnswers: this.lifecycle.validAnswers,
+              failures: this.lifecycle.failures,
+              graceTurnsRemaining: this.lifecycle.graceTurnsRemaining,
+            }
+          : null,
+      standings: this.leaderboard.getStandings().map((e) => ({ ...e })),
+      inkMarks: [...this.inkMarks],
+      winners: this.winners ? { ...this.winners } : null,
+    };
+  }
+
+  private advanceAfterTurn(): { questionExpired: boolean; matchFinished: boolean } {
+    const alive = this.seats.filter((s) => s.leaves > 0);
+    if (alive.length <= 1) {
+      this.status = 'finished';
+      this.activePlayerId = null;
+      this.winners = resolveMatchWinners(
+        this.seats.map((s) => ({
+          playerId: s.playerId,
+          leaves: s.leaves,
+          points: s.points,
+        })),
+      );
+      return { questionExpired: false, matchFinished: true };
+    }
+
+    let questionExpired = false;
+    if (this.lifecycle?.expired) {
+      questionExpired = true;
+      const rewardedIds = this.leaderboard.completeQuestionAndCheckStreaks();
+      for (const pid of rewardedIds) {
+        const s = this.seats.find((x) => x.playerId === pid);
+        if (s && s.leaves > 0) {
+          s.leaves = applyCloverReward(s.leaves);
+        }
+      }
+      this.drawNextQuestion();
+    }
+
+    this.activePlayerId = pickNextTurnPlayer({
+      mode: this.config.mode,
+      seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
+      currentPlayerId: this.activePlayerId,
+      seed: this.nextSeed(),
+    });
+    this.refreshTurnDuration();
+
+    return { questionExpired, matchFinished: false };
+  }
+
+  private drawNextQuestion(): void {
+    const idx = Math.abs(this.nextSeed()) % this.questionPool.length;
+    const next = this.questionPool[idx] ?? this.allPacks[0]!;
+    this.currentQuestion = next;
+    this.usedCanonicalKeys.clear();
+    const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
+    this.lifecycle = createQuestionLifecycle({
+      alivePlayers: aliveCount,
+      poolSize: next.poolSize,
+      estimatedAnswerCount: next.estimatedAnswerCount,
+      seed: this.nextSeed(),
+    });
+  }
+
+  private refreshTurnDuration(): void {
+    if (!this.lifecycle || !this.activePlayerId) {
+      this.turnDurationMs = this.config.baseTurnDurationMs;
+      return;
+    }
+    const bonus = this.leaderboard.hasBonusTime(this.activePlayerId)
+      ? TOP_40_BONUS_TIME_MS
+      : 0;
+    this.turnDurationMs = getEffectiveTurnDurationMs(
+      this.lifecycle,
+      this.config.baseTurnDurationMs,
+      bonus,
+    );
+  }
+
+  private nextSeed(): number {
+    this.seedCounter = (Math.imul(this.seedCounter, 1664525) + 1013904223) | 0;
+    return this.seedCounter;
+  }
+}
