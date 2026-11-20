@@ -414,6 +414,22 @@ export class CircleRoomDO {
             const out = engine.setLiveTyping(playerId, msg.text);
             if (out) this.broadcast(out);
           }
+        } else if (msg.type === 'reaction') {
+          const playerId = this.sockets.get(server);
+          if (
+            playerId &&
+            (msg.reactionId === 'clap' || msg.reactionId === 'spark' || msg.reactionId === 'respect')
+          ) {
+            const snap = engine.getSnapshot();
+            const seat = snap.seats.find((s) => s.playerId === playerId);
+            const spec = snap.spectators.find((s) => s.playerId === playerId);
+            this.broadcast({
+              type: 'reaction_burst',
+              playerId,
+              username: seat?.username ?? spec?.username ?? 'Player',
+              reactionId: msg.reactionId,
+            });
+          }
         } else if (msg.type === 'submit_answer') {
           const playerId = this.sockets.get(server);
           if (playerId) {

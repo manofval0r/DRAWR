@@ -188,6 +188,18 @@ wss.on('connection', (ws, req) => {
       } else if (msg.type === 'typing' && currentPlayerId) {
         const evt = live.engine.setLiveTyping(currentPlayerId, msg.text);
         if (evt) broadcast(live, evt);
+      } else if (msg.type === 'reaction' && currentPlayerId) {
+        if (msg.reactionId === 'clap' || msg.reactionId === 'spark' || msg.reactionId === 'respect') {
+          const snap = live.engine.getSnapshot();
+          const seat = snap.seats.find((s) => s.playerId === currentPlayerId);
+          const spec = snap.spectators.find((s) => s.playerId === currentPlayerId);
+          broadcast(live, {
+            type: 'reaction_burst',
+            playerId: currentPlayerId,
+            username: seat?.username ?? spec?.username ?? 'Player',
+            reactionId: msg.reactionId,
+          });
+        }
       } else if (msg.type === 'submit_answer' && currentPlayerId) {
         const snap = live.engine.getSnapshot();
         const elapsed = Date.now() - live.turnStartedAt;
