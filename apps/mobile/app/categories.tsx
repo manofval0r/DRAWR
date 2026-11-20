@@ -23,6 +23,7 @@ import {
   ForwardArrowIcon,
 } from '../src/components/UiIcons';
 import { hapticImpact, hapticSelect } from '../src/haptics';
+import { resolveDeskComposition } from '../src/desk-composer';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -71,6 +72,10 @@ export default function CategoryGalleryScreen() {
   const totalFocusedAnswers = useMemo(
     () => focusedPrompts.reduce((sum, q) => sum + q.answers.length, 0),
     [focusedPrompts],
+  );
+  const deskComp = useMemo(
+    () => resolveDeskComposition(selected, focused),
+    [selected, focused],
   );
 
   const handleToggle = (cat: CategoryId) => {
@@ -153,8 +158,28 @@ export default function CategoryGalleryScreen() {
               <BackArrowIcon size={16} color={COLORS.ink} />
               <Text style={styles.backText}>Back</Text>
             </Pressable>
-            <View style={styles.countPill}>
-              <Text style={styles.countText}>{selected.length} selected</Text>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <Pressable
+                onPress={() => {
+                  hapticSelect();
+                  setSelected([focused]);
+                }}
+                style={styles.quickBtn}
+              >
+                <Text style={styles.quickBtnText}>1 Solo</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  hapticSelect();
+                  setSelected(ALL_CATEGORIES);
+                }}
+                style={styles.quickBtn}
+              >
+                <Text style={styles.quickBtnText}>All 7</Text>
+              </Pressable>
+              <View style={styles.countPill}>
+                <Text style={styles.countText}>{selected.length}/7</Text>
+              </View>
             </View>
           </View>
 
@@ -173,9 +198,7 @@ export default function CategoryGalleryScreen() {
                     { backgroundColor: CATEGORY_META[focused].tint },
                   ]}
                 >
-                  <Text style={styles.previewCatText}>
-                    {CATEGORY_META[focused].label} Board Preview
-                  </Text>
+                  <Text style={styles.previewCatText}>{deskComp.title}</Text>
                 </View>
                 <LivingClover leaves={4} size={24} />
               </View>
@@ -204,9 +227,9 @@ export default function CategoryGalleryScreen() {
             contentContainerStyle={styles.listScroll}
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.heading}>Choose Your Stickers</Text>
+            <Text style={styles.heading}>Choose Your Desks</Text>
             <Text style={styles.sub}>
-              Tap any category to preview its board artwork and toggle it into your deck.
+              Pick 1 for a dedicated HD desk, 2 for a split blend, 3 to 6 for a desk collage, or all 7 for the Grand Playing Desk.
             </Text>
 
             <View style={styles.deck}>
@@ -320,6 +343,15 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  quickBtn: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 1.8,
+    borderColor: COLORS.ink,
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  quickBtnText: { fontSize: 11, fontWeight: '900', color: COLORS.ink },
   countPill: {
     backgroundColor: COLORS.chalkBg,
     borderWidth: 1.5,
@@ -330,7 +362,7 @@ const styles = StyleSheet.create({
   },
   countText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
   miniBoard: {
-    height: 196,
+    height: 224,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 3,
     borderColor: COLORS.ink,
@@ -338,7 +370,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'center',
-    padding: 14,
+    padding: 16,
   },
   previewCenter: {
     gap: 8,

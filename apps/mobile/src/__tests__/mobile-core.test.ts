@@ -22,6 +22,7 @@ import {
   resolveActiveDeskTheme,
   saveLockerSelection,
 } from '../locker';
+import { resolveDeskComposition } from '../desk-composer';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
 
 function createMemoryStorage(): StorageLike {
@@ -197,5 +198,40 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(resolved.wood.name).toBe('Hanok Cedar');
     expect(resolved.clock.name).toBe('Seoul Celadon');
     expect(resolved.ink.name).toBe('Royal Cobalt');
+  });
+
+  it('resolves single, split pair, 3-6 collage, and all-7 Grand Playing Desk compositions', () => {
+    const single = resolveDeskComposition(['korea'], 'korea');
+    expect(single.mode).toBe('single');
+    expect(single.title).toContain('Hanok');
+    expect(single.slots).toEqual(['korea']);
+
+    const pair = resolveDeskComposition(['korea', 'countries'], 'countries');
+    expect(pair.mode).toBe('split_pair');
+    expect(pair.title).toBe('Korea × Countries Desk');
+    expect(pair.slots).toEqual(['korea', 'countries']);
+
+    const trio = resolveDeskComposition(['korea', 'countries', 'movies'], 'movies');
+    expect(trio.mode).toBe('trio_collage');
+    expect(trio.slots[0]).toBe('movies');
+    expect(trio.slots).toHaveLength(3);
+
+    const five = resolveDeskComposition(
+      ['korea', 'countries', 'movies', 'sports', 'music'],
+      'sports',
+    );
+    expect(five.mode).toBe('quad_collage');
+    expect(five.title).toBe('5-Desk Collage');
+    expect(five.slots[0]).toBe('sports');
+    expect(five.slots).toHaveLength(4);
+    expect(five.overflowCategories).toHaveLength(1);
+
+    const allSeven = resolveDeskComposition(
+      ['countries', 'korea', 'movies', 'sports', 'music', 'famous_people', 'superheroes'],
+      'korea',
+    );
+    expect(allSeven.mode).toBe('grand_fallback');
+    expect(allSeven.title).toBe('Grand Playing Desk');
+    expect(allSeven.slots).toEqual([]);
   });
 });

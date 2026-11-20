@@ -1,8 +1,19 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
+import React, { useMemo } from 'react';
+import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import type { CategoryId } from '@deepcut/shared';
+import { resolveDeskComposition } from '../desk-composer';
 import { CATEGORY_META, COLORS } from '../theme';
+
+const DESK_IMAGES: Record<CategoryId | 'grand', ImageSourcePropType> = {
+  countries: require('../../assets/desks/countries.jpg') as ImageSourcePropType,
+  korea: require('../../assets/desks/korea.jpg') as ImageSourcePropType,
+  movies: require('../../assets/desks/movies.jpg') as ImageSourcePropType,
+  sports: require('../../assets/desks/sports.jpg') as ImageSourcePropType,
+  music: require('../../assets/desks/music.jpg') as ImageSourcePropType,
+  famous_people: require('../../assets/desks/famous_people.jpg') as ImageSourcePropType,
+  superheroes: require('../../assets/desks/superheroes.jpg') as ImageSourcePropType,
+  grand: require('../../assets/desks/grand_desk.jpg') as ImageSourcePropType,
+};
 
 interface CategoryBoardArtProps {
   activeCategory: CategoryId;
@@ -10,174 +21,224 @@ interface CategoryBoardArtProps {
   showStickers?: boolean;
 }
 
+/**
+ * High-Definition Custom Category Desk Renderer:
+ * - Single category: pure full-bleed HD tabletop artwork for that category
+ * - 2 categories (e.g. Korea + Countries): 50/50 split desk fusing both real HD halves
+ * - 3 categories: top-half spotlight HD desk + 2 bottom HD corner quadrants + pinned parchment center
+ * - 4 to 6 categories: 4-corner mosaic collage of real HD desks + pinned parchment play mat
+ * - All 7 categories: falls back cleanly to the upgraded Grand Playing Desk
+ */
 export function CategoryBoardArt({
   activeCategory,
   categories,
   showStickers = true,
 }: CategoryBoardArtProps) {
+  const comp = useMemo(
+    () => resolveDeskComposition(categories, activeCategory),
+    [categories, activeCategory],
+  );
+
+  const leftStickers = categories.slice(0, Math.ceil(Math.min(categories.length, 6) / 2));
+  const rightStickers = categories.slice(
+    Math.ceil(Math.min(categories.length, 6) / 2),
+    Math.min(categories.length, 6),
+  );
+
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width="100%" height="100%" viewBox="0 0 680 540" preserveAspectRatio="xMidYMid slice">
-        {activeCategory === 'countries' && (
-          <G opacity={0.24} stroke="#4e718c" fill="none">
-            <Path d="M-20 110 Q120 40 260 120 T540 90 T720 150" strokeWidth={1.8} />
-            <Path d="M-20 144 Q140 74 280 154 T560 124 T720 184" strokeWidth={1.2} />
-            <Path d="M-20 420 Q160 350 320 430 T640 390" strokeWidth={1.8} />
-            <Circle cx={585} cy={435} r={54} strokeWidth={1.6} strokeDasharray="4 3" />
-            <Polygon
-              points="585,378 593,428 642,435 593,442 585,492 577,442 528,435 577,428"
-              fill="#c7b28e"
-              opacity={0.5}
+      {/* MODE 1: All 7 Categories -> Upgraded Grand Playing Desk */}
+      {comp.mode === 'grand_fallback' && (
+        <Image
+          source={DESK_IMAGES.grand}
+          resizeMode="cover"
+          style={styles.fullImage}
+        />
+      )}
+
+      {/* MODE 2: Pure Single High-Def Category Desk */}
+      {comp.mode === 'single' && comp.slots[0] && (
+        <Image
+          source={DESK_IMAGES[comp.slots[0]]}
+          resizeMode="cover"
+          style={styles.fullImage}
+        />
+      )}
+
+      {/* MODE 3: 2-Category Split Blend (e.g. Korea x Countries) */}
+      {comp.mode === 'split_pair' && comp.slots[0] && comp.slots[1] && (
+        <View style={StyleSheet.absoluteFill}>
+          {/* Left half displays true left side of Desk A */}
+          <View
+            style={[
+              styles.splitLeftClip,
+              { opacity: comp.slots[0] === comp.activeCategory ? 1 : 0.88 },
+            ]}
+          >
+            <Image
+              source={DESK_IMAGES[comp.slots[0]]}
+              resizeMode="cover"
+              style={styles.splitLeftImage}
             />
-            <Circle cx={95} cy={120} r={40} strokeWidth={1.6} />
-            <Circle cx={95} cy={120} r={32} strokeWidth={1} strokeDasharray="3 2" />
-          </G>
-        )}
-
-        {activeCategory === 'sports' && (
-          <G opacity={0.2} stroke="#b86b2b" fill="none">
-            <Rect x={26} y={26} width={628} height={488} rx={14} strokeWidth={2.5} />
-            <Line x1={340} y1={26} x2={340} y2={514} strokeWidth={2} />
-            <Circle cx={340} cy={270} r={190} strokeWidth={2} />
-            <Path d="M26 165 A105 105 0 0 1 26 375" strokeWidth={2} />
-            <Path d="M654 165 A105 105 0 0 0 654 375" strokeWidth={2} />
-            <Path d="M88 92 L106 110 M106 92 L88 110" strokeWidth={2.2} />
-            <Path d="M116 108 Q154 90 176 124" strokeWidth={1.8} strokeDasharray="4 3" />
-          </G>
-        )}
-
-        {activeCategory === 'movies' && (
-          <G opacity={0.2} fill="#3a4554">
-            <Rect x={0} y={0} width={680} height={24} />
-            <Rect x={0} y={516} width={680} height={24} />
-            {[30, 80, 130, 180, 230, 280, 330, 380, 430, 480, 530, 580, 630].map((x) => (
-              <G key={x} fill="#f6efe1">
-                <Rect x={x} y={6} width={22} height={12} rx={2} />
-                <Rect x={x} y={522} width={22} height={12} rx={2} />
-              </G>
-            ))}
-            <Polygon points="0,0 260,540 120,540" fill="#e5b84b" opacity={0.42} />
-            <Polygon points="680,0 420,540 560,540" fill="#e5b84b" opacity={0.42} />
-          </G>
-        )}
-
-        {activeCategory === 'music' && (
-          <G opacity={0.2} stroke="#2f7a44" fill="none">
-            <Circle cx={340} cy={270} r={225} strokeWidth={1.6} />
-            <Circle cx={340} cy={270} r={198} strokeWidth={1.3} />
-            <Circle cx={340} cy={270} r={172} strokeWidth={1.3} />
-            <Path d="M30 462 Q170 422 340 462 T650 462" strokeWidth={2} />
-            <Path d="M30 478 Q170 438 340 478 T650 478" strokeWidth={1.4} />
-            <Path d="M30 494 Q170 454 340 494 T650 494" strokeWidth={1.1} />
-          </G>
-        )}
-
-        {activeCategory === 'superheroes' && (
-          <G opacity={0.18} stroke="#c53a27" fill="none">
-            <Line x1={340} y1={270} x2={0} y2={0} strokeWidth={1.5} />
-            <Line x1={340} y1={270} x2={680} y2={0} strokeWidth={1.5} />
-            <Line x1={340} y1={270} x2={0} y2={540} strokeWidth={1.5} />
-            <Line x1={340} y1={270} x2={680} y2={540} strokeWidth={1.5} />
-            <Line x1={340} y1={270} x2={340} y2={0} strokeWidth={1.2} />
-            <Line x1={340} y1={270} x2={340} y2={540} strokeWidth={1.2} />
-            <Polygon
-              points="595,405 612,432 642,428 622,452 636,482 606,468 584,488 588,456 562,440 590,432"
-              fill="#f2c43d"
-              stroke="#22303e"
-              strokeWidth={1.5}
+          </View>
+          {/* Right half displays true right side of Desk B */}
+          <View
+            style={[
+              styles.splitRightClip,
+              { opacity: comp.slots[1] === comp.activeCategory ? 1 : 0.88 },
+            ]}
+          >
+            <Image
+              source={DESK_IMAGES[comp.slots[1]]}
+              resizeMode="cover"
+              style={styles.splitRightImage}
             />
-          </G>
-        )}
+          </View>
+          {/* Subtle tactile masking-tape seam between the two fused desks */}
+          <View style={styles.splitSeam} />
+          <View style={styles.splitCenterGlow} />
+        </View>
+      )}
 
-        {activeCategory === 'famous_people' && (
-          <G opacity={0.2} stroke="#8a5b32" fill="none">
-            <Rect x={36} y={368} width={82} height={98} rx={4} strokeWidth={2} />
-            <Rect x={45} y={377} width={64} height={60} strokeWidth={1.2} />
-            <Rect x={556} y={42} width={82} height={98} rx={4} strokeWidth={2} />
-            <Rect x={565} y={51} width={64} height={60} strokeWidth={1.2} />
-            <Circle cx={340} cy={270} r={195} strokeWidth={1.4} strokeDasharray="6 6" />
-          </G>
-        )}
+      {/* MODE 4: 3-Category Collage (Spotlight Top Half + 2 Bottom HD Corners + Pinned Parchment Mat) */}
+      {comp.mode === 'trio_collage' && comp.slots.length === 3 && (
+        <View style={StyleSheet.absoluteFill}>
+          <View style={styles.trioTopClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[0]!]}
+              resizeMode="cover"
+              style={styles.trioTopImage}
+            />
+          </View>
+          <View style={styles.quadBLClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[1]!]}
+              resizeMode="cover"
+              style={styles.quadBLImage}
+            />
+          </View>
+          <View style={styles.quadBRClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[2]!]}
+              resizeMode="cover"
+              style={styles.quadBRImage}
+            />
+          </View>
+          <View style={styles.seamHoriz} />
+          <View style={styles.seamVertBottom} />
+          {/* Clean Pinned Center Parchment Play Mat */}
+          <View style={styles.pinnedMat}>
+            <View style={[styles.brassPin, styles.pinTL]} />
+            <View style={[styles.brassPin, styles.pinTR]} />
+            <View style={[styles.brassPin, styles.pinBL]} />
+            <View style={[styles.brassPin, styles.pinBR]} />
+          </View>
+        </View>
+      )}
 
-        {activeCategory === 'korea' && (
-          <G opacity={0.24} fill="none">
-            {/* Traditional curved hanok tiled roof eaves at top corners */}
-            <Path
-              d="M16 118 Q110 92 214 54 L224 72 Q122 108 26 132 Z"
-              fill="#b83244"
-              opacity={0.35}
-              stroke="#22303e"
-              strokeWidth={1.5}
+      {/* MODE 5: 4 to 6 Category Mosaic Collage (4 Real HD Corner Desks + Pinned Parchment Mat) */}
+      {comp.mode === 'quad_collage' && comp.slots.length === 4 && (
+        <View style={StyleSheet.absoluteFill}>
+          <View style={styles.quadTLClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[0]!]}
+              resizeMode="cover"
+              style={styles.quadTLImage}
             />
-            <Path
-              d="M664 118 Q570 92 466 54 L456 72 Q558 108 654 132 Z"
-              fill="#2a5b8c"
-              opacity={0.35}
-              stroke="#22303e"
-              strokeWidth={1.5}
+          </View>
+          <View style={styles.quadTRClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[1]!]}
+              resizeMode="cover"
+              style={styles.quadTRImage}
             />
-            {/* Subtle taegeuk dual-wave medallion */}
-            <Circle cx={586} cy={436} r={46} stroke="#b83244" strokeWidth={1.8} />
-            <Path
-              d="M540 436 A23 23 0 0 1 586 436 A23 23 0 0 0 632 436"
-              stroke="#2a5b8c"
-              strokeWidth={2}
+          </View>
+          <View style={styles.quadBLClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[2]!]}
+              resizeMode="cover"
+              style={styles.quadBLImage}
             />
-            {/* Traditional hanging paper lantern sketch on bottom left */}
-            <Line x1={88} y1={345} x2={88} y2={372} stroke="#8a5b32" strokeWidth={2} />
-            <Ellipse cx={88} cy={406} rx={26} ry={34} stroke="#b83244" strokeWidth={2} />
-            <Path d="M64 396 H112 M64 416 H112" stroke="#b83244" strokeWidth={1.2} />
-            <Line x1={88} y1={440} x2={88} y2={466} stroke="#b83244" strokeWidth={2} />
-          </G>
-        )}
-      </Svg>
+          </View>
+          <View style={styles.quadBRClip}>
+            <Image
+              source={DESK_IMAGES[comp.slots[3]!]}
+              resizeMode="cover"
+              style={styles.quadBRImage}
+            />
+          </View>
+          <View style={styles.seamHoriz} />
+          <View style={styles.seamVertFull} />
+          {/* Clean Pinned Center Parchment Play Mat so Clock & Avatars Pop */}
+          <View style={styles.pinnedMat}>
+            <View style={[styles.brassPin, styles.pinTL]} />
+            <View style={[styles.brassPin, styles.pinTR]} />
+            <View style={[styles.brassPin, styles.pinBL]} />
+            <View style={[styles.brassPin, styles.pinBR]} />
+          </View>
+        </View>
+      )}
 
+      {/* Soft center contrast scrim so brass clock & player glyphs always read cleanly */}
+      <View style={styles.readabilityVeil} />
+
+      {/* Category Corner Stickers */}
       {showStickers && (
         <View style={styles.stickerRow}>
-          <View style={styles.stickerCorner}>
-            {categories.slice(0, 2).map((cat, idx) => {
-              const meta = CATEGORY_META[cat];
-              const tilt = idx % 2 === 0 ? '-5deg' : '3deg';
-              const isActive = cat === activeCategory;
-              return (
-                <View
-                  key={cat}
-                  style={[
-                    styles.sticker,
-                    {
-                      backgroundColor: meta.tint,
-                      transform: [{ rotate: tilt }],
-                      borderColor: isActive ? COLORS.ink : '#ffffff',
-                    },
-                  ]}
-                >
-                  <Text style={styles.stickerText}>{meta.label}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <View style={styles.stickerCorner}>
-            {categories.slice(2, 4).map((cat, idx) => {
-              const meta = CATEGORY_META[cat];
-              const tilt = idx % 2 === 0 ? '4deg' : '-4deg';
-              const isActive = cat === activeCategory;
-              return (
-                <View
-                  key={cat}
-                  style={[
-                    styles.sticker,
-                    {
-                      backgroundColor: meta.tint,
-                      transform: [{ rotate: tilt }],
-                      borderColor: isActive ? COLORS.ink : '#ffffff',
-                    },
-                  ]}
-                >
-                  <Text style={styles.stickerText}>{meta.label}</Text>
-                </View>
-              );
-            })}
-          </View>
+          {comp.mode === 'grand_fallback' ? (
+            <View style={[styles.sticker, styles.grandSticker]}>
+              <Text style={styles.grandStickerText}>
+                All 7 · {CATEGORY_META[activeCategory].label}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.stickerCorner}>
+                {leftStickers.map((cat, idx) => {
+                  const meta = CATEGORY_META[cat];
+                  const tilt = idx % 2 === 0 ? '-4deg' : '3deg';
+                  const isActive = cat === activeCategory;
+                  return (
+                    <View
+                      key={cat}
+                      style={[
+                        styles.sticker,
+                        {
+                          backgroundColor: meta.tint,
+                          transform: [{ rotate: tilt }],
+                          borderColor: isActive ? COLORS.ink : '#ffffff',
+                        },
+                      ]}
+                    >
+                      <Text style={styles.stickerText}>{meta.label}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={[styles.stickerCorner, { justifyContent: 'flex-end' }]}>
+                {rightStickers.map((cat, idx) => {
+                  const meta = CATEGORY_META[cat];
+                  const tilt = idx % 2 === 0 ? '4deg' : '-3deg';
+                  const isActive = cat === activeCategory;
+                  return (
+                    <View
+                      key={cat}
+                      style={[
+                        styles.sticker,
+                        {
+                          backgroundColor: meta.tint,
+                          transform: [{ rotate: tilt }],
+                          borderColor: isActive ? COLORS.ink : '#ffffff',
+                        },
+                      ]}
+                    >
+                      <Text style={styles.stickerText}>{meta.label}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          )}
         </View>
       )}
     </View>
@@ -185,6 +246,211 @@ export function CategoryBoardArt({
 }
 
 const styles = StyleSheet.create({
+  fullImage: {
+    width: '100%',
+    height: '100%',
+  },
+  // 2-category 50/50 split desk
+  splitLeftClip: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: '50%',
+    overflow: 'hidden',
+  },
+  splitLeftImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '200%',
+    height: '100%',
+  },
+  splitRightClip: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: '50%',
+    overflow: 'hidden',
+  },
+  splitRightImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: '200%',
+    height: '100%',
+  },
+  splitSeam: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '50%',
+    marginLeft: -2,
+    width: 4,
+    backgroundColor: 'rgba(246, 239, 225, 0.72)',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(138, 91, 50, 0.32)',
+  },
+  splitCenterGlow: {
+    position: 'absolute',
+    top: '18%',
+    bottom: '18%',
+    left: '16%',
+    right: '16%',
+    borderRadius: 24,
+    backgroundColor: 'rgba(250, 245, 235, 0.32)',
+  },
+  // 3-category top half
+  trioTopClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '50%',
+    overflow: 'hidden',
+  },
+  trioTopImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '200%',
+  },
+  // 4-category quadrant clips
+  quadTLClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '50%',
+    height: '50%',
+    overflow: 'hidden',
+  },
+  quadTLImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '200%',
+    height: '200%',
+  },
+  quadTRClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: '50%',
+    height: '50%',
+    overflow: 'hidden',
+  },
+  quadTRImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: '200%',
+    height: '200%',
+  },
+  quadBLClip: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    width: '50%',
+    height: '50%',
+    overflow: 'hidden',
+  },
+  quadBLImage: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    width: '200%',
+    height: '200%',
+  },
+  quadBRClip: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: '50%',
+    height: '50%',
+    overflow: 'hidden',
+  },
+  quadBRImage: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: '200%',
+    height: '200%',
+  },
+  seamHoriz: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '50%',
+    marginTop: -1.5,
+    height: 3,
+    backgroundColor: 'rgba(246, 239, 225, 0.78)',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(90, 54, 25, 0.25)',
+  },
+  seamVertFull: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '50%',
+    marginLeft: -1.5,
+    width: 3,
+    backgroundColor: 'rgba(246, 239, 225, 0.78)',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(90, 54, 25, 0.25)',
+  },
+  seamVertBottom: {
+    position: 'absolute',
+    top: '50%',
+    bottom: 0,
+    left: '50%',
+    marginLeft: -1.5,
+    width: 3,
+    backgroundColor: 'rgba(246, 239, 225, 0.78)',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(90, 54, 25, 0.25)',
+  },
+  pinnedMat: {
+    position: 'absolute',
+    top: '15%',
+    bottom: '15%',
+    left: '14%',
+    right: '14%',
+    backgroundColor: 'rgba(250, 245, 234, 0.84)',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(138, 91, 50, 0.34)',
+    shadowColor: '#2c1808',
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  brassPin: {
+    position: 'absolute',
+    width: 8,
+    height: 8,
+    borderRadius: 99,
+    backgroundColor: COLORS.brass,
+    borderWidth: 1.3,
+    borderColor: COLORS.ink,
+  },
+  pinTL: { top: 7, left: 7 },
+  pinTR: { top: 7, right: 7 },
+  pinBL: { bottom: 7, left: 7 },
+  pinBR: { bottom: 7, right: 7 },
+  readabilityVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255, 252, 245, 0.1)',
+  },
   stickerRow: {
     position: 'absolute',
     bottom: 8,
@@ -193,29 +459,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    gap: 112,
+    gap: 100,
   },
   stickerCorner: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
-    maxWidth: '34%',
+    gap: 4,
+    maxWidth: '35%',
   },
   sticker: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 11,
-    borderWidth: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    borderWidth: 1.8,
     shadowColor: '#22303e',
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.18,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   stickerText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
     color: COLORS.ink,
     letterSpacing: 0.2,
+  },
+  grandSticker: {
+    backgroundColor: 'rgba(34, 59, 49, 0.92)',
+    borderColor: COLORS.brass,
+  },
+  grandStickerText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#f4e6b4',
+    letterSpacing: 0.3,
   },
 });
