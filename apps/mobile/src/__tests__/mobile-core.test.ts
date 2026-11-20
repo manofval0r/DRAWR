@@ -14,6 +14,7 @@ import {
 import { computeCrewPositions } from '../crew-layout';
 import { loadSettings, saveSettings } from '../settings';
 import { loadDrawnOnceLedger, recordDrawnOnceDiscovery } from '../ledger';
+import { loadProgressStats, recordProgressEvent } from '../progress-store';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -118,5 +119,15 @@ describe('Mobile guest profile & deep-link helpers', () => {
     const ledger = await loadDrawnOnceLedger(storage);
     expect(ledger).toHaveLength(1);
     expect(ledger[0]?.word).toBe('Andorra');
+
+    const p1 = await recordProgressEvent(storage, {
+      categoryPlayed: 'korea',
+      obscureOrRarer: 1,
+      soloWaveCleared: 2,
+    });
+    expect(p1.categoriesPlayed).toContain('korea');
+    expect(p1.soloWavesCleared).toBe(2);
+    const reloadedStats = await loadProgressStats(storage);
+    expect(reloadedStats.obscureOrRarerCount).toBe(1);
   });
 });
