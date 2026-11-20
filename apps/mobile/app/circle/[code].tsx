@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -33,10 +34,12 @@ import {
   type MatchWinners,
   type OlaDeltaResult,
   type PlayerSeat,
+  type RarityTier,
   type TurnMode,
 } from '@drawr/shared';
 import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
+import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
 import { MechanicalClock } from '../../src/components/MechanicalClock';
 import { PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
@@ -54,6 +57,7 @@ import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
 import { loadSettings, type TypingAssistMode } from '../../src/settings';
+import { playSound, setSoundEnabled } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
@@ -122,6 +126,10 @@ export default function CircleBoardScreen() {
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
   const [showStandingsDrawer, setShowStandingsDrawer] = useState(false);
+  const [topDrawerTab, setTopDrawerTab] = useState<'standings' | 'history'>('standings');
+  const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
+  const lastUrgentSecRef = useRef<number>(-1);
+  const lastPromptIdRef = useRef<string | null>(null);
 
   // Exact full-circle clock + grace period state
   const [totalTurnMs, setTotalTurnMs] = useState(30_000);
@@ -168,7 +176,10 @@ export default function CircleBoardScreen() {
 
   // Load guest profile and seat ONLY the owner initially (waiting lobby — does NOT auto-start!)
   useEffect(() => {
-    void loadSettings(AsyncStorage).then((s) => setTypingAssist(s.typingAssist));
+    void loadSettings(AsyncStorage).then((s) => {
+      setTypingAssist(s.typingAssist);
+      setSoundEnabled(s.soundEnabled);
+    });
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
 
@@ -284,6 +295,10 @@ export default function CircleBoardScreen() {
                     setGraceRemainingMs(snap.graceDurationMs);
                   }
                   if (snap.currentQuestion?.id) {
+                    if (lastPromptIdRef.current && lastPromptIdRef.current !== snap.currentQuestion.id) {
+                      setDrawnHistory([]);
+                    }
+                    lastPromptIdRef.current = snap.currentQuestion.id;
                     const matchedPack = ALL_QUESTION_PACKS.find(
                       (q) => q.id === snap.currentQuestion.id,
                     );
@@ -321,6 +336,7 @@ export default function CircleBoardScreen() {
                 } else if (data.type === 'answer_result') {
                   if (!data.valid && data.playerId === p.playerId) {
                     hapticNotify(Haptics.NotificationFeedbackType.Warning);
+                    playSound('wrong');
                     setDraft('');
                     setRetryNotice(
                       data.reason === 'duplicate'
@@ -329,6 +345,17 @@ export default function CircleBoardScreen() {
                     );
                   } else if (data.valid) {
                     usedKeysRef.current.add(normalizeGuess(String(data.word ?? '')));
+                    playSound(data.leavesInkMark ? 'rareStamp' : 'accept');
+                    setDrawnHistory((prev) => [
+                      ...prev,
+                      {
+                        id: `${normalizeGuess(String(data.word ?? ''))}-${Date.now()}`,
+                        word: String(data.word ?? ''),
+                        tier: (data.tier as RarityTier) ?? 'common',
+                        points: Number(data.points ?? 1),
+                        playerName: String(data.username ?? data.playerId ?? 'Player'),
+                      },
+                    ]);
                     if (data.playerId === p.playerId) {
                       setDraft('');
                       setRetryNotice(null);
@@ -344,6 +371,7 @@ export default function CircleBoardScreen() {
                     }
                   }
                 } else if (data.type === 'turn_timeout') {
+                  playSound('bell');
                   setLossTrigger((n) => n + 1);
                   showStamp('TIME UP', 'Both hands locked on seat', COLORS.rarity.drawn_once);
                 }
@@ -411,6 +439,8 @@ export default function CircleBoardScreen() {
     setShuffledDeck(freshDeck);
     setPromptIdx(0);
     usedKeysRef.current.clear();
+    setDrawnHistory([]);
+    lastUrgentSecRef.current = -1;
     const firstPrompt = freshDeck[0] ?? currentPrompt;
 
     const freshLifecycle = createQuestionLifecycle({
@@ -484,12 +514,27 @@ export default function CircleBoardScreen() {
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
+  // Brass urgent ticks during final 3 seconds
+  useEffect(() => {
+    if (matchStatus !== 'playing') return;
+    if (remainingMs > 0 && remainingMs <= 3500) {
+      const sec = Math.ceil(remainingMs / 1000);
+      if (sec !== lastUrgentSecRef.current) {
+        lastUrgentSecRef.current = sec;
+        playSound('urgentTick');
+      }
+    } else if (remainingMs > 3500) {
+      lastUrgentSecRef.current = -1;
+    }
+  }, [matchStatus, remainingMs]);
+
   // ONLY when grace fully expires -> wild dual-hand spin & lose clover leaf! (local mode only; server handles live WS timeouts)
   useEffect(() => {
     if (wsConnected || matchStatus !== 'playing' || clockPhase !== 'expired' || expiredHandledRef.current) {
       return;
     }
     expiredHandledRef.current = true;
+    playSound('bell');
     setLossTrigger((n) => n + 1);
 
     setSeats((prev) =>
@@ -552,6 +597,7 @@ export default function CircleBoardScreen() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     usedKeysRef.current.clear();
     myDrawnOnceCountRef.current = 0;
+    setDrawnHistory([]);
     setInkMarks([]);
     setMatchWinners(null);
     setMyOlaDelta(null);
@@ -650,6 +696,17 @@ export default function CircleBoardScreen() {
 
     lbRef.current.addPoints(playerId, scored.points);
     const player = seats.find((s) => s.playerId === playerId);
+    playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
+    setDrawnHistory((prev) => [
+      ...prev,
+      {
+        id: `${key}-${Date.now()}`,
+        word: canonical,
+        tier: scored.tier,
+        points: scored.points,
+        playerName: player?.username ?? 'Player',
+      },
+    ]);
 
     setSeats((prev) =>
       prev.map((s) =>
@@ -701,6 +758,7 @@ export default function CircleBoardScreen() {
     const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid');
     if (nextLifecycle.expired) {
       usedKeysRef.current.clear();
+      setDrawnHistory([]);
       const nextCursor = promptIdx + 1;
       let nextP = shuffledDeck[nextCursor];
       if (!nextP) {
@@ -756,6 +814,7 @@ export default function CircleBoardScreen() {
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      playSound('wrong');
       setDraft('');
       setSeats((prev) =>
         prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
@@ -807,24 +866,87 @@ export default function CircleBoardScreen() {
   const standingsDrawerNode = (
     <View style={styles.standingsDrawer}>
       <View style={styles.drawerHead}>
-        <Text style={styles.ledgerTitle}>Rarity Standings · Top 40% get +3s</Text>
+        <View style={styles.drawerTabRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setTopDrawerTab('standings');
+            }}
+            style={[styles.drawerTab, topDrawerTab === 'standings' && styles.drawerTabActive]}
+          >
+            <Text
+              style={[
+                styles.drawerTabText,
+                topDrawerTab === 'standings' && styles.drawerTabTextActive,
+              ]}
+            >
+              Standings
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setTopDrawerTab('history');
+            }}
+            style={[styles.drawerTab, topDrawerTab === 'history' && styles.drawerTabActive]}
+          >
+            <Text
+              style={[
+                styles.drawerTabText,
+                topDrawerTab === 'history' && styles.drawerTabTextActive,
+              ]}
+            >
+              Drawn ({drawnHistory.length})
+            </Text>
+          </Pressable>
+        </View>
         <Pressable onPress={() => setShowStandingsDrawer(false)}>
           <Text style={styles.drawerClose}>Done</Text>
         </Pressable>
       </View>
-      {standings.map((entry, idx) => {
-        const seat = seats.find((s) => s.playerId === entry.playerId);
-        return (
-          <View key={entry.playerId} style={[styles.lbRow, idx < 2 && styles.lbRowTop]}>
-            <Text style={styles.lbRank}>#{idx + 1}</Text>
-            <Text style={styles.lbName} numberOfLines={1}>
-              {seat?.username ?? entry.playerId}
-              {seat && seat.leaves <= 0 ? ' · Out' : ''}
+
+      {topDrawerTab === 'standings' ? (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+          <Text style={styles.drawerSubHint}>Top 40% earn +3s bonus clock every turn</Text>
+          {standings.map((entry, idx) => {
+            const seat = seats.find((s) => s.playerId === entry.playerId);
+            return (
+              <View key={entry.playerId} style={[styles.lbRow, idx < 2 && styles.lbRowTop]}>
+                <Text style={styles.lbRank}>#{idx + 1}</Text>
+                <Text style={styles.lbName} numberOfLines={1}>
+                  {seat?.username ?? entry.playerId}
+                  {seat && seat.leaves <= 0 ? ' · Out' : ''}
+                </Text>
+                <Text style={styles.lbPts}>{entry.points} pts</Text>
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+          {drawnHistory.length === 0 ? (
+            <Text style={styles.drawerSubHint}>
+              No words drawn on this prompt yet. Every accepted answer appears here.
             </Text>
-            <Text style={styles.lbPts}>{entry.points} pts</Text>
-          </View>
-        );
-      })}
+          ) : (
+            [...drawnHistory].reverse().map((item) => (
+              <View key={item.id} style={styles.lbRow}>
+                <View
+                  style={[
+                    styles.historyDot,
+                    { backgroundColor: COLORS.rarity[item.tier] ?? COLORS.rarity.common },
+                  ]}
+                />
+                <Text style={styles.lbName} numberOfLines={1}>
+                  {item.word}
+                </Text>
+                <Text style={styles.historyBy}>{item.playerName}</Text>
+                <Text style={styles.lbPts}>+{item.points}</Text>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
     </View>
   );
 
@@ -1083,6 +1205,15 @@ export default function CircleBoardScreen() {
                       <Text style={styles.retryText}>{retryNotice}</Text>
                     </View>
                   )}
+                  <DrawnHistoryStrip
+                    entries={drawnHistory}
+                    compact={isLandscape}
+                    onOpenFullHistory={() => {
+                      hapticSelect();
+                      setTopDrawerTab('history');
+                      setShowStandingsDrawer(true);
+                    }}
+                  />
                   <DeskKeyboard
                     value={draft}
                     onChangeText={handleTypingChange}
@@ -1328,6 +1459,46 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
     color: COLORS.cloverDeep,
+  },
+  drawerTabRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  drawerTab: {
+    backgroundColor: '#efe2c8',
+    borderWidth: 1.5,
+    borderColor: '#c9b799',
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  drawerTabActive: {
+    backgroundColor: COLORS.chalkBg,
+    borderColor: COLORS.brass,
+  },
+  drawerTabText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  drawerTabTextActive: {
+    color: '#f4e6b4',
+  },
+  drawerSubHint: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+    marginBottom: 2,
+  },
+  historyDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 99,
+  },
+  historyBy: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
   },
   retryPill: {
     backgroundColor: '#fdf0ed',

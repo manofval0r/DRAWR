@@ -38,6 +38,7 @@ import {
 } from '@drawr/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../src/components/DeskKeyboard';
+import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
 import { LivingClover } from '../src/components/LivingClover';
 import { MechanicalClock } from '../src/components/MechanicalClock';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
@@ -53,6 +54,7 @@ import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
 import { loadSettings, type TypingAssistMode } from '../src/settings';
+import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const GHOST_STORAGE_KEY = 'drawr.solo_ghost.v1';
@@ -116,7 +118,9 @@ export default function SoloAfterHoursScreen() {
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
   const [notice, setNotice] = useState<string | null>(null);
+  const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
+  const lastUrgentSecRef = useRef<number>(-1);
 
   const usedKeysRef = useRef<Set<string>>(new Set());
   const globalDrawsRef = useRef<Map<string, number>>(new Map());
@@ -144,7 +148,10 @@ export default function SoloAfterHoursScreen() {
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadProgressStats(AsyncStorage).then(setProgressStats);
-    void loadSettings(AsyncStorage).then((s) => setTypingAssist(s.typingAssist));
+    void loadSettings(AsyncStorage).then((s) => {
+      setTypingAssist(s.typingAssist);
+      setSoundEnabled(s.soundEnabled);
+    });
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
@@ -187,6 +194,8 @@ export default function SoloAfterHoursScreen() {
     setPhantomCount(0);
     setOlaSummary(null);
     setNotice(null);
+    setDrawnHistory([]);
+    lastUrgentSecRef.current = -1;
     setDraft('');
     setTotalTurnMs(w1.baseDurationMs);
     setRemainingMs(w1.baseDurationMs);
@@ -208,6 +217,17 @@ export default function SoloAfterHoursScreen() {
   }, [phaseState]);
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
+
+  useEffect(() => {
+    if (phaseState !== 'playing') return;
+    if (remainingMs > 0 && remainingMs <= 3500) {
+      const sec = Math.ceil(remainingMs / 1000);
+      if (sec !== lastUrgentSecRef.current) {
+        lastUrgentSecRef.current = sec;
+        playSound('urgentTick');
+      }
+    }
+  }, [phaseState, remainingMs]);
 
   const finishSoloRun = async (finalScore: number, clearedWaves: number, dOnce: number) => {
     setPhaseState('ended');
@@ -242,6 +262,7 @@ export default function SoloAfterHoursScreen() {
   useEffect(() => {
     if (phaseState !== 'playing' || clockPhase !== 'expired' || expiredGuardRef.current) return;
     expiredGuardRef.current = true;
+    playSound('bell');
     setLossTrigger((n) => n + 1);
 
     const nextLeaves = Math.max(0, leaves - 1);
@@ -267,6 +288,8 @@ export default function SoloAfterHoursScreen() {
     }
 
     usedKeysRef.current.clear();
+    setDrawnHistory([]);
+    lastUrgentSecRef.current = -1;
     expiredGuardRef.current = false;
     const nextW = wave + 1;
     if (soloMode === 'endless') {
@@ -296,6 +319,7 @@ export default function SoloAfterHoursScreen() {
     const match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      playSound('wrong');
       setDraft('');
       setNotice(
         match
@@ -314,6 +338,7 @@ export default function SoloAfterHoursScreen() {
 
     if (!canAcceptSoloTier(waveSpec, scored.tier)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      playSound('wrong');
       setDraft('');
       setNotice('Boss Wave: Common words are locked out. Go rarer.');
       return;
@@ -321,6 +346,17 @@ export default function SoloAfterHoursScreen() {
 
     usedKeysRef.current.add(match.canonicalKey);
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
+    playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
+    setDrawnHistory((prev) => [
+      ...prev,
+      {
+        id: `${match.canonicalKey}-${Date.now()}`,
+        word: match.answer.canonical,
+        tier: scored.tier,
+        points: scored.points,
+        playerName: profile?.username ?? 'You',
+      },
+    ]);
     setDraft('');
     setNotice(
       match.rescued
@@ -366,6 +402,7 @@ export default function SoloAfterHoursScreen() {
 
     if (nextWavePts >= waveSpec.quotaPoints) {
       hapticNotify(Haptics.NotificationFeedbackType.Success);
+      playSound('bell');
       const banked = computeBankedMs(remainingMs);
       const rewardedLeaves = waveSpec.isBossWave ? applyCloverReward(leaves) : leaves;
 
@@ -739,6 +776,8 @@ export default function SoloAfterHoursScreen() {
                   <Text style={styles.noticeText}>{notice}</Text>
                 </View>
               )}
+
+              <DrawnHistoryStrip entries={drawnHistory} compact={isLandscape} />
 
               <DeskKeyboard
                 value={draft}
