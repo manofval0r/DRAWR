@@ -12,3 +12,8 @@ bindings = [
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["CircleRoomDO", "LobbyDirectoryDO"]
+
+[[d1_databases]]
+binding = "DRAWR_DB"
+database_name = "drawr-db"
+database_id = "e83bba33-44f2-45a2-9f02-477cfdda7e50"
