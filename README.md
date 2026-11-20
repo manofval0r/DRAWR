@@ -59,7 +59,15 @@ To set up a fresh Cloudflare account from scratch instead:
 cd apps/server
 npx wrangler d1 create drawr-db
 npx wrangler d1 execute drawr-db --remote --file=./migrations/0001_init.sql
+npx wrangler d1 execute drawr-db --remote --file=./migrations/0002_knowledge_fts.sql
 npx wrangler deploy
+```
+
+To bulk-seed Tier 2 long-tail Wikidata + QRank or TMDB CSV datasets into D1 FTS5 Trigram (`knowledge_entities` / `knowledge_fts`):
+
+```powershell
+node scripts/seed-d1-knowledge.mjs --csv path/to/entities.csv --out apps/server/migrations/seed_knowledge.sql
+cd apps/server && npx wrangler d1 execute drawr-db --remote --file=./migrations/seed_knowledge.sql
 ```
 
 Optional fast LLM fallback keys (set as Wrangler secrets or in local `.dev.vars`, never committed):

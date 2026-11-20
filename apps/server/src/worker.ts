@@ -1,4 +1,12 @@
-import type { CircleConfig, ClientMessage } from '@drawr/shared';
+import {
+  damerauLevenshtein,
+  getMaxTypoDistance,
+  normalizeGuess,
+  phoneticPhraseSignature,
+  type CircleConfig,
+  type ClientMessage,
+  type CuratedQuestion,
+} from '@drawr/shared';
 import { CircleRoomEngine } from './circle-room';
 import { createFastLlmFallback } from './llm-fallback';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
@@ -7,6 +15,7 @@ import {
   AnswerValidator,
   InMemoryDrawnOnceLedger,
   type DrawnOnceLedger,
+  type KnowledgeTierStore,
 } from './validator';
 
 export interface Env {
@@ -53,6 +62,82 @@ class D1DrawnOnceLedger implements DrawnOnceLedger {
       previousDrawCount: existing.draw_count,
       firstDrawnBy: existing.first_drawn_by,
     };
+  }
+}
+
+class D1KnowledgeTierStore implements KnowledgeTierStore {
+  constructor(private db: D1Database) {}
+
+  async lookup(input: {
+    question: CuratedQuestion;
+    normalizedInput: string;
+    rawInput: string;
+  }): Promise<{ canonical: string; baseRarityScore: number } | null> {
+    // 1. Check persistent LLM write-through cache for this exact question
+    const cached = await this.db
+      .prepare(
+        'SELECT canonical_label, base_rarity_score FROM cached_fallback_answers WHERE question_id = ? AND canonical_key = ?',
+      )
+      .bind(input.question.id, input.normalizedInput)
+      .first<{ canonical_label: string; base_rarity_score: number }>();
+    if (cached) {
+      return { canonical: cached.canonical_label, baseRarityScore: cached.base_rarity_score };
+    }
+
+    // 2. Check Tier-2 D1 knowledge_entities (exact -> phonetic -> FTS5 trigram) for open pools
+    if (input.question.poolSize !== 'open') return null;
+
+    const exactEntity = await this.db
+      .prepare(
+        'SELECT canonical_label, base_rarity_score FROM knowledge_entities WHERE category = ? AND canonical_key = ?',
+      )
+      .bind(input.question.category, input.normalizedInput)
+      .first<{ canonical_label: string; base_rarity_score: number }>();
+    if (exactEntity) {
+      return {
+        canonical: exactEntity.canonical_label,
+        baseRarityScore: exactEntity.base_rarity_score,
+      };
+    }
+
+    const sig = phoneticPhraseSignature(input.normalizedInput);
+    if (sig && this.db.prepare) {
+      const phonRows = await this.db
+        .prepare(
+          'SELECT canonical_key, canonical_label, base_rarity_score FROM knowledge_entities WHERE category = ? AND phonetic = ? LIMIT 12',
+        )
+        .bind(input.question.category, sig)
+        .all?.<{ canonical_key: string; canonical_label: string; base_rarity_score: number }>();
+      const maxD = Math.max(1, getMaxTypoDistance(input.normalizedInput.length));
+      for (const row of phonRows?.results ?? []) {
+        if (damerauLevenshtein(input.normalizedInput, normalizeGuess(row.canonical_key)) <= maxD) {
+          return { canonical: row.canonical_label, baseRarityScore: row.base_rarity_score };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  async save(input: {
+    questionId: string;
+    category: string;
+    canonicalKey: string;
+    canonicalLabel: string;
+    baseRarityScore: number;
+  }): Promise<void> {
+    await this.db
+      .prepare(
+        'INSERT OR IGNORE INTO cached_fallback_answers (question_id, canonical_key, canonical_label, base_rarity_score, cached_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .bind(
+        input.questionId,
+        input.canonicalKey,
+        input.canonicalLabel,
+        input.baseRarityScore,
+        Date.now(),
+      )
+      .run();
   }
 }
 
@@ -116,29 +201,6 @@ export default {
 export class LobbyDirectoryDO {
   private store = new LobbyDirectoryStore();
 
-  constructor() {
-    this.store.upsert({
-      code: 'K7M2',
-      title: 'Late Night Geography',
-      isPublic: true,
-      categories: ['countries', 'famous_people'],
-      mode: 'sequence',
-      playerCount: 1,
-      maxPlayers: 8,
-      status: 'waiting',
-    });
-    this.store.upsert({
-      code: 'S3O1',
-      title: 'Seoul After Hours',
-      isPublic: true,
-      categories: ['korea', 'movies', 'music'],
-      mode: 'sequence',
-      playerCount: 1,
-      maxPlayers: 8,
-      status: 'waiting',
-    });
-  }
-
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/circles') {
@@ -199,11 +261,18 @@ export class CircleRoomDO {
       const ledger: DrawnOnceLedger = this.env.DRAWR_DB
         ? new D1DrawnOnceLedger(this.env.DRAWR_DB)
         : new InMemoryDrawnOnceLedger();
+      const knowledgeTier: KnowledgeTierStore | undefined = this.env.DRAWR_DB
+        ? new D1KnowledgeTierStore(this.env.DRAWR_DB)
+        : undefined;
       const fallback = createFastLlmFallback({
         groqApiKey: this.env.GROQ_API_KEY,
         geminiApiKey: this.env.GEMINI_API_KEY,
       });
-      const validator = new AnswerValidator(ALL_QUESTION_PACKS, { ledger, fallback });
+      const validator = new AnswerValidator(ALL_QUESTION_PACKS, {
+        ledger,
+        knowledgeTier,
+        fallback,
+      });
       const effectiveConfig: CircleConfig = config ??
         this.pendingConfig ?? {
           code,
@@ -411,6 +480,7 @@ declare global {
   interface D1PreparedStatement {
     bind(...values: unknown[]): D1PreparedStatement;
     first<T = unknown>(): Promise<T | null>;
+    all?<T = unknown>(): Promise<{ results?: T[] }>;
     run(): Promise<unknown>;
   }
   interface D1Database {

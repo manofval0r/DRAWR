@@ -1,6 +1,7 @@
 import {
   findCuratedMatch,
   normalizeGuess,
+  prewarmQuestionIndex,
   scoreAnswer,
   type RarityTier,
 } from '@drawr/shared';
@@ -52,6 +53,21 @@ export type FallbackValidator = (input: {
   baseRarityScore?: number;
 }>;
 
+export interface KnowledgeTierStore {
+  lookup(input: {
+    question: CuratedQuestion;
+    normalizedInput: string;
+    rawInput: string;
+  }): Promise<{ canonical: string; baseRarityScore: number } | null>;
+  save?(input: {
+    questionId: string;
+    category: string;
+    canonicalKey: string;
+    canonicalLabel: string;
+    baseRarityScore: number;
+  }): Promise<void>;
+}
+
 export interface ValidateAnswerInput {
   questionId: string;
   rawInput: string;
@@ -93,16 +109,19 @@ interface QuestionIndex {
 export class AnswerValidator {
   private indices = new Map<string, QuestionIndex>();
   private ledger: DrawnOnceLedger;
+  private knowledgeTier?: KnowledgeTierStore;
   private fallback?: FallbackValidator;
 
   constructor(
     questions: CuratedQuestion[],
     options?: {
       ledger?: DrawnOnceLedger;
+      knowledgeTier?: KnowledgeTierStore;
       fallback?: FallbackValidator;
     },
   ) {
     this.ledger = options?.ledger ?? new InMemoryDrawnOnceLedger();
+    this.knowledgeTier = options?.knowledgeTier;
     this.fallback = options?.fallback;
 
     for (const q of questions) {
@@ -119,6 +138,7 @@ export class AnswerValidator {
     }
 
     this.indices.set(question.id, { question, exactMap, allKeys });
+    prewarmQuestionIndex(question);
   }
 
   private addEntryToIndex(
@@ -171,17 +191,42 @@ export class AnswerValidator {
       }
     }
 
-    // Optional LLM fallback on cache miss with write-through caching
+    // Tier 2: Persistent D1 Knowledge Base / Write-Through Cache (<15ms)
+    if (!matched && this.knowledgeTier) {
+      const hit = await this.knowledgeTier
+        .lookup({
+          question: qIndex.question,
+          normalizedInput: normalized,
+          rawInput: input.rawInput,
+        })
+        .catch(() => null);
+      if (hit?.canonical) {
+        const added: CuratedAnswer = {
+          canonical: hit.canonical,
+          aliases: [input.rawInput],
+          baseRarityScore: hit.baseRarityScore,
+        };
+        qIndex.question = {
+          ...qIndex.question,
+          answers: [...qIndex.question.answers, added],
+        };
+        matched = this.addEntryToIndex(qIndex.exactMap, qIndex.allKeys, added);
+        source = 'cache';
+      }
+    }
+
+    // Tier 3: Optional fast LLM judge fallback on cache miss with persistent write-through caching
     if (!matched && this.fallback) {
       const fb = await this.fallback({
         question: qIndex.question,
         rawInput: input.rawInput,
       });
       if (fb.valid && fb.canonical) {
+        const rarity = fb.baseRarityScore ?? 0.7;
         const added: CuratedAnswer = {
           canonical: fb.canonical,
           aliases: [input.rawInput],
-          baseRarityScore: fb.baseRarityScore ?? 0.7,
+          baseRarityScore: rarity,
         };
         qIndex.question = {
           ...qIndex.question,
@@ -189,6 +234,17 @@ export class AnswerValidator {
         };
         matched = this.addEntryToIndex(qIndex.exactMap, qIndex.allKeys, added);
         source = 'fallback';
+        if (this.knowledgeTier?.save) {
+          await this.knowledgeTier
+            .save({
+              questionId: qIndex.question.id,
+              category: qIndex.question.category,
+              canonicalKey: matched.canonicalKey,
+              canonicalLabel: matched.canonical,
+              baseRarityScore: rarity,
+            })
+            .catch(() => undefined);
+        }
       }
     }
 
