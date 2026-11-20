@@ -7,6 +7,7 @@ import { FAMOUS_PEOPLE_PACK } from './famous-people';
 import { MUSIC_PACK } from './music';
 import { SUPERHEROES_PACK } from './superheroes';
 import { KOREA_PACK } from './korea';
+import { EXPANDED_QUESTION_PACKS } from './expanded-packs';
 
 export * from './types';
 export * from './matcher';
@@ -19,6 +20,7 @@ export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...MUSIC_PACK,
   ...SUPERHEROES_PACK,
   ...KOREA_PACK,
+  ...EXPANDED_QUESTION_PACKS,
 ];
 
 export function getQuestionsForCategories(categories: CategoryId[]): CuratedQuestion[] {
