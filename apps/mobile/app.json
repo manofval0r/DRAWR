@@ -2,6 +2,7 @@
   "expo": {
     "name": "Deepcut",
     "slug": "deepcut",
+    "owner": "manofval0r",
     "version": "0.1.0",
     "scheme": "deepcut",
     "orientation": "default",
@@ -25,7 +26,13 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#c39059"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -36,6 +43,16 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8f2af441-5c0e-4b5e-833a-d41b26453122"
+      }
     }
   }
 }
