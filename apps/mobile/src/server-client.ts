@@ -1,4 +1,4 @@
-import type { CircleConfig, CircleSummary } from '@drawr/shared';
+import type { CircleConfig, CircleSummary, DailyLeaderboardEntry } from '@drawr/shared';
 import { detectLiveLanServerHost } from './settings';
 
 export function sanitizeRoomCode(raw: string): string {
@@ -98,4 +98,50 @@ export async function createCircleOnServer(
     throw new Error('Could not create Circle');
   }
   return (await res.json()) as { code: string; config: CircleConfig };
+}
+
+export async function fetchDailyLeaderboard(
+  dateKey: string,
+  hostOverride?: string,
+): Promise<{ dateKey: string; entries: DailyLeaderboardEntry[]; live: boolean }> {
+  const { http } = getServerBaseUrls(hostOverride);
+  try {
+    const res = await fetchWithTimeout(
+      `${http}/daily-leaderboard?date=${encodeURIComponent(dateKey)}`,
+      {},
+      3000,
+    );
+    if (!res.ok) return { dateKey, entries: [], live: false };
+    const data = (await res.json()) as { dateKey?: string; entries?: DailyLeaderboardEntry[] };
+    return {
+      dateKey: data.dateKey ?? dateKey,
+      entries: data.entries ?? [],
+      live: true,
+    };
+  } catch {
+    return { dateKey, entries: [], live: false };
+  }
+}
+
+export async function submitDailyScore(
+  entry: Omit<DailyLeaderboardEntry, 'submittedAt'>,
+  hostOverride?: string,
+): Promise<DailyLeaderboardEntry[] | null> {
+  const { http } = getServerBaseUrls(hostOverride);
+  try {
+    const res = await fetchWithTimeout(
+      `${http}/daily-leaderboard`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      },
+      3200,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { entries?: DailyLeaderboardEntry[] };
+    return data.entries ?? [];
+  } catch {
+    return null;
+  }
 }

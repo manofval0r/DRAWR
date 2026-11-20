@@ -1,30 +1,44 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LivingClover } from '../src/components/LivingClover';
-import { BackArrowIcon } from '../src/components/UiIcons';
+import { BackArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { loadDrawnOnceLedger, type DrawnOnceDiscovery } from '../src/ledger';
+import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 export default function DrawnOnceLedgerScreen() {
   const router = useRouter();
   const [entries, setEntries] = useState<DrawnOnceDiscovery[]>([]);
+  const [locker, setLocker] = useState(DEFAULT_LOCKER);
 
   useEffect(() => {
     void loadDrawnOnceLedger(AsyncStorage).then(setEntries);
+    void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
+  const activeTheme = resolveActiveDeskTheme(locker);
+
   return (
-    <SafeAreaView style={styles.deskBg}>
+    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
       <ScrollView contentContainerStyle={styles.wrap}>
         <View style={styles.topRow}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <BackArrowIcon size={16} color={COLORS.ink} />
             <Text style={styles.backText}>Home Desk</Text>
           </Pressable>
-          <LivingClover leaves={4} size={32} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable
+              onPress={() => router.push('/daily-leaderboard' as Href)}
+              style={styles.dailyPill}
+            >
+              <TrophyIcon size={14} color="#f4e6b4" />
+              <Text style={styles.dailyPillText}>Daily Board</Text>
+            </Pressable>
+            <LivingClover leaves={4} size={32} />
+          </View>
         </View>
 
         <View style={styles.bookCard}>
@@ -90,6 +104,18 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  dailyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  dailyPillText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
   bookCard: {
     backgroundColor: COLORS.boardPaper,
     borderWidth: 3,

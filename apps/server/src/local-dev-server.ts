@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { CircleConfig, ClientMessage } from '@drawr/shared';
+import type { CircleConfig, ClientMessage, DailyLeaderboardEntry } from '@drawr/shared';
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
@@ -25,6 +25,13 @@ interface LiveRoom {
 }
 
 const rooms = new Map<string, LiveRoom>();
+const dailyBoard = new Map<string, Map<string, DailyLeaderboardEntry>>();
+
+function sortDailyEntries(entries: DailyLeaderboardEntry[]): DailyLeaderboardEntry[] {
+  return [...entries].sort(
+    (a, b) => b.score - a.score || b.leavesLeft - a.leavesLeft || a.submittedAt - b.submittedAt,
+  );
+}
 
 function createLiveRoom(config: Partial<CircleConfig>): LiveRoom {
   let code = (config.code ?? generateRoomCode()).toUpperCase();
@@ -134,6 +141,64 @@ const server = http.createServer((req, res) => {
         const snap = created.engine.getSnapshot();
         res.writeHead(201, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ code: snap.config.code, config: snap.config }));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON payload' }));
+      }
+    });
+    return;
+  }
+
+  const parsedUrl = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+  if (req.method === 'GET' && parsedUrl.pathname === '/daily-leaderboard') {
+    const dateKey = parsedUrl.searchParams.get('date') || new Date().toISOString().slice(0, 10);
+    const map = dailyBoard.get(dateKey);
+    const entries = map ? sortDailyEntries(Array.from(map.values())).slice(0, 50) : [];
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ dateKey, entries }));
+    return;
+  }
+
+  if (req.method === 'POST' && parsedUrl.pathname === '/daily-leaderboard') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      try {
+        const payload = JSON.parse(body) as Partial<DailyLeaderboardEntry>;
+        const dateKey = (payload.dateKey || new Date().toISOString().slice(0, 10)).slice(0, 10);
+        const playerId = String(payload.playerId || '').trim();
+        const username = String(payload.username || 'DeskPlayer').trim().slice(0, 20);
+        const score = Math.max(0, Math.floor(Number(payload.score ?? 0)));
+        if (!playerId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'playerId required' }));
+          return;
+        }
+        const entry: DailyLeaderboardEntry = {
+          dateKey,
+          playerId,
+          username,
+          ola: Math.max(900, Math.floor(Number(payload.ola ?? 1000))),
+          score,
+          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
+          drawnOnceCount: Math.max(0, Math.floor(Number(payload.drawnOnceCount ?? 0))),
+          phantomCount: Math.max(0, Math.floor(Number(payload.phantomCount ?? 0))),
+          submittedAt: Date.now(),
+        };
+        let map = dailyBoard.get(dateKey);
+        if (!map) {
+          map = new Map();
+          dailyBoard.set(dateKey, map);
+        }
+        const prev = map.get(playerId);
+        if (!prev || entry.score > prev.score || (entry.score === prev.score && entry.leavesLeft > prev.leavesLeft)) {
+          map.set(playerId, entry);
+        }
+        const entries = sortDailyEntries(Array.from(map.values())).slice(0, 50);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, dateKey, entries }));
       } catch {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Invalid JSON payload' }));

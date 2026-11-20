@@ -6,6 +6,7 @@ import {
   type CircleConfig,
   type ClientMessage,
   type CuratedQuestion,
+  type DailyLeaderboardEntry,
 } from '@drawr/shared';
 import { CircleRoomEngine } from './circle-room';
 import { createFastLlmFallback } from './llm-fallback';
@@ -147,6 +148,14 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+const fallbackDailyBoard = new Map<string, Map<string, DailyLeaderboardEntry>>();
+
+function sortDailyEntries(entries: DailyLeaderboardEntry[]): DailyLeaderboardEntry[] {
+  return [...entries].sort(
+    (a, b) => b.score - a.score || b.leavesLeft - a.leavesLeft || a.submittedAt - b.submittedAt,
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
@@ -160,6 +169,140 @@ export default {
         { ok: true, runtime: 'cloudflare-workers', packs: ALL_QUESTION_PACKS.length },
         { headers: CORS_HEADERS },
       );
+    }
+
+    if (url.pathname === '/daily-leaderboard') {
+      const dateKey = (url.searchParams.get('date') || new Date().toISOString().slice(0, 10)).slice(0, 10);
+
+      if (request.method === 'GET') {
+        if (env.DRAWR_DB) {
+          const rows = await env.DRAWR_DB.prepare(
+            `SELECT date_key, player_id, username, ola, score, leaves_left, drawn_once_count, phantom_count, submitted_at
+             FROM daily_scores
+             WHERE date_key = ?
+             ORDER BY score DESC, leaves_left DESC, submitted_at ASC
+             LIMIT 50`,
+          )
+            .bind(dateKey)
+            .all?.<{
+              date_key: string;
+              player_id: string;
+              username: string;
+              ola: number;
+              score: number;
+              leaves_left: number;
+              drawn_once_count: number;
+              phantom_count: number;
+              submitted_at: number;
+            }>();
+          const entries: DailyLeaderboardEntry[] = (rows?.results ?? []).map((r) => ({
+            dateKey: r.date_key,
+            playerId: r.player_id,
+            username: r.username,
+            ola: r.ola,
+            score: r.score,
+            leavesLeft: r.leaves_left,
+            drawnOnceCount: r.drawn_once_count,
+            phantomCount: r.phantom_count,
+            submittedAt: r.submitted_at,
+          }));
+          return Response.json({ dateKey, entries }, { headers: CORS_HEADERS });
+        }
+
+        const map = fallbackDailyBoard.get(dateKey);
+        const entries = map ? sortDailyEntries(Array.from(map.values())).slice(0, 50) : [];
+        return Response.json({ dateKey, entries }, { headers: CORS_HEADERS });
+      }
+
+      if (request.method === 'POST') {
+        const payload = (await request.json().catch(() => null)) as Partial<DailyLeaderboardEntry> | null;
+        if (!payload?.playerId) {
+          return Response.json({ error: 'playerId required' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const entryDate = (payload.dateKey || dateKey).slice(0, 10);
+        const entry: DailyLeaderboardEntry = {
+          dateKey: entryDate,
+          playerId: String(payload.playerId).trim(),
+          username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
+          ola: Math.max(900, Math.floor(Number(payload.ola ?? 1000))),
+          score: Math.max(0, Math.floor(Number(payload.score ?? 0))),
+          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
+          drawnOnceCount: Math.max(0, Math.floor(Number(payload.drawnOnceCount ?? 0))),
+          phantomCount: Math.max(0, Math.floor(Number(payload.phantomCount ?? 0))),
+          submittedAt: Date.now(),
+        };
+
+        if (env.DRAWR_DB) {
+          await env.DRAWR_DB.prepare(
+            `INSERT INTO daily_scores (date_key, player_id, username, ola, score, leaves_left, drawn_once_count, phantom_count, submitted_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(date_key, player_id) DO UPDATE SET
+               username = excluded.username,
+               ola = excluded.ola,
+               score = MAX(daily_scores.score, excluded.score),
+               leaves_left = CASE WHEN excluded.score >= daily_scores.score THEN excluded.leaves_left ELSE daily_scores.leaves_left END,
+               drawn_once_count = MAX(daily_scores.drawn_once_count, excluded.drawn_once_count),
+               phantom_count = MAX(daily_scores.phantom_count, excluded.phantom_count),
+               submitted_at = CASE WHEN excluded.score > daily_scores.score THEN excluded.submitted_at ELSE daily_scores.submitted_at END`,
+          )
+            .bind(
+              entry.dateKey,
+              entry.playerId,
+              entry.username,
+              entry.ola,
+              entry.score,
+              entry.leavesLeft,
+              entry.drawnOnceCount,
+              entry.phantomCount,
+              entry.submittedAt,
+            )
+            .run();
+
+          const rows = await env.DRAWR_DB.prepare(
+            `SELECT date_key, player_id, username, ola, score, leaves_left, drawn_once_count, phantom_count, submitted_at
+             FROM daily_scores
+             WHERE date_key = ?
+             ORDER BY score DESC, leaves_left DESC, submitted_at ASC
+             LIMIT 50`,
+          )
+            .bind(entry.dateKey)
+            .all?.<{
+              date_key: string;
+              player_id: string;
+              username: string;
+              ola: number;
+              score: number;
+              leaves_left: number;
+              drawn_once_count: number;
+              phantom_count: number;
+              submitted_at: number;
+            }>();
+          const entries: DailyLeaderboardEntry[] = (rows?.results ?? []).map((r) => ({
+            dateKey: r.date_key,
+            playerId: r.player_id,
+            username: r.username,
+            ola: r.ola,
+            score: r.score,
+            leavesLeft: r.leaves_left,
+            drawnOnceCount: r.drawn_once_count,
+            phantomCount: r.phantom_count,
+            submittedAt: r.submitted_at,
+          }));
+          return Response.json({ ok: true, dateKey: entry.dateKey, entries }, { headers: CORS_HEADERS });
+        }
+
+        let map = fallbackDailyBoard.get(entry.dateKey);
+        if (!map) {
+          map = new Map();
+          fallbackDailyBoard.set(entry.dateKey, map);
+        }
+        const prev = map.get(entry.playerId);
+        if (!prev || entry.score > prev.score || (entry.score === prev.score && entry.leavesLeft > prev.leavesLeft)) {
+          map.set(entry.playerId, entry);
+        }
+        const entries = sortDailyEntries(Array.from(map.values())).slice(0, 50);
+        return Response.json({ ok: true, dateKey: entry.dateKey, entries }, { headers: CORS_HEADERS });
+      }
     }
 
     if (url.pathname === '/circles') {
