@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -8,7 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -35,6 +35,12 @@ import {
   TrophyIcon,
 } from '../src/components/UiIcons';
 import { hapticImpact, hapticSelect, setHapticsEnabled } from '../src/haptics';
+import {
+  DEFAULT_LOCKER,
+  loadLockerSelection,
+  resolveActiveDeskTheme,
+  type LockerSelection,
+} from '../src/locker';
 import {
   loadGuestProfile,
   saveGuestProfile,
@@ -69,6 +75,7 @@ export default function HomeDeskScreen() {
 
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'rules' | 'ranks' | 'settings'>('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [locker, setLocker] = useState<LockerSelection>(DEFAULT_LOCKER);
   const [clockTickDeg, setClockTickDeg] = useState(0);
   const [creatingCircle, setCreatingCircle] = useState(false);
   const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
@@ -105,7 +112,14 @@ export default function HomeDeskScreen() {
       setSoundEnabled(s.soundEnabled);
       void probeServer(s.serverHost);
     });
+    void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadLockerSelection(AsyncStorage).then(setLocker);
+    }, []),
+  );
 
   // Gentle ticking desk clock emblem on the Home Desk
   useEffect(() => {
@@ -199,6 +213,7 @@ export default function HomeDeskScreen() {
 
   const myRank = getOlaRank(profile?.ola ?? 1000);
   const myOlaProg = getOlaRankProgress(profile?.ola ?? 1000);
+  const activeDeskTheme = resolveActiveDeskTheme(locker);
 
   const createDrawerNode = (
     <View style={styles.drawerBody}>
@@ -331,6 +346,19 @@ export default function HomeDeskScreen() {
           </Text>
         </Pressable>
 
+        <Pressable
+          onPress={() => {
+            hapticSelect();
+            setActiveDrawer('none');
+            router.push('/locker' as Href);
+          }}
+          style={styles.toggleChip}
+        >
+          <Text style={styles.toggleChipText}>
+            Desk Locker: {activeDeskTheme.wood.name} · Customize
+          </Text>
+        </Pressable>
+
         <View style={styles.serverRow}>
           <Text style={styles.sheetLabel}>Multiplayer Server Host</Text>
           <Pressable onPress={() => void probeServer(settings.serverHost)}>
@@ -406,16 +434,16 @@ export default function HomeDeskScreen() {
       <PushTopDrawer
         open={activeDrawer === 'ranks' || activeDrawer === 'settings'}
         onClose={() => setActiveDrawer('none')}
-        drawerHeight={activeDrawer === 'settings' ? 368 : 340}
+        drawerHeight={activeDrawer === 'settings' ? 416 : 340}
         drawerContent={topDrawerNode}
       >
-      <SafeAreaView style={styles.deskSurface}>
+      <SafeAreaView style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}>
       {/* Subtle classroom desk wood grain & pencil doodle background */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 420 840" preserveAspectRatio="none">
-          <Line x1={0} y1={140} x2={420} y2={140} stroke="#6f4623" strokeOpacity={0.08} strokeWidth={2} />
-          <Line x1={0} y1={390} x2={420} y2={390} stroke="#6f4623" strokeOpacity={0.08} strokeWidth={2} />
-          <Line x1={0} y1={650} x2={420} y2={650} stroke="#6f4623" strokeOpacity={0.08} strokeWidth={2} />
+          <Line x1={0} y1={140} x2={420} y2={140} stroke={activeDeskTheme.wood.grainColor} strokeOpacity={0.12} strokeWidth={2} />
+          <Line x1={0} y1={390} x2={420} y2={390} stroke={activeDeskTheme.wood.grainColor} strokeOpacity={0.12} strokeWidth={2} />
+          <Line x1={0} y1={650} x2={420} y2={650} stroke={activeDeskTheme.wood.grainColor} strokeOpacity={0.12} strokeWidth={2} />
           <Path
             d="M350 70 L354 80 L365 81 L356 88 L359 98 L350 92 L341 98 L344 88 L335 81 L346 80 Z"
             stroke="#5a3619"

@@ -37,6 +37,10 @@ interface MechanicalClockProps {
   isWaiting?: boolean;
   /** Diameter of brass clock face */
   size?: number;
+  /** Optional Desk Locker clock face overrides */
+  dialBg?: string;
+  rimColor?: string;
+  tickColor?: string;
 }
 
 /**
@@ -57,6 +61,9 @@ export function MechanicalClock({
   lossTrigger,
   isWaiting = false,
   size = 148,
+  dialBg = '#f8f1e2',
+  rimColor = COLORS.brass,
+  tickColor = COLORS.ink,
 }: MechanicalClockProps) {
   const longHandDeg = useSharedValue(targetAngleDeg);
   const shortHandDeg = useSharedValue(0);
@@ -171,10 +178,10 @@ export function MechanicalClock({
         ? '#d9482c'
         : phase === 'warning'
           ? '#d98a1c'
-          : COLORS.brass;
+          : rimColor;
 
   const borderColor =
-    phase === 'grace' || phase === 'urgent' ? COLORS.rarity.drawn_once : COLORS.brass;
+    phase === 'grace' || phase === 'urgent' ? COLORS.rarity.drawn_once : rimColor;
 
   // Oversized hands extend well past the brass dial for full-table reach!
   const handCanvasSize = size + 100;
@@ -198,6 +205,7 @@ export function MechanicalClock({
             height: size,
             borderRadius: size / 2,
             borderColor,
+            backgroundColor: dialBg,
           },
         ]}
       >
@@ -226,7 +234,7 @@ export function MechanicalClock({
             origin="78, 78"
           />
           {/* 12 classic ticks (12 o'clock bold finish marker for full 360 sweep) */}
-          <G stroke={COLORS.ink} strokeLinecap="round" opacity={0.7}>
+          <G stroke={tickColor} strokeLinecap="round" opacity={0.75}>
             <Line x1={78} y1={11} x2={78} y2={24} stroke={COLORS.rarity.drawn_once} strokeWidth={3.4} />
             <Line x1={142} y1={78} x2={132} y2={78} strokeWidth={2.6} />
             <Line x1={78} y1={142} x2={78} y2={132} strokeWidth={2.6} />

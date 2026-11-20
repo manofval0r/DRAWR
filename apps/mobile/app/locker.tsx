@@ -1,0 +1,336 @@
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { EMPTY_PROGRESS_STATS, type PlayerProgressStats } from '@drawr/shared';
+import { MechanicalClock } from '../src/components/MechanicalClock';
+import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import { BackArrowIcon, CheckMarkIcon } from '../src/components/UiIcons';
+import { hapticSelect } from '../src/haptics';
+import {
+  CLOCK_FACE_THEMES,
+  DEFAULT_LOCKER,
+  DESK_WOOD_THEMES,
+  STAMP_INK_THEMES,
+  loadLockerSelection,
+  resolveActiveDeskTheme,
+  saveLockerSelection,
+  type LockerSelection,
+} from '../src/locker';
+import { loadGuestProfile, type GuestProfile } from '../src/profile';
+import { loadProgressStats } from '../src/progress-store';
+import { playSound } from '../src/sound';
+import { COLORS } from '../src/theme';
+
+export default function DeskLockerScreen() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<GuestProfile | null>(null);
+  const [stats, setStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
+  const [selection, setSelection] = useState<LockerSelection>(DEFAULT_LOCKER);
+
+  useEffect(() => {
+    void loadGuestProfile(AsyncStorage).then(setProfile);
+    void loadProgressStats(AsyncStorage).then(setStats);
+    void loadLockerSelection(AsyncStorage).then(setSelection);
+  }, []);
+
+  const ola = profile?.ola ?? 1000;
+  const activeTheme = resolveActiveDeskTheme(selection);
+
+  const equip = async (patch: Partial<LockerSelection>) => {
+    hapticSelect();
+    playSound('accept');
+    const saved = await saveLockerSelection(AsyncStorage, { ...selection, ...patch });
+    setSelection(saved);
+  };
+
+  return (
+    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+      <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
+        <View style={styles.topRow}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <BackArrowIcon size={16} color={COLORS.ink} />
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
+          <View style={styles.pillTitle}>
+            <Text style={styles.pillTitleText}>Desk Locker · {ola} Ola</Text>
+          </View>
+        </View>
+
+        {/* Live Tabletop Preview */}
+        <View style={styles.previewCard}>
+          <View style={[styles.previewWood, { backgroundColor: activeTheme.wood.deskBg }]}>
+            <View style={styles.previewPaper}>
+              <MechanicalClock
+                targetAngleDeg={42}
+                remainingMs={16_000}
+                totalTurnMs={20_000}
+                graceRemainingMs={2_000}
+                totalGraceMs={2_000}
+                phase="calm"
+                lossTrigger={0}
+                isWaiting
+                size={104}
+                dialBg={activeTheme.clock.dialBg}
+                rimColor={activeTheme.clock.rimColor}
+                tickColor={activeTheme.clock.tickColor}
+              />
+              <View style={styles.previewMeta}>
+                <RankGlyph ola={ola} size={46} isActive />
+                <Text style={styles.previewName}>{profile?.username ?? 'You'}</Text>
+                <View style={[styles.stampChip, { borderColor: activeTheme.ink.color }]}>
+                  <Text style={[styles.stampChipText, { color: activeTheme.ink.color }]}>
+                    DRAWN ONCE
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+          <Text style={styles.previewCaption}>
+            {activeTheme.wood.name} · {activeTheme.clock.name} · {activeTheme.ink.name}
+          </Text>
+        </View>
+
+        {/* Section 1: Desk Wood */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Desk Wood Surface</Text>
+          <View style={styles.grid}>
+            {DESK_WOOD_THEMES.map((w) => {
+              const unlocked = w.checkUnlocked(ola, stats);
+              const equipped = selection.woodId === w.id;
+              return (
+                <Pressable
+                  key={w.id}
+                  disabled={!unlocked}
+                  onPress={() => void equip({ woodId: w.id })}
+                  style={({ pressed }) => [
+                    styles.itemTile,
+                    equipped && styles.itemTileEquipped,
+                    !unlocked && styles.itemTileLocked,
+                    pressed && unlocked && styles.pressed,
+                  ]}
+                >
+                  <View style={[styles.swatch, { backgroundColor: w.deskBg }]}>
+                    {equipped && <CheckMarkIcon size={14} color="#fffdf7" />}
+                  </View>
+                  <Text style={styles.itemName}>{w.name}</Text>
+                  <Text style={styles.itemHint}>{unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : w.unlockHint}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Section 2: Brass Clock Face */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Mechanical Clock Face</Text>
+          <View style={styles.grid}>
+            {CLOCK_FACE_THEMES.map((c) => {
+              const unlocked = c.checkUnlocked(ola, stats);
+              const equipped = selection.clockId === c.id;
+              return (
+                <Pressable
+                  key={c.id}
+                  disabled={!unlocked}
+                  onPress={() => void equip({ clockId: c.id })}
+                  style={({ pressed }) => [
+                    styles.itemTile,
+                    equipped && styles.itemTileEquipped,
+                    !unlocked && styles.itemTileLocked,
+                    pressed && unlocked && styles.pressed,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.clockSwatch,
+                      { backgroundColor: c.dialBg, borderColor: c.rimColor },
+                    ]}
+                  >
+                    {equipped && <CheckMarkIcon size={13} color={c.tickColor} />}
+                  </View>
+                  <Text style={styles.itemName}>{c.name}</Text>
+                  <Text style={styles.itemHint}>{unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : c.unlockHint}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Section 3: Wax Ink Stamp */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Wax Seal Stamp Ink</Text>
+          <View style={styles.grid}>
+            {STAMP_INK_THEMES.map((ink) => {
+              const unlocked = ink.checkUnlocked(ola, stats);
+              const equipped = selection.inkId === ink.id;
+              return (
+                <Pressable
+                  key={ink.id}
+                  disabled={!unlocked}
+                  onPress={() => void equip({ inkId: ink.id })}
+                  style={({ pressed }) => [
+                    styles.itemTile,
+                    equipped && styles.itemTileEquipped,
+                    !unlocked && styles.itemTileLocked,
+                    pressed && unlocked && styles.pressed,
+                  ]}
+                >
+                  <View style={[styles.swatch, { backgroundColor: ink.color }]}>
+                    {equipped && <CheckMarkIcon size={14} color="#fffdf7" />}
+                  </View>
+                  <Text style={styles.itemName}>{ink.name}</Text>
+                  <Text style={styles.itemHint}>{unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : ink.unlockHint}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  deskBg: { flex: 1 },
+  wrap: { padding: 14, gap: 14 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  pillTitle: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  pillTitleText: { color: '#f4e6b4', fontSize: 12, fontWeight: '900' },
+  previewCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 18,
+    padding: 12,
+    gap: 8,
+  },
+  previewWood: {
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+  },
+  previewPaper: {
+    backgroundColor: COLORS.boardPaper,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#c9b799',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  previewMeta: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  previewName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  stampChip: {
+    borderWidth: 2,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    transform: [{ rotate: '-4deg' }],
+    backgroundColor: '#fffdf7',
+  },
+  stampChipText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  previewCaption: {
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.inkSoft,
+  },
+  sectionCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 18,
+    padding: 14,
+    gap: 10,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  itemTile: {
+    width: '48%',
+    backgroundColor: '#fffdf8',
+    borderWidth: 2,
+    borderColor: '#d4c5aa',
+    borderRadius: 14,
+    padding: 10,
+    gap: 4,
+  },
+  itemTileEquipped: {
+    borderColor: COLORS.clover,
+    backgroundColor: '#edf7f0',
+  },
+  itemTileLocked: {
+    opacity: 0.58,
+  },
+  swatch: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  clockSwatch: {
+    width: 32,
+    height: 32,
+    borderRadius: 99,
+    borderWidth: 3.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  itemName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  itemHint: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
+  pressed: { transform: [{ scale: 0.96 }] },
+});

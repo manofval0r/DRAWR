@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -18,35 +18,44 @@ import {
 } from '../src/components/UiIcons';
 import { loadGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats } from '../src/progress-store';
+import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { COLORS } from '../src/theme';
 
 export default function ProgressAndAchievementsScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [stats, setStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
+  const [locker, setLocker] = useState(DEFAULT_LOCKER);
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadProgressStats(AsyncStorage).then(setStats);
+    void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
   const ola = profile?.ola ?? 1000;
+  const activeTheme = resolveActiveDeskTheme(locker);
   const olaProgress = getOlaRankProgress(ola);
   const achievements = evaluateAchievements(stats);
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   return (
-    <SafeAreaView style={styles.deskBg}>
+    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
       <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <BackArrowIcon size={16} color={COLORS.ink} />
             <Text style={styles.backText}>Home Desk</Text>
           </Pressable>
-          <View style={styles.pillCount}>
-            <Text style={styles.pillCountText}>
-              {unlockedCount} / {achievements.length} unlocked
-            </Text>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Pressable onPress={() => router.push('/locker' as Href)} style={styles.lockerBtn}>
+              <Text style={styles.lockerBtnText}>Desk Locker</Text>
+            </Pressable>
+            <View style={styles.pillCount}>
+              <Text style={styles.pillCountText}>
+                {unlockedCount}/{achievements.length}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -168,6 +177,15 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  lockerBtn: {
+    backgroundColor: COLORS.clover,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  lockerBtnText: { color: '#fffdf7', fontSize: 11.5, fontWeight: '900' },
   pillCount: {
     backgroundColor: COLORS.chalkBg,
     borderWidth: 1.5,
