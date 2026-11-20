@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drawr · Upgraded Tabletop Design Mockups</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --wood-light: #d7ab76;
+      --wood-mid: #c39059;
+      --wood-dark: #946235;
+
+      --board-paper: #f6efe1;
+      --board-edge: #c2b093;
+      --ink: #22303e;
+      --ink-soft: #5c6a78;
+
+      --chalk-bg: #20362a;
+      --chalk-frame: #8a5b32;
+      --chalk-text: #f5f2e8;
+      --chalk-dim: #b4c7ba;
+
+      --brass: #d5a342;
+      --brass-dark: #8e6419;
+
+      --r-common: #68645a;
+      --r-clever: #2768ad;
+      --r-obscure: #793ea2;
+      --r-phantom: #b97510;
+      --r-drawn-once: #c53a27;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --font-display: 'Fraunces', Georgia, serif;
+      --font-ui: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --font-hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-ui);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 20% 8%, rgba(255,248,232,0.12), transparent 45%),
+        repeating-linear-gradient(90deg, #251e19 0px, #251e19 64px, #211a16 64px, #211a16 128px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 14px 32px;
+      gap: 14px;
+    }
+
+    /* Browser-only preview toolbar (explicitly outside the phone frame) */
+    .preview-dock {
+      width: 100%;
+      max-width: 1060px;
+      background: rgba(34, 29, 25, 0.92);
+      border: 1px solid rgba(246, 239, 225, 0.16);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #e9dfd0;
+    }
+
+    .preview-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbbda6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preview-label strong {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: #f8f2e6;
+    }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .p-btn {
+      border: 1px solid rgba(246, 239, 225, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f4ece0;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 120ms var(--ease-out), background 120ms ease;
+    }
+    .p-btn:active { transform: scale(0.96); }
+    .p-btn.active { background: #f4ece0; color: #22303e; border-color: #f4ece0; }
+    .p-btn.crimson { background: rgba(197, 58, 39, 0.26); border-color: rgba(235, 114, 96, 0.45); color: #ffd4cd; }
+    .p-btn.amber { background: rgba(213, 163, 66, 0.22); border-color: rgba(235, 195, 110, 0.45); color: #fce8bc; }
+
+    /* Device Frame */
+    .stage { width: 100%; display: flex; justify-content: center; }
+
+    .device {
+      position: relative;
+      background: #14171a;
+      padding: 10px;
+      border-radius: 36px;
+      box-shadow: 0 28px 65px rgba(0,0,0,0.58), inset 0 0 0 2px #32383e;
+      transition: width 260ms var(--ease-out), height 260ms var(--ease-out);
+      overflow: hidden;
+    }
+
+    .device.landscape { width: min(1020px, 100%); height: 575px; }
+    .device.portrait  { width: min(404px, 100%);  height: 800px; }
+
+    .screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 27px;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(92deg, rgba(111, 70, 35, 0.065) 0px, rgba(111, 70, 35, 0.065) 3px, transparent 3px, transparent 18px),
+        linear-gradient(150deg, #daaf7a 0%, #c69158 55%, #b17b43 100%);
+    }
+
+    .view { display: none; width: 100%; height: 100%; position: relative; }
+    .view.active { display: flex; }
+
+    /* Floating minimal controls (NO top bar in mobile!) */
+    .float-controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 25;
+    }
+
+    .float-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 2px solid rgba(34, 48, 62, 0.22);
+      background: rgba(248, 242, 230, 0.92);
+      backdrop-filter: blur(4px);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(38, 22, 8, 0.22);
+      transition: transform 120ms var(--ease-out);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .float-btn:active { transform: scale(0.94); }
+    .float-btn.pill { width: auto; padding: 0 10px; font-family: var(--font-mono); font-size: 11px; gap: 5px; }
+
+    /* ---------------- LANDSCAPE GAMEPLAY ---------------- */
+    #view-landscape {
+      flex-direction: row;
+      padding: 8px;
+      gap: 9px;
+    }
+
+    .board-zone {
+      position: relative;
+      flex: 1 1 68%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: padding-bottom 220ms var(--ease-out);
+    }
+
+    .keyboard-open .board-zone { padding-bottom: 130px; }
+
+    .game-board {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 50%, #fcf7ee 0%, #f3ead8 72%, #e7d9c0 100%);
+      border-radius: 22px;
+      border: 3px solid var(--ink);
+      box-shadow:
+        0 6px 0 var(--board-edge),
+        0 14px 26px rgba(48, 28, 12, 0.34),
+        inset 0 0 0 6px var(--board-paper),
+        inset 0 0 0 7.5px rgba(34, 48, 62, 0.18);
+      overflow: hidden;
+    }
+
+    /* Dynamic Category-Specific Illustrated Board Art Layer */
+    .board-art-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.9;
+      transition: opacity 260ms ease;
+    }
+
+    /* Permanent ink stamp residue left on board when rare words hit */
+    .ink-residue-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .ink-mark {
+      position: absolute;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border: 2px solid currentColor;
+      border-radius: 6px;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    /* Tilted Die-Cut Category Stickers */
+    .sticker {
+      position: absolute;
+      background: #fffdf8;
+      border-radius: 14px;
+      padding: 4px 9px 4px 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 0 rgba(34,48,62,0.16), 0 5px 11px rgba(34,48,62,0.18);
+      border: 2.5px solid #ffffff;
+      z-index: 5;
+      cursor: pointer;
+      transition: transform 150ms var(--ease-out), box-shadow 150ms ease;
+    }
+    .sticker:active { transform: scale(0.95) rotate(0deg) !important; }
+    .sticker.active-cat { box-shadow: 0 0 0 2.5px var(--ink), 0 6px 14px rgba(34,48,62,0.24); }
+
+    .sticker-label {
+      font-family: var(--font-hand);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .sticker.s-countries   { top: 10px; right: 12px; transform: rotate(5deg);  background: #e6f2fb; }
+    .sticker.s-sports      { bottom: 10px; left: 12px; transform: rotate(4deg); background: #fdeee0; }
+    .sticker.s-movies      { bottom: 10px; right: 12px; transform: rotate(-5deg); background: #f3e9fa; }
+    .sticker.s-superheroes { top: 48px; left: 10px; transform: rotate(-7deg); background: #fef4d8; }
+
+    /* Circle Arena + Immersive Mechanical Clock */
+    .circle-arena {
+      position: absolute;
+      inset: 14px 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+    }
+
+    .circle-track {
+      position: relative;
+      width: 344px;
+      height: 344px;
+      border-radius: 50%;
+      border: 2px dashed rgba(34, 48, 62, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 220ms var(--ease-out);
+    }
+
+    .keyboard-open .circle-track { transform: scale(0.84) translateY(-10px); }
+
+    /* Mechanical Brass Clock */
+    .clock-wrap {
+      position: relative;
+      width: 158px;
+      height: 158px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #fffef9 0%, #f4ebd8 65%, #e3d3b4 100%);
+      border: 6px solid var(--brass);
+      box-shadow:
+        0 0 0 2.5px var(--brass-dark),
+        0 0 0 5px rgba(213, 163, 66, 0.25),
+        0 10px 22px rgba(34, 48, 62, 0.3),
+        inset 0 3px 10px rgba(84, 54, 14, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: box-shadow 200ms ease;
+    }
+
+    .clock-wrap.alarm {
+      box-shadow:
+        0 0 0 3px #c53a27,
+        0 0 24px rgba(197, 58, 39, 0.58),
+        0 10px 22px rgba(34, 48, 62, 0.3);
+      animation: clockRattle 360ms ease;
+    }
+
+    @keyframes clockRattle {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-5deg) scale(1.04); }
+      45% { transform: rotate(5deg) scale(1.04); }
+      70% { transform: rotate(-3deg) scale(1.02); }
+    }
+
+    .clock-svg { width: 100%; height: 100%; overflow: visible; }
+
+    #clock-long-hand, #p-clock-long-hand {
+      transform-origin: 79px 79px;
+      transition: transform 580ms cubic-bezier(0.22, 1.18, 0.36, 1);
+    }
+
+    #clock-short-hand, #p-clock-short-hand {
+      transform-origin: 79px 79px;
+      transition: transform 580ms cubic-bezier(0.22, 1.18, 0.36, 1);
+    }
+
+    .wild-spin {
+      transition: transform 950ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    .clock-timer-pill {
+      position: absolute;
+      bottom: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #f8f2e4;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 99px;
+      border: 2px solid #f6efe1;
+      white-space: nowrap;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.22);
+    }
+
+    .clock-timer-pill.danger { background: #c53a27; }
+
+    /* Creative Desk Nameplate Seat Cards + Live Keystroke Slip */
+    .seat {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 6;
+      transition: opacity 420ms ease, filter 420ms ease, transform 240ms var(--ease-out);
+    }
+
+    .seat.eliminated {
+      opacity: 0.36;
+      filter: grayscale(0.8);
+    }
+
+    .nameplate {
+      position: relative;
+      background: linear-gradient(180deg, #fffdf8 0%, #f5ecdc 100%);
+      border: 2px solid #b9a789;
+      border-bottom: 4px solid #a28f70;
+      border-radius: 13px;
+      padding: 5px 8px 5px 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 5px 12px rgba(34, 48, 62, 0.16);
+      transition: transform 180ms var(--ease-out), border-color 180ms ease, box-shadow 180ms ease;
+      min-width: 106px;
+    }
+
+    /* Tiny brass thumbtack on top of nameplate */
+    .nameplate::before {
+      content: '';
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #f7da84, #b9831e);
+      border: 1.5px solid #6e4a0c;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    .seat.active-turn .nameplate {
+      border-color: #c53a27;
+      border-bottom-color: #932618;
+      background: linear-gradient(180deg, #fffaf4 0%, #fceee4 100%);
+      transform: scale(1.08);
+      box-shadow: 0 0 0 3px rgba(197, 58, 39, 0.2), 0 8px 16px rgba(34, 48, 62, 0.2);
+    }
+
+    .mascot-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: #efe3cb;
+      border: 1.5px solid #c9b799;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .seat-info { display: flex; flex-direction: column; gap: 1px; }
+    .seat-name { font-size: 11.5px; font-weight: 700; color: var(--ink); line-height: 1.05; }
+    .seat-sub  { font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-soft); }
+
+    .clover-slot {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+    }
+
+    /* Live Answer / Keystroke Sticky-Note Slip attached to each seat */
+    .answer-slip {
+      margin-top: -3px;
+      background: #fff9d6;
+      border: 1.5px solid #d6c278;
+      border-radius: 7px;
+      padding: 2px 7px;
+      font-family: var(--font-hand);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 2px 5px rgba(34,48,62,0.14);
+      max-width: 126px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transform: rotate(-1.5deg);
+      transition: background 180ms ease, border-color 180ms ease, transform 180ms var(--ease-out);
+    }
+
+    .answer-slip.live-typing {
+      background: #20362a;
+      border-color: #d5a342;
+      color: #f8f2e4;
+      transform: rotate(0deg) scale(1.06);
+    }
+
+    .answer-slip.r-drawn-once { background: #fff0ed; border-color: #d96b5c; color: #a82b1b; }
+    .answer-slip.r-phantom    { background: #fdf5e1; border-color: #d49d35; color: #8c5607; }
+    .answer-slip.r-obscure    { background: #f6eefc; border-color: #a978cc; color: #612c87; }
+    .answer-slip.r-clever     { background: #ebf4fc; border-color: #77addb; color: #1e5591; }
+    .answer-slip.r-out        { background: #ece8e0; border-color: #b4aca0; color: #6e675d; }
+
+    .typing-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #f0c965;
+      animation: pulseDot 700ms ease infinite;
+    }
+    @keyframes pulseDot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+    .perk-chip {
+      position: absolute;
+      top: -9px;
+      right: -7px;
+      background: #f5d87a;
+      color: #5b3e06;
+      border: 1.5px solid #c5911f;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 6px;
+    }
+
+    /* Physical Wax Seal / Stamp Popup */
+    .board-stamp {
+      position: absolute;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(1.28) rotate(-12deg);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 30;
+      padding: 10px 18px;
+      border-radius: 14px;
+      border: 3.5px solid var(--r-drawn-once);
+      background: rgba(255, 250, 240, 0.98);
+      color: var(--r-drawn-once);
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      box-shadow: 0 14px 32px rgba(197, 58, 39, 0.32);
+      transition: transform 200ms cubic-bezier(0.2, 1.3, 0.3, 1), opacity 180ms ease;
+      text-align: center;
+    }
+    .board-stamp.show { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
+    .board-stamp small {
+      display: block;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: none;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    /* Right Rail: Chalkboard + Upgraded Animated Leaderboard */
+    .right-rail {
+      flex: 0 0 306px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      z-index: 6;
+    }
+
+    .chalkboard {
+      background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.06), transparent 60%), var(--chalk-bg);
+      border: 4px solid var(--chalk-frame);
+      border-radius: 16px;
+      padding: 10px 12px 9px;
+      color: var(--chalk-text);
+      box-shadow: 0 4px 0 #664020, 0 8px 18px rgba(0,0,0,0.24), inset 0 2px 8px rgba(0,0,0,0.32);
+    }
+
+    .chalk-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--chalk-dim);
+      margin-bottom: 4px;
+    }
+
+    .pool-tag {
+      background: rgba(255,255,255,0.12);
+      padding: 2px 7px;
+      border-radius: 99px;
+      color: #f4e6b4;
+    }
+
+    .chalk-question {
+      font-family: var(--font-hand);
+      font-size: 20px;
+      line-height: 1.16;
+      margin: 0 0 8px;
+      color: #fbf9f2;
+    }
+
+    .chalk-notches { display: flex; gap: 4px; }
+    .notch { height: 5px; flex: 1; border-radius: 3px; background: rgba(244, 241, 230, 0.22); }
+    .notch.used { background: #f0e8d0; }
+    .notch.warn { background: #e5795b; }
+
+    /* Upgraded Leaderboard Card */
+    .ledger-card {
+      flex: 1;
+      background: linear-gradient(180deg, #faf4e8 0%, #f3ead7 100%);
+      border: 2px solid #c9b799;
+      border-radius: 16px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 4px 0 rgba(88, 56, 26, 0.22);
+      overflow: hidden;
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px dashed #d3c4ab;
+      padding-bottom: 6px;
+    }
+
+    .ledger-head h2 { margin: 0; font-family: var(--font-display); font-size: 14.5px; color: var(--ink); }
+    .cache-pill {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: #245e33;
+      background: #e7f4ea;
+      border: 1px solid #b8dbbf;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      position: relative;
+    }
+
+    .lb-divider {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: #8c6d32;
+      text-transform: uppercase;
+      margin: 1px 0;
+    }
+    .lb-divider::before, .lb-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: repeating-linear-gradient(90deg, #d4b572 0 4px, transparent 4px 7px);
+    }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      background: rgba(255,255,255,0.72);
+      border: 1.5px solid rgba(203, 185, 157, 0.65);
+      transition: transform 280ms var(--ease-out), background 240ms ease, border-color 240ms ease;
+    }
+
+    .lb-row.top20 { background: #fff9e5; border-color: #e2be5f; }
+    .lb-row.bumped { background: #e8f7ec; border-color: #499e5e; transform: scale(1.03); }
+
+    .lb-left { display: flex; align-items: center; gap: 6px; }
+    .rank-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      width: 22px;
+      height: 20px;
+      border-radius: 6px;
+      background: #ece2cf;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-row.top20 .rank-badge { background: #f2cf66; color: #543705; }
+
+    .streak-mini {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .streak-bar {
+      width: 54px;
+      height: 4px;
+      border-radius: 99px;
+      background: #e4d8c0;
+      overflow: hidden;
+    }
+    .streak-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #37874b, #e4b534);
+      border-radius: 99px;
+    }
+
+    .lb-pts { font-family: var(--font-mono); font-weight: 700; font-size: 12px; color: var(--ink); }
+
+    /* Custom Adaptive Desk-Tray Keyboard */
+    .custom-keyboard {
+      position: absolute;
+      left: 8px;
+      right: 323px;
+      bottom: 8px;
+      background: linear-gradient(180deg, #5e3d21 0%, #462b15 100%);
+      border: 2px solid #8c5e35;
+      border-radius: 16px;
+      padding: 7px 8px 8px;
+      box-shadow: 0 12px 26px rgba(0,0,0,0.42);
+      z-index: 20;
+      transform: translateY(130%);
+      opacity: 0;
+      transition: transform 220ms var(--ease-out), opacity 180ms ease;
+    }
+    .keyboard-open .custom-keyboard { transform: translateY(0); opacity: 1; }
+
+    .input-bar { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
+    .answer-field {
+      flex: 1;
+      height: 34px;
+      background: #20362a;
+      border: 2px solid #7d532d;
+      border-radius: 9px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #f7f3e6;
+      font-family: var(--font-hand);
+      font-size: 19px;
+    }
+    .answer-field.shake { animation: wrongShake 320ms ease; border-color: #e45c47; }
+    @keyframes wrongShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      45% { transform: translateX(6px); }
+      70% { transform: translateX(-4px); }
+    }
+
+    .cursor-blink {
+      display: inline-block;
+      width: 2px;
+      height: 16px;
+      background: #f3d27a;
+      margin-left: 2px;
+      animation: blink 1s steps(2) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .draw-submit {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 2px solid #f0c975;
+      background: linear-gradient(180deg, #d84b36 0%, #b53220 100%);
+      color: #fff9ef;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #7b1e12;
+      transition: transform 100ms var(--ease-out);
+    }
+    .draw-submit:active { transform: scale(0.95); }
+
+    .kb-row { display: flex; justify-content: center; gap: 4px; margin-bottom: 4px; }
+    .kb-row:last-child { margin-bottom: 0; }
+
+    .key {
+      flex: 1;
+      max-width: 48px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid #d9cbb3;
+      background: #fbf6eb;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #a9977a;
+      transition: transform 80ms var(--ease-out);
+    }
+    .key:active { transform: translateY(1px) scale(0.95); }
+    .key.wide { max-width: 72px; flex: 1.5; background: #e9dec9; font-size: 11px; }
+
+    /* ---------------- PORTRAIT GAMEPLAY ---------------- */
+    #view-portrait { flex-direction: column; padding: 10px; gap: 8px; }
+
+    .p-board-wrap { flex: 1; position: relative; display: flex; min-height: 0; }
+    .p-board {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 50%, #fcf7ee 0%, #f1e6d2 85%);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      box-shadow: 0 6px 0 var(--board-edge), inset 0 0 0 5px var(--board-paper);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .p-circle-track {
+      position: relative;
+      width: 256px;
+      height: 256px;
+      border-radius: 50%;
+      border: 2px dashed rgba(34, 48, 62, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .p-keyboard-tray {
+      background: linear-gradient(180deg, #5e3d21 0%, #462b15 100%);
+      border: 2px solid #8c5e35;
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.3);
+    }
+
+    /* ---------------- HOME & PUBLIC CIRCLES ---------------- */
+    #view-home { flex-direction: row; padding: 14px; gap: 14px; }
+    .device.portrait #view-home { flex-direction: column; overflow-y: auto; }
+
+    .home-left {
+      flex: 0 0 320px;
+      background: #f8f1e4;
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 6px 0 var(--board-edge);
+    }
+    .device.portrait .home-left { flex: none; }
+
+    .logo-title {
+      font-family: var(--font-display);
+      font-size: 34px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .nametag {
+      background: #fffdf8;
+      border: 2px solid #cbb99e;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .big-cta {
+      width: 100%;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 140ms var(--ease-out);
+    }
+    .big-cta:active { transform: scale(0.97); }
+    .big-cta.primary { background: #37874b; color: #fffdf7; box-shadow: 0 4px 0 #1f552d; }
+    .big-cta.secondary { background: #f2e4c9; color: var(--ink); box-shadow: 0 4px 0 #c6b28f; }
+
+    .code-join-row { display: flex; gap: 7px; }
+    .code-input {
+      flex: 1;
+      border: 2px solid #cbb99e;
+      background: #fffdf8;
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .home-right {
+      flex: 1;
+      background: #f8f1e4;
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 6px 0 var(--board-edge);
+      overflow-y: auto;
+    }
+
+    .circle-item {
+      background: #fffdf8;
+      border: 2px solid #d5c6ad;
+      border-radius: 15px;
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 120ms var(--ease-out);
+    }
+    .circle-item:active { transform: scale(0.98); }
+
+    .mini-stickers { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .mini-sticker {
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 7px;
+      background: #efe5d3;
+      border: 1px solid #d3c2a6;
+    }
+
+    .join-badge {
+      background: var(--ink);
+      color: #f8f2e4;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    .hint-footer {
+      max-width: 1000px;
+      color: #cbbda6;
+      font-size: 12.5px;
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- Browser-only preview controls (never rendered inside the mobile app) -->
+  <div class="preview-dock">
+    <div class="preview-label">
+      <strong>Drawr Preview Controls</strong>
+      <span>(browser only, not in mobile builds)</span>
+    </div>
+    <div class="btn-group">
+      <button class="p-btn active" onclick="setView('landscape', this)">Landscape</button>
+      <button class="p-btn" onclick="setView('portrait', this)">Portrait</button>
+      <button class="p-btn" onclick="setView('home', this)">Home &amp; Circles</button>
+    </div>
+    <div class="btn-group">
+      <button class="p-btn" onclick="spinClock()">Next Turn</button>
+      <button class="p-btn" onclick="cycleQuestion()">Switch Category Art</button>
+      <button class="p-btn" onclick="toggleKeyboard()">Toggle Keyboard</button>
+      <button class="p-btn amber" onclick="triggerStamp('DRAWN ONCE', 'Eritrea · +30 pts · First drawn by Tomi', '#c53a27', true)">Demo: Drawn Once</button>
+      <button class="p-btn crimson" onclick="triggerTimeoutOut()">Demo: Timeout Out</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div id="device" class="device landscape keyboard-open">
+      <div class="screen">
+
+        <!-- ================= VIEW 1: LANDSCAPE GAMEPLAY (ZERO TOP BAR) ================= -->
+        <div id="view-landscape" class="view active">
+          <div class="board-zone">
+            <div class="game-board">
+              <!-- Minimal Floating Buttons (no header bar) -->
+              <div class="float-controls">
+                <button class="float-btn pill" title="Copy Circle invite link" onclick="triggerStamp('LINK COPIED', 'drawr.app/c/K7M2', '#2768ad', false)">#K7M2</button>
+                <button class="float-btn" title="Sound and haptics on" onclick="this.textContent = this.textContent === '🔊' ? '🔇' : '🔊'">🔊</button>
+              </div>
+
+              <!-- Category-Specific Illustrated Board Art -->
+              <svg id="board-art-svg" class="board-art-layer" viewBox="0 0 680 540" preserveAspectRatio="xMidYMid slice"></svg>
+
+              <!-- Permanent ink stamp marks left from Phantom / Drawn Once plays -->
+              <div id="ink-residue" class="ink-residue-layer">
+                <div class="ink-mark" style="top:64px; right:102px; color:#c53a27; transform:rotate(11deg);">DRAWN ONCE · ANDORRA</div>
+              </div>
+
+              <!-- Clickable Die-Cut Category Stickers (clicking switches board art!) -->
+              <div class="sticker s-countries active-cat" onclick="setTheme('countries', this)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9.5" fill="#7dc0e8" stroke="#22303e" stroke-width="1.8"/>
+                  <path d="M6 10c2-1 3 1 4 0s2-3 4-2 2 3 1 5-3 2-5 1-3-1-4-4z" fill="#5fb068" stroke="#22303e" stroke-width="1.2"/>
+                </svg>
+                <span class="sticker-label">Countries</span>
+              </div>
+
+              <div class="sticker s-sports" onclick="setTheme('sports', this)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" fill="#e68a45" stroke="#22303e" stroke-width="1.8"/>
+                  <path d="M3.5 12h17M12 3v18M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12" stroke="#22303e" stroke-width="1.2"/>
+                </svg>
+                <span class="sticker-label">Sports</span>
+              </div>
+
+              <div class="sticker s-movies" onclick="setTheme('movies', this)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="9" width="18" height="11" rx="2" fill="#3a4554" stroke="#22303e" stroke-width="1.6"/>
+                  <path d="M3 9l17-4 1 4H3z" fill="#f2d16b" stroke="#22303e" stroke-width="1.6"/>
+                </svg>
+                <span class="sticker-label">Movies</span>
+              </div>
+
+              <div class="sticker s-superheroes" onclick="setTheme('superheroes', this)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <polygon points="13,2 5,14 11,14 10,22 19,10 13,10" fill="#f2c43d" stroke="#22303e" stroke-width="1.6" stroke-linejoin="round"/>
+                </svg>
+                <span class="sticker-label">Heroes</span>
+              </div>
+
+              <!-- Stamp Slam Overlay -->
+              <div id="board-stamp" class="board-stamp">
+                <span id="stamp-title">DRAWN ONCE</span>
+                <small id="stamp-sub">Eritrea · +30 pts</small>
+              </div>
+
+              <!-- Circle + Immersive Mechanical Brass Clock -->
+              <div class="circle-arena">
+                <div class="circle-track" id="landscape-seats">
+                  <div class="clock-wrap" id="main-clock">
+                    <svg class="clock-svg" viewBox="0 0 158 158">
+                      <!-- Subtle inner gear ring -->
+                      <circle cx="79" cy="79" r="54" fill="none" stroke="rgba(142, 100, 25, 0.22)" stroke-width="2" stroke-dasharray="4 4"/>
+                      <circle cx="79" cy="79" r="44" fill="none" stroke="rgba(34, 48, 62, 0.1)" stroke-width="1"/>
+                      <!-- Outer countdown sweep -->
+                      <circle cx="79" cy="79" r="69" fill="none" stroke="rgba(34,48,62,0.1)" stroke-width="6"/>
+                      <circle id="timer-arc" cx="79" cy="79" r="69" fill="none" stroke="#d49428" stroke-width="6" stroke-linecap="round" stroke-dasharray="433" stroke-dashoffset="130" transform="rotate(-90 79 79)"/>
+                      <!-- 12 enamel clock ticks -->
+                      <g stroke="#22303e" stroke-linecap="round" opacity="0.65">
+                        <line x1="79" y1="15" x2="79" y2="25" stroke-width="2.8"/>
+                        <line x1="143" y1="79" x2="133" y2="79" stroke-width="2.8"/>
+                        <line x1="79" y1="143" x2="79" y2="133" stroke-width="2.8"/>
+                        <line x1="15" y1="79" x2="25" y2="79" stroke-width="2.8"/>
+                        <line x1="111" y1="23" x2="107" y2="30" stroke-width="1.6"/>
+                        <line x1="135" y1="47" x2="128" y2="51" stroke-width="1.6"/>
+                        <line x1="135" y1="111" x2="128" y2="107" stroke-width="1.6"/>
+                        <line x1="111" y1="135" x2="107" y2="128" stroke-width="1.6"/>
+                        <line x1="47" y1="135" x2="51" y2="128" stroke-width="1.6"/>
+                        <line x1="23" y1="111" x2="30" y2="107" stroke-width="1.6"/>
+                        <line x1="23" y1="47" x2="30" y2="51" stroke-width="1.6"/>
+                        <line x1="47" y1="23" x2="51" y2="30" stroke-width="1.6"/>
+                      </g>
+                      <!-- Short brass timer hand -->
+                      <g id="clock-short-hand" style="transform: rotate(52deg);">
+                        <path d="M79 88 L79 38" stroke="#a67218" stroke-width="4.5" stroke-linecap="round"/>
+                        <circle cx="79" cy="40" r="3" fill="#d5a342" stroke="#22303e" stroke-width="1.2"/>
+                      </g>
+                      <!-- Long pointer hand (points to active player) -->
+                      <g id="clock-long-hand" style="transform: rotate(0deg);">
+                        <path d="M79 92 L79 18" stroke="#22303e" stroke-width="4.5" stroke-linecap="round"/>
+                        <polygon points="79,7 71,24 87,24" fill="#c53a27" stroke="#22303e" stroke-width="1.5" stroke-linejoin="round"/>
+                      </g>
+                      <!-- Riveted brass center cap -->
+                      <circle cx="79" cy="79" r="9" fill="#d5a342" stroke="#22303e" stroke-width="2"/>
+                      <circle cx="79" cy="79" r="3" fill="#22303e"/>
+                    </svg>
+                    <div class="clock-timer-pill" id="timer-label">10.5s (+2.5s)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Rail: Chalkboard + Cached Animated Leaderboard -->
+          <div class="right-rail">
+            <div class="chalkboard">
+              <div class="chalk-meta">
+                <span id="q-cat-label">Countries · Q4</span>
+                <span class="pool-tag" id="pool-tag">Tight pool · 5 max</span>
+              </div>
+              <p class="chalk-question" id="question-text">Countries that banned Attack on Titan</p>
+              <div class="chalk-notches" id="chalk-notches"></div>
+            </div>
+
+            <div class="ledger-card">
+              <div class="ledger-head">
+                <h2>Rarity Standings</h2>
+                <span class="cache-pill">Cached · Live</span>
+              </div>
+              <div class="lb-list" id="lb-list"></div>
+            </div>
+          </div>
+
+          <!-- Adaptive Custom Desk-Tray Keyboard -->
+          <div class="custom-keyboard">
+            <div class="input-bar">
+              <div class="answer-field" id="answer-field">
+                <span><span id="typed-text"></span><span class="cursor-blink"></span></span>
+                <span style="font-family:var(--font-ui); font-size:10.5px; color:#9eb5a6;">Live on desk slip</span>
+              </div>
+              <button class="draw-submit" onclick="submitWord()">DRAW!</button>
+            </div>
+            <div class="kb-row">
+              <button class="key" onclick="typeChar('Q')">Q</button><button class="key" onclick="typeChar('W')">W</button><button class="key" onclick="typeChar('E')">E</button><button class="key" onclick="typeChar('R')">R</button><button class="key" onclick="typeChar('T')">T</button><button class="key" onclick="typeChar('Y')">Y</button><button class="key" onclick="typeChar('U')">U</button><button class="key" onclick="typeChar('I')">I</button><button class="key" onclick="typeChar('O')">O</button><button class="key" onclick="typeChar('P')">P</button>
+            </div>
+            <div class="kb-row">
+              <button class="key" onclick="typeChar('A')">A</button><button class="key" onclick="typeChar('S')">S</button><button class="key" onclick="typeChar('D')">D</button><button class="key" onclick="typeChar('F')">F</button><button class="key" onclick="typeChar('G')">G</button><button class="key" onclick="typeChar('H')">H</button><button class="key" onclick="typeChar('J')">J</button><button class="key" onclick="typeChar('K')">K</button><button class="key" onclick="typeChar('L')">L</button>
+            </div>
+            <div class="kb-row">
+              <button class="key wide" onclick="toggleKeyboard()">OS KB</button><button class="key" onclick="typeChar('Z')">Z</button><button class="key" onclick="typeChar('X')">X</button><button class="key" onclick="typeChar('C')">C</button><button class="key" onclick="typeChar('V')">V</button><button class="key" onclick="typeChar('B')">B</button><button class="key" onclick="typeChar('N')">N</button><button class="key" onclick="typeChar('M')">M</button><button class="key wide" onclick="backspaceChar()">⌫</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW 2: PORTRAIT GAMEPLAY ================= -->
+        <div id="view-portrait" class="view">
+          <div class="chalkboard" style="margin-top:2px;">
+            <div class="chalk-meta">
+              <span id="p-q-cat">Countries · Q4</span>
+              <span class="pool-tag" id="p-pool-tag">Tight pool · 5 max</span>
+            </div>
+            <p class="chalk-question" id="p-question-text" style="font-size:19px;">Countries that banned Attack on Titan</p>
+            <div class="chalk-notches" id="p-chalk-notches"></div>
+          </div>
+
+          <div class="p-board-wrap">
+            <div class="p-board">
+              <div class="float-controls">
+                <button class="float-btn pill">#2 · 41 pts</button>
+                <button class="float-btn" title="Leaderboard">🏆</button>
+              </div>
+              <div class="p-circle-track" id="portrait-seats">
+                <div class="clock-wrap" style="width:120px; height:120px;">
+                  <svg class="clock-svg" viewBox="0 0 158 158">
+                    <circle cx="79" cy="79" r="69" fill="none" stroke="rgba(34,48,62,0.1)" stroke-width="6"/>
+                    <circle cx="79" cy="79" r="69" fill="none" stroke="#d49428" stroke-width="6" stroke-linecap="round" stroke-dasharray="433" stroke-dashoffset="155" transform="rotate(-90 79 79)"/>
+                    <g id="p-clock-short-hand" style="transform: rotate(52deg);">
+                      <path d="M79 88 L79 38" stroke="#a67218" stroke-width="4.5" stroke-linecap="round"/>
+                    </g>
+                    <g id="p-clock-long-hand" style="transform: rotate(0deg);">
+                      <path d="M79 92 L79 18" stroke="#22303e" stroke-width="4.5" stroke-linecap="round"/>
+                      <polygon points="79,7 71,24 87,24" fill="#c53a27" stroke="#22303e" stroke-width="1.5"/>
+                    </g>
+                    <circle cx="79" cy="79" r="9" fill="#d5a342" stroke="#22303e" stroke-width="2"/>
+                  </svg>
+                  <div class="clock-timer-pill">10.5s</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-keyboard-tray">
+            <div class="input-bar" style="margin-bottom:6px;">
+              <div class="answer-field" style="height:36px;">
+                <span><span id="p-typed-text"></span><span class="cursor-blink"></span></span>
+              </div>
+              <button class="draw-submit" style="height:36px;" onclick="submitWord()">DRAW!</button>
+            </div>
+            <div class="kb-row">
+              <button class="key" onclick="typeChar('Q')">Q</button><button class="key" onclick="typeChar('W')">W</button><button class="key" onclick="typeChar('E')">E</button><button class="key" onclick="typeChar('R')">R</button><button class="key" onclick="typeChar('T')">T</button><button class="key" onclick="typeChar('Y')">Y</button><button class="key" onclick="typeChar('U')">U</button><button class="key" onclick="typeChar('I')">I</button><button class="key" onclick="typeChar('O')">O</button><button class="key" onclick="typeChar('P')">P</button>
+            </div>
+            <div class="kb-row">
+              <button class="key" onclick="typeChar('A')">A</button><button class="key" onclick="typeChar('S')">S</button><button class="key" onclick="typeChar('D')">D</button><button class="key" onclick="typeChar('F')">F</button><button class="key" onclick="typeChar('G')">G</button><button class="key" onclick="typeChar('H')">H</button><button class="key" onclick="typeChar('J')">J</button><button class="key" onclick="typeChar('K')">K</button><button class="key" onclick="typeChar('L')">L</button>
+            </div>
+            <div class="kb-row">
+              <button class="key wide">OS</button><button class="key" onclick="typeChar('Z')">Z</button><button class="key" onclick="typeChar('X')">X</button><button class="key" onclick="typeChar('C')">C</button><button class="key" onclick="typeChar('V')">V</button><button class="key" onclick="typeChar('B')">B</button><button class="key" onclick="typeChar('N')">N</button><button class="key" onclick="typeChar('M')">M</button><button class="key wide" onclick="backspaceChar()">⌫</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW 3: HOME & PUBLIC CIRCLES ================= -->
+        <div id="view-home" class="view">
+          <div class="home-left">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <h1 class="logo-title">Drawr</h1>
+                <div style="font-family:var(--font-hand); font-size:15px; color:var(--ink-soft);">rare words beat safe ones</div>
+              </div>
+              <div id="home-clover"></div>
+            </div>
+
+            <div class="nametag">
+              <div class="mascot-badge" id="home-mascot" style="width:38px; height:38px;"></div>
+              <div>
+                <small style="display:block; font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-soft); font-weight:700;">Saved locally</small>
+                <strong style="font-family:var(--font-hand); font-size:20px;">Tomi_Desk7</strong>
+              </div>
+            </div>
+
+            <button class="big-cta primary" onclick="setView('landscape', document.querySelector('.p-btn'))">
+              <span>Start a Circle</span>
+              <span>2–10 seats →</span>
+            </button>
+
+            <div class="code-join-row">
+              <input class="code-input" value="K7M2" aria-label="Circle code" />
+              <button class="big-cta secondary" style="width:auto; padding:9px 14px; font-size:14px;" onclick="setView('landscape', document.querySelector('.p-btn'))">Join</button>
+            </div>
+
+            <div style="font-size:12px; color:var(--ink-soft); line-height:1.45; margin-top:auto;">
+              Share an invite link or code, or jump into an open table on the right. If the host leaves, the first player who joined takes over.
+            </div>
+          </div>
+
+          <div class="home-right">
+            <div class="ledger-head">
+              <h2 style="font-size:18px;">Open Circles right now</h2>
+              <span class="cache-pill">14 live</span>
+            </div>
+
+            <div class="circle-item" onclick="setView('landscape', document.querySelector('.p-btn'))">
+              <div>
+                <div style="font-weight:700; font-size:14.5px;">Late Night Geography <span style="font-size:11px; color:var(--ink-soft); font-weight:600;">· Sequence</span></div>
+                <div class="mini-stickers"><span class="mini-sticker">Countries</span><span class="mini-sticker">Famous People</span></div>
+              </div>
+              <span class="join-badge">4 / 8</span>
+            </div>
+
+            <div class="circle-item" onclick="setView('landscape', document.querySelector('.p-btn'))">
+              <div>
+                <div style="font-weight:700; font-size:14.5px;">Comic &amp; Film Nerds <span style="font-size:11px; color:var(--ink-soft); font-weight:600;">· Random</span></div>
+                <div class="mini-stickers"><span class="mini-sticker">Movies</span><span class="mini-sticker">Superheroes</span><span class="mini-sticker">Music</span></div>
+              </div>
+              <span class="join-badge">6 / 10</span>
+            </div>
+
+            <div class="circle-item" onclick="setView('landscape', document.querySelector('.p-btn'))">
+              <div>
+                <div style="font-weight:700; font-size:14.5px;">Quick 4-Seat Sprint <span style="font-size:11px; color:var(--ink-soft); font-weight:600;">· Random</span></div>
+                <div class="mini-stickers"><span class="mini-sticker">Sports</span><span class="mini-sticker">Countries</span></div>
+              </div>
+              <span class="join-badge">3 / 4</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint-footer">
+    Try typing right now (on screen or your keyboard) and watch Tomi's sticky-note slip on the board update live by the keystroke. Click any category sticker to swap the board's illustrated art, press <strong>DRAW!</strong> to watch the cached leaderboard reorder, or hit <strong>Demo: Timeout Out</strong> to see both clock hands spin wild and eliminate the player.
+  </p>
+
+  <script>
+    const mascots = {
+      plane: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11.5L21 4l-4.5 16-5-4.5L7.5 19v-5.5L3 11.5z" fill="#f7f2e7" stroke="#22303e" stroke-width="1.6" stroke-linejoin="round"/><path d="M21 4L11.5 15.5" stroke="#c53a27" stroke-width="1.4"/></svg>`,
+      owl: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="5" width="14" height="15" rx="6" fill="#c99e6b" stroke="#22303e" stroke-width="1.6"/><circle cx="9.5" cy="11" r="2.6" fill="#fffdf8" stroke="#22303e" stroke-width="1.3"/><circle cx="14.5" cy="11" r="2.6" fill="#fffdf8" stroke="#22303e" stroke-width="1.3"/><circle cx="9.5" cy="11" r="1" fill="#22303e"/><circle cx="14.5" cy="11" r="1" fill="#22303e"/><polygon points="12,13 10.5,15.5 13.5,15.5" fill="#e5a934" stroke="#22303e" stroke-width="1"/></svg>`,
+      eraser: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="12" rx="3" fill="#f2a6a6" stroke="#22303e" stroke-width="1.6"/><rect x="4" y="13" width="16" height="5" rx="1.5" fill="#7da7d9" stroke="#22303e" stroke-width="1.4"/><path d="M8.5 9.5h2M13.5 9.5h2" stroke="#22303e" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+      mug: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="8" width="11" height="11" rx="2.5" fill="#f7f1e3" stroke="#22303e" stroke-width="1.6"/><path d="M16 10h2.5a2 2 0 0 1 0 4H16" stroke="#22303e" stroke-width="1.6"/><path d="M8.5 5c0-1 1-1.5 1-2.5M12 5c0-1 1-1.5 1-2.5" stroke="#8e6419" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+      cassette: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="#e57356" stroke="#22303e" stroke-width="1.6"/><rect x="6" y="9" width="12" height="5" rx="1" fill="#fbf6ec" stroke="#22303e" stroke-width="1.1"/><circle cx="9.5" cy="11.5" r="1.4" fill="#22303e"/><circle cx="14.5" cy="11.5" r="1.4" fill="#22303e"/></svg>`,
+      mask: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 10c4-3 14-3 18 0l-2 6c-3 1.5-5 0-7-2-2 2-4 3.5-7 2l-2-6z" fill="#3a6ea5" stroke="#22303e" stroke-width="1.6"/><ellipse cx="8.5" cy="12" rx="2.2" ry="1.3" fill="#fffdf8"/><ellipse cx="15.5" cy="12" rx="2.2" ry="1.3" fill="#fffdf8"/></svg>`
+    };
+
+    const players = [
+      { id: 'tomi',  name: 'Tomi',  mascot: 'plane',    leaves: 3, pts: 41, streak: 2, perk: '+2.5s', lastWord: 'China',   lastTier: 'r-clever' },
+      { id: 'aisha', name: 'Aisha', mascot: 'owl',      leaves: 4, pts: 62, streak: 4, perk: '#1',    lastWord: 'Andorra', lastTier: 'r-drawn-once' },
+      { id: 'kofi',  name: 'Kofi',  mascot: 'eraser',   leaves: 3, pts: 24, streak: 0, perk: '',      lastWord: 'Russia',  lastTier: 'r-clever' },
+      { id: 'sam',   name: 'Sam',   mascot: 'mug',      leaves: 3, pts: 14, streak: 0, perk: '',      lastWord: 'Brazil',  lastTier: '' },
+      { id: 'nadia', name: 'Nadia', mascot: 'cassette', leaves: 2, pts: 19, streak: 0, perk: '',      lastWord: 'Eritrea', lastTier: 'r-phantom' },
+      { id: 'bola',  name: 'Bola',  mascot: 'mask',     leaves: 0, pts: 18, streak: 0, perk: '',      lastWord: 'Out · 0s', lastTier: 'r-out', eliminated: true },
+    ];
+
+    const themes = {
+      countries: {
+        cat: 'Countries · Q4',
+        text: 'Countries that banned Attack on Titan',
+        pool: 'Tight pool · 5 max',
+        total: 5, used: 3, warn: 1,
+        art: `
+          <g opacity="0.22" stroke="#5b758c" fill="none">
+            <path d="M-20 110 Q120 40 260 120 T540 90 T720 150" stroke-width="1.5"/>
+            <path d="M-20 140 Q140 70 280 150 T560 120 T720 180" stroke-width="1"/>
+            <path d="M-20 420 Q160 350 320 430 T640 390" stroke-width="1.5"/>
+            <circle cx="590" cy="445" r="56" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <path d="M590 385 L598 438 L650 445 L598 452 L590 505 L582 452 L530 445 L582 438 Z" fill="#c7b28e" opacity="0.45"/>
+          </g>
+          <g opacity="0.16" stroke="#8a5b32" fill="none">
+            <circle cx="95" cy="435" r="42" stroke-width="2"/>
+            <circle cx="95" cy="435" r="34" stroke-width="1" stroke-dasharray="3 2"/>
+            <text x="95" y="439" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#8a5b32">PASSPORT</text>
+          </g>`
+      },
+      sports: {
+        cat: 'Sports · Q5',
+        text: 'Athletes who won Olympic gold in two different sports',
+        pool: 'Medium pool · 10 max',
+        total: 10, used: 4, warn: 0,
+        art: `
+          <g opacity="0.18" stroke="#b86b2b" fill="none">
+            <rect x="28" y="28" width="624" height="484" rx="14" stroke-width="2.5"/>
+            <line x1="340" y1="28" x2="340" y2="512" stroke-width="2"/>
+            <circle cx="340" cy="270" r="195" stroke-width="2"/>
+            <path d="M28 165 A105 105 0 0 1 28 375" stroke-width="2"/>
+            <path d="M652 165 A105 105 0 0 0 652 375" stroke-width="2"/>
+            <path d="M82 95 L98 111 M98 95 L82 111" stroke-width="2.2"/>
+            <path d="M108 112 Q145 96 168 128" stroke-width="1.8" stroke-dasharray="4 3"/>
+          </g>`
+      },
+      movies: {
+        cat: 'Movies · Q6',
+        text: 'Movies with a one-word title released before 2000',
+        pool: 'Open pool · 18 max',
+        total: 12, used: 5, warn: 0,
+        art: `
+          <g opacity="0.17" fill="#3a4554">
+            <rect x="0" y="0" width="680" height="22"/>
+            <rect x="0" y="518" width="680" height="22"/>
+            <g fill="#f6efe1">
+              <rect x="22" y="5" width="16" height="12" rx="2"/><rect x="62" y="5" width="16" height="12" rx="2"/><rect x="102" y="5" width="16" height="12" rx="2"/><rect x="142" y="5" width="16" height="12" rx="2"/><rect x="182" y="5" width="16" height="12" rx="2"/><rect x="222" y="5" width="16" height="12" rx="2"/><rect x="262" y="5" width="16" height="12" rx="2"/><rect x="302" y="5" width="16" height="12" rx="2"/><rect x="342" y="5" width="16" height="12" rx="2"/><rect x="382" y="5" width="16" height="12" rx="2"/><rect x="422" y="5" width="16" height="12" rx="2"/><rect x="462" y="5" width="16" height="12" rx="2"/><rect x="502" y="5" width="16" height="12" rx="2"/><rect x="542" y="5" width="16" height="12" rx="2"/><rect x="582" y="5" width="16" height="12" rx="2"/><rect x="622" y="5" width="16" height="12" rx="2"/>
+            </g>
+          </g>
+          <polygon points="0,0 260,540 120,540" fill="#e5b84b" opacity="0.09"/>
+          <polygon points="680,0 420,540 560,540" fill="#e5b84b" opacity="0.09"/>`
+      },
+      superheroes: {
+        cat: 'Superheroes · Q7',
+        text: 'Superheroes with no superpowers of their own',
+        pool: 'Medium pool · 10 max',
+        total: 10, used: 6, warn: 1,
+        art: `
+          <g opacity="0.16" stroke="#c53a27" fill="none">
+            <line x1="340" y1="270" x2="0" y2="0" stroke-width="1.5"/>
+            <line x1="340" y1="270" x2="680" y2="0" stroke-width="1.5"/>
+            <line x1="340" y1="270" x2="0" y2="540" stroke-width="1.5"/>
+            <line x1="340" y1="270" x2="680" y2="540" stroke-width="1.5"/>
+            <polygon points="595,415 612,442 642,438 622,462 636,492 606,478 584,498 588,466 562,450 590,442" fill="#f2c43d" stroke="#22303e" stroke-width="1.5"/>
+          </g>`
+      }
+    };
+
+    const themeKeys = Object.keys(themes);
+    let themeIdx = 0;
+    let activeIdx = 0;
+    let typed = '';
+
+    // High-definition botanical clover SVG (layered heart leaflets + veins + dew sheen + metallic gold 4th/5th leaf)
+    function hdCloverSVG(leaves, size = 26) {
+      const uid = 'clv_' + Math.random().toString(36).slice(2, 7);
+      if (leaves <= 0) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <path d="M18 14 C18 23, 21 28, 25 32" stroke="#857a6b" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="18" cy="13" r="2.2" fill="#9c9182"/>
+        </svg>`;
+      }
+      const angles = leaves === 1 ? [0] : leaves === 2 ? [-42, 42] : leaves === 3 ? [-62, 0, 62] : leaves === 4 ? [-65, -20, 25, 70] : [-72, -36, 0, 36, 72];
+      let petals = '';
+      angles.forEach((ang, i) => {
+        const isGold = i >= 3;
+        const gradId = isGold ? `${uid}_gold` : `${uid}_green`;
+        const veinColor = isGold ? '#fff4c2' : '#8ae09c';
+        petals += `
+          <g transform="rotate(${ang} 18 19)">
+            <path d="M18 19 C15 14, 10 9, 13.5 5.5 C15.8 3.5, 18 6.5, 18 8.2 C18 6.5, 20.2 3.5, 22.5 5.5 C26 9, 21 14, 18 19 Z"
+                  fill="url(#${gradId})" stroke="#1d3824" stroke-width="1.25" stroke-linejoin="round"/>
+            <path d="M18 17.5 L18 9.5" stroke="${veinColor}" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/>
+            <ellipse cx="15.2" cy="8.2" rx="1.2" ry="0.7" fill="#ffffff" opacity="0.45" transform="rotate(-25 15.2 8.2)"/>
+          </g>`;
+      });
+
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+        <defs>
+          <linearGradient id="${uid}_green" x1="12" y1="4" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#58bc6f"/>
+            <stop offset="55%" stop-color="#358a4a"/>
+            <stop offset="100%" stop-color="#20592f"/>
+          </linearGradient>
+          <linearGradient id="${uid}_gold" x1="12" y1="4" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fae07c"/>
+            <stop offset="50%" stop-color="#dfab2d"/>
+            <stop offset="100%" stop-color="#a67210"/>
+          </linearGradient>
+        </defs>
+        <path d="M18 19 C18 26, 21 30, 25 33" stroke="#235c31" stroke-width="2.5" stroke-linecap="round"/>
+        ${petals}
+        <circle cx="18" cy="19" r="1.8" fill="#1d4d28"/>
+      </svg>`;
+    }
+
+    function renderSeats(containerId, radius) {
+      const wrap = document.getElementById(containerId);
+      wrap.querySelectorAll('.seat').forEach(el => el.remove());
+      const cx = wrap.clientWidth / 2 || (radius + 6);
+      const cy = wrap.clientHeight / 2 || (radius + 6);
+
+      players.forEach((p, idx) => {
+        const angleDeg = idx * (360 / players.length) - 90;
+        const rad = (angleDeg * Math.PI) / 180;
+        const x = cx + radius * Math.cos(rad);
+        const y = cy + radius * Math.sin(rad);
+
+        const isActive = idx === activeIdx && !p.eliminated;
+        const showLive = isActive && typed.length > 0;
+        const slipClass = showLive ? 'live-typing' : (p.lastTier || '');
+        const slipText = showLive ? typed : p.lastWord;
+
+        const div = document.createElement('div');
+        div.className = `seat ${isActive ? 'active-turn' : ''} ${p.eliminated ? 'eliminated' : ''}`;
+        div.style.left = `${x}px`;
+        div.style.top = `${y}px`;
+        div.innerHTML = `
+          <div class="nameplate">
+            ${p.perk && !p.eliminated ? `<span class="perk-chip">${p.perk}</span>` : ''}
+            <div class="mascot-badge">${mascots[p.mascot]}</div>
+            <div class="seat-info">
+              <div class="seat-name">${p.name}</div>
+              <div class="seat-sub">${p.eliminated ? 'Out' : p.pts + ' pts'}</div>
+            </div>
+            <div class="clover-slot">${hdCloverSVG(p.leaves, 25)}</div>
+          </div>
+          <div class="answer-slip ${slipClass}" data-slip="${p.id}">
+            ${showLive ? '<span class="typing-dot"></span>' : ''}
+            <span>${slipText}</span>
+          </div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    // Cached incremental leaderboard render
+    function renderLeaderboard(bumpedId = null) {
+      const sorted = [...players].sort((a, b) => b.pts - a.pts);
+      const list = document.getElementById('lb-list');
+      list.innerHTML = '';
+
+      sorted.forEach((p, idx) => {
+        if (idx === 2) {
+          const div = document.createElement('div');
+          div.className = 'lb-divider';
+          div.textContent = 'Top 40% (+2.5s) / Top 20% (+Leaf)';
+          list.appendChild(div);
+        }
+        const isTop20 = idx < 2;
+        const row = document.createElement('div');
+        row.className = `lb-row ${isTop20 ? 'top20' : ''} ${p.id === bumpedId ? 'bumped' : ''}`;
+        const streakPct = Math.min(100, (p.streak / 5) * 100);
+        row.innerHTML = `
+          <div class="lb-left">
+            <span class="rank-badge">#${idx + 1}</span>
+            <div>
+              <strong style="font-size:12px;">${p.name}${p.id === 'tomi' ? ' (You)' : ''}${p.eliminated ? ' · Out' : ''}</strong>
+              ${isTop20 ? `<div class="streak-mini"><div class="streak-bar"><div class="streak-fill" style="width:${streakPct}%"></div></div></div>` : ''}
+            </div>
+          </div>
+          <span class="lb-pts">${p.pts} pts</span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function setTheme(key, stickerEl) {
+      const t = themes[key];
+      document.querySelectorAll('.sticker').forEach(s => s.classList.remove('active-cat'));
+      if (stickerEl) stickerEl.classList.add('active-cat');
+      document.getElementById('board-art-svg').innerHTML = t.art;
+      document.getElementById('q-cat-label').textContent = t.cat;
+      document.getElementById('p-q-cat').textContent = t.cat;
+      document.getElementById('question-text').textContent = t.text;
+      document.getElementById('p-question-text').textContent = t.text;
+      document.getElementById('pool-tag').textContent = t.pool;
+      document.getElementById('p-pool-tag').textContent = t.pool;
+
+      ['chalk-notches', 'p-chalk-notches'].forEach(id => {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        for (let i = 0; i < t.total; i++) {
+          const n = document.createElement('div');
+          n.className = 'notch' + (i < t.used ? ' used' : '') + (t.warn && i === t.used ? ' warn' : '');
+          el.appendChild(n);
+        }
+      });
+    }
+
+    function cycleQuestion() {
+      themeIdx = (themeIdx + 1) % themeKeys.length;
+      const key = themeKeys[themeIdx];
+      const sticker = document.querySelector(`.sticker.s-${key}`);
+      setTheme(key, sticker);
+    }
+
+    function setView(name, btn) {
+      document.querySelectorAll('.p-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + name).classList.add('active');
+
+      const device = document.getElementById('device');
+      if (name === 'portrait') {
+        device.classList.remove('landscape');
+        device.classList.add('portrait');
+      } else {
+        device.classList.remove('portrait');
+        device.classList.add('landscape');
+      }
+      setTimeout(() => {
+        renderSeats('landscape-seats', 166);
+        renderSeats('portrait-seats', 124);
+      }, 40);
+    }
+
+    function spinClock() {
+      let guard = 0;
+      do {
+        activeIdx = (activeIdx + 1) % players.length;
+        guard++;
+      } while (players[activeIdx].eliminated && guard < players.length);
+
+      const deg = activeIdx * (360 / players.length);
+      document.getElementById('clock-long-hand').style.transform = `rotate(${deg}deg)`;
+      document.getElementById('p-clock-long-hand').style.transform = `rotate(${deg}deg)`;
+      document.getElementById('clock-short-hand').style.transform = `rotate(${deg + 52}deg)`;
+      renderSeats('landscape-seats', 166);
+      renderSeats('portrait-seats', 124);
+    }
+
+    function toggleKeyboard() {
+      document.getElementById('device').classList.toggle('keyboard-open');
+    }
+
+    function updateLiveSlipOnly() {
+      const activePlayer = players[activeIdx];
+      document.querySelectorAll(`[data-slip="${activePlayer.id}"]`).forEach(el => {
+        if (typed.length > 0) {
+          el.className = 'answer-slip live-typing';
+          el.innerHTML = `<span class="typing-dot"></span><span>${typed}</span>`;
+        } else {
+          el.className = `answer-slip ${activePlayer.lastTier || ''}`;
+          el.innerHTML = `<span>${activePlayer.lastWord}</span>`;
+        }
+      });
+    }
+
+    function typeChar(c) {
+      if (typed.length >= 20) return;
+      typed += typed.length === 0 ? c : c.toLowerCase();
+      document.getElementById('typed-text').textContent = typed;
+      document.getElementById('p-typed-text').textContent = typed;
+      updateLiveSlipOnly();
+    }
+
+    function backspaceChar() {
+      typed = typed.slice(0, -1);
+      document.getElementById('typed-text').textContent = typed;
+      document.getElementById('p-typed-text').textContent = typed;
+      updateLiveSlipOnly();
+    }
+
+    function triggerStamp(title, sub, color, leaveMark = false) {
+      const el = document.getElementById('board-stamp');
+      el.style.borderColor = color;
+      el.style.color = color;
+      document.getElementById('stamp-title').textContent = title;
+      document.getElementById('stamp-sub').textContent = sub;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1800);
+
+      if (leaveMark) {
+        const mark = document.createElement('div');
+        mark.className = 'ink-mark';
+        mark.style.color = color;
+        mark.style.bottom = (58 + Math.random() * 50) + 'px';
+        mark.style.left = (78 + Math.random() * 60) + 'px';
+        mark.style.transform = `rotate(${(Math.random() * 18 - 9).toFixed(1)}deg)`;
+        mark.textContent = `${title} · ${sub.split('·')[0].trim()}`;
+        document.getElementById('ink-residue').appendChild(mark);
+      }
+    }
+
+    // Wild-spin timeout + both hands point at eliminated player + seat fades out!
+    function triggerTimeoutOut() {
+      const clock = document.getElementById('main-clock');
+      const longH = document.getElementById('clock-long-hand');
+      const shortH = document.getElementById('clock-short-hand');
+      const timerPill = document.getElementById('timer-label');
+      const targetDeg = activeIdx * (360 / players.length);
+
+      clock.classList.add('alarm');
+      timerPill.classList.add('danger');
+      timerPill.textContent = '0.0s · TIME OUT!';
+
+      longH.classList.add('wild-spin');
+      shortH.classList.add('wild-spin');
+      // Both hands spin wild in opposite directions, then snap together at the player!
+      longH.style.transform = `rotate(${targetDeg + 1080}deg)`;
+      shortH.style.transform = `rotate(${targetDeg - 720}deg)`;
+
+      setTimeout(() => {
+        const p = players[activeIdx];
+        p.leaves = 0;
+        p.eliminated = true;
+        p.lastWord = 'Out · 0s';
+        p.lastTier = 'r-out';
+        triggerStamp('TIME OUT', `${p.name} is out of the Circle`, '#c53a27', false);
+        renderSeats('landscape-seats', 166);
+        renderSeats('portrait-seats', 124);
+        renderLeaderboard();
+      }, 920);
+
+      setTimeout(() => {
+        clock.classList.remove('alarm');
+        longH.classList.remove('wild-spin');
+        shortH.classList.remove('wild-spin');
+        timerPill.classList.remove('danger');
+        timerPill.textContent = '10.5s (+2.5s)';
+        spinClock();
+      }, 2200);
+    }
+
+    function submitWord() {
+      const word = typed.trim();
+      if (!word) {
+        const field = document.getElementById('answer-field');
+        field.classList.remove('shake');
+        void field.offsetWidth;
+        field.classList.add('shake');
+        return;
+      }
+      const lower = word.toLowerCase();
+      let tier = 'Obscure', cls = 'r-obscure', pts = 8, color = '#793ea2', mark = false;
+      if (['china', 'usa', 'brazil', 'india', 'canada'].includes(lower)) {
+        tier = 'Common'; cls = ''; pts = 1; color = '#68645a';
+      } else if (['russia', 'nigeria', 'japan', 'australia'].includes(lower)) {
+        tier = 'Clever'; cls = 'r-clever'; pts = 3; color = '#2768ad';
+      } else if (['andorra', 'eritrea', 'micronesia', 'slovenia', 'suriname'].includes(lower)) {
+        tier = 'Drawn Once'; cls = 'r-drawn-once'; pts = 30; color = '#c53a27'; mark = true;
+      } else if (word.length >= 7) {
+        tier = 'Phantom'; cls = 'r-phantom'; pts = 16; color = '#b97510'; mark = true;
+      }
+
+      const p = players[activeIdx];
+      p.pts += pts;
+      p.lastWord = word;
+      p.lastTier = cls;
+
+      triggerStamp(tier, `${word} · +${pts} pts${mark ? ' · First drawn by ' + p.name : ''}`, color, mark);
+      typed = '';
+      document.getElementById('typed-text').textContent = '';
+      document.getElementById('p-typed-text').textContent = '';
+
+      renderLeaderboard(p.id);
+      renderSeats('landscape-seats', 166);
+      renderSeats('portrait-seats', 124);
+      setTimeout(spinClock, 750);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace') backspaceChar();
+      else if (e.key === 'Enter') submitWord();
+      else if (/^[a-zA-Z ]$/.test(e.key)) typeChar(e.key.toUpperCase());
+    });
+
+    document.getElementById('home-clover').innerHTML = hdCloverSVG(4, 46);
+    document.getElementById('home-mascot').innerHTML = mascots.plane;
+    setTheme('countries', document.querySelector('.sticker.s-countries'));
+    renderLeaderboard();
+    renderSeats('landscape-seats', 166);
+    renderSeats('portrait-seats', 124);
+  </script>
+</body>
+</html>

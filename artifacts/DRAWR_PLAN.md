@@ -1,0 +1,110 @@
+# Drawr: product and engineering plan
+
+Repository: https://github.com/manofval0r/DRAWR
+
+## Overview
+
+Drawr is a multiplayer mobile word and trivia game for 2 to 10 players, built with React Native and Expo (Expo Go first) for iOS and Android. Players gather around a tabletop board game laid out on a wooden classroom desk, answer category prompts as a mechanical center clock picks turns, and compete for two wins in every match: last clover standing and highest rarity score.
+
+## Engineering workflow and git rules
+
+- Clean `main` branch at all times. Every implementation lives on its own feature branch (`feat/...`, `fix/...`, `docs/...`).
+- Small, frequent commits along the way with clear messages. No cap on commits per day.
+- Pull requests for every unit of work: create PR, review diff, verify tests, then merge into `main`.
+- No reliance on GitHub Actions. Every new implementation ships with its own local automated test suite (`pnpm test`), run and verified locally before committing and opening a PR.
+- Update the Progress Tracker below as tasks finish and commit tracker updates alongside the work.
+
+## Visual direction and table feel
+
+The mobile build has no top navigation bar and no UI clutter. The classroom board fills the screen edge to edge, and secondary controls (leaderboard drawer, sound/haptics, invite link/code, settings) sit as minimal floating buttons at the corners.
+
+- Category-driven board art: the board surface, margin linework, desk props, and tilted vinyl stickers adapt directly to the categories active in the Circle (map contours and compass rose for Countries, court lines for Sports, filmstrip edges for Movies, vinyl grooves for Music, halftone bursts for Superheroes, laurel and Polaroid sketches for Famous People).
+- Immersive center clock: a layered brass and enamel mechanical spinner whose oversized hands extend well beyond the clock face right up toward the player nameplates for clear coverage across the whole Circle. The long hand points directly at the active player while the short hand and outer dial arc count down the turn timer. Wrong answers and timeouts fire crisp haptics. When a player runs out of time or loses their last leaf, both oversized hands whip wild out of control across the table, snap together pointing straight at that player's seat, and their nameplate fades out of the active round while keeping their rarity score on the leaderboard.
+- High-definition living clovers: botanical heart-shaped leaflets with central veins, dew highlights, curled stems, and metallic gold veins on the 4th and 5th bonus leaves.
+- Creative desk nameplate seats and live keystroke slips: each seat is a folded classroom nameplate pinned with a brass tack and a custom doodle mascot (paper airplane, grumpy eraser, tiny owl, cassette buddy, comic mask, coffee cup). A sticky-note slip clipped right beside each seat shows their last answer tinted by rarity and updates live by the keystroke (~75ms throttle) on their turn so everyone watches them type in real time.
+- Chalkboard question card: forest-green classroom slate with a chalk notch bar that wears down as the question approaches expiration.
+- Signature "it" factor touches: live keystroke tension on the desk slip, rubber-stamp and wax-seal slams on `Phantom` and `Drawn Once` answers that leave a faint ink mark on the board for the rest of the match, permanent first-drawer attribution on `Drawn Once` answers, and a buzzer-beater chime for valid words submitted under 1.5s.
+
+## Core game rules
+
+- Turn modes: Sequence (spins once for first player, then ticks clockwise) and Random (spins with momentum to a random surviving player each turn).
+- Starter categories (6): Sports, Countries, Movies, Famous People, Music, Superheroes. Prompts are broad and uneven in difficulty (for example under Countries: "Countries ending with an A", "Countries that fought in WWI", "Countries that banned Attack on Titan").
+- Dynamic question expiration (`QuestionLifecycleEngine` in `packages/shared`): instead of fixed answer limits, each question's lifespan scales dynamically from three inputs: `alivePlayers` (`A`, 2 to 10), the question's `poolSize` (`tight`, `medium`, `open`), and a bounded random jitter so players cannot count exact turns to game the final seat.
+  - Tight pool (5 to 12 answers): `maxAnswers = clamp(round(A * 0.75) + jitter(-1..+1), 3, min(8, floor(estimatedCount * 0.7)))`; 1st failure gives 1 grace turn, then expires.
+  - Medium pool (15 to 50 answers): `maxAnswers = clamp(round(A * 1.4) + jitter(-1..+2), 5, 14)`; 2nd failure gives 1 grace turn, then expires.
+  - Open pool (100+ answers): `maxAnswers = clamp(round(A * 2.0) + jitter(-2..+2), 6, 20)` so 2 players rotate every 4 to 6 answers and 10 players rotate cleanly after ~2 full cycles; once past 65% of `maxAnswers`, base turn time trims 1s every `max(2, floor(A / 2))` turns (floor `4.5s`).
+  - All thresholds live in a single typed config object (`LifecycleConfig`) passed into pure state-transition functions so every variable is testable and easy to tune.
+- Five-tier rarity scale: `Common` (1 pt), `Clever` (3 pts), `Obscure` (8 pts), `Phantom` (16 pts), `Drawn Once` (30 pts, ultra-rare and first time ever submitted in Drawr).
+- Dual winners: Survivor (last player with a clover leaf) and Rarity Winner (highest rarity points even if eliminated earlier).
+- Leaderboard perks (2 to 10 players):
+  - Top 40% get +2.5s bonus answer time (Top 1 for 2-3 players, Top 2 for 4-5, Top 2-3 for 6-7, Top 3-4 for 8-10).
+  - Top 20% can earn an extra clover leaf by holding #1 for 5 consecutive questions (4 in 2-3 player Circles) or #2 for 8 consecutive questions (in 6-10 player Circles).
+- Guest profiles: display name and doodle mascot saved locally on device, no login required.
+- Discovery and host migration: join via deep link, short room code, or global Public Circles browser; creator chooses min-to-start and max seats (2 to 10); if the creator leaves or skips the next round, host transfers automatically to the earliest-joined active player.
+
+## Architecture and stack (`pnpm` + Expo Go + Cloudflare Free Tier)
+
+- Package manager: `pnpm` workspaces (`apps/mobile`, `apps/server`, `packages/shared`).
+- Project structure and local vs. tracked boundary:
+  - Committed to Git: `apps/mobile/`, `apps/server/` (code, seeded packs, `wrangler.toml` without secrets), `packages/shared/`, `artifacts/`, `references/README.md`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.env.example`, `.gitignore`.
+  - Kept strictly local (`.gitignore`): `.env`, `.env.local`, `.dev.vars` (API keys), `.wrangler/` (local Durable Object SQLite & dev cache), `node_modules/`, `.expo/`, `dist/`, `coverage/`, OS/editor caches, and heavy local media scratch files.
+- Mobile client: React Native + Expo (Expo Go compatible: Expo Router, TypeScript, `react-native-reanimated`, `react-native-gesture-handler`, `react-native-svg`, `expo-haptics`, `@react-native-async-storage/async-storage`, `partysocket`). Supports both landscape and portrait with an adaptive custom keyboard tray and a one-tap toggle to the system keyboard.
+- Realtime server: Cloudflare Workers + Durable Objects (`PartyServer`) on the Workers Free plan (100k req/day, SQLite storage, WebSocket hibernation), runnable locally via `wrangler dev` when offline.
+  - Incremental cached leaderboard: room state maintains a pre-sorted score map updated on each turn to keep ranking compute near zero.
+  - Near-instant validation (<20ms fast path): room duplicate check, pre-indexed fuzzy matcher with precomputed rarity scores, optional Gemini Flash-Lite / Groq fallback cached in D1/KV, and a global `Drawn Once` ledger.
+
+---
+
+## Round-by-round roadmap and progress tracker
+
+### Round 0: Foundation, plan, mockups, and repo setup
+- [x] Finalize game rules, rarity tiers, pool-size expiration, and free-tier architecture
+- [x] Verify local toolchain (`git`, `node`, `pnpm`), GitHub auth (`manofval0r`), and Cloudflare MCP auth
+- [x] Create `/artifacts` and `/references` workspace structure
+- [x] Upgrade interactive HTML mockups (`artifacts/mockups.html`) with floating controls, category board art, high-def clovers, live keystroke slips, creative seat cards, and timeout elimination spin
+- [ ] Push Round 0 branch, open PR, review, and merge into `main`
+
+### Round 1: Monorepo scaffold and shared game engine (`packages/shared`)
+- [ ] Initialize `pnpm-workspace.yaml`, root `package.json`, TypeScript config, and local test runner (Vitest)
+- [ ] Implement shared protocol types, room state models, and rarity tier definitions
+- [ ] Implement pool-size question expiration engine (Tight, Medium, Open + escalating timer)
+- [ ] Implement cached incremental leaderboard ranker, Top 40% / Top 20% perk thresholds, and clover streak logic
+- [ ] Implement FIFO host migration rules
+- [ ] Write and pass full unit test suite for `packages/shared`
+
+### Round 2: Curated question packs and fast validation engine (`apps/server`)
+- [ ] Seed rich, non-trivial question packs across all 6 categories (Sports, Countries, Movies, Famous People, Music, Superheroes) with pool sizes and precomputed rarity tables
+- [ ] Build <20ms normalized + fuzzy answer validator (typo tolerance + room duplicate guard)
+- [ ] Build `Drawn Once` global ledger and optional LLM fallback interface (with write-through cache)
+- [ ] Write and pass validation, fuzzy-matching, and rarity scoring test suite
+
+### Round 3: Realtime multiplayer server (`apps/server` on PartyServer / Durable Objects)
+- [ ] Implement `CircleRoom` Durable Object (authoritative clock, Sequence/Random modes, turn timers, timeout elimination, live keystroke broadcast)
+- [ ] Implement `LobbyDirectory` Durable Object (Public Circles browser, min/max seats, room code lookup)
+- [ ] Configure `wrangler.toml` for local dev (`wrangler dev`) and Cloudflare free-tier deploy
+- [ ] Write and pass multiplayer room lifecycle, timer, and host migration integration tests
+
+### Round 4: Expo Go mobile shell, guest profile, and Circles lobby (`apps/mobile`)
+- [ ] Scaffold Expo Router app with `pnpm` (strictly Expo Go compatible packages)
+- [ ] Build local guest profile setup (username + classroom doodle mascot persisted via AsyncStorage)
+- [ ] Build Home desk screen, Create Circle flow (min/max seats, Public/Private, category stickers, mode), Join by Code, Deep Link handler, and live Public Circles browser
+- [ ] Write and pass component and state tests for profile and lobby flows
+
+### Round 5: Interactive classroom board, clock, clovers, and custom keyboard (`apps/mobile`)
+- [ ] Build responsive classroom desk + category-themed illustrated board (adaptive landscape and portrait layouts, zero topbar clutter, floating buttons)
+- [ ] Build high-definition botanical SVG living clovers (1 to 5 leaves + snap/sprout animations)
+- [ ] Build immersive mechanical brass clock (120fps Reanimated spring pointer, timer ring, wild-spin timeout + dual-hand point + seat fade-out, `expo-haptics`)
+- [ ] Build creative desk nameplate seat cards with doodle mascots and live keystroke sticky-note slips
+- [ ] Build adaptive custom Drawr keyboard tray + 1-tap OS keyboard switch
+- [ ] Write and pass UI/interaction tests for board state and keyboard input
+
+### Round 6: Live multiplayer wiring, leaderboard transitions, and "it" factor polish
+- [ ] Wire `partysocket` client to `CircleRoom` and `LobbyDirectory` with reconnection handling
+- [ ] Implement smooth animated leaderboard drawer/rail with rank transitions and streak bars
+- [ ] Add `Phantom` and `Drawn Once` physical stamp slams (leaving ink marks on board), first-drawer attribution, and under-1.5s buzzer-beater cue
+- [ ] End-to-end multi-client playtest in Expo Go on physical phones
+
+### Round 7: Cloudflare free-tier deployment and release readiness
+- [ ] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP
+- [ ] Deploy `apps/server` to Cloudflare edge and verify live WebSocket latency
+- [ ] Final regression test pass across all suites and clean production README
