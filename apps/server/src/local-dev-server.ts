@@ -4,12 +4,17 @@ import type { CircleConfig, ClientMessage } from '@drawr/shared';
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
+import { createFastLlmFallback } from './llm-fallback';
 import { AnswerValidator, InMemoryDrawnOnceLedger } from './validator';
 
 const PORT = Number(process.env.PORT ?? 8787);
 
 const ledger = new InMemoryDrawnOnceLedger();
-const validator = new AnswerValidator(ALL_QUESTION_PACKS, { ledger });
+const fallback = createFastLlmFallback({
+  groqApiKey: process.env.GROQ_API_KEY,
+  geminiApiKey: process.env.GEMINI_API_KEY,
+});
+const validator = new AnswerValidator(ALL_QUESTION_PACKS, { ledger, fallback });
 const directory = new LobbyDirectoryStore();
 
 interface LiveRoom {
