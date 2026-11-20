@@ -131,9 +131,9 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Switch wrong/duplicate submissions to instant rejection + retry until time (+ grace) expires (no clover lost on a missed guess)
 - [x] Replace blocking modals (Standings, Desk Setup, Ola Ranks) with Reanimated swipe-dismissible `PushTopDrawer` that slides the live screen down
 - [x] Build hand-crafted `IllustrativeSplash` (brass clock medallion, 4-leaf clover, hand-lettered `DRAWR` + tilted `DRAWN ONCE` wax seal)
-- [ ] Build Post-Match Podium & Ola Delta screen (crowns both Survivor and Rarity winners, animates Ola gains/rank-ups, highlights `Drawn Once` firsts, 1-tap Next Round with FIFO host handoff)
-- [ ] Build Audio, Haptics & Server Host settings top drawer
-- [ ] Wire full multi-phone WebSocket state reconciliation + Groq/Gemini Flash-Lite live LLM fallback with D1 write-through cache
+- [x] Build Post-Match Podium & Ola Delta screen (crowns both Survivor and Rarity winners, animates Ola gains/rank-ups, highlights `Drawn Once` firsts, 1-tap Next Round with FIFO host handoff)
+- [x] Build Audio, Haptics & Server Host settings top drawer
+- [x] Wire full multi-phone WebSocket state reconciliation + Groq/Gemini Flash-Lite live LLM fallback with D1 write-through cache
 
 ### Round 7: Solo mode ("After Hours"), Drawn Once Ledger, and Ola engine
 - [x] Implement pairwise multiplayer Ola rating calculator (900 floor, 60/40 Rarity/Survival split, 6-rank ladder) + unit tests in `packages/shared`

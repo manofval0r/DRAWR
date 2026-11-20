@@ -12,6 +12,8 @@ import {
   sanitizeRoomCode,
 } from '../server-client';
 import { computeCrewPositions } from '../crew-layout';
+import { loadSettings, saveSettings } from '../settings';
+import { loadDrawnOnceLedger, recordDrawnOnceDiscovery } from '../ledger';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -85,5 +87,36 @@ describe('Mobile guest profile & deep-link helpers', () => {
         expect(pt.pointerAngleDeg).toBeLessThan(360);
       }
     }
+  });
+
+  it('persists app settings and deduplicates Drawn Once ledger discoveries', async () => {
+    const storage = createMemoryStorage();
+    const s1 = await loadSettings(storage);
+    expect(s1.hapticsEnabled).toBe(true);
+
+    await saveSettings(storage, {
+      hapticsEnabled: false,
+      soundEnabled: true,
+      serverHost: 'drawr.workers.dev',
+    });
+    const s2 = await loadSettings(storage);
+    expect(s2.hapticsEnabled).toBe(false);
+    expect(s2.serverHost).toBe('drawr.workers.dev');
+
+    await recordDrawnOnceDiscovery(storage, {
+      word: 'Andorra',
+      category: 'countries',
+      promptText: 'Countries ending with A',
+      discoveredBy: 'Tomi',
+    });
+    await recordDrawnOnceDiscovery(storage, {
+      word: 'andorra',
+      category: 'countries',
+      promptText: 'Countries ending with A',
+      discoveredBy: 'Tomi',
+    });
+    const ledger = await loadDrawnOnceLedger(storage);
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]?.word).toBe('Andorra');
   });
 });
