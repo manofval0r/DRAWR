@@ -20,16 +20,23 @@ export function computeCrewPositions(
   if (count <= 0) return [];
   const cx = arenaWidth / 2;
   const cy = arenaHeight / 2;
-  const rx = Math.max(54, arenaWidth / 2 - marginX);
-  const ry = Math.max(54, arenaHeight / 2 - marginY);
+  const isWideLandscape = arenaWidth > arenaHeight * 1.45;
+  const rx = Math.max(54, arenaWidth / 2 - (isWideLandscape ? Math.max(marginX, 62) : marginX));
+  const ry = Math.max(
+    isWideLandscape ? 32 : 54,
+    arenaHeight / 2 - (isWideLandscape ? Math.min(marginY, 34) : marginY),
+  );
 
   // Squircle exponent (n = 2.6 pushes seats gently toward the spacious corners!)
   const exp = 2 / 2.6;
   const points: CrewPoint[] = [];
 
+  // Portrait: start at 6 o'clock (bottom) so "You" sit right above the keyboard.
+  // Wide Landscape: start at 9 o'clock (left) so 2-player & crew layouts use wide horizontal sides instead of crowding the clock vertically!
+  const startAngle = isWideLandscape ? Math.PI : Math.PI / 2;
+
   for (let i = 0; i < count; i++) {
-    // Start at bottom (6 o'clock) for index 0 (the local player) so "You" sit right above the keyboard!
-    const theta = (i * (2 * Math.PI)) / count + Math.PI / 2;
+    const theta = (i * (2 * Math.PI)) / count + startAngle;
     const cosT = Math.cos(theta);
     const sinT = Math.sin(theta);
 

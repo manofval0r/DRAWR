@@ -134,26 +134,50 @@ export function CategoryBoardArt({
 
       {showStickers && (
         <View style={styles.stickerRow}>
-          {categories.slice(0, 4).map((cat, idx) => {
-            const meta = CATEGORY_META[cat];
-            const tilt = idx % 2 === 0 ? '-5deg' : '5deg';
-            const isActive = cat === activeCategory;
-            return (
-              <View
-                key={cat}
-                style={[
-                  styles.sticker,
-                  {
-                    backgroundColor: meta.tint,
-                    transform: [{ rotate: tilt }],
-                    borderColor: isActive ? COLORS.ink : '#ffffff',
-                  },
-                ]}
-              >
-                <Text style={styles.stickerText}>{meta.label}</Text>
-              </View>
-            );
-          })}
+          <View style={styles.stickerCorner}>
+            {categories.slice(0, 2).map((cat, idx) => {
+              const meta = CATEGORY_META[cat];
+              const tilt = idx % 2 === 0 ? '-5deg' : '3deg';
+              const isActive = cat === activeCategory;
+              return (
+                <View
+                  key={cat}
+                  style={[
+                    styles.sticker,
+                    {
+                      backgroundColor: meta.tint,
+                      transform: [{ rotate: tilt }],
+                      borderColor: isActive ? COLORS.ink : '#ffffff',
+                    },
+                  ]}
+                >
+                  <Text style={styles.stickerText}>{meta.label}</Text>
+                </View>
+              );
+            })}
+          </View>
+          <View style={styles.stickerCorner}>
+            {categories.slice(2, 4).map((cat, idx) => {
+              const meta = CATEGORY_META[cat];
+              const tilt = idx % 2 === 0 ? '4deg' : '-4deg';
+              const isActive = cat === activeCategory;
+              return (
+                <View
+                  key={cat}
+                  style={[
+                    styles.sticker,
+                    {
+                      backgroundColor: meta.tint,
+                      transform: [{ rotate: tilt }],
+                      borderColor: isActive ? COLORS.ink : '#ffffff',
+                    },
+                  ]}
+                >
+                  <Text style={styles.stickerText}>{meta.label}</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
       )}
     </View>
@@ -168,7 +192,14 @@ const styles = StyleSheet.create({
     right: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 6,
+    alignItems: 'flex-end',
+    gap: 112,
+  },
+  stickerCorner: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    maxWidth: '34%',
   },
   sticker: {
     paddingHorizontal: 9,

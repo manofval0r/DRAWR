@@ -61,7 +61,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     );
     expect(listBefore.status).toBe(200);
     const beforeData = (await listBefore.json()) as { circles: Array<{ code: string }> };
-    expect(beforeData.circles.some((c) => c.code === 'S3O1')).toBe(true);
+    expect(beforeData.circles).toEqual([]);
 
     const createRes = await worker.fetch(
       new Request('https://drawr-server.drawr-edge.workers.dev/circles', {

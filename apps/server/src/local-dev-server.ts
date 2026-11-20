@@ -97,31 +97,7 @@ function scheduleTurnTimer(live: LiveRoom) {
   }, snap.turnDurationMs + snap.graceDurationMs);
 }
 
-// Seed 2 lively public tables for immediate discovery in Expo Go
-createLiveRoom({
-  code: 'K7M2',
-  title: 'Late Night Geography',
-  isPublic: true,
-  categories: ['countries', 'famous_people'],
-  mode: 'sequence',
-  maxPlayers: 8,
-});
-createLiveRoom({
-  code: 'C4R9',
-  title: 'Comic & Film Desk',
-  isPublic: true,
-  categories: ['movies', 'superheroes', 'music'],
-  mode: 'random',
-  maxPlayers: 10,
-});
-createLiveRoom({
-  code: 'S3O1',
-  title: 'Seoul After Hours',
-  isPublic: true,
-  categories: ['korea', 'movies', 'music'],
-  mode: 'sequence',
-  maxPlayers: 8,
-});
+// No fake pre-seeded ghost tables: Open Tables lists only live hosted Circles.
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');

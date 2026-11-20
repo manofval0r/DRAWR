@@ -55,36 +55,6 @@ import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
-const SEEDED_TABLES: CircleSummary[] = [
-  {
-    code: 'K7M2',
-    title: 'Late Night Geography',
-    categories: ['countries', 'famous_people'],
-    mode: 'sequence',
-    playerCount: 4,
-    maxPlayers: 8,
-    status: 'waiting',
-  },
-  {
-    code: 'S3O1',
-    title: 'Seoul After Hours',
-    categories: ['korea', 'movies', 'music'],
-    mode: 'sequence',
-    playerCount: 3,
-    maxPlayers: 8,
-    status: 'waiting',
-  },
-  {
-    code: 'C4R9',
-    title: 'Comic & Film Desk',
-    categories: ['movies', 'superheroes', 'music'],
-    mode: 'random',
-    playerCount: 6,
-    maxPlayers: 10,
-    status: 'playing',
-  },
-];
-
 export default function HomeDeskScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
@@ -93,7 +63,7 @@ export default function HomeDeskScreen() {
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [joinCode, setJoinCode] = useState('');
-  const [publicCircles, setPublicCircles] = useState<CircleSummary[]>(SEEDED_TABLES);
+  const [publicCircles, setPublicCircles] = useState<CircleSummary[]>([]);
 
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'ranks' | 'settings'>('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -116,7 +86,9 @@ export default function HomeDeskScreen() {
     setServerStatus(health.ok ? 'live' : 'offline');
     if (health.ok) {
       const list = await fetchPublicCircles(hostOverride).catch(() => []);
-      if (list.length > 0) setPublicCircles(list);
+      setPublicCircles(list);
+    } else {
+      setPublicCircles([]);
     }
   };
 
@@ -335,6 +307,23 @@ export default function HomeDeskScreen() {
           </Pressable>
         </View>
 
+        <Pressable
+          onPress={() =>
+            void updateSettings({
+              typingAssist:
+                settings.typingAssist === 'rescue_only' ? 'casual_hints' : 'rescue_only',
+            })
+          }
+          style={styles.toggleChip}
+        >
+          <Text style={styles.toggleChipText}>
+            Typing Assist:{' '}
+            {settings.typingAssist === 'rescue_only'
+              ? 'Post-Submit Rescue Only (Competitive)'
+              : 'Casual Hints (Common/Clever Only)'}
+          </Text>
+        </Pressable>
+
         <View style={styles.serverRow}>
           <Text style={styles.sheetLabel}>Multiplayer Server Host</Text>
           <Pressable onPress={() => void probeServer(settings.serverHost)}>
@@ -404,7 +393,7 @@ export default function HomeDeskScreen() {
       <PushTopDrawer
         open={activeDrawer === 'ranks' || activeDrawer === 'settings'}
         onClose={() => setActiveDrawer('none')}
-        drawerHeight={activeDrawer === 'settings' ? 320 : 340}
+        drawerHeight={activeDrawer === 'settings' ? 368 : 340}
         drawerContent={topDrawerNode}
       >
       <SafeAreaView style={styles.deskSurface}>
@@ -642,66 +631,102 @@ export default function HomeDeskScreen() {
             }
             style={({ pressed }) => [styles.sandboxLink, pressed && styles.pressed]}
           >
-            <Text style={styles.sandboxText}>Host Practice Desk (test 2–10 seats offline)</Text>
+            <Text style={styles.sandboxText}>Open Practice Desk · Spar with Amina</Text>
           </Pressable>
         </View>
 
-        {/* RIGHT / PINNED OPEN TABLES BOARD */}
+        {/* RIGHT / LIVE OPEN TABLES BOARD (zero fake/static tables) */}
         <View style={styles.tablesCol}>
           <View style={styles.tablesHeader}>
-            <Text style={styles.tablesHeading}>Open Tables</Text>
-            <Text style={styles.tablesCount}>{publicCircles.length} active</Text>
+            <Text style={styles.tablesHeading}>Live Open Tables</Text>
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                void probeServer(settings.serverHost);
+              }}
+              style={({ pressed }) => [styles.refreshPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.refreshText}>
+                {serverStatus === 'checking'
+                  ? 'Checking...'
+                  : `${publicCircles.length} live · Refresh`}
+              </Text>
+            </Pressable>
           </View>
 
           <View style={styles.slipsStack}>
-            {publicCircles.map((c, idx) => {
-              const inPlay = c.status === 'playing';
-              return (
+            {publicCircles.length === 0 ? (
+              <View style={styles.emptyTablesCard}>
+                <Text style={styles.emptyTablesTitle}>
+                  {serverStatus === 'offline'
+                    ? 'Multiplayer server unreachable'
+                    : 'No public Circles open yet'}
+                </Text>
+                <Text style={styles.emptyTablesSub}>
+                  {serverStatus === 'offline'
+                    ? 'Check Desk Settings or spar with Amina while offline.'
+                    : 'Host a Circle to open the first live classroom table.'}
+                </Text>
                 <Pressable
-                  key={c.code}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/circle/[code]',
-                      params: { code: c.code, spectate: inPlay ? '1' : '0' },
-                    })
-                  }
-                  style={({ pressed }) => [
-                    styles.indexSlip,
-                    { transform: [{ rotate: idx % 2 === 0 ? '-0.8deg' : '0.8deg' }] },
-                    pressed && styles.pressed,
-                  ]}
+                  onPress={() => {
+                    hapticSelect();
+                    setActiveDrawer('create');
+                  }}
+                  style={({ pressed }) => [styles.emptyTablesBtn, pressed && styles.pressed]}
                 >
-                  <View style={styles.slipTack} />
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.slipTopRow}>
-                      <Text style={styles.slipTitle}>{c.title}</Text>
-                      <Text style={styles.slipMode}>
-                        {c.mode === 'sequence' ? 'Sequence' : 'Random'}
+                  <Text style={styles.emptyTablesBtnText}>Host a Circle</Text>
+                </Pressable>
+              </View>
+            ) : (
+              publicCircles.map((c, idx) => {
+                const inPlay = c.status === 'playing';
+                return (
+                  <Pressable
+                    key={c.code}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/circle/[code]',
+                        params: { code: c.code, spectate: inPlay ? '1' : '0' },
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.indexSlip,
+                      { transform: [{ rotate: idx % 2 === 0 ? '-0.8deg' : '0.8deg' }] },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.slipTack} />
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.slipTopRow}>
+                        <Text style={styles.slipTitle}>{c.title}</Text>
+                        <Text style={styles.slipMode}>
+                          {c.mode === 'sequence' ? 'Sequence' : 'Random'}
+                        </Text>
+                      </View>
+                      <View style={styles.stickerStrip}>
+                        {c.categories.map((cat) => (
+                          <View
+                            key={cat}
+                            style={[styles.miniSticker, { backgroundColor: CATEGORY_META[cat].tint }]}
+                          >
+                            <Text style={styles.miniStickerText}>{CATEGORY_META[cat].label}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={[styles.slipAction, inPlay && styles.slipActionSpectate]}>
+                      <Text style={styles.slipActionTop}>
+                        {c.playerCount}/{c.maxPlayers}
+                      </Text>
+                      <Text style={styles.slipActionSub}>
+                        {inPlay ? 'Spectate' : 'Join'}
                       </Text>
                     </View>
-                    <View style={styles.stickerStrip}>
-                      {c.categories.map((cat) => (
-                        <View
-                          key={cat}
-                          style={[styles.miniSticker, { backgroundColor: CATEGORY_META[cat].tint }]}
-                        >
-                          <Text style={styles.miniStickerText}>{CATEGORY_META[cat].label}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-
-                  <View style={[styles.slipAction, inPlay && styles.slipActionSpectate]}>
-                    <Text style={styles.slipActionTop}>
-                      {c.playerCount}/{c.maxPlayers}
-                    </Text>
-                    <Text style={styles.slipActionSub}>
-                      {inPlay ? 'Spectate' : 'Join'}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+                  </Pressable>
+                );
+              })
+            )}
           </View>
         </View>
       </ScrollView>
@@ -1263,6 +1288,52 @@ const styles = StyleSheet.create({
   serverBadgeOff: {
     color: COLORS.rarity.drawn_once,
     backgroundColor: '#fcebe8',
+  },
+  refreshPill: {
+    backgroundColor: 'rgba(255,253,247,0.22)',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  refreshText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#fff9eb',
+  },
+  emptyTablesCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTablesTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.ink,
+    textAlign: 'center',
+  },
+  emptyTablesSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    textAlign: 'center',
+  },
+  emptyTablesBtn: {
+    marginTop: 4,
+    backgroundColor: COLORS.clover,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 11,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  emptyTablesBtnText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#fffdf7',
   },
   pressed: {
     transform: [{ scale: 0.97 }],

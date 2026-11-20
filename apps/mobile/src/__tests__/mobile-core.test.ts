@@ -101,15 +101,18 @@ describe('Mobile guest profile & deep-link helpers', () => {
     const storage = createMemoryStorage();
     const s1 = await loadSettings(storage);
     expect(s1.hapticsEnabled).toBe(true);
+    expect(s1.typingAssist).toBe('rescue_only');
 
     await saveSettings(storage, {
       hapticsEnabled: false,
       soundEnabled: true,
       serverHost: 'drawr.workers.dev',
+      typingAssist: 'casual_hints',
     });
     const s2 = await loadSettings(storage);
     expect(s2.hapticsEnabled).toBe(false);
     expect(s2.serverHost).toBe('drawr.workers.dev');
+    expect(s2.typingAssist).toBe('casual_hints');
 
     await recordDrawnOnceDiscovery(storage, {
       word: 'Andorra',

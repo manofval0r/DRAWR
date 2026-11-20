@@ -52,6 +52,7 @@ import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
 import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
+import { loadSettings, type TypingAssistMode } from '../src/settings';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const GHOST_STORAGE_KEY = 'drawr.solo_ghost.v1';
@@ -113,6 +114,7 @@ export default function SoloAfterHoursScreen() {
 
   const [draft, setDraft] = useState('');
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
+  const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
   const [notice, setNotice] = useState<string | null>(null);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
 
@@ -127,17 +129,22 @@ export default function SoloAfterHoursScreen() {
       ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
       : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
 
+  // Competitive default: Rescue Only (zero spoilers). Casual Hints only in non-boss Endless waves, capped to Common/Clever.
   const suggestions = useMemo(
     () =>
-      phaseState === 'playing'
-        ? getAutocompleteSuggestions(currentPrompt, draft, usedKeysRef.current, 3)
+      phaseState === 'playing' &&
+      typingAssist === 'casual_hints' &&
+      soloMode !== 'daily' &&
+      !waveSpec.isBossWave
+        ? getAutocompleteSuggestions(currentPrompt, draft, usedKeysRef.current, 3, 0.59)
         : [],
-    [phaseState, currentPrompt, draft, wavePoints],
+    [phaseState, typingAssist, soloMode, waveSpec.isBossWave, currentPrompt, draft, wavePoints],
   );
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadProgressStats(AsyncStorage).then(setProgressStats);
+    void loadSettings(AsyncStorage).then((s) => setTypingAssist(s.typingAssist));
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
@@ -315,7 +322,11 @@ export default function SoloAfterHoursScreen() {
     usedKeysRef.current.add(match.canonicalKey);
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
     setDraft('');
-    setNotice(`${match.answer.canonical} · ${scored.label} (+${scored.points} pts)`);
+    setNotice(
+      match.rescued
+        ? `Rescued "${raw}" -> ${match.answer.canonical} · ${scored.label} (+${scored.points} pts)`
+        : `${match.answer.canonical} · ${scored.label} (+${scored.points} pts)`,
+    );
 
     runEventsRef.current.push({
       wave,
@@ -459,12 +470,18 @@ export default function SoloAfterHoursScreen() {
       drawerContent={catDrawerContent}
     >
     <SafeAreaView style={styles.deskBg}>
-      <View style={[styles.root, isLandscape && styles.rootLandscape]}>
+      <View
+        style={[
+          styles.root,
+          isLandscape && phaseState !== 'playing' && styles.rootLandscape,
+        ]}
+      >
         {/* Classroom Tabletop */}
         <View style={styles.boardCard}>
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={soloMode === 'daily' ? [currentPrompt.category] : selectedCats}
+            showStickers={!isLandscape}
           />
 
           <View style={styles.floatingRow}>
@@ -476,6 +493,19 @@ export default function SoloAfterHoursScreen() {
                 {soloMode === 'daily' ? `Daily ${wave}/5` : `Wave ${wave}`} · {totalPoints} pts
               </Text>
             </View>
+            {isLandscape && phaseState === 'playing' && (
+              <View style={styles.landscapePromptDock}>
+                <Text style={styles.landscapePromptMeta} numberOfLines={1}>
+                  {CATEGORY_META[currentPrompt.category].label.toUpperCase()} ·{' '}
+                  {waveSpec.isBossWave
+                    ? `BOSS ${wavePoints}/${waveSpec.quotaPoints}`
+                    : `${wavePoints}/${waveSpec.quotaPoints} pts`}
+                </Text>
+                <Text style={styles.landscapePromptText} numberOfLines={1}>
+                  {currentPrompt.text}
+                </Text>
+              </View>
+            )}
             <Pressable
               onPress={() => router.push('/progress')}
               style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto' }]}
@@ -485,7 +515,7 @@ export default function SoloAfterHoursScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.soloStage}>
+          <View style={[styles.soloStage, isLandscape && phaseState === 'playing' && styles.soloStageLandscape]}>
             {/* Past-You Translucent Ghost Seat across the desk */}
             <View style={styles.ghostSeat}>
               <View style={{ opacity: 0.45 }}>
@@ -525,9 +555,15 @@ export default function SoloAfterHoursScreen() {
           </View>
         </View>
 
-        {/* Controls Column */}
-        <View style={[styles.controlsCol, isLandscape && styles.controlsColLandscape]}>
-          {/* Live Visual Ola + Next Milestone Strip */}
+        {/* Controls Column (bottom split-thumb tray in landscape play; full rail in portrait/ready) */}
+        <View
+          style={[
+            styles.controlsCol,
+            isLandscape && phaseState !== 'playing' && styles.controlsColLandscape,
+          ]}
+        >
+          {/* Live Visual Ola + Next Milestone Strip (hidden during landscape play to keep board huge) */}
+          {!(isLandscape && phaseState === 'playing') && (
           <Pressable
             onPress={() => router.push('/progress')}
             style={styles.liveProgressStrip}
@@ -564,6 +600,7 @@ export default function SoloAfterHoursScreen() {
               </View>
             </View>
           </Pressable>
+          )}
 
           {phaseState === 'ready' ? (
             <View style={styles.chalkCard}>
@@ -666,34 +703,36 @@ export default function SoloAfterHoursScreen() {
             </View>
           ) : (
             <>
-              <View style={styles.chalkCard}>
-                <View style={styles.metaRow}>
-                  <Text style={styles.metaText}>
-                    {CATEGORY_META[currentPrompt.category].label.toUpperCase()}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.quotaBadge,
-                      waveSpec.isBossWave && styles.bossBadge,
-                    ]}
-                  >
-                    {waveSpec.isBossWave
-                      ? `BOSS · NO COMMONS · ${wavePoints}/${waveSpec.quotaPoints}`
-                      : `Quota ${wavePoints}/${waveSpec.quotaPoints} pts`}
-                  </Text>
+              {!isLandscape && (
+                <View style={styles.chalkCard}>
+                  <View style={styles.metaRow}>
+                    <Text style={styles.metaText}>
+                      {CATEGORY_META[currentPrompt.category].label.toUpperCase()}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.quotaBadge,
+                        waveSpec.isBossWave && styles.bossBadge,
+                      ]}
+                    >
+                      {waveSpec.isBossWave
+                        ? `BOSS · NO COMMONS · ${wavePoints}/${waveSpec.quotaPoints}`
+                        : `Quota ${wavePoints}/${waveSpec.quotaPoints} pts`}
+                    </Text>
+                  </View>
+                  <Text style={styles.promptText}>{currentPrompt.text}</Text>
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.min(100, (wavePoints / waveSpec.quotaPoints) * 100)}%`,
+                        },
+                      ]}
+                    />
+                  </View>
                 </View>
-                <Text style={styles.promptText}>{currentPrompt.text}</Text>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${Math.min(100, (wavePoints / waveSpec.quotaPoints) * 100)}%`,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
+              )}
 
               {notice && (
                 <View style={styles.noticePill}>
@@ -708,7 +747,7 @@ export default function SoloAfterHoursScreen() {
                 useSystemKeyboard={useSystemKeyboard}
                 onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                 canSubmit
-                compact={isLandscape}
+                landscapeSplit={isLandscape}
                 suggestions={suggestions}
                 onSelectSuggestion={(canonical) => {
                   setDraft(canonical);
@@ -897,5 +936,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dailyBtnText: { color: COLORS.ink, fontSize: 14, fontWeight: '900' },
+  landscapePromptDock: {
+    flex: 1,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.brass,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginHorizontal: 6,
+  },
+  landscapePromptMeta: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#f4e6b4',
+    letterSpacing: 0.4,
+  },
+  landscapePromptText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: COLORS.chalkText,
+  },
+  soloStageLandscape: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingTop: 36,
+    paddingHorizontal: 18,
+  },
   pressed: { transform: [{ scale: 0.97 }] },
 });

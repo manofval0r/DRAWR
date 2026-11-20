@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -36,16 +36,24 @@ export function PushBottomDrawer({
   children,
 }: PushBottomDrawerProps) {
   const reducedMotion = useReducedMotion();
+  const [rendered, setRendered] = useState(open);
   const progress = useSharedValue(open ? 1 : 0);
   const dragOffsetY = useSharedValue(0);
 
   useEffect(() => {
     dragOffsetY.value = 0;
+    if (open) {
+      setRendered(true);
+    }
     if (reducedMotion) {
       progress.value = withTiming(open ? 1 : 0, {
         duration: 180,
         easing: Easing.out(Easing.cubic),
       });
+      if (!open) {
+        const t = setTimeout(() => setRendered(false), 190);
+        return () => clearTimeout(t);
+      }
       return;
     }
     if (open) {
@@ -59,6 +67,8 @@ export function PushBottomDrawer({
         duration: 210,
         easing: Easing.bezier(0.23, 1, 0.32, 1),
       });
+      const t = setTimeout(() => setRendered(false), 220);
+      return () => clearTimeout(t);
     }
   }, [open, reducedMotion, progress, dragOffsetY]);
 
@@ -136,26 +146,28 @@ export function PushBottomDrawer({
         )}
       </Animated.View>
 
-      {/* Bottom Desk Drawer that slides up from below */}
-      <GestureDetector gesture={panGesture}>
-        <Animated.View
-          pointerEvents={open ? 'auto' : 'none'}
-          style={[styles.drawer, { height: drawerHeight }, drawerAnimatedStyle]}
-        >
-          {/* Tactile brass pull-handle at top lip */}
-          <Pressable onPress={onClose} style={styles.handleZone}>
-            <View style={styles.handleBar} />
-          </Pressable>
-          <ScrollView
-            style={styles.drawerScroll}
-            contentContainerStyle={styles.drawerInner}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+      {/* Bottom Desk Drawer — only mounted while open/closing so closed drawers never extend viewport height */}
+      {rendered && (
+        <GestureDetector gesture={panGesture}>
+          <Animated.View
+            pointerEvents={open ? 'auto' : 'none'}
+            style={[styles.drawer, { height: drawerHeight }, drawerAnimatedStyle]}
           >
-            {drawerContent}
-          </ScrollView>
-        </Animated.View>
-      </GestureDetector>
+            {/* Tactile brass pull-handle at top lip */}
+            <Pressable onPress={onClose} style={styles.handleZone}>
+              <View style={styles.handleBar} />
+            </Pressable>
+            <ScrollView
+              style={styles.drawerScroll}
+              contentContainerStyle={styles.drawerInner}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {drawerContent}
+            </ScrollView>
+          </Animated.View>
+        </GestureDetector>
+      )}
     </View>
   );
 }

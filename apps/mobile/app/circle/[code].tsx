@@ -53,11 +53,11 @@ import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
-import { loadSettings } from '../../src/settings';
+import { loadSettings, type TypingAssistMode } from '../../src/settings';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
-  { id: 'bot_aisha', name: 'Aisha', ola: 1840 },
+  { id: 'bot_amina', name: 'Amina', ola: 1840 },
   { id: 'bot_kofi', name: 'Kofi', ola: 1380 },
   { id: 'bot_nadia', name: 'Nadia', ola: 1620 },
   { id: 'bot_sam', name: 'Sam', ola: 1140 },
@@ -120,6 +120,7 @@ export default function CircleBoardScreen() {
   const [draft, setDraft] = useState('');
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
+  const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
   const [showStandingsDrawer, setShowStandingsDrawer] = useState(false);
 
   // Exact full-circle clock + grace period state
@@ -152,16 +153,22 @@ export default function CircleBoardScreen() {
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && activePlayerId === profile.playerId,
   );
+  // Competitive Multiplayer is ALWAYS Post-Submit Rescue Only (zero spoilers).
+  // Practice Desk allows optional Common/Clever hints when enabled in Desk Settings.
   const suggestions = useMemo(
     () =>
-      matchStatus === 'playing' && !isSpectator
-        ? getAutocompleteSuggestions(currentPrompt, draft, usedKeysRef.current, 3)
+      matchStatus === 'playing' &&
+      !isSpectator &&
+      !wsConnected &&
+      typingAssist === 'casual_hints'
+        ? getAutocompleteSuggestions(currentPrompt, draft, usedKeysRef.current, 3, 0.59)
         : [],
-    [matchStatus, isSpectator, currentPrompt, draft, lifecycle.validAnswers],
+    [matchStatus, isSpectator, wsConnected, typingAssist, currentPrompt, draft, lifecycle.validAnswers],
   );
 
   // Load guest profile and seat ONLY the owner initially (waiting lobby — does NOT auto-start!)
   useEffect(() => {
+    void loadSettings(AsyncStorage).then((s) => setTypingAssist(s.typingAssist));
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
 
@@ -762,7 +769,9 @@ export default function CircleBoardScreen() {
     }
 
     setDraft('');
-    setRetryNotice(null);
+    setRetryNotice(
+      match.rescued ? `Rescued "${raw}" -> ${match.answer.canonical}` : null,
+    );
     commitWordForPlayer(profile.playerId, match.answer.canonical, match.answer.baseRarityScore);
   };
 
@@ -785,10 +794,9 @@ export default function CircleBoardScreen() {
   const pointerAngle = crewPoints[activeIdx]?.pointerAngleDeg ?? 0;
   const standings = lbRef.current.getStandings();
   const compactAvatars = seats.length >= 7 || isLandscape;
-  const clockDiameter = Math.max(
-    112,
-    Math.min(156, Math.min(arenaSize.width, arenaSize.height) * 0.42),
-  );
+  const clockDiameter = isLandscape
+    ? Math.max(92, Math.min(118, arenaSize.height * 0.56))
+    : Math.max(112, Math.min(156, Math.min(arenaSize.width, arenaSize.height) * 0.42));
 
   const handleShareInvite = async () => {
     await Share.share({
@@ -850,10 +858,21 @@ export default function CircleBoardScreen() {
       drawerContent={standingsDrawerNode}
     >
       <SafeAreaView style={[styles.deskBg, isYourTurn && styles.deskBgMyTurn]}>
-      <View style={[styles.root, isLandscape ? styles.rootLandscape : styles.rootPortrait]}>
+      <View
+        style={[
+          styles.root,
+          isLandscape && matchStatus !== 'playing'
+            ? styles.rootLandscape
+            : styles.rootPortrait,
+        ]}
+      >
         {/* FULL-SCREEN CLASSROOM BOARD */}
         <View style={styles.boardCard}>
-          <CategoryBoardArt activeCategory={currentPrompt.category} categories={categories} />
+          <CategoryBoardArt
+            activeCategory={currentPrompt.category}
+            categories={categories}
+            showStickers={!isLandscape}
+          />
 
           {/* Quiet floating corner controls (zero top bar!) */}
           <View style={styles.floatingRow}>
@@ -865,6 +884,16 @@ export default function CircleBoardScreen() {
                 #{code} · {wsConnected ? 'LIVE' : 'DESK'}
               </Text>
             </Pressable>
+            {isLandscape && matchStatus === 'playing' && (
+              <View style={styles.landscapePromptDock}>
+                <Text style={styles.landscapePromptMeta} numberOfLines={1}>
+                  {CATEGORY_META[currentPrompt.category].label.toUpperCase()} · {Math.round(totalTurnMs / 1000)}s
+                </Text>
+                <Text style={styles.landscapePromptText} numberOfLines={1}>
+                  {currentPrompt.text}
+                </Text>
+              </View>
+            )}
             {matchStatus === 'waiting' && isHost && seats.length < 10 && (
               <Pressable
                 onPress={handleAddSeat}
@@ -873,21 +902,19 @@ export default function CircleBoardScreen() {
                 <Text style={styles.floatAddText}>+ Seat ({seats.length}/10)</Text>
               </Pressable>
             )}
-            {!isLandscape && (
-              <Pressable
-                onPress={() => setShowStandingsDrawer((v) => !v)}
-                style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto', flexDirection: 'row', gap: 4 }]}
-              >
-                <Text style={styles.floatBtnText}>
-                  {showStandingsDrawer ? 'Hide' : 'Standings'}
-                </Text>
-                {showStandingsDrawer ? (
-                  <ChevronUpIcon size={13} color={COLORS.ink} />
-                ) : (
-                  <ChevronDownIcon size={13} color={COLORS.ink} />
-                )}
-              </Pressable>
-            )}
+            <Pressable
+              onPress={() => setShowStandingsDrawer((v) => !v)}
+              style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto', flexDirection: 'row', gap: 4 }]}
+            >
+              <Text style={styles.floatBtnText}>
+                {showStandingsDrawer ? 'Hide' : 'Standings'}
+              </Text>
+              {showStandingsDrawer ? (
+                <ChevronUpIcon size={13} color={COLORS.ink} />
+              ) : (
+                <ChevronDownIcon size={13} color={COLORS.ink} />
+              )}
+            </Pressable>
           </View>
 
           {/* Permanent ink stamp residue left by Phantom / Drawn Once */}
@@ -978,8 +1005,13 @@ export default function CircleBoardScreen() {
           )}
         </View>
 
-        {/* CONTROLS RAIL: Waiting Lobby Start OR Live Chalkboard + Pre-Typeable Keyboard */}
-        <View style={[styles.sideRail, isLandscape && styles.sideRailLandscape]}>
+        {/* CONTROLS RAIL: Waiting Lobby Start OR Split-Thumb Landscape / Portrait Chalkboard + Keyboard */}
+        <View
+          style={[
+            styles.sideRail,
+            isLandscape && matchStatus !== 'playing' && styles.sideRailLandscape,
+          ]}
+        >
           {matchStatus === 'waiting' ? (
             <View style={styles.lobbyPanel}>
               <Text style={styles.lobbyTitle}>
@@ -1013,46 +1045,26 @@ export default function CircleBoardScreen() {
             </View>
           ) : (
             <>
-              {/* Chalkboard Question Card */}
-              <View style={styles.chalkboard}>
-                <View style={styles.chalkMeta}>
-                  <Text style={styles.chalkMetaText}>
-                    {CATEGORY_META[currentPrompt.category].label.toUpperCase()}
-                  </Text>
-                  <Text style={styles.poolBadge}>
-                    {currentPrompt.poolSize} · {Math.round(totalTurnMs / 1000)}s clock
-                  </Text>
-                </View>
-                <Text style={styles.chalkPrompt}>{currentPrompt.text}</Text>
-                <View style={styles.notches}>
-                  {Array.from({ length: Math.min(12, lifecycle.maxAnswers) }).map((_, i) => (
-                    <View
-                      key={i}
-                      style={[styles.notch, i < lifecycle.validAnswers && styles.notchUsed]}
-                    />
-                  ))}
-                </View>
-              </View>
-
-              {/* Landscape Live Leaderboard */}
-              {isLandscape && (
-                <View style={styles.ledger}>
-                  <Text style={styles.ledgerTitle}>Rarity Standings</Text>
-                  {standings.slice(0, 6).map((entry, idx) => {
-                    const seat = seats.find((s) => s.playerId === entry.playerId);
-                    return (
+              {/* Chalkboard Question Card (docked inside board top-center during landscape play) */}
+              {!isLandscape && (
+                <View style={styles.chalkboard}>
+                  <View style={styles.chalkMeta}>
+                    <Text style={styles.chalkMetaText}>
+                      {CATEGORY_META[currentPrompt.category].label.toUpperCase()}
+                    </Text>
+                    <Text style={styles.poolBadge}>
+                      {currentPrompt.poolSize} · {Math.round(totalTurnMs / 1000)}s clock
+                    </Text>
+                  </View>
+                  <Text style={styles.chalkPrompt}>{currentPrompt.text}</Text>
+                  <View style={styles.notches}>
+                    {Array.from({ length: Math.min(12, lifecycle.maxAnswers) }).map((_, i) => (
                       <View
-                        key={entry.playerId}
-                        style={[styles.lbRow, idx < 2 && styles.lbRowTop]}
-                      >
-                        <Text style={styles.lbRank}>#{idx + 1}</Text>
-                        <Text style={styles.lbName} numberOfLines={1}>
-                          {seat?.username ?? entry.playerId}
-                        </Text>
-                        <Text style={styles.lbPts}>{entry.points} pts</Text>
-                      </View>
-                    );
-                  })}
+                        key={i}
+                        style={[styles.notch, i < lifecycle.validAnswers && styles.notchUsed]}
+                      />
+                    ))}
+                  </View>
                 </View>
               )}
 
@@ -1061,7 +1073,7 @@ export default function CircleBoardScreen() {
                 <View style={styles.spectatorBar}>
                   <Text style={styles.spectatorTitle}>Spectating live match</Text>
                   <Text style={styles.spectatorSub}>
-                    This table already started — you will automatically sit in next round.
+                    This table already started. You will automatically sit in next round.
                   </Text>
                 </View>
               ) : (
@@ -1079,7 +1091,7 @@ export default function CircleBoardScreen() {
                     onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                     canSubmit={isYourTurn}
                     typingLocked={matchStatus !== 'playing'}
-                    compact={isLandscape}
+                    landscapeSplit={isLandscape}
                     suggestions={suggestions}
                     onSelectSuggestion={(canonical) => {
                       handleTypingChange(canonical);
@@ -1329,6 +1341,27 @@ const styles = StyleSheet.create({
     color: '#9c2516',
     fontSize: 12,
     fontWeight: '800',
+  },
+  landscapePromptDock: {
+    flex: 1,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.brass,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginHorizontal: 6,
+  },
+  landscapePromptMeta: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#f4e6b4',
+    letterSpacing: 0.4,
+  },
+  landscapePromptText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: COLORS.chalkText,
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });
