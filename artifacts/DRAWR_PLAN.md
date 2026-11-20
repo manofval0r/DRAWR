@@ -62,15 +62,15 @@ The mobile build has no top navigation bar and no UI clutter. The classroom boar
 - [x] Verify local toolchain (`git`, `node`, `pnpm`), GitHub auth (`manofval0r`), and Cloudflare MCP auth
 - [x] Create `/artifacts` and `/references` workspace structure
 - [x] Upgrade interactive HTML mockups (`artifacts/mockups.html`) with floating controls, category board art, high-def clovers, live keystroke slips, creative seat cards, and timeout elimination spin
-- [ ] Push Round 0 branch, open PR, review, and merge into `main`
+- [x] Push Round 0 branch, open PR, review, and merge into `main`
 
 ### Round 1: Monorepo scaffold and shared game engine (`packages/shared`)
-- [ ] Initialize `pnpm-workspace.yaml`, root `package.json`, TypeScript config, and local test runner (Vitest)
-- [ ] Implement shared protocol types, room state models, and rarity tier definitions
-- [ ] Implement pool-size question expiration engine (Tight, Medium, Open + escalating timer)
-- [ ] Implement cached incremental leaderboard ranker, Top 40% / Top 20% perk thresholds, and clover streak logic
-- [ ] Implement FIFO host migration rules
-- [ ] Write and pass full unit test suite for `packages/shared`
+- [x] Initialize `pnpm-workspace.yaml`, root `package.json`, TypeScript config, and local test runner (Vitest)
+- [x] Implement shared protocol types, room state models, and rarity tier definitions
+- [x] Implement pool-size question expiration engine (Tight, Medium, Open + escalating timer)
+- [x] Implement cached incremental leaderboard ranker, Top 40% / Top 20% perk thresholds, and clover streak logic
+- [x] Implement FIFO host migration rules
+- [x] Write and pass full unit test suite for `packages/shared`
 
 ### Round 2: Curated question packs and fast validation engine (`apps/server`)
 - [ ] Seed rich, non-trivial question packs across all 6 categories (Sports, Countries, Movies, Famous People, Music, Superheroes) with pool sizes and precomputed rarity tables
