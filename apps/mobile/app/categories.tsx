@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import {
   getQuestionsForCategories,
   type CategoryId,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { LivingClover } from '../src/components/LivingClover';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';

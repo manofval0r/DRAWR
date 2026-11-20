@@ -9,7 +9,7 @@ export interface AppSettings {
   typingAssist: TypingAssistMode;
 }
 
-export const SETTINGS_STORAGE_KEY = 'drawr.settings.v1';
+export const SETTINGS_STORAGE_KEY = 'deepcut.settings.v1';
 
 const PRIVATE_IP_RE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/i;
 

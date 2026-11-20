@@ -1,4 +1,4 @@
-import type { CategoryId } from '@drawr/shared';
+import type { CategoryId } from '@deepcut/shared';
 import type { StorageLike } from './profile';
 
 export interface DrawnOnceDiscovery {
@@ -10,7 +10,7 @@ export interface DrawnOnceDiscovery {
   discoveredAt: number;
 }
 
-export const LEDGER_STORAGE_KEY = 'drawr.drawn_once_ledger.v1';
+export const LEDGER_STORAGE_KEY = 'deepcut.drawn_once_ledger.v1';
 
 export async function loadDrawnOnceLedger(
   storage: StorageLike,

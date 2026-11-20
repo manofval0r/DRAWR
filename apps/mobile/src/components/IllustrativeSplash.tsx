@@ -31,7 +31,7 @@ interface IllustrativeSplashProps {
 /**
  * Hand-crafted classroom tabletop splash screen:
  * Ornate spun-brass mechanical pocket clock + blooming 4-leaf clover +
- * creative hand-lettered DRAWR emblem with tilted crimson "DRAWN ONCE" wax seal.
+ * creative hand-lettered DEEPCUT emblem with tilted crimson "DRAWN ONCE" wax seal.
  * Tap anywhere to skip immediately; auto-dismisses smoothly after 1.65s.
  */
 export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
@@ -155,33 +155,33 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
               <Text style={styles.waxStampText}>DRAWN ONCE</Text>
             </Animated.View>
 
-            <Svg width={276} height={74} viewBox="0 0 276 74">
+            <Svg width={316} height={74} viewBox="0 0 320 74">
               {/* Warm tactile offset letter shadow */}
               <SvgText
-                x="141"
-                y="56"
+                x="163"
+                y="55"
                 textAnchor="middle"
-                fontSize="58"
+                fontSize="48"
                 fontWeight="900"
-                letterSpacing="4"
+                letterSpacing="3"
                 fill="#5a3619"
                 opacity={0.34}
               >
-                DRAWR
+                DEEPCUT
               </SvgText>
               {/* Cream paper outline + deep ink fill */}
               <SvgText
-                x="138"
-                y="52"
+                x="160"
+                y="51"
                 textAnchor="middle"
-                fontSize="58"
+                fontSize="48"
                 fontWeight="900"
-                letterSpacing="4"
+                letterSpacing="3"
                 fill="#22303e"
                 stroke="#f6efe1"
                 strokeWidth="3"
               >
-                DRAWR
+                DEEPCUT
               </SvgText>
             </Svg>
 

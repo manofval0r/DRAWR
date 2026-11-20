@@ -4,7 +4,7 @@ import {
   prewarmQuestionIndex,
   scoreAnswer,
   type RarityTier,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import type { CuratedAnswer, CuratedQuestion } from './packs/types';
 
 export function normalizeAnswer(raw: string): string {

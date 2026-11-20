@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DailyLeaderboardEntry } from '@drawr/shared';
+import type { DailyLeaderboardEntry } from '@deepcut/shared';
 import { LivingClover } from '../src/components/LivingClover';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, ForwardArrowIcon, TrophyIcon } from '../src/components/UiIcons';

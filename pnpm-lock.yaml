@@ -184,7 +184,7 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@drawr/shared':
+      '@deepcut/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@react-native-async-storage/async-storage':
@@ -245,7 +245,7 @@ importers:
 
   apps/server:
     dependencies:
-      '@drawr/shared':
+      '@deepcut/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       ws:

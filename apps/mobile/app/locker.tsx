@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { EMPTY_PROGRESS_STATS, type PlayerProgressStats } from '@drawr/shared';
+import { EMPTY_PROGRESS_STATS, type PlayerProgressStats } from '@deepcut/shared';
 import { MechanicalClock } from '../src/components/MechanicalClock';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, CheckMarkIcon } from '../src/components/UiIcons';

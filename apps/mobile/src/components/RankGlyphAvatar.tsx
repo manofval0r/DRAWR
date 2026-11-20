@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
-import { getOlaRank, type PlayerSeat } from '@drawr/shared';
+import { getOlaRank, type PlayerSeat } from '@deepcut/shared';
 import { COLORS } from '../theme';
 import { LivingClover } from './LivingClover';
 
@@ -13,7 +13,7 @@ interface RankGlyphProps {
 }
 
 /**
- * Unified iconic Drawr glyphic character whose attire and emblem evolve
+ * Unified iconic Deepcut glyphic character whose attire and emblem evolve
  * across the 6 Ola ranks (Doodler -> Front Row -> Chalkhand -> Clockmaker -> Phantom -> Drawn Once).
  */
 export function RankGlyph({

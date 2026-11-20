@@ -1,4 +1,4 @@
-import type { CircleConfig, CircleSummary, DailyLeaderboardEntry } from '@drawr/shared';
+import type { CircleConfig, CircleSummary, DailyLeaderboardEntry } from '@deepcut/shared';
 import { detectLiveLanServerHost } from './settings';
 
 export function sanitizeRoomCode(raw: string): string {

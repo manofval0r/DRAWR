@@ -3,4 +3,4 @@ export {
   getQuestionsForCategories,
   type CuratedAnswer,
   type CuratedQuestion,
-} from '@drawr/shared';
+} from '@deepcut/shared';

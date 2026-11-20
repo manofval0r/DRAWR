@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CategoryId } from '@drawr/shared';
+import type { CategoryId } from '@deepcut/shared';
 import { ALL_QUESTION_PACKS, getQuestionsForCategories } from '../packs';
 
 const REQUIRED_CATEGORIES: CategoryId[] = [

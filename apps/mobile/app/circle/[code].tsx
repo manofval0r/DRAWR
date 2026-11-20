@@ -37,7 +37,7 @@ import {
   type RarityTier,
   type ReactionId,
   type TurnMode,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
 import {
   ChalkReactionBar,
@@ -905,7 +905,7 @@ export default function CircleBoardScreen() {
 
   const handleShareInvite = async () => {
     await Share.share({
-      message: `Join my Drawr Circle! Code: ${code} · drawr://c/${code}`,
+      message: `Join my Deepcut Circle! Code: ${code} · deepcut://c/${code}`,
     });
   };
 

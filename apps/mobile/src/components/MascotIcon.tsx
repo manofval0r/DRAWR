@@ -1,6 +1,6 @@
 import React from 'react';
 import Svg, { Circle, Ellipse, Path, Polygon, Rect } from 'react-native-svg';
-import type { MascotId } from '@drawr/shared';
+import type { MascotId } from '@deepcut/shared';
 
 interface MascotIconProps {
   mascot: MascotId;

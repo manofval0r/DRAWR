@@ -20,7 +20,7 @@ import {
   type CategoryId,
   type CircleSummary,
   type TurnMode,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { HowToPlayDrawer } from '../src/components/HowToPlayDrawer';
 import { LivingClover } from '../src/components/LivingClover';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
@@ -513,7 +513,7 @@ export default function HomeDeskScreen() {
 
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <Pressable
-                  accessibilityLabel="How Drawr Works"
+                  accessibilityLabel="How Deepcut Works"
                   onPress={() => {
                     hapticSelect();
                     setActiveDrawer('rules');
@@ -536,7 +536,7 @@ export default function HomeDeskScreen() {
             </View>
           )}
 
-          {/* Hero Tabletop Emblem: Live Brass Clock + Bold Drawr Wordmark */}
+          {/* Hero Tabletop Emblem: Live Brass Clock + Bold Deepcut Wordmark */}
           <View style={styles.heroCenter}>
             <Pressable
               onPress={() => {
@@ -584,7 +584,7 @@ export default function HomeDeskScreen() {
             </Pressable>
 
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroWordmark}>Drawr</Text>
+              <Text style={styles.heroWordmark}>Deepcut</Text>
               <Text style={styles.heroTagline}>Rare words beat safe ones.</Text>
             </View>
           </View>

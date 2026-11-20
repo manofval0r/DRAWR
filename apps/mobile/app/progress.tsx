@@ -9,7 +9,7 @@ import {
   getOlaRankProgress,
   OLA_RANKS,
   type PlayerProgressStats,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
   BackArrowIcon,

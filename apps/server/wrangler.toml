@@ -1,4 +1,4 @@
-name = "drawr-server"
+name = "deepcut-server"
 main = "src/worker.ts"
 compatibility_date = "2026-01-01"
 compatibility_flags = ["nodejs_compat"]
@@ -14,6 +14,6 @@ tag = "v1"
 new_sqlite_classes = ["CircleRoomDO", "LobbyDirectoryDO"]
 
 [[d1_databases]]
-binding = "DRAWR_DB"
+binding = "DEEPCUT_DB"
 database_name = "drawr-db"
 database_id = "e83bba33-44f2-45a2-9f02-477cfdda7e50"

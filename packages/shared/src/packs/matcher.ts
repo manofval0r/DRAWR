@@ -613,7 +613,7 @@ export interface AutocompleteSuggestion {
 
 /**
  * Optional Casual-Mode Hint Suggestions (NEVER spoils Obscure/Phantom/Drawn Once when
- * `maxRarityScore` is capped at 0.59, preserving Drawr's competitive rarity integrity).
+ * `maxRarityScore` is capped at 0.59, preserving Deepcut's competitive rarity integrity).
  */
 export function getAutocompleteSuggestions(
   question: CuratedQuestion,

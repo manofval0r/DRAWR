@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Polygon } from 'react-native-svg';
-import type { ReactionId } from '@drawr/shared';
+import type { ReactionId } from '@deepcut/shared';
 import { COLORS } from '../theme';
 
 export interface ActiveReactionBurst {

@@ -1,4 +1,4 @@
-# Drawr
+# Deepcut
 
 A tabletop classroom word and trivia game for mobile (2 to 10 players in multiplayer Circles, plus Solo "After Hours"), built with React Native + Expo SDK 58, `pnpm` workspaces, and Cloudflare Workers + Durable Objects.
 
@@ -35,7 +35,7 @@ Start the local LAN multiplayer server and Expo Go:
 
 ```powershell
 # Terminal 1: local multiplayer server (port 8787)
-pnpm --filter @drawr/server dev
+pnpm --filter @deepcut/server dev
 
 # Terminal 2: Expo Go SDK 58
 cd apps/mobile
@@ -46,7 +46,7 @@ npx expo start --clear
 
 Cloudflare D1 database `drawr-db` (`e83bba33-44f2-45a2-9f02-477cfdda7e50`) is already provisioned and migrated with [`apps/server/migrations/0001_init.sql`](apps/server/migrations/0001_init.sql), and subdomain `drawr-edge.workers.dev` is reserved in [`apps/server/wrangler.toml`](apps/server/wrangler.toml).
 
-Once your Cloudflare account email is verified, deploy the Worker (`drawr-server.drawr-edge.workers.dev`) with:
+Once your Cloudflare account email is verified, deploy the Worker (`deepcut-server.drawr-edge.workers.dev`) with:
 
 ```powershell
 cd apps/server

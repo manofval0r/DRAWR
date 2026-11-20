@@ -7,7 +7,7 @@ import {
   type ClientMessage,
   type CuratedQuestion,
   type DailyLeaderboardEntry,
-} from '@drawr/shared';
+} from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
 import { createFastLlmFallback } from './llm-fallback';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
@@ -22,7 +22,7 @@ import {
 export interface Env {
   CIRCLE_ROOM: DurableObjectNamespace;
   LOBBY_DIRECTORY: DurableObjectNamespace;
-  DRAWR_DB?: D1Database;
+  DEEPCUT_DB?: D1Database;
   GROQ_API_KEY?: string;
   GEMINI_API_KEY?: string;
 }
@@ -175,8 +175,8 @@ export default {
       const dateKey = (url.searchParams.get('date') || new Date().toISOString().slice(0, 10)).slice(0, 10);
 
       if (request.method === 'GET') {
-        if (env.DRAWR_DB) {
-          const rows = await env.DRAWR_DB.prepare(
+        if (env.DEEPCUT_DB) {
+          const rows = await env.DEEPCUT_DB.prepare(
             `SELECT date_key, player_id, username, ola, score, leaves_left, drawn_once_count, phantom_count, submitted_at
              FROM daily_scores
              WHERE date_key = ?
@@ -232,8 +232,8 @@ export default {
           submittedAt: Date.now(),
         };
 
-        if (env.DRAWR_DB) {
-          await env.DRAWR_DB.prepare(
+        if (env.DEEPCUT_DB) {
+          await env.DEEPCUT_DB.prepare(
             `INSERT INTO daily_scores (date_key, player_id, username, ola, score, leaves_left, drawn_once_count, phantom_count, submitted_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(date_key, player_id) DO UPDATE SET
@@ -258,7 +258,7 @@ export default {
             )
             .run();
 
-          const rows = await env.DRAWR_DB.prepare(
+          const rows = await env.DEEPCUT_DB.prepare(
             `SELECT date_key, player_id, username, ola, score, leaves_left, drawn_once_count, phantom_count, submitted_at
              FROM daily_scores
              WHERE date_key = ?
@@ -401,11 +401,11 @@ export class CircleRoomDO {
 
   private ensureEngine(code: string, config?: CircleConfig): CircleRoomEngine {
     if (!this.engine) {
-      const ledger: DrawnOnceLedger = this.env.DRAWR_DB
-        ? new D1DrawnOnceLedger(this.env.DRAWR_DB)
+      const ledger: DrawnOnceLedger = this.env.DEEPCUT_DB
+        ? new D1DrawnOnceLedger(this.env.DEEPCUT_DB)
         : new InMemoryDrawnOnceLedger();
-      const knowledgeTier: KnowledgeTierStore | undefined = this.env.DRAWR_DB
-        ? new D1KnowledgeTierStore(this.env.DRAWR_DB)
+      const knowledgeTier: KnowledgeTierStore | undefined = this.env.DEEPCUT_DB
+        ? new D1KnowledgeTierStore(this.env.DEEPCUT_DB)
         : undefined;
       const fallback = createFastLlmFallback({
         groqApiKey: this.env.GROQ_API_KEY,

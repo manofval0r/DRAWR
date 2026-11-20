@@ -34,7 +34,7 @@ function createMockEnv(): { env: Env; rooms: Map<string, CircleRoomDO> } {
 describe('Cloudflare Worker entry & Durable Objects', () => {
   it('returns /health with pack count including Korea', async () => {
     const { env } = createMockEnv();
-    const res = await worker.fetch(new Request('https://drawr-server.drawr-edge.workers.dev/health'), env);
+    const res = await worker.fetch(new Request('https://deepcut-server.drawr-edge.workers.dev/health'), env);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; runtime: string; packs: number };
     expect(body.ok).toBe(true);
@@ -45,7 +45,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
   it('handles CORS preflight cleanly', async () => {
     const { env } = createMockEnv();
     const res = await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/circles', { method: 'OPTIONS' }),
+      new Request('https://deepcut-server.drawr-edge.workers.dev/circles', { method: 'OPTIONS' }),
       env,
     );
     expect(res.status).toBe(204);
@@ -56,7 +56,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     const { env, rooms } = createMockEnv();
 
     const listBefore = await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/circles'),
+      new Request('https://deepcut-server.drawr-edge.workers.dev/circles'),
       env,
     );
     expect(listBefore.status).toBe(200);
@@ -64,7 +64,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(beforeData.circles).toEqual([]);
 
     const createRes = await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/circles', {
+      new Request('https://deepcut-server.drawr-edge.workers.dev/circles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -87,7 +87,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(rooms.has('KR99')).toBe(true);
 
     const listAfter = await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/circles'),
+      new Request('https://deepcut-server.drawr-edge.workers.dev/circles'),
       env,
     );
     const afterData = (await listAfter.json()) as { circles: Array<{ code: string }> };
@@ -99,7 +99,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     const dateKey = '2026-11-20';
 
     const p1 = await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/daily-leaderboard', {
+      new Request('https://deepcut-server.drawr-edge.workers.dev/daily-leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -118,7 +118,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(p1.status).toBe(200);
 
     await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/daily-leaderboard', {
+      new Request('https://deepcut-server.drawr-edge.workers.dev/daily-leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -137,7 +137,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
 
     // Lower retry by Tomi should NOT overwrite 88
     await worker.fetch(
-      new Request('https://drawr-server.drawr-edge.workers.dev/daily-leaderboard', {
+      new Request('https://deepcut-server.drawr-edge.workers.dev/daily-leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -153,7 +153,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     );
 
     const getRes = await worker.fetch(
-      new Request(`https://drawr-server.drawr-edge.workers.dev/daily-leaderboard?date=${dateKey}`),
+      new Request(`https://deepcut-server.drawr-edge.workers.dev/daily-leaderboard?date=${dateKey}`),
       env,
     );
     expect(getRes.status).toBe(200);

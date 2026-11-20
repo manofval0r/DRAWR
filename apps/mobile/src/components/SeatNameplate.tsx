@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { PlayerSeat } from '@drawr/shared';
+import type { PlayerSeat } from '@deepcut/shared';
 import { COLORS } from '../theme';
 import { LivingClover } from './LivingClover';
 import { MascotIcon } from './MascotIcon';

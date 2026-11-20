@@ -1,4 +1,4 @@
-import type { CircleSummary } from '@drawr/shared';
+import type { CircleSummary } from '@deepcut/shared';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
