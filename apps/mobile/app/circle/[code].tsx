@@ -15,6 +15,7 @@ import {
   ALL_QUESTION_PACKS,
   CachedLeaderboard,
   computeGraceDurationMs,
+  computeMultiplayerOlaDeltas,
   computeTurnTimerPlan,
   createQuestionLifecycle,
   findCuratedMatch,
@@ -22,18 +23,23 @@ import {
   getQuestionsForCategories,
   pickNextTurnPlayer,
   recordQuestionOutcome,
+  resolveMatchWinners,
   scoreAnswer,
   type CategoryId,
+  type MatchWinners,
+  type OlaDeltaResult,
   type PlayerSeat,
   type TurnMode,
 } from '@drawr/shared';
 import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { MechanicalClock } from '../../src/components/MechanicalClock';
+import { PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
 import { CrewSeatAvatar } from '../../src/components/RankGlyphAvatar';
 import { computeCrewPositions } from '../../src/crew-layout';
-import { loadGuestProfile, type GuestProfile } from '../../src/profile';
+import { recordDrawnOnceDiscovery } from '../../src/ledger';
+import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 
@@ -111,6 +117,9 @@ export default function CircleBoardScreen() {
     color: string;
   } | null>(null);
   const [inkMarks, setInkMarks] = useState<Array<{ id: string; text: string; color: string }>>([]);
+  const [matchWinners, setMatchWinners] = useState<MatchWinners | null>(null);
+  const [myOlaDelta, setMyOlaDelta] = useState<OlaDeltaResult | null>(null);
+  const myDrawnOnceCountRef = useRef(0);
 
   const wsRef = useRef<WebSocket | null>(null);
   const usedKeysRef = useRef<Set<string>>(new Set());
@@ -391,11 +400,66 @@ export default function CircleBoardScreen() {
     setTimeout(() => setStampBanner(null), 1600);
   };
 
+  const finalizeMatchAndUpdateOla = (finalSeats: PlayerSeat[]) => {
+    const winners = resolveMatchWinners(
+      finalSeats.map((s) => ({ playerId: s.playerId, leaves: s.leaves, points: s.points })),
+    );
+    setMatchWinners(winners);
+
+    const byRarity = [...finalSeats].sort((a, b) => b.points - a.points);
+    const bySurvival = [...finalSeats].sort((a, b) => b.leaves - a.leaves || b.points - a.points);
+
+    const deltas = computeMultiplayerOlaDeltas(
+      finalSeats.map((s) => ({
+        playerId: s.playerId,
+        currentOla: s.ola ?? 1000,
+        matchesPlayed: 5,
+        rarityRank: byRarity.findIndex((x) => x.playerId === s.playerId) + 1,
+        survivalRank: bySurvival.findIndex((x) => x.playerId === s.playerId) + 1,
+        drawnOnceCount: s.playerId === profile?.playerId ? myDrawnOnceCountRef.current : 0,
+      })),
+    );
+
+    if (profile) {
+      const mine = deltas.find((d) => d.playerId === profile.playerId) ?? null;
+      setMyOlaDelta(mine);
+      if (mine) {
+        void saveGuestProfile(AsyncStorage, { ...profile, ola: mine.nextOla });
+      }
+    }
+    setMatchStatus('finished');
+  };
+
+  const handleNextRound = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    usedKeysRef.current.clear();
+    myDrawnOnceCountRef.current = 0;
+    setInkMarks([]);
+    setMatchWinners(null);
+    setMyOlaDelta(null);
+    setDraft('');
+    setRetryNotice(null);
+    const resetSeats = seats.map((s) => ({
+      ...s,
+      leaves: 3,
+      points: 0,
+      lastWord: null,
+      lastTier: null,
+      liveTyping: '',
+    }));
+    lbRef.current = new CachedLeaderboard(
+      resetSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
+    );
+    setSeats(resetSeats);
+    setPromptIdx((idx) => idx + 1);
+    setMatchStatus('waiting');
+  };
+
   const advanceTurn = (activeLifecycle = lifecycle) => {
     setSeats((currentSeats) => {
       const alive = currentSeats.filter((s) => s.leaves > 0);
       if (alive.length <= 1) {
-        setMatchStatus('finished');
+        finalizeMatchAndUpdateOla(currentSeats);
         return currentSeats;
       }
 
@@ -494,6 +558,15 @@ export default function CircleBoardScreen() {
         ...prev.slice(-3),
         { id: `${key}-${Date.now()}`, text: `${scored.label} · ${canonical}`, color },
       ]);
+      if (scored.tier === 'drawn_once' && playerId === profile?.playerId) {
+        myDrawnOnceCountRef.current += 1;
+        void recordDrawnOnceDiscovery(AsyncStorage, {
+          word: canonical,
+          category: currentPrompt.category,
+          promptText: currentPrompt.text,
+          discoveredBy: profile.username,
+        });
+      }
     }
 
     const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid');
@@ -850,6 +923,19 @@ export default function CircleBoardScreen() {
           )}
         </View>
       </View>
+
+      {matchStatus === 'finished' && matchWinners && (
+        <PostMatchPodium
+          seats={seats}
+          winners={matchWinners}
+          myPlayerId={profile?.playerId ?? null}
+          myOlaDelta={myOlaDelta}
+          inkMarks={inkMarks}
+          isHost={isHost}
+          onNextRound={handleNextRound}
+          onLeaveDesk={() => router.back()}
+        />
+      )}
     </SafeAreaView>
     </PushTopDrawer>
   );
