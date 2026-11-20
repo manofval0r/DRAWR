@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,11 +13,17 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import type { CategoryId, CircleSummary, TurnMode } from '@drawr/shared';
-import { LivingClover } from '../src/components/LivingClover';
-import { MascotIcon } from '../src/components/MascotIcon';
+import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import {
-  AVAILABLE_MASCOTS,
+  getOlaRank,
+  OLA_RANKS,
+  type CategoryId,
+  type CircleSummary,
+  type TurnMode,
+} from '@drawr/shared';
+import { LivingClover } from '../src/components/LivingClover';
+import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import {
   loadGuestProfile,
   saveGuestProfile,
   type GuestProfile,
@@ -30,7 +37,7 @@ import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
-const FALLBACK_CIRCLES: CircleSummary[] = [
+const SEEDED_TABLES: CircleSummary[] = [
   {
     code: 'K7M2',
     title: 'Late Night Geography',
@@ -47,7 +54,7 @@ const FALLBACK_CIRCLES: CircleSummary[] = [
     mode: 'random',
     playerCount: 6,
     maxPlayers: 10,
-    status: 'waiting',
+    status: 'playing',
   },
 ];
 
@@ -59,10 +66,13 @@ export default function HomeDeskScreen() {
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [joinCode, setJoinCode] = useState('');
-  const [publicCircles, setPublicCircles] = useState<CircleSummary[]>(FALLBACK_CIRCLES);
-  const [showCreate, setShowCreate] = useState(false);
+  const [publicCircles, setPublicCircles] = useState<CircleSummary[]>(SEEDED_TABLES);
 
-  // Create Circle form state
+  const [showCreateSheet, setShowCreateSheet] = useState(false);
+  const [showRankSheet, setShowRankSheet] = useState(false);
+  const [clockTickDeg, setClockTickDeg] = useState(0);
+
+  // Create Circle configuration
   const [circleTitle, setCircleTitle] = useState('After Class Table');
   const [selectedCats, setSelectedCats] = useState<CategoryId[]>(['countries', 'sports', 'movies']);
   const [mode, setMode] = useState<TurnMode>('sequence');
@@ -78,21 +88,14 @@ export default function HomeDeskScreen() {
       .then((list) => {
         if (list.length > 0) setPublicCircles(list);
       })
-      .catch(() => {
-        // Keep fallback preview tables when offline
-      });
+      .catch(() => {});
   }, []);
 
-  const cycleMascot = async () => {
-    if (!profile) return;
-    void Haptics.selectionAsync();
-    const nextIdx = (AVAILABLE_MASCOTS.indexOf(profile.mascot) + 1) % AVAILABLE_MASCOTS.length;
-    const next = await saveGuestProfile(AsyncStorage, {
-      ...profile,
-      mascot: AVAILABLE_MASCOTS[nextIdx] ?? 'plane',
-    });
-    setProfile(next);
-  };
+  // Gentle ticking desk clock emblem on the Home Desk
+  useEffect(() => {
+    const t = setInterval(() => setClockTickDeg((d) => (d + 6) % 360), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const commitUsername = async () => {
     if (!profile) return;
@@ -115,8 +118,9 @@ export default function HomeDeskScreen() {
     );
   };
 
-  const handleCreateCircle = async () => {
+  const handleHostCircle = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowCreateSheet(false);
     try {
       const created = await createCircleOnServer({
         title: circleTitle,
@@ -128,15 +132,9 @@ export default function HomeDeskScreen() {
       });
       router.push({ pathname: '/circle/[code]', params: { code: created.code } });
     } catch {
-      // Offline fallback: open local interactive tabletop with chosen settings
       router.push({
         pathname: '/circle/[code]',
-        params: {
-          code: 'DESK',
-          practice: '1',
-          mode,
-          cats: selectedCats.join(','),
-        },
+        params: { code: 'DESK', practice: '1', mode, cats: selectedCats.join(',') },
       });
     }
   };
@@ -148,483 +146,758 @@ export default function HomeDeskScreen() {
     router.push({ pathname: '/circle/[code]', params: { code: clean } });
   };
 
+  const myRank = getOlaRank(profile?.ola ?? 1000);
+
   return (
-    <SafeAreaView style={styles.deskBg}>
+    <SafeAreaView style={styles.deskSurface}>
+      {/* Subtle classroom desk wood grain & pencil doodle background */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%" viewBox="0 0 420 840" preserveAspectRatio="none">
+          <Line x1={0} y1={140} x2={420} y2={140} stroke="#6f4623" strokeOpacity={0.08} strokeWidth={2} />
+          <Line x1={0} y1={390} x2={420} y2={390} stroke="#6f4623" strokeOpacity={0.08} strokeWidth={2} />
+          <Line x1={0} y1={650} x2={420} y2={650} stroke="#6f4623" strokeOpacity={0.08} strokeWidth={2} />
+          <Path
+            d="M350 70 L354 80 L365 81 L356 88 L359 98 L350 92 L341 98 L344 88 L335 81 L346 80 Z"
+            stroke="#5a3619"
+            strokeOpacity={0.18}
+            strokeWidth={1.6}
+            fill="none"
+          />
+        </Svg>
+      </View>
+
       <ScrollView
         contentContainerStyle={[
-          styles.container,
-          isLandscape && styles.containerLandscape,
+          styles.content,
+          isLandscape && styles.contentLandscape,
         ]}
+        showsVerticalScrollIndicator={false}
       >
-        {/* Left Card: Brand, Guest Profile, Create/Join */}
-        <View style={[styles.paperCard, isLandscape && styles.leftCol]}>
-          <View style={styles.brandRow}>
-            <View>
-              <Text style={styles.brandTitle}>Drawr</Text>
-              <Text style={styles.brandSub}>rare words beat safe ones</Text>
-            </View>
-            <LivingClover leaves={4} size={44} />
-          </View>
-
+        {/* LEFT / PRIMARY DESK COLUMN */}
+        <View style={[styles.heroCol, isLandscape && styles.heroColLandscape]}>
+          {/* Floating Student Nametag Strip (direct on wood desk) */}
           {profile && (
-            <View style={styles.nametag}>
-              <Pressable onPress={cycleMascot} style={styles.mascotPicker}>
-                <MascotIcon mascot={profile.mascot} size={26} />
+            <View style={styles.nametagBar}>
+              <Pressable
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setShowRankSheet(true);
+                }}
+                style={styles.glyphTap}
+              >
+                <RankGlyph ola={profile.ola} size={46} />
               </Pressable>
+
               <View style={{ flex: 1 }}>
-                <Text style={styles.microLabel}>
-                  SAVED LOCALLY · {profile.ola} OLA
-                </Text>
                 <TextInput
                   value={nameInput}
                   onChangeText={setNameInput}
                   onBlur={commitUsername}
                   onSubmitEditing={commitUsername}
-                  style={styles.nameInput}
-                  placeholder="Your desk name"
-                  placeholderTextColor={COLORS.inkSoft}
+                  style={styles.deskNameInput}
+                  placeholder="Write your name"
+                  placeholderTextColor="#5e3d21"
                 />
+                <Pressable
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setShowRankSheet(true);
+                  }}
+                  style={styles.olaRow}
+                >
+                  <View style={[styles.olaDot, { backgroundColor: myRank.accent }]} />
+                  <Text style={styles.olaText}>
+                    {profile.ola} Ola · {myRank.label}
+                  </Text>
+                  <Text style={styles.olaMore}>Ranks →</Text>
+                </Pressable>
               </View>
             </View>
           )}
 
+          {/* Hero Tabletop Emblem: Live Brass Clock + Bold Drawr Wordmark */}
+          <View style={styles.heroCenter}>
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowCreateSheet(true);
+              }}
+              style={({ pressed }) => [styles.heroClockWrap, pressed && styles.pressed]}
+            >
+              <Svg width={92} height={92} viewBox="0 0 92 92">
+                <Circle cx={46} cy={46} r={41} fill="#f8f1e2" stroke={COLORS.brass} strokeWidth={5} />
+                <Circle cx={46} cy={46} r={34} fill="none" stroke="rgba(34,48,62,0.16)" strokeWidth={1.5} strokeDasharray="3 3" />
+                <Line x1={46} y1={12} x2={46} y2={18} stroke={COLORS.rarity.drawn_once} strokeWidth={2.5} strokeLinecap="round" />
+                <Line x1={80} y1={46} x2={74} y2={46} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
+                <Line x1={46} y1={80} x2={46} y2={74} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
+                <Line x1={12} y1={46} x2={18} y2={46} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
+                {/* Ticking short hand */}
+                <Path
+                  d="M46 46 L46 24"
+                  stroke="#a67218"
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  rotation={clockTickDeg}
+                  origin="46, 46"
+                />
+                {/* Long crimson pointer */}
+                <Polygon
+                  points="46,11 41,24 51,24"
+                  fill={COLORS.rarity.drawn_once}
+                  rotation={-32}
+                  origin="46, 46"
+                />
+                <Path
+                  d="M46 52 L46 21"
+                  stroke={COLORS.ink}
+                  strokeWidth={3.2}
+                  strokeLinecap="round"
+                  rotation={-32}
+                  origin="46, 46"
+                />
+                <Circle cx={46} cy={46} r={5} fill={COLORS.brass} stroke={COLORS.ink} strokeWidth={1.6} />
+              </Svg>
+              <View style={styles.heroClover}>
+                <LivingClover leaves={4} size={34} />
+              </View>
+            </Pressable>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroWordmark}>Drawr</Text>
+              <Text style={styles.heroTagline}>Rare words beat safe ones.</Text>
+            </View>
+          </View>
+
+          {/* Primary Action: Host a Circle */}
           <Pressable
             onPress={() => {
-              void Haptics.selectionAsync();
-              setShowCreate((v) => !v);
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setShowCreateSheet(true);
             }}
-            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.hostCta, pressed && styles.pressed]}
           >
-            <Text style={styles.primaryBtnText}>
-              {showCreate ? 'Close Circle Setup' : 'Start a Circle'}
-            </Text>
-            <Text style={styles.primaryBtnSub}>2–10 seats</Text>
+            <View>
+              <Text style={styles.hostCtaTitle}>Host a Circle</Text>
+              <Text style={styles.hostCtaSub}>Pick categories, 2–10 seats, you control Start</Text>
+            </View>
+            <Text style={styles.hostCtaArrow}>→</Text>
           </Pressable>
 
-          {showCreate && (
-            <View style={styles.createBox}>
-              <TextInput
-                value={circleTitle}
-                onChangeText={setCircleTitle}
-                style={styles.fieldInput}
-                placeholder="Circle name"
-                placeholderTextColor={COLORS.inkSoft}
-              />
-
-              <View style={styles.chipWrap}>
-                {ALL_CATEGORIES.map((cat) => {
-                  const active = selectedCats.includes(cat);
-                  return (
-                    <Pressable
-                      key={cat}
-                      onPress={() => toggleCategory(cat)}
-                      style={[
-                        styles.catChip,
-                        { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
-                        active && styles.catChipActive,
-                      ]}
-                    >
-                      <Text style={styles.catChipText}>{CATEGORY_META[cat].label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <View style={styles.optionRow}>
-                <Pressable
-                  onPress={() => setMode(mode === 'sequence' ? 'random' : 'sequence')}
-                  style={styles.smallToggle}
-                >
-                  <Text style={styles.smallToggleText}>
-                    Mode: {mode === 'sequence' ? 'Sequence' : 'Random'}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setMaxPlayers((m) => (m >= 10 ? 2 : m + 2))}
-                  style={styles.smallToggle}
-                >
-                  <Text style={styles.smallToggleText}>Max: {maxPlayers}</Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setIsPublic((p) => !p)}
-                  style={styles.smallToggle}
-                >
-                  <Text style={styles.smallToggleText}>{isPublic ? 'Public' : 'Private'}</Text>
-                </Pressable>
-              </View>
-
-              <Pressable
-                onPress={handleCreateCircle}
-                style={({ pressed }) => [styles.launchBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.launchBtnText}>Open Desk &amp; Sit Down →</Text>
-              </Pressable>
-            </View>
-          )}
-
-          <View style={styles.joinRow}>
+          {/* Direct Chalk-Slate Room Code Bar */}
+          <View style={styles.codeBar}>
             <TextInput
               value={joinCode}
               onChangeText={(t) => setJoinCode(sanitizeRoomCode(t))}
-              placeholder="CODE (E.G. K7M2)"
-              placeholderTextColor={COLORS.inkSoft}
+              placeholder="ENTER ROOM CODE (K7M2)"
+              placeholderTextColor={COLORS.chalkDim}
               autoCapitalize="characters"
-              style={styles.codeInput}
+              style={styles.codeSlateInput}
             />
             <Pressable
               onPress={handleJoinCode}
-              style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.codeJoinBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.secondaryBtnText}>Join</Text>
+              <Text style={styles.codeJoinText}>Sit Down</Text>
             </Pressable>
           </View>
 
+          {/* Quick Practice Sandbox Button */}
           <Pressable
             onPress={() =>
               router.push({
                 pathname: '/circle/[code]',
-                params: { code: 'DEMO', practice: '1', mode, cats: selectedCats.join(',') },
+                params: { code: 'DESK', practice: '1', mode, cats: selectedCats.join(',') },
               })
             }
-            style={({ pressed }) => [styles.practiceBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.sandboxLink, pressed && styles.pressed]}
           >
-            <Text style={styles.practiceBtnText}>Quick Practice Desk (Offline Ready)</Text>
+            <Text style={styles.sandboxText}>Open Host Practice Desk (test 2–10 seats offline)</Text>
           </Pressable>
         </View>
 
-        {/* Right Card: Live Open Circles Directory */}
-        <View style={[styles.paperCard, { flex: 1 }]}>
-          <View style={styles.dirHeader}>
-            <Text style={styles.dirTitle}>Open Circles</Text>
-            <View style={styles.liveBadge}>
-              <Text style={styles.liveBadgeText}>{publicCircles.length} live</Text>
-            </View>
+        {/* RIGHT / PINNED OPEN TABLES BOARD */}
+        <View style={styles.tablesCol}>
+          <View style={styles.tablesHeader}>
+            <Text style={styles.tablesHeading}>Open Tables</Text>
+            <Text style={styles.tablesCount}>{publicCircles.length} active</Text>
           </View>
 
-          <View style={{ gap: 10 }}>
-            {publicCircles.map((c) => (
-              <Pressable
-                key={c.code}
-                onPress={() => router.push({ pathname: '/circle/[code]', params: { code: c.code } })}
-                style={({ pressed }) => [styles.circleCard, pressed && styles.pressed]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.circleName}>
-                    {c.title}{' '}
-                    <Text style={styles.circleMode}>
-                      · {c.mode === 'sequence' ? 'Sequence' : 'Random'}
-                    </Text>
-                  </Text>
-                  <View style={styles.miniStickerRow}>
-                    {c.categories.map((cat) => (
-                      <View
-                        key={cat}
-                        style={[styles.miniSticker, { backgroundColor: CATEGORY_META[cat].tint }]}
-                      >
-                        <Text style={styles.miniStickerText}>{CATEGORY_META[cat].label}</Text>
-                      </View>
-                    ))}
+          <View style={styles.slipsStack}>
+            {publicCircles.map((c, idx) => {
+              const inPlay = c.status === 'playing';
+              return (
+                <Pressable
+                  key={c.code}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/circle/[code]',
+                      params: { code: c.code, spectate: inPlay ? '1' : '0' },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.indexSlip,
+                    { transform: [{ rotate: idx % 2 === 0 ? '-0.8deg' : '0.8deg' }] },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.slipTack} />
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.slipTopRow}>
+                      <Text style={styles.slipTitle}>{c.title}</Text>
+                      <Text style={styles.slipMode}>
+                        {c.mode === 'sequence' ? 'Sequence' : 'Random'}
+                      </Text>
+                    </View>
+                    <View style={styles.stickerStrip}>
+                      {c.categories.map((cat) => (
+                        <View
+                          key={cat}
+                          style={[styles.miniSticker, { backgroundColor: CATEGORY_META[cat].tint }]}
+                        >
+                          <Text style={styles.miniStickerText}>{CATEGORY_META[cat].label}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                </View>
 
-                <View style={styles.seatBadge}>
-                  <Text style={styles.seatBadgeText}>
-                    {c.playerCount}/{c.maxPlayers}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
+                  <View style={[styles.slipAction, inPlay && styles.slipActionSpectate]}>
+                    <Text style={styles.slipActionTop}>
+                      {c.playerCount}/{c.maxPlayers}
+                    </Text>
+                    <Text style={styles.slipActionSub}>
+                      {inPlay ? 'Spectate' : 'Join'}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
+
+      {/* HOST CIRCLE SETUP SHEET */}
+      <Modal
+        visible={showCreateSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCreateSheet(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheetCard}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Set Up Your Desk</Text>
+              <Pressable onPress={() => setShowCreateSheet(false)}>
+                <Text style={styles.sheetClose}>Close</Text>
+              </Pressable>
+            </View>
+
+            <TextInput
+              value={circleTitle}
+              onChangeText={setCircleTitle}
+              style={styles.sheetInput}
+              placeholder="Table name"
+              placeholderTextColor={COLORS.inkSoft}
+            />
+
+            <Text style={styles.sheetLabel}>Stickers on the board</Text>
+            <View style={styles.catGrid}>
+              {ALL_CATEGORIES.map((cat) => {
+                const active = selectedCats.includes(cat);
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => toggleCategory(cat)}
+                    style={[
+                      styles.catPill,
+                      { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
+                      active && styles.catPillActive,
+                    ]}
+                  >
+                    <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.togglesRow}>
+              <Pressable
+                onPress={() => setMode(mode === 'sequence' ? 'random' : 'sequence')}
+                style={styles.toggleChip}
+              >
+                <Text style={styles.toggleChipText}>
+                  {mode === 'sequence' ? 'Sequence' : 'Random'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setMaxPlayers((m) => (m >= 10 ? 2 : m + 2))}
+                style={styles.toggleChip}
+              >
+                <Text style={styles.toggleChipText}>Max {maxPlayers} seats</Text>
+              </Pressable>
+              <Pressable onPress={() => setIsPublic((p) => !p)} style={styles.toggleChip}>
+                <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={handleHostCircle}
+              style={({ pressed }) => [styles.sheetLaunchBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.sheetLaunchText}>Open Circle Lobby →</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* OLA 6-RANK CHARACTER EVOLUTION PREVIEW */}
+      <Modal
+        visible={showRankSheet}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRankSheet(false)}
+      >
+        <Pressable style={styles.rankBackdrop} onPress={() => setShowRankSheet(false)}>
+          <View style={styles.sheetCard}>
+            <Text style={styles.sheetTitle}>Ola Rank Evolution (Floor 900)</Text>
+            <Text style={styles.rankSub}>
+              Everyone starts as the same glyphic character — your look evolves as your Ola climbs.
+            </Text>
+            <View style={styles.rankGrid}>
+              {OLA_RANKS.map((r) => (
+                <View
+                  key={r.id}
+                  style={[styles.rankTile, myRank.id === r.id && styles.rankTileActive]}
+                >
+                  <RankGlyph ola={r.minOla} size={42} />
+                  <Text style={styles.rankName}>{r.label}</Text>
+                  <Text style={styles.rankMin}>{r.minOla}+</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  deskBg: {
+  deskSurface: {
     flex: 1,
     backgroundColor: COLORS.woodMid,
   },
-  container: {
-    padding: 14,
-    gap: 14,
+  content: {
+    padding: 18,
+    gap: 22,
   },
-  containerLandscape: {
+  contentLandscape: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'flex-start',
   },
-  paperCard: {
-    backgroundColor: COLORS.boardPaper,
-    borderWidth: 3,
-    borderColor: COLORS.ink,
-    borderRadius: 22,
-    padding: 16,
+  heroCol: {
+    gap: 16,
+  },
+  heroColLandscape: {
+    width: 390,
+  },
+  nametagBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
-    shadowColor: '#301c0c',
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-  },
-  leftCol: {
-    width: 340,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  brandTitle: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: COLORS.ink,
-    letterSpacing: -0.8,
-  },
-  brandSub: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.inkSoft,
-  },
-  nametag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#fffdf8',
+    backgroundColor: 'rgba(248, 241, 226, 0.92)',
     borderWidth: 2,
-    borderColor: '#cbb99e',
-    borderRadius: 14,
+    borderColor: COLORS.ink,
+    borderRadius: 18,
     padding: 10,
+    shadowColor: '#3a220c',
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
   },
-  mascotPicker: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#efe3cb',
+  glyphTap: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#efe2c8',
     borderWidth: 1.5,
     borderColor: '#c9b799',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  microLabel: {
-    fontSize: 9.5,
+  deskNameInput: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: COLORS.ink,
+    paddingVertical: 1,
+  },
+  olaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  olaDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  olaText: {
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.inkSoft,
-    letterSpacing: 0.5,
   },
-  nameInput: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.ink,
-    paddingVertical: 2,
+  olaMore: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: COLORS.cloverDeep,
+    marginLeft: 'auto',
   },
-  primaryBtn: {
+  heroCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingVertical: 4,
+  },
+  heroClockWrap: {
+    position: 'relative',
+  },
+  heroClover: {
+    position: 'absolute',
+    right: -6,
+    bottom: -4,
+  },
+  heroWordmark: {
+    fontSize: 44,
+    fontWeight: '900',
+    color: '#23170d',
+    letterSpacing: -1.4,
+    lineHeight: 46,
+  },
+  heroTagline: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#4e3118',
+    marginTop: 2,
+  },
+  hostCta: {
     backgroundColor: COLORS.clover,
     borderWidth: 2.5,
     borderColor: COLORS.ink,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    borderRadius: 18,
+    paddingVertical: 15,
+    paddingHorizontal: 18,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#1f3d26',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
   },
-  primaryBtnText: {
+  hostCtaTitle: {
     color: '#fffdf7',
-    fontSize: 16,
+    fontSize: 19,
     fontWeight: '900',
   },
-  primaryBtnSub: {
-    color: '#dff5e5',
+  hostCtaSub: {
+    color: '#d9f2df',
     fontSize: 12,
     fontWeight: '700',
+    marginTop: 2,
   },
-  createBox: {
-    backgroundColor: '#fffdf8',
-    borderWidth: 1.5,
-    borderColor: '#d3c4ab',
-    borderRadius: 14,
-    padding: 10,
+  hostCtaArrow: {
+    color: '#f5d87a',
+    fontSize: 24,
+    fontWeight: '900',
+  },
+  codeBar: {
+    flexDirection: 'row',
     gap: 8,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 3,
+    borderColor: COLORS.chalkFrame,
+    borderRadius: 16,
+    padding: 6,
   },
-  fieldInput: {
-    borderWidth: 1.5,
-    borderColor: '#cbb99e',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+  codeSlateInput: {
+    flex: 1,
+    color: COLORS.chalkText,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    paddingHorizontal: 10,
+  },
+  codeJoinBtn: {
+    backgroundColor: COLORS.brass,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    justifyContent: 'center',
+  },
+  codeJoinText: {
+    color: COLORS.ink,
+    fontSize: 13.5,
+    fontWeight: '900',
+  },
+  sandboxLink: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(248, 241, 226, 0.78)',
+    borderWidth: 1.5,
+    borderColor: '#7d532d',
+    borderRadius: 99,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  sandboxText: {
+    color: '#3a220c',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  tablesCol: {
+    flex: 1,
+    gap: 12,
+  },
+  tablesHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  tablesHeading: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#23170d',
+    letterSpacing: -0.4,
+  },
+  tablesCount: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#4e3118',
+  },
+  slipsStack: {
+    gap: 12,
+  },
+  indexSlip: {
+    position: 'relative',
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    shadowColor: '#3a220c',
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  },
+  slipTack: {
+    position: 'absolute',
+    top: -5,
+    left: 20,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.brass,
+    borderWidth: 1.5,
+    borderColor: COLORS.brassDark,
+  },
+  slipTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  slipTitle: {
+    fontSize: 15.5,
+    fontWeight: '900',
     color: COLORS.ink,
   },
-  chipWrap: {
+  slipMode: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
+  stickerStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 5,
+    marginTop: 7,
   },
-  catChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  catChipActive: {
-    borderColor: COLORS.ink,
-  },
-  catChipText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  smallToggle: {
-    flex: 1,
-    backgroundColor: '#efe5d3',
-    borderRadius: 9,
-    paddingVertical: 7,
-    alignItems: 'center',
+  miniSticker: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#d3c2a6',
+    borderColor: '#cbb99e',
   },
-  smallToggleText: {
+  miniStickerText: {
     fontSize: 11,
     fontWeight: '800',
     color: COLORS.ink,
   },
-  launchBtn: {
+  slipAction: {
     backgroundColor: COLORS.ink,
-    borderRadius: 11,
-    paddingVertical: 10,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     alignItems: 'center',
+    minWidth: 68,
   },
-  launchBtnText: {
-    color: '#f8f2e4',
-    fontSize: 14,
+  slipActionSpectate: {
+    backgroundColor: '#793ea2',
+  },
+  slipActionTop: {
+    color: '#fffdf7',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  slipActionSub: {
+    color: '#f5d87a',
+    fontSize: 10,
     fontWeight: '800',
   },
-  joinRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  codeInput: {
+  sheetBackdrop: {
     flex: 1,
+    backgroundColor: 'rgba(20, 14, 10, 0.58)',
+    justifyContent: 'flex-end',
+  },
+  rankBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 14, 10, 0.58)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  sheetCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderRadius: 24,
+    borderWidth: 3,
+    borderColor: COLORS.ink,
+    padding: 18,
+    gap: 12,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sheetTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  sheetClose: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.inkSoft,
+  },
+  sheetInput: {
     backgroundColor: '#fffdf8',
     borderWidth: 2,
     borderColor: '#cbb99e',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    color: COLORS.ink,
-  },
-  secondaryBtn: {
-    backgroundColor: '#f2e4c9',
-    borderWidth: 2,
-    borderColor: COLORS.ink,
-    borderRadius: 12,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: COLORS.ink,
-  },
-  practiceBtn: {
-    backgroundColor: '#efe3ce',
-    borderWidth: 1.5,
-    borderColor: '#c9b799',
-    borderRadius: 12,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  practiceBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: COLORS.inkSoft,
-  },
-  dirHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1.5,
-    borderBottomColor: '#d8cab0',
-    paddingBottom: 8,
-  },
-  dirTitle: {
-    fontSize: 19,
-    fontWeight: '900',
-    color: COLORS.ink,
-  },
-  liveBadge: {
-    backgroundColor: '#e7f4ea',
-    borderWidth: 1,
-    borderColor: '#b5d9bd',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  liveBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.cloverDeep,
-  },
-  circleCard: {
-    backgroundColor: '#fffdf8',
-    borderWidth: 2,
-    borderColor: '#d5c6ad',
-    borderRadius: 15,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  circleName: {
-    fontSize: 14.5,
+    paddingVertical: 10,
+    fontSize: 15,
     fontWeight: '800',
     color: COLORS.ink,
   },
-  circleMode: {
+  sheetLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '800',
     color: COLORS.inkSoft,
   },
-  miniStickerRow: {
+  catGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
-    marginTop: 6,
+    gap: 7,
   },
-  miniSticker: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#d3c2a6',
+  catPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
-  miniStickerText: {
-    fontSize: 11,
-    fontWeight: '700',
+  catPillActive: {
+    borderColor: COLORS.ink,
+  },
+  catPillText: {
+    fontSize: 12.5,
+    fontWeight: '800',
     color: COLORS.ink,
   },
-  seatBadge: {
-    backgroundColor: COLORS.ink,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+  togglesRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  seatBadgeText: {
-    color: '#f8f2e4',
+  toggleChip: {
+    flex: 1,
+    backgroundColor: '#efe3ce',
+    borderWidth: 1.5,
+    borderColor: '#cbb99e',
+    borderRadius: 11,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  toggleChipText: {
     fontSize: 12,
     fontWeight: '800',
+    color: COLORS.ink,
+  },
+  sheetLaunchBtn: {
+    backgroundColor: COLORS.clover,
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  sheetLaunchText: {
+    color: '#fffdf7',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  rankSub: {
+    fontSize: 12.5,
+    color: COLORS.inkSoft,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  rankGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  rankTile: {
+    width: '31%',
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.5,
+    borderColor: '#d3c4ab',
+    borderRadius: 14,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 2,
+  },
+  rankTileActive: {
+    borderColor: COLORS.clover,
+    borderWidth: 2.5,
+    backgroundColor: '#eef8f0',
+  },
+  rankName: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  rankMin: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.inkSoft,
   },
   pressed: {
     transform: [{ scale: 0.97 }],
