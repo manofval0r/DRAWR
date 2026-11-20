@@ -1,0 +1,139 @@
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LivingClover } from '../src/components/LivingClover';
+import { loadDrawnOnceLedger, type DrawnOnceDiscovery } from '../src/ledger';
+import { CATEGORY_META, COLORS } from '../src/theme';
+
+export default function DrawnOnceLedgerScreen() {
+  const router = useRouter();
+  const [entries, setEntries] = useState<DrawnOnceDiscovery[]>([]);
+
+  useEffect(() => {
+    void loadDrawnOnceLedger(AsyncStorage).then(setEntries);
+  }, []);
+
+  return (
+    <SafeAreaView style={styles.deskBg}>
+      <ScrollView contentContainerStyle={styles.wrap}>
+        <View style={styles.topRow}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <Text style={styles.backText}>← Home Desk</Text>
+          </Pressable>
+          <LivingClover leaves={4} size={32} />
+        </View>
+
+        <View style={styles.bookCard}>
+          <View style={styles.header}>
+            <Text style={styles.title}>The Ledger</Text>
+            <Text style={styles.sub}>
+              Every ultra-rare &quot;Drawn Once&quot; word you discovered first.
+            </Text>
+          </View>
+
+          {entries.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>No Drawn Once stamps yet</Text>
+              <Text style={styles.emptySub}>
+                Land an ultra-rare answer nobody has drawn before (like Andorra, Eritrea, or Wildcat) in a Circle or After Hours solo run to etch your name here.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.list}>
+              {entries.map((item) => (
+                <View key={item.id} style={styles.entryCard}>
+                  <View style={styles.entryTop}>
+                    <Text style={styles.word}>{item.word}</Text>
+                    <View style={styles.seal}>
+                      <Text style={styles.sealText}>DRAWN ONCE</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.prompt}>{item.promptText}</Text>
+                  <View style={styles.entryFoot}>
+                    <View
+                      style={[
+                        styles.catTag,
+                        { backgroundColor: CATEGORY_META[item.category].tint },
+                      ]}
+                    >
+                      <Text style={styles.catText}>{CATEGORY_META[item.category].label}</Text>
+                    </View>
+                    <Text style={styles.byText}>First drawn by {item.discoveredBy}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  deskBg: { flex: 1, backgroundColor: COLORS.woodMid },
+  wrap: { padding: 16, gap: 14 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  bookCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 3,
+    borderColor: COLORS.ink,
+    borderRadius: 22,
+    padding: 18,
+    gap: 14,
+  },
+  header: {
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#d3c4ab',
+    paddingBottom: 10,
+    gap: 3,
+  },
+  title: { fontSize: 28, fontWeight: '900', color: COLORS.ink, letterSpacing: -0.6 },
+  sub: { fontSize: 13, fontWeight: '600', color: COLORS.inkSoft },
+  emptyBox: {
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.5,
+    borderColor: '#d3c4ab',
+    borderRadius: 15,
+    padding: 18,
+    gap: 6,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '900', color: COLORS.ink },
+  emptySub: { fontSize: 13, fontWeight: '600', color: COLORS.inkSoft, lineHeight: 19 },
+  list: { gap: 10 },
+  entryCard: {
+    backgroundColor: '#fffdf8',
+    borderWidth: 2,
+    borderColor: '#cbb99e',
+    borderRadius: 14,
+    padding: 12,
+    gap: 6,
+  },
+  entryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  word: { fontSize: 18, fontWeight: '900', color: COLORS.ink },
+  seal: {
+    borderWidth: 1.8,
+    borderColor: COLORS.rarity.drawn_once,
+    backgroundColor: '#fff4f2',
+    borderRadius: 7,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  sealText: { color: COLORS.rarity.drawn_once, fontSize: 9.5, fontWeight: '900' },
+  prompt: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkSoft },
+  entryFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  catTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7 },
+  catText: { fontSize: 11, fontWeight: '800', color: COLORS.ink },
+  byText: { fontSize: 11, fontWeight: '800', color: COLORS.cloverDeep },
+});

@@ -464,7 +464,25 @@ export default function HomeDeskScreen() {
             </Pressable>
           </View>
 
-          {/* Quick Practice Sandbox Button */}
+          {/* Quick Actions Row: Solo After Hours, Drawn Once Ledger, Practice Sandbox */}
+          <View style={styles.quickModesRow}>
+            <Pressable
+              onPress={() => router.push('/solo')}
+              style={({ pressed }) => [styles.soloChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.soloChipTitle}>After Hours (Solo)</Text>
+              <Text style={styles.soloChipSub}>Beat the Bell · Ghost Seat</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/ledger')}
+              style={({ pressed }) => [styles.ledgerChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.ledgerChipTitle}>The Ledger</Text>
+              <Text style={styles.ledgerChipSub}>Drawn Once firsts</Text>
+            </Pressable>
+          </View>
+
           <Pressable
             onPress={() =>
               router.push({
@@ -474,7 +492,7 @@ export default function HomeDeskScreen() {
             }
             style={({ pressed }) => [styles.sandboxLink, pressed && styles.pressed]}
           >
-            <Text style={styles.sandboxText}>Open Host Practice Desk (test 2–10 seats offline)</Text>
+            <Text style={styles.sandboxText}>Host Practice Desk (test 2–10 seats offline)</Text>
           </Pressable>
         </View>
 
@@ -715,6 +733,48 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     fontSize: 13.5,
     fontWeight: '900',
+  },
+  quickModesRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  soloChip: {
+    flex: 1.25,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    padding: 11,
+  },
+  soloChipTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  soloChipSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+    marginTop: 2,
+  },
+  ledgerChip: {
+    flex: 1,
+    backgroundColor: '#fff5f2',
+    borderWidth: 2,
+    borderColor: COLORS.rarity.drawn_once,
+    borderRadius: 14,
+    padding: 11,
+  },
+  ledgerChipTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.rarity.drawn_once,
+  },
+  ledgerChipSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8a3224',
+    marginTop: 2,
   },
   sandboxLink: {
     alignSelf: 'flex-start',
