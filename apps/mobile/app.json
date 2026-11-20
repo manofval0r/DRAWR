@@ -7,7 +7,10 @@
     "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
       "backgroundColor": "#c39059"
     },
     "ios": {
@@ -20,8 +23,12 @@
     "android": {
       "package": "com.drawr.game",
       "adaptiveIcon": {
-        "backgroundColor": "#c69158"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#c39059"
       }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router"
