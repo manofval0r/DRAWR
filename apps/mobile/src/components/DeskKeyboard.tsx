@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import type { AutocompleteSuggestion } from '@drawr/shared';
 import { hapticImpact, hapticSelect } from '../haptics';
 import { COLORS } from '../theme';
 import { BackspaceIcon } from './UiIcons';
@@ -22,6 +23,9 @@ interface DeskKeyboardProps {
   /** True while spectating or lobby hasn't started */
   typingLocked?: boolean;
   compact?: boolean;
+  /** Smart phonetic & prefix autocomplete suggestions shown once player types 3+ chars */
+  suggestions?: AutocompleteSuggestion[];
+  onSelectSuggestion?: (canonical: string) => void;
 }
 
 export function DeskKeyboard({
@@ -33,6 +37,8 @@ export function DeskKeyboard({
   canSubmit,
   typingLocked = false,
   compact = false,
+  suggestions = [],
+  onSelectSuggestion,
 }: DeskKeyboardProps) {
   const handleKey = (ch: string) => {
     if (typingLocked || value.length >= 28) return;
@@ -62,6 +68,16 @@ export function DeskKeyboard({
     onSubmit();
   };
 
+  const handlePickSuggestion = (canonical: string) => {
+    if (typingLocked) return;
+    hapticSelect();
+    if (onSelectSuggestion) {
+      onSelectSuggestion(canonical);
+    } else {
+      onChangeText(canonical);
+    }
+  };
+
   return (
     <View style={[styles.tray, compact && styles.trayCompact, canSubmit && styles.trayMyTurn]}>
       <View style={styles.inputRow}>
@@ -71,7 +87,7 @@ export function DeskKeyboard({
             value={value}
             onChangeText={onChangeText}
             onSubmitEditing={handleSubmit}
-            placeholder={canSubmit ? 'Type & tap DRAW!' : 'Pre-type your answer...'}
+            placeholder={canSubmit ? 'Type and tap DRAW!' : 'Pre-type your answer...'}
             placeholderTextColor="#9eb5a6"
             autoCorrect={false}
             editable={!typingLocked}
@@ -80,7 +96,7 @@ export function DeskKeyboard({
         ) : (
           <View style={[styles.chalkField, canSubmit && styles.chalkFieldActive]}>
             <Text style={styles.chalkValue} numberOfLines={1}>
-              {value || (canSubmit ? 'Your turn — type to draw!' : 'Pre-type early while waiting...')}
+              {value || (canSubmit ? 'Your turn: type to draw!' : 'Pre-type early while waiting...')}
             </Text>
             {!canSubmit && value.length > 0 && (
               <Text style={styles.draftTag}>DRAFT</Text>
@@ -107,6 +123,28 @@ export function DeskKeyboard({
           <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
         </Pressable>
       </View>
+
+      {/* Live phonetic & prefix autocomplete strip */}
+      {!typingLocked && suggestions.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="always"
+          contentContainerStyle={styles.suggestRow}
+        >
+          {suggestions.map((s) => (
+            <Pressable
+              key={s.canonicalKey}
+              onPress={() => handlePickSuggestion(s.canonical)}
+              style={({ pressed }) => [styles.suggestPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.suggestText} numberOfLines={1}>
+                {s.canonical}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
 
       {!useSystemKeyboard && (
         <View style={styles.keysWrap}>
@@ -260,6 +298,26 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '900',
     letterSpacing: 0.5,
+  },
+  suggestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 1,
+  },
+  suggestPill: {
+    backgroundColor: '#f7efd8',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    maxWidth: 190,
+  },
+  suggestText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: COLORS.ink,
   },
   keysWrap: {
     gap: 4,

@@ -58,12 +58,19 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(sanitizeRoomCode(' k7-m2 ')).toBe('K7M2');
   });
 
-  it('resolves local vs production server HTTP and WebSocket URLs', () => {
-    expect(getServerBaseUrls('192.168.1.42:8787')).toEqual({
-      http: 'http://192.168.1.42:8787',
-      ws: 'ws://192.168.1.42:8787',
+  it('resolves local, 172.16-31 hotspot, and production server HTTP and WebSocket URLs', () => {
+    expect(getServerBaseUrls('192.168.1.176:8787')).toEqual({
+      host: '192.168.1.176:8787',
+      http: 'http://192.168.1.176:8787',
+      ws: 'ws://192.168.1.176:8787',
+    });
+    expect(getServerBaseUrls('172.20.10.13:8787')).toEqual({
+      host: '172.20.10.13:8787',
+      http: 'http://172.20.10.13:8787',
+      ws: 'ws://172.20.10.13:8787',
     });
     expect(getServerBaseUrls('drawr-api.workers.dev')).toEqual({
+      host: 'drawr-api.workers.dev',
       http: 'https://drawr-api.workers.dev',
       ws: 'wss://drawr-api.workers.dev',
     });

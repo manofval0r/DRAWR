@@ -19,13 +19,17 @@ import {
   computeTurnTimerPlan,
   createQuestionLifecycle,
   findCuratedMatch,
+  getAutocompleteSuggestions,
   getClockUrgencyPhase,
   getQuestionsForCategories,
+  normalizeGuess,
   pickNextTurnPlayer,
   recordQuestionOutcome,
   resolveMatchWinners,
   scoreAnswer,
+  shuffleQuestions,
   type CategoryId,
+  type CuratedQuestion,
   type MatchWinners,
   type OlaDeltaResult,
   type PlayerSeat,
@@ -35,6 +39,7 @@ import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { MechanicalClock } from '../../src/components/MechanicalClock';
 import { PostMatchPodium } from '../../src/components/PostMatchPodium';
+import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
 import { CrewSeatAvatar } from '../../src/components/RankGlyphAvatar';
 import {
@@ -43,10 +48,12 @@ import {
   ChevronUpIcon,
 } from '../../src/components/UiIcons';
 import { computeCrewPositions } from '../../src/crew-layout';
+import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import { getServerBaseUrls } from '../../src/server-client';
+import { loadSettings } from '../../src/settings';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
@@ -80,10 +87,16 @@ export default function CircleBoardScreen() {
     return params.cats.split(',').filter((c): c is CategoryId => c in CATEGORY_META);
   }, [params.cats]);
 
-  const activeQuestionDeck = useMemo(() => {
+  const filteredPool = useMemo(() => {
     const filtered = getQuestionsForCategories(categories);
     return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
   }, [categories]);
+
+  const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
+    shuffleQuestions(filteredPool),
+  );
+  const [serverPrompt, setServerPrompt] = useState<CuratedQuestion | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [matchStatus, setMatchStatus] = useState<'waiting' | 'playing' | 'finished'>(
@@ -97,9 +110,9 @@ export default function CircleBoardScreen() {
   const [lifecycle, setLifecycle] = useState(() =>
     createQuestionLifecycle({
       alivePlayers: 2,
-      poolSize: activeQuestionDeck[0]!.poolSize,
-      estimatedAnswerCount: activeQuestionDeck[0]!.estimatedAnswerCount,
-      seed: 42,
+      poolSize: shuffledDeck[0]!.poolSize,
+      estimatedAnswerCount: shuffledDeck[0]!.estimatedAnswerCount,
+      seed: Date.now(),
     }),
   );
 
@@ -133,10 +146,18 @@ export default function CircleBoardScreen() {
   const lbRef = useRef<CachedLeaderboard>(new CachedLeaderboard([]));
   const expiredHandledRef = useRef(false);
 
-  const currentPrompt = activeQuestionDeck[promptIdx % activeQuestionDeck.length]!;
+  const currentPrompt =
+    serverPrompt ?? shuffledDeck[promptIdx % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
   const isHost = Boolean(profile && hostId === profile.playerId);
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && activePlayerId === profile.playerId,
+  );
+  const suggestions = useMemo(
+    () =>
+      matchStatus === 'playing' && !isSpectator
+        ? getAutocompleteSuggestions(currentPrompt, draft, usedKeysRef.current, 3)
+        : [],
+    [matchStatus, isSpectator, currentPrompt, draft, lifecycle.validAnswers],
   );
 
   // Load guest profile and seat ONLY the owner initially (waiting lobby — does NOT auto-start!)
@@ -214,49 +235,119 @@ export default function CircleBoardScreen() {
       setHostId(p.playerId);
       setActivePlayerId(p.playerId);
 
-      // Connect live WebSocket if not in offline practice sandbox
+      // Connect live WebSocket using configured server host if not in offline practice sandbox
       if (params.practice !== '1') {
-        try {
-          const { ws } = getServerBaseUrls();
-          const socket = new WebSocket(`${ws}/?code=${code}`);
-          wsRef.current = socket;
-          socket.onopen = () => {
-            socket.send(
-              JSON.stringify({
-                type: 'join',
-                playerId: p.playerId,
-                username: p.username,
-                mascot: p.mascot,
-              }),
-            );
-          };
-          socket.onmessage = (evt) => {
-            try {
-              const data = JSON.parse(String(evt.data));
-              if (data.type === 'room_state' && data.snapshot) {
-                const snap = data.snapshot;
-                setSeats(snap.seats);
-                setHostId(snap.hostId);
-                setMatchStatus(snap.status);
-                if (snap.activePlayerId) setActivePlayerId(snap.activePlayerId);
-                const amSpectating =
-                  snap.status === 'playing' &&
-                  !snap.seats.some((s: PlayerSeat) => s.playerId === p.playerId);
-                setIsSpectator(amSpectating);
-              } else if (data.type === 'typing_update') {
-                setSeats((prev) =>
-                  prev.map((s) =>
-                    s.playerId === data.playerId ? { ...s, liveTyping: data.text } : s,
-                  ),
-                );
+        void loadSettings(AsyncStorage).then((appSettings) => {
+          try {
+            const { ws } = getServerBaseUrls(appSettings.serverHost);
+            const socket = new WebSocket(`${ws}/?code=${code}`);
+            wsRef.current = socket;
+            socket.onopen = () => {
+              setWsConnected(true);
+              socket.send(
+                JSON.stringify({
+                  type: 'join',
+                  playerId: p.playerId,
+                  username: p.username,
+                  mascot: p.mascot,
+                }),
+              );
+            };
+            socket.onclose = () => {
+              setWsConnected(false);
+            };
+            socket.onerror = () => {
+              setWsConnected(false);
+            };
+            socket.onmessage = (evt) => {
+              try {
+                const data = JSON.parse(String(evt.data));
+                if (data.type === 'room_state' && data.snapshot) {
+                  const snap = data.snapshot;
+                  setSeats(snap.seats);
+                  setHostId(snap.hostId);
+                  setMatchStatus(snap.status);
+                  if (snap.activePlayerId) setActivePlayerId(snap.activePlayerId);
+                  if (snap.turnDurationMs) {
+                    setTotalTurnMs(snap.turnDurationMs);
+                    setRemainingMs(snap.turnDurationMs);
+                  }
+                  if (snap.graceDurationMs) {
+                    setTotalGraceMs(snap.graceDurationMs);
+                    setGraceRemainingMs(snap.graceDurationMs);
+                  }
+                  if (snap.currentQuestion?.id) {
+                    const matchedPack = ALL_QUESTION_PACKS.find(
+                      (q) => q.id === snap.currentQuestion.id,
+                    );
+                    if (matchedPack) setServerPrompt(matchedPack);
+                    setLifecycle((prev) => ({
+                      ...prev,
+                      poolSize: snap.currentQuestion.poolSize ?? prev.poolSize,
+                      maxAnswers: snap.currentQuestion.maxAnswers ?? prev.maxAnswers,
+                      validAnswers: snap.currentQuestion.validAnswers ?? prev.validAnswers,
+                      failures: snap.currentQuestion.failures ?? prev.failures,
+                    }));
+                  }
+                  if (Array.isArray(snap.inkMarks)) {
+                    setInkMarks(
+                      snap.inkMarks.slice(-4).map((m: { id: string; word: string; tier: 'phantom' | 'drawn_once' }) => ({
+                        id: m.id,
+                        text: `${m.tier === 'drawn_once' ? 'Drawn Once' : 'Phantom'} · ${m.word}`,
+                        color: COLORS.rarity[m.tier] ?? COLORS.rarity.phantom,
+                      })),
+                    );
+                  }
+                  if (snap.status === 'finished' && snap.winners) {
+                    setMatchWinners(snap.winners);
+                  }
+                  const amSpectating =
+                    snap.status === 'playing' &&
+                    !snap.seats.some((s: PlayerSeat) => s.playerId === p.playerId);
+                  setIsSpectator(amSpectating);
+                } else if (data.type === 'typing_update') {
+                  setSeats((prev) =>
+                    prev.map((s) =>
+                      s.playerId === data.playerId ? { ...s, liveTyping: data.text } : s,
+                    ),
+                  );
+                } else if (data.type === 'answer_result') {
+                  if (!data.valid && data.playerId === p.playerId) {
+                    hapticNotify(Haptics.NotificationFeedbackType.Warning);
+                    setDraft('');
+                    setRetryNotice(
+                      data.reason === 'duplicate'
+                        ? `"${data.word}" already drawn. Try another.`
+                        : `"${data.word}" did not match. Keep trying.`,
+                    );
+                  } else if (data.valid) {
+                    usedKeysRef.current.add(normalizeGuess(String(data.word ?? '')));
+                    if (data.playerId === p.playerId) {
+                      setDraft('');
+                      setRetryNotice(null);
+                    }
+                    if (data.leavesInkMark && data.tier) {
+                      hapticNotify(Haptics.NotificationFeedbackType.Success);
+                      const col = COLORS.rarity[data.tier as keyof typeof COLORS.rarity] ?? COLORS.rarity.phantom;
+                      showStamp(
+                        String(data.tier).replace('_', ' ').toUpperCase(),
+                        `${data.word} · +${data.points} pts`,
+                        col,
+                      );
+                    }
+                  }
+                } else if (data.type === 'turn_timeout') {
+                  setLossTrigger((n) => n + 1);
+                  showStamp('TIME UP', 'Both hands locked on seat', COLORS.rarity.drawn_once);
+                }
+              } catch {
+                // ignore malformed payload
               }
-            } catch {
-              // ignore malformed payload
-            }
-          };
-        } catch {
-          // Stay in local waiting room
-        }
+            };
+          } catch {
+            // Stay in local waiting room
+          }
+        });
       }
     });
 
@@ -270,7 +361,13 @@ export default function CircleBoardScreen() {
     if (matchStatus !== 'waiting' || seats.length >= 10) return;
     const nextBot = EXTRA_BOT_ROSTER.find((b) => !seats.some((s) => s.playerId === b.id));
     if (!nextBot) return;
-    void Haptics.selectionAsync();
+    // Adding local practice bots switches cleanly out of live server room mode
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.close();
+      setWsConnected(false);
+      setServerPrompt(null);
+    }
+    hapticSelect();
     const newSeat: PlayerSeat = {
       playerId: nextBot.id,
       username: nextBot.name,
@@ -292,26 +389,34 @@ export default function CircleBoardScreen() {
   // Host starts the match (strictly requires >1 player!)
   const handleHostStart = () => {
     if (!isHost || seats.length < 2) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      hapticNotify(Haptics.NotificationFeedbackType.Warning);
       return;
     }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
 
     if (wsRef.current?.readyState === WebSocket.OPEN) {
+      usedKeysRef.current.clear();
       wsRef.current.send(JSON.stringify({ type: 'start_game' }));
+      return;
     }
+
+    const freshDeck = shuffleQuestions(filteredPool, currentPrompt?.id);
+    setShuffledDeck(freshDeck);
+    setPromptIdx(0);
+    usedKeysRef.current.clear();
+    const firstPrompt = freshDeck[0] ?? currentPrompt;
 
     const freshLifecycle = createQuestionLifecycle({
       alivePlayers: seats.length,
-      poolSize: currentPrompt.poolSize,
-      estimatedAnswerCount: currentPrompt.estimatedAnswerCount,
+      poolSize: firstPrompt.poolSize,
+      estimatedAnswerCount: firstPrompt.estimatedAnswerCount,
       seed: Date.now(),
     });
     setLifecycle(freshLifecycle);
 
     const firstId = seats[0]!.playerId;
     setActivePlayerId(firstId);
-    armTurnClock(firstId, currentPrompt.poolSize, 0, seats);
+    armTurnClock(firstId, firstPrompt.poolSize, 0, seats);
     setMatchStatus('playing');
   };
 
@@ -372,9 +477,9 @@ export default function CircleBoardScreen() {
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
-  // ONLY when grace fully expires -> wild dual-hand spin & lose clover leaf!
+  // ONLY when grace fully expires -> wild dual-hand spin & lose clover leaf! (local mode only; server handles live WS timeouts)
   useEffect(() => {
-    if (matchStatus !== 'playing' || clockPhase !== 'expired' || expiredHandledRef.current) {
+    if (wsConnected || matchStatus !== 'playing' || clockPhase !== 'expired' || expiredHandledRef.current) {
       return;
     }
     expiredHandledRef.current = true;
@@ -457,7 +562,8 @@ export default function CircleBoardScreen() {
       resetSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
     );
     setSeats(resetSeats);
-    setPromptIdx((idx) => idx + 1);
+    setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+    setPromptIdx(0);
     setMatchStatus('waiting');
   };
 
@@ -492,7 +598,7 @@ export default function CircleBoardScreen() {
     if (matchStatus !== 'playing' || !activePlayerId.startsWith('bot_')) return;
 
     const pool = currentPrompt.answers.filter(
-      (a) => !usedKeysRef.current.has(a.canonical.toLowerCase()),
+      (a) => !usedKeysRef.current.has(normalizeGuess(a.canonical)),
     );
     const chosen = pool[Math.floor(Math.random() * pool.length)];
 
@@ -524,7 +630,7 @@ export default function CircleBoardScreen() {
   }, [activePlayerId, matchStatus, promptIdx]);
 
   const commitWordForPlayer = (playerId: string, canonical: string, baseScore: number) => {
-    const key = canonical.toLowerCase();
+    const key = normalizeGuess(canonical);
     usedKeysRef.current.add(key);
     const prevCount = globalDrawsRef.current.get(key) ?? 0;
     globalDrawsRef.current.set(key, prevCount + 1);
@@ -588,14 +694,22 @@ export default function CircleBoardScreen() {
     const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid');
     if (nextLifecycle.expired) {
       usedKeysRef.current.clear();
-      const nextIdx = (promptIdx + 1) % activeQuestionDeck.length;
-      const nextP = activeQuestionDeck[nextIdx]!;
+      const nextCursor = promptIdx + 1;
+      let nextP = shuffledDeck[nextCursor];
+      if (!nextP) {
+        const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+        setShuffledDeck(reshuffled);
+        setPromptIdx(0);
+        nextP = reshuffled[0]!;
+      } else {
+        setPromptIdx(nextCursor);
+      }
       const fresh = createQuestionLifecycle({
         alivePlayers: Math.max(2, seats.filter((s) => s.leaves > 0).length),
         poolSize: nextP.poolSize,
         estimatedAnswerCount: nextP.estimatedAnswerCount,
+        seed: Date.now(),
       });
-      setPromptIdx(nextIdx);
       setLifecycle(fresh);
       advanceTurn(fresh);
     } else {
@@ -617,27 +731,32 @@ export default function CircleBoardScreen() {
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = (overrideText?: string) => {
     if (!isYourTurn || !profile) return;
-    const raw = draft.trim();
+    const raw = (overrideText ?? draft).trim();
     if (!raw) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      hapticNotify(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
-    const match = findCuratedMatch(currentPrompt, raw);
+    if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'submit_answer', text: raw }));
+      return;
+    }
+
+    const match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
 
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      hapticNotify(Haptics.NotificationFeedbackType.Warning);
       setDraft('');
       setSeats((prev) =>
         prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
       );
       setRetryNotice(
         match
-          ? `"${match.answer.canonical}" already drawn — try another!`
-          : `"${raw}" didn't match — keep trying!`,
+          ? `"${match.answer.canonical}" already drawn. Try another.`
+          : `"${raw}" did not match. Keep trying.`,
       );
       return;
     }
@@ -701,7 +820,29 @@ export default function CircleBoardScreen() {
     </View>
   );
 
+  const podiumOpen = Boolean(matchStatus === 'finished' && matchWinners);
+
   return (
+    <PushBottomDrawer
+      open={podiumOpen}
+      onClose={handleNextRound}
+      drawerHeight={Math.min(540, Math.round(height * 0.78))}
+      drawerContent={
+        matchWinners ? (
+          <PostMatchPodium
+            embedded
+            seats={seats}
+            winners={matchWinners}
+            myPlayerId={profile?.playerId ?? null}
+            myOlaDelta={myOlaDelta}
+            inkMarks={inkMarks}
+            isHost={isHost}
+            onNextRound={handleNextRound}
+            onLeaveDesk={() => router.back()}
+          />
+        ) : null
+      }
+    >
     <PushTopDrawer
       open={showStandingsDrawer}
       onClose={() => setShowStandingsDrawer(false)}
@@ -720,7 +861,9 @@ export default function CircleBoardScreen() {
               <BackArrowIcon size={16} color={COLORS.ink} />
             </Pressable>
             <Pressable onPress={handleShareInvite} style={[styles.floatBtn, styles.floatPill]}>
-              <Text style={styles.floatBtnText}>#{code}</Text>
+              <Text style={styles.floatBtnText}>
+                #{code} · {wsConnected ? 'LIVE' : 'DESK'}
+              </Text>
             </Pressable>
             {matchStatus === 'waiting' && isHost && seats.length < 10 && (
               <Pressable
@@ -931,12 +1074,19 @@ export default function CircleBoardScreen() {
                   <DeskKeyboard
                     value={draft}
                     onChangeText={handleTypingChange}
-                    onSubmit={handleSubmit}
+                    onSubmit={() => handleSubmit()}
                     useSystemKeyboard={useSystemKeyboard}
                     onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                     canSubmit={isYourTurn}
                     typingLocked={matchStatus !== 'playing'}
                     compact={isLandscape}
+                    suggestions={suggestions}
+                    onSelectSuggestion={(canonical) => {
+                      handleTypingChange(canonical);
+                      if (isYourTurn) {
+                        handleSubmit(canonical);
+                      }
+                    }}
                   />
                 </>
               )}
@@ -944,21 +1094,9 @@ export default function CircleBoardScreen() {
           )}
         </View>
       </View>
-
-      {matchStatus === 'finished' && matchWinners && (
-        <PostMatchPodium
-          seats={seats}
-          winners={matchWinners}
-          myPlayerId={profile?.playerId ?? null}
-          myOlaDelta={myOlaDelta}
-          inkMarks={inkMarks}
-          isHost={isHost}
-          onNextRound={handleNextRound}
-          onLeaveDesk={() => router.back()}
-        />
-      )}
     </SafeAreaView>
     </PushTopDrawer>
+    </PushBottomDrawer>
   );
 }
 

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { hapticImpact, hapticSelect } from '../haptics';
 import { COLORS } from '../theme';
 
 interface PushTopDrawerProps {
@@ -23,15 +24,14 @@ interface PushTopDrawerProps {
 }
 
 /**
- * Push-down Top Drawer: instead of covering the screen with a blocking modal,
- * the drawer pulls down from the top edge and physically pushes the active
- * screen downward so the clock/table remains visible below. Swipe up or tap
- * the pushed screen to slide everything cleanly back into frame.
+ * Push-down Top Drawer: pulls down from the top edge and physically pushes
+ * the active screen downward so the desk/board remains visible below.
+ * Swipe up or tap the pushed screen to slide everything cleanly back into frame.
  */
 export function PushTopDrawer({
   open,
   onClose,
-  drawerHeight = 310,
+  drawerHeight = 320,
   drawerContent,
   children,
 }: PushTopDrawerProps) {
@@ -49,7 +49,7 @@ export function PushTopDrawer({
       return;
     }
     if (open) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      hapticImpact(Haptics.ImpactFeedbackStyle.Light);
       progress.value = withSpring(1, {
         duration: 360,
         dampingRatio: 0.88,
@@ -63,11 +63,10 @@ export function PushTopDrawer({
   }, [open, reducedMotion, progress, dragOffsetY]);
 
   const dismissFromGesture = () => {
-    void Haptics.selectionAsync();
+    hapticSelect();
     onClose();
   };
 
-  // Drag up to dismiss with velocity OR distance threshold + rubber-band downward resistance
   const panGesture = Gesture.Pan()
     .enabled(open)
     .runOnJS(true)
@@ -142,7 +141,14 @@ export function PushTopDrawer({
           pointerEvents={open ? 'auto' : 'none'}
           style={[styles.drawer, { height: drawerHeight }, drawerAnimatedStyle]}
         >
-          <View style={styles.drawerInner}>{drawerContent}</View>
+          <ScrollView
+            style={styles.drawerScroll}
+            contentContainerStyle={styles.drawerInner}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {drawerContent}
+          </ScrollView>
           {/* Tactile brass pull-handle at bottom lip */}
           <Pressable onPress={onClose} style={styles.handleZone}>
             <View style={styles.handleBar} />
@@ -190,11 +196,13 @@ const styles = StyleSheet.create({
     elevation: 10,
     zIndex: 50,
   },
-  drawerInner: {
+  drawerScroll: {
     flex: 1,
-    paddingTop: 44,
+  },
+  drawerInner: {
+    paddingTop: 46,
     paddingHorizontal: 16,
-    paddingBottom: 4,
+    paddingBottom: 10,
   },
   handleZone: {
     height: 22,

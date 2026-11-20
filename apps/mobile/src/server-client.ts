@@ -1,4 +1,5 @@
 import type { CircleConfig, CircleSummary } from '@drawr/shared';
+import { detectLiveLanServerHost } from './settings';
 
 export function sanitizeRoomCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -10,22 +11,70 @@ export function parseCircleDeepLink(url: string): string | null {
   return sanitizeRoomCode(match[1]);
 }
 
-export function getServerBaseUrls(hostOverride?: string): { http: string; ws: string } {
-  const host = (hostOverride || process.env.EXPO_PUBLIC_SERVER_HOST || 'localhost:8787')
-    .replace(/^https?:\/\//, '')
-    .replace(/^wss?:\/\//, '')
+function isLocalOrLanHost(host: string): boolean {
+  const lower = host.toLowerCase();
+  if (
+    lower.startsWith('localhost') ||
+    lower.startsWith('127.') ||
+    lower.startsWith('10.') ||
+    lower.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(lower) ||
+    /^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/.test(lower) ||
+    lower.includes('.local')
+  ) {
+    return true;
+  }
+  return /:(8787|3000|8080|8081)$/.test(lower);
+}
+
+export function getServerBaseUrls(hostOverride?: string): { http: string; ws: string; host: string } {
+  const raw = (hostOverride?.trim() || detectLiveLanServerHost()).trim();
+  const explicitHttp = raw.startsWith('http://') || raw.startsWith('ws://');
+  const explicitHttps = raw.startsWith('https://') || raw.startsWith('wss://');
+  const host = raw
+    .replace(/^https?:\/\//i, '')
+    .replace(/^wss?:\/\//i, '')
     .replace(/\/+$/, '');
 
-  const isLocal = host.startsWith('localhost') || host.startsWith('127.') || host.startsWith('192.168.') || host.startsWith('10.');
+  const usePlain = explicitHttp || (!explicitHttps && isLocalOrLanHost(host));
   return {
-    http: `${isLocal ? 'http' : 'https'}://${host}`,
-    ws: `${isLocal ? 'ws' : 'wss'}://${host}`,
+    host,
+    http: `${usePlain ? 'http' : 'https'}://${host}`,
+    ws: `${usePlain ? 'ws' : 'wss'}://${host}`,
   };
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 3200,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function checkServerHealth(
+  hostOverride?: string,
+): Promise<{ ok: boolean; host: string; runtime?: string }> {
+  const { http, host } = getServerBaseUrls(hostOverride);
+  try {
+    const res = await fetchWithTimeout(`${http}/health`, {}, 2500);
+    if (!res.ok) return { ok: false, host };
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; runtime?: string };
+    return { ok: Boolean(data.ok), host, runtime: data.runtime };
+  } catch {
+    return { ok: false, host };
+  }
 }
 
 export async function fetchPublicCircles(hostOverride?: string): Promise<CircleSummary[]> {
   const { http } = getServerBaseUrls(hostOverride);
-  const res = await fetch(`${http}/circles`);
+  const res = await fetchWithTimeout(`${http}/circles`, {}, 3000);
   if (!res.ok) return [];
   const data = (await res.json()) as { circles?: CircleSummary[] };
   return data.circles ?? [];
@@ -36,11 +85,15 @@ export async function createCircleOnServer(
   hostOverride?: string,
 ): Promise<{ code: string; config: CircleConfig }> {
   const { http } = getServerBaseUrls(hostOverride);
-  const res = await fetch(`${http}/circles`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config),
-  });
+  const res = await fetchWithTimeout(
+    `${http}/circles`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config),
+    },
+    3200,
+  );
   if (!res.ok) {
     throw new Error('Could not create Circle');
   }
