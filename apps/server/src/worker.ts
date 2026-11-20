@@ -1,0 +1,429 @@
+import type { CircleConfig, ClientMessage } from '@drawr/shared';
+import { CircleRoomEngine } from './circle-room';
+import { createFastLlmFallback } from './llm-fallback';
+import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
+import { ALL_QUESTION_PACKS } from './packs';
+import {
+  AnswerValidator,
+  InMemoryDrawnOnceLedger,
+  type DrawnOnceLedger,
+} from './validator';
+
+export interface Env {
+  CIRCLE_ROOM: DurableObjectNamespace;
+  LOBBY_DIRECTORY: DurableObjectNamespace;
+  DRAWR_DB?: D1Database;
+  GROQ_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+}
+
+class D1DrawnOnceLedger implements DrawnOnceLedger {
+  constructor(private db: D1Database) {}
+
+  async recordDraw(
+    questionId: string,
+    canonicalKey: string,
+    playerName: string,
+  ): Promise<{ previousDrawCount: number; firstDrawnBy: string }> {
+    const existing = await this.db
+      .prepare(
+        'SELECT draw_count, first_drawn_by FROM drawn_once_ledger WHERE question_id = ? AND canonical_key = ?',
+      )
+      .bind(questionId, canonicalKey)
+      .first<{ draw_count: number; first_drawn_by: string }>();
+
+    if (!existing) {
+      await this.db
+        .prepare(
+          'INSERT INTO drawn_once_ledger (question_id, canonical_key, canonical_label, draw_count, first_drawn_by, first_drawn_at) VALUES (?, ?, ?, 1, ?, ?)',
+        )
+        .bind(questionId, canonicalKey, canonicalKey, playerName, Date.now())
+        .run();
+      return { previousDrawCount: 0, firstDrawnBy: playerName };
+    }
+
+    await this.db
+      .prepare(
+        'UPDATE drawn_once_ledger SET draw_count = draw_count + 1 WHERE question_id = ? AND canonical_key = ?',
+      )
+      .bind(questionId, canonicalKey)
+      .run();
+
+    return {
+      previousDrawCount: existing.draw_count,
+      firstDrawnBy: existing.first_drawn_by,
+    };
+  }
+}
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    const url = new URL(request.url);
+
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return Response.json(
+        { ok: true, runtime: 'cloudflare-workers', packs: ALL_QUESTION_PACKS.length },
+        { headers: CORS_HEADERS },
+      );
+    }
+
+    if (url.pathname === '/circles') {
+      const lobbyId = env.LOBBY_DIRECTORY.idFromName('global-lobby');
+      const stub = env.LOBBY_DIRECTORY.get(lobbyId);
+      const res = await stub.fetch(request);
+      if (request.method === 'POST' && res.status === 201) {
+        const created = (await res.clone().json().catch(() => null)) as {
+          code?: string;
+          config?: CircleConfig;
+        } | null;
+        if (created?.code && created.config) {
+          const roomStub = env.CIRCLE_ROOM.get(env.CIRCLE_ROOM.idFromName(created.code));
+          await roomStub.fetch(
+            new Request('https://internal/init', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(created.config),
+            }),
+          );
+        }
+      }
+      const headers = new Headers(res.headers);
+      for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    if (url.pathname === '/ws' || url.pathname === '/') {
+      const code = (url.searchParams.get('code') ?? generateRoomCode()).toUpperCase();
+      const roomId = env.CIRCLE_ROOM.idFromName(code);
+      const stub = env.CIRCLE_ROOM.get(roomId);
+      return stub.fetch(request);
+    }
+
+    return new Response('Not found', { status: 404, headers: CORS_HEADERS });
+  },
+};
+
+export class LobbyDirectoryDO {
+  private store = new LobbyDirectoryStore();
+
+  constructor() {
+    this.store.upsert({
+      code: 'K7M2',
+      title: 'Late Night Geography',
+      isPublic: true,
+      categories: ['countries', 'famous_people'],
+      mode: 'sequence',
+      playerCount: 1,
+      maxPlayers: 8,
+      status: 'waiting',
+    });
+    this.store.upsert({
+      code: 'S3O1',
+      title: 'Seoul After Hours',
+      isPublic: true,
+      categories: ['korea', 'movies', 'music'],
+      mode: 'sequence',
+      playerCount: 1,
+      maxPlayers: 8,
+      status: 'waiting',
+    });
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/circles') {
+      return Response.json({ circles: this.store.listPublic() });
+    }
+    if (request.method === 'POST' && url.pathname === '/sync') {
+      const entry = (await request.json().catch(() => null)) as Parameters<
+        LobbyDirectoryStore['upsert']
+      >[0] | null;
+      if (entry?.code) this.store.upsert(entry);
+      return Response.json({ ok: true });
+    }
+    if (request.method === 'POST' && url.pathname === '/circles') {
+      const body = (await request.json().catch(() => ({}))) as Partial<CircleConfig>;
+      const code = (body.code ?? generateRoomCode()).toUpperCase();
+      const config: CircleConfig = {
+        code,
+        title: body.title?.trim() || 'Classroom Table',
+        isPublic: body.isPublic ?? true,
+        minPlayers: body.minPlayers ?? 2,
+        maxPlayers: body.maxPlayers ?? 8,
+        categories:
+          body.categories && body.categories.length > 0
+            ? body.categories
+            : ['countries', 'korea', 'movies', 'sports'],
+        mode: body.mode ?? 'sequence',
+        baseTurnDurationMs: body.baseTurnDurationMs ?? 20_000,
+      };
+      this.store.upsert({
+        code,
+        title: config.title,
+        isPublic: config.isPublic,
+        categories: config.categories,
+        mode: config.mode,
+        playerCount: 1,
+        maxPlayers: config.maxPlayers,
+        status: 'waiting',
+      });
+      return Response.json({ code, config }, { status: 201 });
+    }
+    return new Response('Method not allowed', { status: 405 });
+  }
+}
+
+export class CircleRoomDO {
+  private engine: CircleRoomEngine | null = null;
+  private sockets = new Map<WebSocket, string>();
+  private turnStartedAt = Date.now();
+  private pendingConfig: CircleConfig | null = null;
+
+  constructor(
+    private state: DurableObjectState,
+    private env: Env,
+  ) {}
+
+  private ensureEngine(code: string, config?: CircleConfig): CircleRoomEngine {
+    if (!this.engine) {
+      const ledger: DrawnOnceLedger = this.env.DRAWR_DB
+        ? new D1DrawnOnceLedger(this.env.DRAWR_DB)
+        : new InMemoryDrawnOnceLedger();
+      const fallback = createFastLlmFallback({
+        groqApiKey: this.env.GROQ_API_KEY,
+        geminiApiKey: this.env.GEMINI_API_KEY,
+      });
+      const validator = new AnswerValidator(ALL_QUESTION_PACKS, { ledger, fallback });
+      const effectiveConfig: CircleConfig = config ??
+        this.pendingConfig ?? {
+          code,
+          title: code === 'S3O1' ? 'Seoul After Hours' : 'Classroom Table',
+          isPublic: true,
+          minPlayers: 2,
+          maxPlayers: 10,
+          categories:
+            code === 'S3O1'
+              ? ['korea', 'movies', 'music']
+              : ['countries', 'korea', 'sports', 'movies'],
+          mode: 'sequence',
+          baseTurnDurationMs: 20_000,
+        };
+      this.engine = new CircleRoomEngine(effectiveConfig, validator, ALL_QUESTION_PACKS);
+    }
+    return this.engine;
+  }
+
+  private async syncLobby(): Promise<void> {
+    if (!this.engine) return;
+    const snap = this.engine.getSnapshot();
+    const lobbyStub = this.env.LOBBY_DIRECTORY.get(
+      this.env.LOBBY_DIRECTORY.idFromName('global-lobby'),
+    );
+    await lobbyStub
+      .fetch(
+        new Request('https://internal/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: snap.config.code,
+            title: snap.config.title,
+            isPublic: snap.config.isPublic,
+            categories: snap.config.categories,
+            mode: snap.config.mode,
+            playerCount: snap.seats.filter((s) => s.connected).length,
+            maxPlayers: snap.config.maxPlayers,
+            status: snap.status === 'playing' ? 'playing' : 'waiting',
+          }),
+        }),
+      )
+      .catch(() => undefined);
+  }
+
+  private async scheduleTurnAlarm(): Promise<void> {
+    if (!this.engine) return;
+    const snap = this.engine.getSnapshot();
+    if (snap.status !== 'playing' || !snap.activePlayerId) {
+      await this.state.storage?.deleteAlarm?.();
+      return;
+    }
+    this.turnStartedAt = Date.now();
+    await this.state.storage?.setAlarm?.(
+      this.turnStartedAt + snap.turnDurationMs + snap.graceDurationMs,
+    );
+  }
+
+  async alarm(): Promise<void> {
+    if (!this.engine) return;
+    const snap = this.engine.getSnapshot();
+    if (snap.status !== 'playing' || !snap.activePlayerId) return;
+    const activeId = snap.activePlayerId;
+    const res = this.engine.handleTimeout(activeId);
+    this.broadcast({
+      type: 'turn_timeout',
+      playerId: activeId,
+      eliminated: res.eliminated,
+      remainingLeaves: res.remainingLeaves,
+    });
+    this.broadcast({ type: 'room_state', snapshot: this.engine.getSnapshot() });
+    await this.syncLobby();
+    await this.scheduleTurnAlarm();
+  }
+
+  private broadcast(payload: unknown): void {
+    const raw = JSON.stringify(payload);
+    for (const ws of this.sockets.keys()) {
+      try {
+        ws.send(raw);
+      } catch {
+        this.sockets.delete(ws);
+      }
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/init') {
+      const cfg = (await request.json().catch(() => null)) as CircleConfig | null;
+      if (cfg && !this.engine) {
+        this.pendingConfig = cfg;
+        this.ensureEngine(cfg.code, cfg);
+      }
+      return Response.json({ ok: true });
+    }
+
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return new Response('Expected WebSocket upgrade', { status: 426 });
+    }
+    const code = (url.searchParams.get('code') ?? 'K7M2').toUpperCase();
+    const engine = this.ensureEngine(code);
+
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
+    server.accept();
+
+    server.addEventListener('message', async (evt) => {
+      try {
+        const msg = JSON.parse(String(evt.data)) as ClientMessage;
+        if (msg.type === 'join') {
+          const joined = engine.join({
+            playerId: msg.playerId,
+            username: msg.username,
+            mascot: msg.mascot,
+          });
+          if (!joined.ok) {
+            server.send(JSON.stringify({ type: 'error', message: joined.reason ?? 'Could not join.' }));
+            return;
+          }
+          this.sockets.set(server, msg.playerId);
+          this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+          await this.syncLobby();
+        } else if (msg.type === 'start_game') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const res = engine.startMatch(playerId);
+            if (!res.ok) {
+              server.send(JSON.stringify({ type: 'error', message: res.reason }));
+              return;
+            }
+            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+            await this.syncLobby();
+            await this.scheduleTurnAlarm();
+          }
+        } else if (msg.type === 'typing') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const out = engine.setLiveTyping(playerId, msg.text);
+            if (out) this.broadcast(out);
+          }
+        } else if (msg.type === 'submit_answer') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const snap = engine.getSnapshot();
+            const remainingMs = Math.max(
+              0,
+              snap.turnDurationMs - (Date.now() - this.turnStartedAt),
+            );
+            const result = await engine.submitAnswer(playerId, msg.text, remainingMs);
+            this.broadcast({
+              type: 'answer_result',
+              playerId,
+              word: result.valid ? result.canonical : msg.text,
+              valid: result.valid,
+              retryAllowed: result.retryAllowed,
+              reason: result.valid ? undefined : result.reason,
+              tier: result.valid ? result.tier : undefined,
+              points: result.valid ? result.points : undefined,
+              isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,
+              leavesInkMark: result.valid ? result.leavesInkMark : undefined,
+              firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
+            });
+            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+            await this.syncLobby();
+            if (result.valid) {
+              await this.scheduleTurnAlarm();
+            }
+          }
+        }
+      } catch {
+        server.send(JSON.stringify({ type: 'error', message: 'Malformed message' }));
+      }
+    });
+
+    server.addEventListener('close', () => {
+      const playerId = this.sockets.get(server);
+      this.sockets.delete(server);
+      if (playerId) {
+        const migration = engine.disconnect(playerId);
+        if (migration) this.broadcast(migration);
+        this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+        void this.syncLobby();
+      }
+    });
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+}
+
+// Minimal Cloudflare Worker ambient type declarations for standalone tsc checks
+declare global {
+  interface DurableObjectNamespace {
+    idFromName(name: string): unknown;
+    get(id: unknown): { fetch(req: Request): Promise<Response> };
+  }
+  interface DurableObjectStorage {
+    setAlarm(scheduledTime: number | Date): Promise<void>;
+    deleteAlarm(): Promise<void>;
+  }
+  interface DurableObjectState {
+    id: unknown;
+    storage?: DurableObjectStorage;
+  }
+  interface D1PreparedStatement {
+    bind(...values: unknown[]): D1PreparedStatement;
+    first<T = unknown>(): Promise<T | null>;
+    run(): Promise<unknown>;
+  }
+  interface D1Database {
+    prepare(query: string): D1PreparedStatement;
+  }
+  class WebSocketPair {
+    0: WebSocket;
+    1: WebSocket;
+  }
+  interface ResponseInit {
+    webSocket?: WebSocket;
+  }
+  interface WebSocket {
+    accept(): void;
+  }
+}

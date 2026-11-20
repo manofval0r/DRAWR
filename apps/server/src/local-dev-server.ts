@@ -113,6 +113,14 @@ createLiveRoom({
   mode: 'random',
   maxPlayers: 10,
 });
+createLiveRoom({
+  code: 'S3O1',
+  title: 'Seoul After Hours',
+  isPublic: true,
+  categories: ['korea', 'movies', 'music'],
+  mode: 'sequence',
+  maxPlayers: 8,
+});
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
