@@ -21,6 +21,7 @@ import {
   evaluateAchievements,
   findCuratedMatch,
   formatDailyShareCard,
+  getAutocompleteSuggestions,
   getClockUrgencyPhase,
   getDailyChalkboardPrompts,
   getGhostEventAtTime,
@@ -28,7 +29,9 @@ import {
   getQuestionsForCategories,
   getSoloWaveSpec,
   scoreAnswer,
+  shuffleQuestions,
   type CategoryId,
+  type CuratedQuestion,
   type GhostEvent,
   type PlayerProgressStats,
   type SoloGhostRun,
@@ -37,6 +40,7 @@ import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { LivingClover } from '../src/components/LivingClover';
 import { MechanicalClock } from '../src/components/MechanicalClock';
+import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
   BackArrowIcon,
@@ -68,15 +72,25 @@ export default function SoloAfterHoursScreen() {
   }, [params.cats]);
 
   const [selectedCats, setSelectedCats] = useState<CategoryId[]>(initialCats);
+  const [showCatDrawer, setShowCatDrawer] = useState(false);
   const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const dailyDeck = useMemo(
     () => getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5),
     [dateKey],
   );
-  const endlessDeck = useMemo(() => {
+  const filteredPool = useMemo(() => {
     const filtered = getQuestionsForCategories(selectedCats);
     return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
   }, [selectedCats]);
+  const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
+    shuffleQuestions(filteredPool),
+  );
+  const [deckCursor, setDeckCursor] = useState(0);
+
+  useEffect(() => {
+    setShuffledDeck(shuffleQuestions(filteredPool));
+    setDeckCursor(0);
+  }, [filteredPool]);
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [progressStats, setProgressStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
@@ -108,8 +122,18 @@ export default function SoloAfterHoursScreen() {
   const expiredGuardRef = useRef(false);
 
   const waveSpec = useMemo(() => getSoloWaveSpec(wave, bankedMs), [wave, bankedMs]);
-  const deck = soloMode === 'daily' ? dailyDeck : endlessDeck;
-  const currentPrompt = deck[(wave - 1) % deck.length] ?? ALL_QUESTION_PACKS[0]!;
+  const currentPrompt =
+    soloMode === 'daily'
+      ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
+      : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+
+  const suggestions = useMemo(
+    () =>
+      phaseState === 'playing'
+        ? getAutocompleteSuggestions(currentPrompt, draft, usedKeysRef.current, 3)
+        : [],
+    [phaseState, currentPrompt, draft, wavePoints],
+  );
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
@@ -136,7 +160,12 @@ export default function SoloAfterHoursScreen() {
 
   const startRun = (selectedMode: 'endless' | 'daily') => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    setShowCatDrawer(false);
     setSoloMode(selectedMode);
+    if (selectedMode === 'endless') {
+      setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+      setDeckCursor(0);
+    }
     usedKeysRef.current.clear();
     runEventsRef.current = [];
     expiredGuardRef.current = false;
@@ -233,6 +262,15 @@ export default function SoloAfterHoursScreen() {
     usedKeysRef.current.clear();
     expiredGuardRef.current = false;
     const nextW = wave + 1;
+    if (soloMode === 'endless') {
+      const nextCursor = deckCursor + 1;
+      if (nextCursor >= shuffledDeck.length) {
+        setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+        setDeckCursor(0);
+      } else {
+        setDeckCursor(nextCursor);
+      }
+    }
     const spec = getSoloWaveSpec(nextW, nextBanked);
     setWave(nextW);
     setBankedMs(nextBanked);
@@ -243,12 +281,12 @@ export default function SoloAfterHoursScreen() {
     setGraceRemainingMs(2_000);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = (overrideText?: string) => {
     if (phaseState !== 'playing') return;
-    const raw = draft.trim();
+    const raw = (overrideText ?? draft).trim();
     if (!raw) return;
 
-    const match = findCuratedMatch(currentPrompt, raw);
+    const match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       setDraft('');
@@ -354,7 +392,72 @@ export default function SoloAfterHoursScreen() {
     await Share.share({ message: text });
   };
 
+  const catDrawerContent = (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 18, fontWeight: '900', color: COLORS.ink }}>
+          Solo Category Deck
+        </Text>
+        <Pressable
+          onPress={() => {
+            hapticSelect();
+            setSelectedCats(ALL_CATEGORIES);
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.clover }}>
+            Select All ({ALL_QUESTION_PACKS.length} prompts)
+          </Text>
+        </Pressable>
+      </View>
+
+      <Text style={{ fontSize: 12, color: COLORS.inkSoft, fontWeight: '600' }}>
+        Questions shuffle into a fresh random sequence every run.
+      </Text>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {ALL_CATEGORIES.map((cat) => {
+          const active = selectedCats.includes(cat);
+          const count = getQuestionsForCategories([cat]).length;
+          return (
+            <Pressable
+              key={cat}
+              onPress={() => toggleSoloCategory(cat)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+                borderWidth: 2,
+                borderColor: active ? COLORS.ink : '#d4c5aa',
+                backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8',
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '900', color: COLORS.ink }}>
+                {CATEGORY_META[cat].label} ({count})
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Pressable
+        onPress={() => startRun('endless')}
+        style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+      >
+        <Text style={styles.primaryBtnText}>
+          Shuffle & Start ({filteredPool.length} prompts)
+        </Text>
+        <ForwardArrowIcon size={16} color="#fffdf7" />
+      </Pressable>
+    </View>
+  );
+
   return (
+    <PushBottomDrawer
+      open={showCatDrawer}
+      onClose={() => setShowCatDrawer(false)}
+      drawerHeight={375}
+      drawerContent={catDrawerContent}
+    >
     <SafeAreaView style={styles.deskBg}>
       <View style={[styles.root, isLandscape && styles.rootLandscape]}>
         {/* Classroom Tabletop */}
@@ -466,18 +569,31 @@ export default function SoloAfterHoursScreen() {
             <View style={styles.chalkCard}>
               <View style={styles.readyHead}>
                 <Text style={styles.title}>After Hours (Solo)</Text>
-                <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: '/categories',
-                      params: { target: 'solo', cats: selectedCats.join(',') },
-                    })
-                  }
-                  style={styles.galleryBtn}
-                >
-                  <GridCardsIcon size={13} color="#f4e6b4" />
-                  <Text style={styles.galleryBtnText}>Board Art</Text>
-                </Pressable>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Pressable
+                    onPress={() => {
+                      hapticSelect();
+                      setShowCatDrawer(true);
+                    }}
+                    style={styles.galleryBtn}
+                  >
+                    <Text style={styles.galleryBtnText}>
+                      Deck ({filteredPool.length})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      router.push({
+                        pathname: '/categories',
+                        params: { target: 'solo', cats: selectedCats.join(',') },
+                      })
+                    }
+                    style={styles.galleryBtn}
+                  >
+                    <GridCardsIcon size={13} color="#f4e6b4" />
+                    <Text style={styles.galleryBtnText}>Art</Text>
+                  </Pressable>
+                </View>
               </View>
 
               <Text style={styles.sub}>
@@ -588,17 +704,23 @@ export default function SoloAfterHoursScreen() {
               <DeskKeyboard
                 value={draft}
                 onChangeText={setDraft}
-                onSubmit={handleSubmit}
+                onSubmit={() => handleSubmit()}
                 useSystemKeyboard={useSystemKeyboard}
                 onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                 canSubmit
                 compact={isLandscape}
+                suggestions={suggestions}
+                onSelectSuggestion={(canonical) => {
+                  setDraft(canonical);
+                  handleSubmit(canonical);
+                }}
               />
             </>
           )}
         </View>
       </View>
     </SafeAreaView>
+    </PushBottomDrawer>
   );
 }
 

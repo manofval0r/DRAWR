@@ -25,3 +25,28 @@ export function getQuestionsForCategories(categories: CategoryId[]): CuratedQues
   const allowed = new Set<CategoryId>(categories);
   return ALL_QUESTION_PACKS.filter((q) => allowed.has(q.category));
 }
+
+/**
+ * Fisher-Yates shuffle that produces a fresh non-repeating question order
+ * every game, optionally avoiding starting with `avoidFirstId` on reshuffle.
+ */
+export function shuffleQuestions(
+  pool: CuratedQuestion[],
+  avoidFirstId?: string,
+  rng: () => number = Math.random,
+): CuratedQuestion[] {
+  const deck = [...pool];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = deck[i]!;
+    deck[i] = deck[j]!;
+    deck[j] = tmp;
+  }
+  if (avoidFirstId && deck.length > 1 && deck[0]?.id === avoidFirstId) {
+    const swapIdx = 1 + Math.floor(rng() * (deck.length - 1));
+    const tmp = deck[0]!;
+    deck[0] = deck[swapIdx]!;
+    deck[swapIdx] = tmp;
+  }
+  return deck;
+}

@@ -16,6 +16,7 @@ import {
 } from '@drawr/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { LivingClover } from '../src/components/LivingClover';
+import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import {
   BackArrowIcon,
   CheckMarkIcon,
@@ -60,12 +61,17 @@ export default function CategoryGalleryScreen() {
 
   const [selected, setSelected] = useState<CategoryId[]>(initialSelected);
   const [focused, setFocused] = useState<CategoryId>(initialSelected[0] ?? 'korea');
+  const [inspectOpen, setInspectOpen] = useState(false);
 
   const focusedPrompts = useMemo(
     () => getQuestionsForCategories([focused]),
     [focused],
   );
   const samplePrompt = focusedPrompts[0];
+  const totalFocusedAnswers = useMemo(
+    () => focusedPrompts.reduce((sum, q) => sum + q.answers.length, 0),
+    [focusedPrompts],
+  );
 
   const handleToggle = (cat: CategoryId) => {
     hapticSelect();
@@ -91,7 +97,50 @@ export default function CategoryGalleryScreen() {
     }
   };
 
+  const inspectorContent = (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View>
+          <Text style={{ fontSize: 18, fontWeight: '900', color: COLORS.ink }}>
+            {CATEGORY_META[focused].label} Prompts
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.inkSoft }}>
+            {focusedPrompts.length} prompts · {totalFocusedAnswers}+ verified answers
+          </Text>
+        </View>
+        <Pressable onPress={() => setInspectOpen(false)}>
+          <Text style={{ fontSize: 13.5, fontWeight: '800', color: COLORS.clover }}>Done</Text>
+        </Pressable>
+      </View>
+
+      {focusedPrompts.map((q) => (
+        <View
+          key={q.id}
+          style={{
+            backgroundColor: '#fffdf8',
+            borderWidth: 1.5,
+            borderColor: '#d3c4ab',
+            borderRadius: 12,
+            padding: 10,
+            gap: 3,
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '900', color: COLORS.ink }}>{q.text}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.inkSoft }}>
+            {q.poolSize.toUpperCase()} POOL · {q.answers.length} curated answers
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+
   return (
+    <PushBottomDrawer
+      open={inspectOpen}
+      onClose={() => setInspectOpen(false)}
+      drawerHeight={410}
+      drawerContent={inspectorContent}
+    >
     <SafeAreaView style={styles.deskBg}>
       <View style={[styles.root, isLandscape && styles.rootLandscape]}>
         {/* LIVE BOARD PREVIEW PANE */}
@@ -132,12 +181,18 @@ export default function CategoryGalleryScreen() {
               </View>
 
               {samplePrompt && (
-                <View style={styles.sampleChalk}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    setInspectOpen(true);
+                  }}
+                  style={styles.sampleChalk}
+                >
                   <Text style={styles.sampleChalkMeta}>
-                    SAMPLE PROMPT · {samplePrompt.poolSize.toUpperCase()} POOL
+                    {focusedPrompts.length} PROMPTS · {totalFocusedAnswers}+ ANSWERS · TAP TO INSPECT
                   </Text>
                   <Text style={styles.sampleChalkText}>{samplePrompt.text}</Text>
-                </View>
+                </Pressable>
               )}
             </View>
           </View>
@@ -238,6 +293,7 @@ export default function CategoryGalleryScreen() {
         </View>
       </View>
     </SafeAreaView>
+    </PushBottomDrawer>
   );
 }
 

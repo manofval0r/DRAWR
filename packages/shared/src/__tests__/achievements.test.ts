@@ -9,7 +9,7 @@ import { getQuestionsForCategories } from '../packs';
 describe('Korea category pack and visual achievements / Ola progress', () => {
   it('ships rich Korea prompts covering K-Dramas, dynasties/titles, actors, and culture', () => {
     const korea = getQuestionsForCategories(['korea']);
-    expect(korea).toHaveLength(4);
+    expect(korea.length).toBeGreaterThanOrEqual(6);
     const texts = korea.map((q) => q.text.toLowerCase());
     expect(texts.some((t) => t.includes('k-drama'))).toBe(true);
     expect(texts.some((t) => t.includes('dynasties'))).toBe(true);

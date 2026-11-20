@@ -19,6 +19,8 @@ interface PostMatchPodiumProps {
   isHost: boolean;
   onNextRound: () => void;
   onLeaveDesk: () => void;
+  /** Render directly inside PushBottomDrawer without a blocking dark overlay */
+  embedded?: boolean;
 }
 
 /**
@@ -35,16 +37,15 @@ export function PostMatchPodium({
   isHost,
   onNextRound,
   onLeaveDesk,
+  embedded = false,
 }: PostMatchPodiumProps) {
   const survivor = seats.find((s) => s.playerId === winners.survivorWinnerId);
   const rarityChamp = seats.find((s) => s.playerId === winners.rarityWinnerId);
   const sorted = [...seats].sort((a, b) => b.points - a.points);
   const myRank = myOlaDelta ? getOlaRank(myOlaDelta.nextOla) : null;
 
-  return (
-    <View style={styles.overlay}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
+  const content = (
+    <View style={[styles.card, embedded && styles.cardEmbedded]}>
           <Text style={styles.heading}>Match Complete</Text>
           <Text style={styles.sub}>Two crowns on every classroom table.</Text>
 
@@ -159,6 +160,14 @@ export function PostMatchPodium({
             </Pressable>
           </View>
         </View>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <View style={styles.overlay}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {content}
       </ScrollView>
     </View>
   );
@@ -186,6 +195,12 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 16,
     gap: 12,
+  },
+  cardEmbedded: {
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 4,
+    backgroundColor: 'transparent',
   },
   heading: {
     fontSize: 24,

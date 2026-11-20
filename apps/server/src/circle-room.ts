@@ -9,6 +9,7 @@ import {
   pickNextTurnPlayer,
   recordQuestionOutcome,
   resolveMatchWinners,
+  shuffleQuestions,
   transferHostFifo,
   validateCircleCapacity,
   type CircleConfig,
@@ -70,6 +71,7 @@ export class CircleRoomEngine {
   private graceDurationMs = 2_200;
   private leaderboard: CachedLeaderboard;
   private questionPool: CuratedQuestion[] = [];
+  private questionQueue: CuratedQuestion[] = [];
   private currentQuestion: CuratedQuestion | null = null;
   private lifecycle: QuestionLifecycleState | null = null;
   private usedCanonicalKeys = new Set<string>();
@@ -182,7 +184,10 @@ export class CircleRoomEngine {
     return { ok: true };
   }
 
-  startMatch(requesterId: string, seed = Date.now()): { ok: boolean; reason?: string } {
+  startMatch(
+    requesterId: string,
+    seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0,
+  ): { ok: boolean; reason?: string } {
     if (requesterId !== this.hostId) {
       return { ok: false, reason: 'Only the Circle host can start the match.' };
     }
@@ -214,6 +219,7 @@ export class CircleRoomEngine {
 
     const matching = getQuestionsForCategories(this.config.categories);
     this.questionPool = matching.length > 0 ? [...matching] : [...this.allPacks];
+    this.questionQueue = [];
 
     this.drawNextQuestion();
     this.activePlayerId = pickNextTurnPlayer({
@@ -405,8 +411,14 @@ export class CircleRoomEngine {
   }
 
   private drawNextQuestion(): void {
-    const idx = Math.abs(this.nextSeed()) % this.questionPool.length;
-    const next = this.questionPool[idx] ?? this.allPacks[0]!;
+    if (this.questionQueue.length === 0) {
+      this.questionQueue = shuffleQuestions(
+        this.questionPool,
+        this.currentQuestion?.id,
+        () => (Math.abs(this.nextSeed()) % 100_000) / 100_000,
+      );
+    }
+    const next = this.questionQueue.shift() ?? this.allPacks[0]!;
     this.currentQuestion = next;
     this.usedCanonicalKeys.clear();
     const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);

@@ -22,6 +22,7 @@ import {
   type TurnMode,
 } from '@drawr/shared';
 import { LivingClover } from '../src/components/LivingClover';
+import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../src/components/PushTopDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
@@ -39,6 +40,7 @@ import {
   type GuestProfile,
 } from '../src/profile';
 import {
+  checkServerHealth,
   createCircleOnServer,
   fetchPublicCircles,
   sanitizeRoomCode,
@@ -60,6 +62,15 @@ const SEEDED_TABLES: CircleSummary[] = [
     categories: ['countries', 'famous_people'],
     mode: 'sequence',
     playerCount: 4,
+    maxPlayers: 8,
+    status: 'waiting',
+  },
+  {
+    code: 'S3O1',
+    title: 'Seoul After Hours',
+    categories: ['korea', 'movies', 'music'],
+    mode: 'sequence',
+    playerCount: 3,
     maxPlayers: 8,
     status: 'waiting',
   },
@@ -87,13 +98,27 @@ export default function HomeDeskScreen() {
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'ranks' | 'settings'>('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [clockTickDeg, setClockTickDeg] = useState(0);
+  const [creatingCircle, setCreatingCircle] = useState(false);
+  const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
+  const [serverHostLabel, setServerHostLabel] = useState('');
 
   // Create Circle configuration
   const [circleTitle, setCircleTitle] = useState('After Class Table');
-  const [selectedCats, setSelectedCats] = useState<CategoryId[]>(['countries', 'sports', 'movies']);
+  const [selectedCats, setSelectedCats] = useState<CategoryId[]>(['countries', 'korea', 'movies']);
   const [mode, setMode] = useState<TurnMode>('sequence');
   const [maxPlayers, setMaxPlayers] = useState(6);
   const [isPublic, setIsPublic] = useState(true);
+
+  const probeServer = async (hostOverride?: string) => {
+    setServerStatus('checking');
+    const health = await checkServerHealth(hostOverride);
+    setServerHostLabel(health.host);
+    setServerStatus(health.ok ? 'live' : 'offline');
+    if (health.ok) {
+      const list = await fetchPublicCircles(hostOverride).catch(() => []);
+      if (list.length > 0) setPublicCircles(list);
+    }
+  };
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then((p) => {
@@ -103,11 +128,7 @@ export default function HomeDeskScreen() {
     void loadSettings(AsyncStorage).then((s) => {
       setSettings(s);
       setHapticsEnabled(s.hapticsEnabled);
-      void fetchPublicCircles(s.serverHost)
-        .then((list) => {
-          if (list.length > 0) setPublicCircles(list);
-        })
-        .catch(() => {});
+      void probeServer(s.serverHost);
     });
   }, []);
 
@@ -128,7 +149,7 @@ export default function HomeDeskScreen() {
   };
 
   const toggleCategory = (cat: CategoryId) => {
-    void Haptics.selectionAsync();
+    hapticSelect();
     setSelectedCats((prev) =>
       prev.includes(cat)
         ? prev.length > 1
@@ -142,15 +163,19 @@ export default function HomeDeskScreen() {
     const saved = await saveSettings(AsyncStorage, { ...settings, ...patch });
     setSettings(saved);
     setHapticsEnabled(saved.hapticsEnabled);
+    if (patch.serverHost !== undefined) {
+      void probeServer(saved.serverHost);
+    }
   };
 
   const handleHostCircle = async () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setActiveDrawer('none');
+    if (creatingCircle) return;
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    setCreatingCircle(true);
     try {
       const created = await createCircleOnServer(
         {
-          title: circleTitle,
+          title: circleTitle.trim() || 'After Class Table',
           categories: selectedCats,
           mode,
           maxPlayers,
@@ -159,91 +184,130 @@ export default function HomeDeskScreen() {
         },
         settings.serverHost,
       );
-      router.push({ pathname: '/circle/[code]', params: { code: created.code } });
-    } catch {
+      setActiveDrawer('none');
       router.push({
         pathname: '/circle/[code]',
-        params: { code: 'DESK', practice: '1', mode, cats: selectedCats.join(',') },
+        params: {
+          code: created.code,
+          mode,
+          cats: selectedCats.join(','),
+          title: circleTitle.trim() || 'After Class Table',
+        },
       });
+    } catch {
+      setActiveDrawer('none');
+      router.push({
+        pathname: '/circle/[code]',
+        params: {
+          code: 'DESK',
+          practice: '1',
+          mode,
+          cats: selectedCats.join(','),
+          title: circleTitle.trim() || 'After Class Table',
+        },
+      });
+    } finally {
+      setCreatingCircle(false);
     }
   };
 
   const handleJoinCode = () => {
     const clean = sanitizeRoomCode(joinCode);
     if (clean.length < 4) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     router.push({ pathname: '/circle/[code]', params: { code: clean } });
   };
 
   const myRank = getOlaRank(profile?.ola ?? 1000);
   const myOlaProg = getOlaRankProgress(profile?.ola ?? 1000);
 
-  const drawerNode =
-    activeDrawer === 'create' ? (
-      <View style={styles.drawerBody}>
-        <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>Set Up Your Desk</Text>
-          <Pressable onPress={() => setActiveDrawer('none')}>
-            <Text style={styles.sheetClose}>Done</Text>
-          </Pressable>
-        </View>
-
-        <TextInput
-          value={circleTitle}
-          onChangeText={setCircleTitle}
-          style={styles.sheetInput}
-          placeholder="Table name"
-          placeholderTextColor={COLORS.inkSoft}
-        />
-
-        <View style={styles.catGrid}>
-          {ALL_CATEGORIES.map((cat) => {
-            const active = selectedCats.includes(cat);
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => toggleCategory(cat)}
-                style={[
-                  styles.catPill,
-                  { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
-                  active && styles.catPillActive,
-                ]}
-              >
-                <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.togglesRow}>
-          <Pressable
-            onPress={() => setMode(mode === 'sequence' ? 'random' : 'sequence')}
-            style={styles.toggleChip}
-          >
-            <Text style={styles.toggleChipText}>
-              {mode === 'sequence' ? 'Sequence' : 'Random'}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setMaxPlayers((m) => (m >= 10 ? 2 : m + 2))}
-            style={styles.toggleChip}
-          >
-            <Text style={styles.toggleChipText}>Max {maxPlayers}</Text>
-          </Pressable>
-          <Pressable onPress={() => setIsPublic((p) => !p)} style={styles.toggleChip}>
-            <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
-          </Pressable>
-        </View>
-
-        <Pressable
-          onPress={handleHostCircle}
-          style={({ pressed }) => [styles.sheetLaunchBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.sheetLaunchText}>Open Circle Lobby</Text>
-          <ForwardArrowIcon size={17} color="#fffdf7" />
+  const createDrawerNode = (
+    <View style={styles.drawerBody}>
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>Set Up Your Desk</Text>
+        <Pressable onPress={() => !creatingCircle && setActiveDrawer('none')}>
+          <Text style={styles.sheetClose}>Close</Text>
         </Pressable>
       </View>
-    ) : activeDrawer === 'settings' ? (
+
+      <TextInput
+        value={circleTitle}
+        onChangeText={setCircleTitle}
+        style={styles.sheetInput}
+        placeholder="Table name"
+        placeholderTextColor={COLORS.inkSoft}
+      />
+
+      <View style={styles.catGrid}>
+        {ALL_CATEGORIES.map((cat) => {
+          const active = selectedCats.includes(cat);
+          return (
+            <Pressable
+              key={cat}
+              onPress={() => toggleCategory(cat)}
+              style={[
+                styles.catPill,
+                { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
+                active && styles.catPillActive,
+              ]}
+            >
+              <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.togglesRow}>
+        <Pressable
+          onPress={() => {
+            hapticSelect();
+            setMode(mode === 'sequence' ? 'random' : 'sequence');
+          }}
+          style={styles.toggleChip}
+        >
+          <Text style={styles.toggleChipText}>
+            {mode === 'sequence' ? 'Sequence' : 'Random'}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            hapticSelect();
+            setMaxPlayers((m) => (m >= 10 ? 2 : m + 2));
+          }}
+          style={styles.toggleChip}
+        >
+          <Text style={styles.toggleChipText}>Max {maxPlayers}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            hapticSelect();
+            setIsPublic((p) => !p);
+          }}
+          style={styles.toggleChip}
+        >
+          <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
+        </Pressable>
+      </View>
+
+      <Pressable
+        onPress={handleHostCircle}
+        disabled={creatingCircle}
+        style={({ pressed }) => [
+          styles.sheetLaunchBtn,
+          creatingCircle && { opacity: 0.7 },
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={styles.sheetLaunchText}>
+          {creatingCircle ? 'Opening Table...' : 'Open Circle Lobby'}
+        </Text>
+        <ForwardArrowIcon size={17} color="#fffdf7" />
+      </Pressable>
+    </View>
+  );
+
+  const topDrawerNode =
+    activeDrawer === 'settings' ? (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>Desk Settings</Text>
@@ -271,11 +335,32 @@ export default function HomeDeskScreen() {
           </Pressable>
         </View>
 
-        <Text style={styles.sheetLabel}>Multiplayer Server Host (LAN or Cloud)</Text>
+        <View style={styles.serverRow}>
+          <Text style={styles.sheetLabel}>Multiplayer Server Host</Text>
+          <Pressable onPress={() => void probeServer(settings.serverHost)}>
+            <Text
+              style={[
+                styles.serverBadge,
+                serverStatus === 'live'
+                  ? styles.serverBadgeLive
+                  : serverStatus === 'offline'
+                    ? styles.serverBadgeOff
+                    : null,
+              ]}
+            >
+              {serverStatus === 'live'
+                ? `Live · ${serverHostLabel}`
+                : serverStatus === 'offline'
+                  ? 'Offline · Tap to retry'
+                  : 'Checking...'}
+            </Text>
+          </Pressable>
+        </View>
         <TextInput
           value={settings.serverHost}
           onChangeText={(t) => setSettings((prev) => ({ ...prev, serverHost: t }))}
           onBlur={() => void updateSettings({ serverHost: settings.serverHost })}
+          onSubmitEditing={() => void updateSettings({ serverHost: settings.serverHost })}
           style={styles.sheetInput}
           autoCapitalize="none"
           autoCorrect={false}
@@ -310,12 +395,18 @@ export default function HomeDeskScreen() {
     );
 
   return (
-    <PushTopDrawer
-      open={activeDrawer !== 'none'}
-      onClose={() => setActiveDrawer('none')}
-      drawerHeight={activeDrawer === 'create' ? 355 : activeDrawer === 'settings' ? 275 : 330}
-      drawerContent={drawerNode}
+    <PushBottomDrawer
+      open={activeDrawer === 'create'}
+      onClose={() => !creatingCircle && setActiveDrawer('none')}
+      drawerHeight={415}
+      drawerContent={createDrawerNode}
     >
+      <PushTopDrawer
+        open={activeDrawer === 'ranks' || activeDrawer === 'settings'}
+        onClose={() => setActiveDrawer('none')}
+        drawerHeight={activeDrawer === 'settings' ? 320 : 340}
+        drawerContent={topDrawerNode}
+      >
       <SafeAreaView style={styles.deskSurface}>
       {/* Subtle classroom desk wood grain & pencil doodle background */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -616,6 +707,7 @@ export default function HomeDeskScreen() {
       </ScrollView>
     </SafeAreaView>
     </PushTopDrawer>
+    </PushBottomDrawer>
   );
 }
 
@@ -1148,6 +1240,29 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     color: COLORS.inkSoft,
+  },
+  serverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  serverBadge: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+    backgroundColor: '#eee4d0',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+  },
+  serverBadgeLive: {
+    color: '#1b6f45',
+    backgroundColor: '#e2f5e9',
+  },
+  serverBadgeOff: {
+    color: COLORS.rarity.drawn_once,
+    backgroundColor: '#fcebe8',
   },
   pressed: {
     transform: [{ scale: 0.97 }],
