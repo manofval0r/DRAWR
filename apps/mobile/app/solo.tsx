@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   Share,
   StyleSheet,
@@ -531,6 +533,11 @@ export default function SoloAfterHoursScreen() {
       drawerContent={catDrawerContent}
     >
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        enabled={useSystemKeyboard}
+      >
       <View
         style={[
           styles.root,
@@ -855,6 +862,7 @@ export default function SoloAfterHoursScreen() {
           )}
         </View>
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
     </PushBottomDrawer>
   );

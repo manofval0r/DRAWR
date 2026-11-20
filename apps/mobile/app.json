@@ -23,6 +23,7 @@
     },
     "android": {
       "package": "com.deepcut.game",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#c39059"
