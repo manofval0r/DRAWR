@@ -33,6 +33,12 @@ import {
   fetchPublicCircles,
   sanitizeRoomCode,
 } from '../src/server-client';
+import {
+  DEFAULT_SETTINGS,
+  loadSettings,
+  saveSettings,
+  type AppSettings,
+} from '../src/settings';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -68,7 +74,8 @@ export default function HomeDeskScreen() {
   const [joinCode, setJoinCode] = useState('');
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>(SEEDED_TABLES);
 
-  const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'ranks'>('none');
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'ranks' | 'settings'>('none');
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [clockTickDeg, setClockTickDeg] = useState(0);
 
   // Create Circle configuration
@@ -83,11 +90,14 @@ export default function HomeDeskScreen() {
       setProfile(p);
       setNameInput(p.username);
     });
-    void fetchPublicCircles()
-      .then((list) => {
-        if (list.length > 0) setPublicCircles(list);
-      })
-      .catch(() => {});
+    void loadSettings(AsyncStorage).then((s) => {
+      setSettings(s);
+      void fetchPublicCircles(s.serverHost)
+        .then((list) => {
+          if (list.length > 0) setPublicCircles(list);
+        })
+        .catch(() => {});
+    });
   }, []);
 
   // Gentle ticking desk clock emblem on the Home Desk
@@ -117,18 +127,26 @@ export default function HomeDeskScreen() {
     );
   };
 
+  const updateSettings = async (patch: Partial<AppSettings>) => {
+    const saved = await saveSettings(AsyncStorage, { ...settings, ...patch });
+    setSettings(saved);
+  };
+
   const handleHostCircle = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setActiveDrawer('none');
     try {
-      const created = await createCircleOnServer({
-        title: circleTitle,
-        categories: selectedCats,
-        mode,
-        maxPlayers,
-        minPlayers: 2,
-        isPublic,
-      });
+      const created = await createCircleOnServer(
+        {
+          title: circleTitle,
+          categories: selectedCats,
+          mode,
+          maxPlayers,
+          minPlayers: 2,
+          isPublic,
+        },
+        settings.serverHost,
+      );
       router.push({ pathname: '/circle/[code]', params: { code: created.code } });
     } catch {
       router.push({
@@ -211,6 +229,46 @@ export default function HomeDeskScreen() {
           <Text style={styles.sheetLaunchText}>Open Circle Lobby →</Text>
         </Pressable>
       </View>
+    ) : activeDrawer === 'settings' ? (
+      <View style={styles.drawerBody}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Desk Settings</Text>
+          <Pressable onPress={() => setActiveDrawer('none')}>
+            <Text style={styles.sheetClose}>Done</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.togglesRow}>
+          <Pressable
+            onPress={() => void updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText}>
+              Haptics: {settings.hapticsEnabled ? 'On' : 'Off'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void updateSettings({ soundEnabled: !settings.soundEnabled })}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText}>
+              Sound: {settings.soundEnabled ? 'On' : 'Off'}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.sheetLabel}>Multiplayer Server Host (LAN or Cloud)</Text>
+        <TextInput
+          value={settings.serverHost}
+          onChangeText={(t) => setSettings((prev) => ({ ...prev, serverHost: t }))}
+          onBlur={() => void updateSettings({ serverHost: settings.serverHost })}
+          style={styles.sheetInput}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="172.20.10.13:8787"
+          placeholderTextColor={COLORS.inkSoft}
+        />
+      </View>
     ) : (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
@@ -241,7 +299,7 @@ export default function HomeDeskScreen() {
     <PushTopDrawer
       open={activeDrawer !== 'none'}
       onClose={() => setActiveDrawer('none')}
-      drawerHeight={activeDrawer === 'create' ? 355 : 330}
+      drawerHeight={activeDrawer === 'create' ? 355 : activeDrawer === 'settings' ? 275 : 330}
       drawerContent={drawerNode}
     >
       <SafeAreaView style={styles.deskSurface}>
@@ -307,6 +365,16 @@ export default function HomeDeskScreen() {
                   <Text style={styles.olaMore}>Ranks →</Text>
                 </Pressable>
               </View>
+
+              <Pressable
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setActiveDrawer('settings');
+                }}
+                style={styles.settingsChip}
+              >
+                <Text style={styles.settingsChipText}>⚙</Text>
+              </Pressable>
             </View>
           )}
 
@@ -545,6 +613,20 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: COLORS.cloverDeep,
     marginLeft: 'auto',
+  },
+  settingsChip: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#efe2c8',
+    borderWidth: 1.5,
+    borderColor: '#c9b799',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsChipText: {
+    fontSize: 16,
+    color: COLORS.ink,
   },
   heroCenter: {
     flexDirection: 'row',
