@@ -101,10 +101,10 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Write and pass full unit test suite for `packages/shared`
 
 ### Round 2: Curated question packs and fast validation engine (`apps/server`)
-- [ ] Seed rich, non-trivial question packs across all 6 categories (Sports, Countries, Movies, Famous People, Music, Superheroes) with pool sizes and precomputed rarity tables
-- [ ] Build <20ms normalized + fuzzy answer validator (typo tolerance + room duplicate guard)
-- [ ] Build `Drawn Once` global ledger and optional LLM fallback interface (with write-through cache)
-- [ ] Write and pass validation, fuzzy-matching, and rarity scoring test suite
+- [x] Seed rich, non-trivial question packs across all 6 categories (Sports, Countries, Movies, Famous People, Music, Superheroes) with pool sizes and precomputed rarity tables
+- [x] Build <20ms normalized + fuzzy answer validator (typo tolerance + room duplicate guard)
+- [x] Build `Drawn Once` global ledger and optional LLM fallback interface (with write-through cache)
+- [x] Write and pass validation, fuzzy-matching, and rarity scoring test suite
 
 ### Round 3: Realtime multiplayer server (`apps/server` on PartyServer / Durable Objects)
 - [ ] Implement `CircleRoom` Durable Object (authoritative clock, Sequence/Random modes, turn timers, timeout elimination, live keystroke broadcast)
