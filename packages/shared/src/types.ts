@@ -29,6 +29,7 @@ export interface PlayerSeat {
   playerId: string;
   username: string;
   mascot: MascotId;
+  ola?: number;
   joinedAt: number;
   connected: boolean;
   readyForNext: boolean;
@@ -37,6 +38,13 @@ export interface PlayerSeat {
   lastWord: string | null;
   lastTier: RarityTier | null;
   liveTyping: string;
+}
+
+export interface SpectatorSeat {
+  playerId: string;
+  username: string;
+  ola: number;
+  joinedAt: number;
 }
 
 export interface CircleConfig {
