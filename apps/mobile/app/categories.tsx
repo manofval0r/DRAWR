@@ -1,0 +1,426 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import {
+  getQuestionsForCategories,
+  type CategoryId,
+} from '@drawr/shared';
+import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
+import { LivingClover } from '../src/components/LivingClover';
+import {
+  BackArrowIcon,
+  CheckMarkIcon,
+  ForwardArrowIcon,
+} from '../src/components/UiIcons';
+import { hapticImpact, hapticSelect } from '../src/haptics';
+import { CATEGORY_META, COLORS } from '../src/theme';
+
+const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
+
+const CATEGORY_BLURBS: Record<CategoryId, string> = {
+  countries: 'Borders, bans, wartime alliances, and deep-cut geography.',
+  sports: 'World Cup winners, rare stat feats, and multi-sport legends.',
+  movies: 'One-word classics, Nolan twists, and animated worlds.',
+  famous_people: 'Nobel minds, young rulers, and surnames turned into units.',
+  music: 'Grammy trailblazers, halftime icons, and 30M-selling records.',
+  superheroes: 'Powerless vigilantes, hammer-wielders, and comic deep cuts.',
+  korea: 'K-Dramas, Joseon and Goryeo dynasties, royal titles, actors, and culture.',
+};
+
+const COMING_SOON_PACKS = [
+  'Anime & Manga',
+  'African Folklore',
+  'Science & Space',
+  'World Cuisine',
+];
+
+export default function CategoryGalleryScreen() {
+  const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+  const params = useLocalSearchParams<{ target?: 'solo' | 'circle'; cats?: string }>();
+
+  const target = params.target === 'circle' ? 'circle' : 'solo';
+  const initialSelected = useMemo<CategoryId[]>(() => {
+    if (!params.cats) return ['countries', 'korea', 'movies'];
+    const parsed = params.cats
+      .split(',')
+      .filter((c): c is CategoryId => c in CATEGORY_META);
+    return parsed.length > 0 ? parsed : ['countries', 'korea'];
+  }, [params.cats]);
+
+  const [selected, setSelected] = useState<CategoryId[]>(initialSelected);
+  const [focused, setFocused] = useState<CategoryId>(initialSelected[0] ?? 'korea');
+
+  const focusedPrompts = useMemo(
+    () => getQuestionsForCategories([focused]),
+    [focused],
+  );
+  const samplePrompt = focusedPrompts[0];
+
+  const handleToggle = (cat: CategoryId) => {
+    hapticSelect();
+    setFocused(cat);
+    setSelected((prev) => {
+      if (prev.includes(cat)) {
+        return prev.length > 1 ? prev.filter((c) => c !== cat) : prev;
+      }
+      return [...prev, cat];
+    });
+  };
+
+  const handleLaunch = () => {
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    const catsParam = selected.join(',');
+    if (target === 'solo') {
+      router.replace({ pathname: '/solo', params: { cats: catsParam } });
+    } else {
+      router.replace({
+        pathname: '/circle/[code]',
+        params: { code: 'DESK', practice: '1', cats: catsParam },
+      });
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.deskBg}>
+      <View style={[styles.root, isLandscape && styles.rootLandscape]}>
+        {/* LIVE BOARD PREVIEW PANE */}
+        <View style={[styles.previewCol, isLandscape && styles.previewColLandscape]}>
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={() => router.back()}
+              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            >
+              <BackArrowIcon size={16} color={COLORS.ink} />
+              <Text style={styles.backText}>Back</Text>
+            </Pressable>
+            <View style={styles.countPill}>
+              <Text style={styles.countText}>{selected.length} selected</Text>
+            </View>
+          </View>
+
+          <View style={styles.miniBoard}>
+            <CategoryBoardArt
+              activeCategory={focused}
+              categories={selected}
+              showStickers
+            />
+
+            <View style={styles.previewCenter}>
+              <View style={styles.previewBadgeRow}>
+                <View
+                  style={[
+                    styles.previewCatTag,
+                    { backgroundColor: CATEGORY_META[focused].tint },
+                  ]}
+                >
+                  <Text style={styles.previewCatText}>
+                    {CATEGORY_META[focused].label} Board Preview
+                  </Text>
+                </View>
+                <LivingClover leaves={4} size={24} />
+              </View>
+
+              {samplePrompt && (
+                <View style={styles.sampleChalk}>
+                  <Text style={styles.sampleChalkMeta}>
+                    SAMPLE PROMPT · {samplePrompt.poolSize.toUpperCase()} POOL
+                  </Text>
+                  <Text style={styles.sampleChalkText}>{samplePrompt.text}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+
+        {/* SCROLLABLE CATEGORY DECK + COMING SOON BANNER */}
+        <View style={styles.listCol}>
+          <ScrollView
+            contentContainerStyle={styles.listScroll}
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={styles.heading}>Choose Your Stickers</Text>
+            <Text style={styles.sub}>
+              Tap any category to preview its board artwork and toggle it into your deck.
+            </Text>
+
+            <View style={styles.deck}>
+              {ALL_CATEGORIES.map((cat) => {
+                const isSelected = selected.includes(cat);
+                const isFocused = focused === cat;
+                const promptCount = getQuestionsForCategories([cat]).length;
+                const meta = CATEGORY_META[cat];
+
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => handleToggle(cat)}
+                    style={({ pressed }) => [
+                      styles.catRow,
+                      isFocused && styles.catRowFocused,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.swatch,
+                        { backgroundColor: meta.tint, borderColor: meta.accent },
+                      ]}
+                    >
+                      <Text style={[styles.swatchLetter, { color: meta.accent }]}>
+                        {meta.label.slice(0, 2).toUpperCase()}
+                      </Text>
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.catTitleRow}>
+                        <Text style={styles.catTitle}>{meta.label}</Text>
+                        {cat === 'korea' && (
+                          <View style={styles.newPill}>
+                            <Text style={styles.newPillText}>NEW</Text>
+                          </View>
+                        )}
+                        <Text style={styles.catCount}>{promptCount} packs</Text>
+                      </View>
+                      <Text style={styles.catBlurb}>{CATEGORY_BLURBS[cat]}</Text>
+                    </View>
+
+                    <View style={[styles.checkBox, isSelected && styles.checkBoxOn]}>
+                      {isSelected && <CheckMarkIcon size={13} color="#fffdf7" />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* MORE COMING SOON BANNER */}
+            <View style={styles.comingSoonBanner}>
+              <View style={styles.comingSoonHeader}>
+                <Text style={styles.comingSoonTitle}>More Categories Coming Soon</Text>
+                <View style={styles.comingSoonStamp}>
+                  <Text style={styles.comingSoonStampText}>IN THE WORKS</Text>
+                </View>
+              </View>
+              <Text style={styles.comingSoonSub}>
+                Fresh illustrated boards and deep-cut rarity packs are being drafted for future tables:
+              </Text>
+              <View style={styles.teaserRow}>
+                {COMING_SOON_PACKS.map((name) => (
+                  <View key={name} style={styles.teaserPill}>
+                    <Text style={styles.teaserText}>{name}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </ScrollView>
+
+          <Pressable
+            onPress={handleLaunch}
+            style={({ pressed }) => [styles.launchBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.launchText}>
+              {target === 'solo'
+                ? `Play Solo with ${selected.length} ${selected.length === 1 ? 'Category' : 'Categories'}`
+                : `Open Desk with ${selected.length} ${selected.length === 1 ? 'Category' : 'Categories'}`}
+            </Text>
+            <ForwardArrowIcon size={18} color="#f5d87a" />
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  deskBg: { flex: 1, backgroundColor: COLORS.woodMid },
+  root: { flex: 1, padding: 12, gap: 12 },
+  rootLandscape: { flexDirection: 'row' },
+  previewCol: { gap: 8 },
+  previewColLandscape: { width: '44%' },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  countPill: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  countText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
+  miniBoard: {
+    height: 196,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 3,
+    borderColor: COLORS.ink,
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'center',
+    padding: 14,
+  },
+  previewCenter: {
+    gap: 8,
+    marginBottom: 22,
+  },
+  previewBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  previewCatTag: {
+    borderWidth: 1.5,
+    borderColor: COLORS.ink,
+    borderRadius: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  previewCatText: { fontSize: 11.5, fontWeight: '900', color: COLORS.ink },
+  sampleChalk: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2.5,
+    borderColor: COLORS.chalkFrame,
+    borderRadius: 13,
+    padding: 10,
+    gap: 3,
+  },
+  sampleChalkMeta: {
+    color: '#f4e6b4',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  sampleChalkText: {
+    color: COLORS.chalkText,
+    fontSize: 14,
+    fontWeight: '800',
+    lineHeight: 18,
+  },
+  listCol: { flex: 1, gap: 10 },
+  listScroll: { gap: 10, paddingBottom: 8 },
+  heading: { fontSize: 22, fontWeight: '900', color: '#23170d', letterSpacing: -0.4 },
+  sub: { fontSize: 12.5, fontWeight: '700', color: '#4e3118', marginTop: -6 },
+  deck: { gap: 8 },
+  catRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: '#b9a789',
+    borderRadius: 15,
+    padding: 10,
+  },
+  catRowFocused: {
+    borderColor: COLORS.ink,
+    backgroundColor: '#fffdf8',
+  },
+  swatch: {
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchLetter: { fontSize: 13, fontWeight: '900' },
+  catTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  catTitle: { fontSize: 14.5, fontWeight: '900', color: COLORS.ink },
+  newPill: {
+    backgroundColor: COLORS.rarity.drawn_once,
+    borderRadius: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  newPillText: { color: '#fffdf7', fontSize: 9, fontWeight: '900' },
+  catCount: { fontSize: 11, fontWeight: '700', color: COLORS.inkSoft, marginLeft: 'auto' },
+  catBlurb: { fontSize: 11.5, fontWeight: '600', color: COLORS.inkSoft, marginTop: 2 },
+  checkBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: '#b9a789',
+    backgroundColor: '#efe7d8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBoxOn: {
+    backgroundColor: COLORS.clover,
+    borderColor: COLORS.cloverDeep,
+  },
+  comingSoonBanner: {
+    backgroundColor: '#efe3ce',
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#8a5b32',
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+    marginTop: 4,
+  },
+  comingSoonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  comingSoonTitle: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
+  comingSoonStamp: {
+    borderWidth: 1.5,
+    borderColor: '#8a5b32',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  comingSoonStampText: { fontSize: 9, fontWeight: '900', color: '#6f4623' },
+  comingSoonSub: { fontSize: 12, fontWeight: '600', color: COLORS.inkSoft, lineHeight: 17 },
+  teaserRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  teaserPill: {
+    backgroundColor: 'rgba(255, 253, 248, 0.72)',
+    borderWidth: 1,
+    borderColor: '#c9b799',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  teaserText: { fontSize: 11, fontWeight: '800', color: COLORS.inkSoft },
+  launchBtn: {
+    backgroundColor: COLORS.clover,
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 15,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  launchText: { color: '#fffdf7', fontSize: 15, fontWeight: '900' },
+  pressed: { transform: [{ scale: 0.97 }] },
+});
