@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -10,55 +10,115 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Polygon } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
+import {
+  computeClockSweepAngle,
+  type ClockUrgencyPhase,
+} from '@drawr/shared';
 import { COLORS } from '../theme';
 
 interface MechanicalClockProps {
   /** Target angle in degrees (0 = 12 o'clock) pointing at active player */
   targetAngleDeg: number;
-  /** Remaining turn seconds to display */
-  remainingSeconds: number;
-  /** Progress 0..1 of remaining turn time */
-  progress: number;
-  /** Has Top 40% +2.5s bonus active */
+  /** Remaining main turn milliseconds */
+  remainingMs: number;
+  /** Total main turn milliseconds (e.g. 20s, 25s, 30s) */
+  totalTurnMs: number;
+  /** Remaining grace period ms once short hand completes 360 deg */
+  graceRemainingMs: number;
+  /** Total grace duration ms */
+  totalGraceMs: number;
+  /** Current urgency phase: calm | warning | urgent | grace | expired */
+  phase: ClockUrgencyPhase;
+  /** Has Top 40% bonus active */
   hasBonusTime?: boolean;
-  /** Incremented whenever a player times out or loses, triggering wild dual-hand spin */
-  timeoutTrigger: number;
-  /** Diameter of the brass clock face */
+  /** Incremented ONLY when grace expires or player loses a leaf -> dramatic dual-hand spin */
+  lossTrigger: number;
+  /** True while lobby is waiting for host to press Start */
+  isWaiting?: boolean;
+  /** Diameter of brass clock face */
   size?: number;
 }
 
 /**
- * Immersive mechanical brass clock with oversized hands that extend beyond
- * the dial right toward the player nameplates. On timeout/loss, both hands
- * whip wild out of control and snap together pointing straight at the player.
+ * Immersive mechanical brass clock:
+ * - Long oversized pointer hand extends right toward the active player's seat.
+ * - Short brass timer hand sweeps a complete 0 -> 360° circle for the turn duration.
+ * - Escalates clearly through calm -> warning (amber) -> urgent (3..2..1 pulse + haptics)
+ *   -> explicit GRACE last-chance window -> ONLY THEN wild spin & dual-hand lock on loss!
  */
 export function MechanicalClock({
   targetAngleDeg,
-  remainingSeconds,
-  progress,
+  remainingMs,
+  totalTurnMs,
+  graceRemainingMs,
+  totalGraceMs,
+  phase,
   hasBonusTime = false,
-  timeoutTrigger,
-  size = 136,
+  lossTrigger,
+  isWaiting = false,
+  size = 148,
 }: MechanicalClockProps) {
   const longHandDeg = useSharedValue(targetAngleDeg);
-  const shortHandDeg = useSharedValue(targetAngleDeg + 55);
+  const shortHandDeg = useSharedValue(0);
   const clockShake = useSharedValue(0);
+  const dialPulse = useSharedValue(1);
+  const lastUrgentSecRef = useRef<number | null>(null);
+  const lastPhaseRef = useRef<ClockUrgencyPhase>('calm');
 
+  // Long hand points straight at active player with crisp spring detent
   useEffect(() => {
     longHandDeg.value = withSpring(targetAngleDeg, {
-      duration: 520,
+      duration: 500,
       dampingRatio: 0.78,
     });
-    shortHandDeg.value = withTiming(targetAngleDeg + (1 - progress) * 280, {
-      duration: 240,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [targetAngleDeg, progress, longHandDeg, shortHandDeg]);
+  }, [targetAngleDeg, longHandDeg]);
 
-  // Dramatic wild-spin when someone times out or gets eliminated
+  // Short hand sweeps an exact full 0 -> 360° circle over totalTurnMs
   useEffect(() => {
-    if (timeoutTrigger <= 0) return;
+    if (isWaiting || phase === 'expired') return;
+    const sweepDeg = computeClockSweepAngle(remainingMs, totalTurnMs);
+    shortHandDeg.value = withTiming(sweepDeg, {
+      duration: 110,
+      easing: Easing.linear,
+    });
+  }, [remainingMs, totalTurnMs, isWaiting, phase, shortHandDeg]);
 
+  // Clear tactile warning cues BEFORE time expires (warning -> 3..2..1 urgent -> grace)
+  useEffect(() => {
+    if (isWaiting) return;
+
+    if (phase === 'warning' && lastPhaseRef.current === 'calm') {
+      void Haptics.selectionAsync();
+    }
+
+    if (phase === 'urgent') {
+      const sec = Math.ceil(remainingMs / 1000);
+      if (sec !== lastUrgentSecRef.current && sec > 0) {
+        lastUrgentSecRef.current = sec;
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        dialPulse.value = withSequence(
+          withTiming(1.04, { duration: 90 }),
+          withTiming(1, { duration: 160 }),
+        );
+      }
+    } else {
+      lastUrgentSecRef.current = null;
+    }
+
+    if (phase === 'grace' && lastPhaseRef.current !== 'grace') {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      dialPulse.value = withSequence(
+        withTiming(1.06, { duration: 110 }),
+        withTiming(1, { duration: 180 }),
+      );
+    }
+
+    lastPhaseRef.current = phase;
+  }, [phase, remainingMs, isWaiting, dialPulse]);
+
+  // Dramatic wild-spin ONLY after grace expires or invalid answer loses a leaf
+  useEffect(() => {
+    if (lossTrigger <= 0) return;
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
     clockShake.value = withSequence(
@@ -69,16 +129,16 @@ export function MechanicalClock({
       withTiming(0, { duration: 60 }),
     );
 
-    // Both oversized hands spin wild in opposite directions, then lock together pointing at the player!
+    // Both oversized hands spin out of control across the crew, then lock together pointing at the player!
     longHandDeg.value = withTiming(targetAngleDeg + 1080, {
-      duration: 860,
+      duration: 840,
       easing: Easing.out(Easing.exp),
     });
     shortHandDeg.value = withTiming(targetAngleDeg - 720, {
-      duration: 860,
+      duration: 840,
       easing: Easing.out(Easing.exp),
     });
-  }, [timeoutTrigger, targetAngleDeg, longHandDeg, shortHandDeg, clockShake]);
+  }, [lossTrigger, targetAngleDeg, longHandDeg, shortHandDeg, clockShake]);
 
   const longHandStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${longHandDeg.value}deg` }],
@@ -88,48 +148,94 @@ export function MechanicalClock({
     transform: [{ rotate: `${shortHandDeg.value}deg` }],
   }));
 
-  const shakeStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${clockShake.value}deg` }],
+  const containerAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${clockShake.value}deg` }, { scale: dialPulse.value }],
   }));
 
-  const danger = remainingSeconds <= 3;
   const radius = 64;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - Math.max(0, Math.min(1, progress)));
+  const arcFraction =
+    phase === 'grace'
+      ? totalGraceMs > 0
+        ? graceRemainingMs / totalGraceMs
+        : 0
+      : totalTurnMs > 0
+        ? remainingMs / totalTurnMs
+        : 0;
+  const dashOffset = circumference * (1 - Math.max(0, Math.min(1, arcFraction)));
 
-  // Hands canvas extends 44px past the dial on every side for huge visual coverage
-  const handCanvasSize = size + 84;
+  const ringColor =
+    phase === 'grace' || phase === 'expired'
+      ? '#c53a27'
+      : phase === 'urgent'
+        ? '#d9482c'
+        : phase === 'warning'
+          ? '#d98a1c'
+          : COLORS.brass;
+
+  const borderColor =
+    phase === 'grace' || phase === 'urgent' ? COLORS.rarity.drawn_once : COLORS.brass;
+
+  // Oversized hands extend well past the brass dial for full-table reach!
+  const handCanvasSize = size + 100;
+
+  const pillText = isWaiting
+    ? 'WAITING'
+    : phase === 'grace'
+      ? `GRACE ${(graceRemainingMs / 1000).toFixed(1)}s`
+      : phase === 'expired'
+        ? 'TIME UP!'
+        : `${Math.ceil(remainingMs / 1000)}s${hasBonusTime ? ' +3' : ''}`;
 
   return (
-    <Animated.View style={[styles.container, { width: size, height: size }, shakeStyle]}>
-      {/* Brass & Enamel Dial */}
-      <View style={[styles.dial, { width: size, height: size, borderRadius: size / 2 }]}>
+    <Animated.View style={[styles.container, { width: size, height: size }, containerAnimStyle]}>
+      {/* Spun-brass & enamel mechanical dial */}
+      <View
+        style={[
+          styles.dial,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            borderColor,
+          },
+        ]}
+      >
         <Svg width={size} height={size} viewBox="0 0 156 156">
-          <Circle cx={78} cy={78} r={54} fill="none" stroke="rgba(142,100,25,0.22)" strokeWidth={2} strokeDasharray="4 4" />
-          <Circle cx={78} cy={78} r={radius} fill="none" stroke="rgba(34,48,62,0.12)" strokeWidth={6} />
+          <Circle
+            cx={78}
+            cy={78}
+            r={53}
+            fill="none"
+            stroke="rgba(142,100,25,0.2)"
+            strokeWidth={2}
+            strokeDasharray="4 4"
+          />
+          <Circle cx={78} cy={78} r={radius} fill="none" stroke="rgba(34,48,62,0.12)" strokeWidth={7} />
           <Circle
             cx={78}
             cy={78}
             r={radius}
             fill="none"
-            stroke={danger ? COLORS.rarity.drawn_once : COLORS.brass}
-            strokeWidth={6}
+            stroke={ringColor}
+            strokeWidth={7}
             strokeLinecap="round"
             strokeDasharray={`${circumference}`}
-            strokeDashoffset={dashOffset}
+            strokeDashoffset={isWaiting ? 0 : dashOffset}
             rotation={-90}
             origin="78, 78"
           />
-          <G stroke={COLORS.ink} strokeLinecap="round" opacity={0.65}>
-            <Line x1={78} y1={14} x2={78} y2={24} strokeWidth={2.8} />
-            <Line x1={142} y1={78} x2={132} y2={78} strokeWidth={2.8} />
-            <Line x1={78} y1={142} x2={78} y2={132} strokeWidth={2.8} />
-            <Line x1={14} y1={78} x2={24} y2={78} strokeWidth={2.8} />
+          {/* 12 classic ticks (12 o'clock bold finish marker for full 360 sweep) */}
+          <G stroke={COLORS.ink} strokeLinecap="round" opacity={0.7}>
+            <Line x1={78} y1={11} x2={78} y2={24} stroke={COLORS.rarity.drawn_once} strokeWidth={3.4} />
+            <Line x1={142} y1={78} x2={132} y2={78} strokeWidth={2.6} />
+            <Line x1={78} y1={142} x2={78} y2={132} strokeWidth={2.6} />
+            <Line x1={14} y1={78} x2={24} y2={78} strokeWidth={2.6} />
           </G>
         </Svg>
       </View>
 
-      {/* Oversized Short Brass Timer Hand */}
+      {/* Shorter Brass Timer Hand (completes full 0 -> 360° circle for turn time) */}
       <Animated.View
         pointerEvents="none"
         style={[
@@ -138,13 +244,23 @@ export function MechanicalClock({
           shortHandStyle,
         ]}
       >
-        <Svg width={handCanvasSize} height={handCanvasSize} viewBox="0 0 240 240">
-          <Path d="M120 132 L120 42" stroke="#a67218" strokeWidth={5.5} strokeLinecap="round" />
-          <Polygon points="120,28 113,46 127,46" fill={COLORS.brass} stroke={COLORS.ink} strokeWidth={1.4} />
+        <Svg width={handCanvasSize} height={handCanvasSize} viewBox="0 0 260 260">
+          <Path
+            d="M130 144 L130 50"
+            stroke={phase === 'grace' || phase === 'urgent' ? '#c53a27' : '#a67218'}
+            strokeWidth={6}
+            strokeLinecap="round"
+          />
+          <Polygon
+            points="130,36 122,55 138,55"
+            fill={phase === 'grace' ? '#c53a27' : COLORS.brass}
+            stroke={COLORS.ink}
+            strokeWidth={1.5}
+          />
         </Svg>
       </Animated.View>
 
-      {/* Oversized Long Pointer Hand extending right toward the player seat */}
+      {/* Oversized Long Pointer Hand pointing directly at active crew member */}
       <Animated.View
         pointerEvents="none"
         style={[
@@ -153,25 +269,29 @@ export function MechanicalClock({
           longHandStyle,
         ]}
       >
-        <Svg width={handCanvasSize} height={handCanvasSize} viewBox="0 0 240 240">
-          <Path d="M120 136 L120 16" stroke={COLORS.ink} strokeWidth={5.5} strokeLinecap="round" />
+        <Svg width={handCanvasSize} height={handCanvasSize} viewBox="0 0 260 260">
+          <Path d="M130 148 L130 18" stroke={COLORS.ink} strokeWidth={5.5} strokeLinecap="round" />
           <Polygon
-            points="120,2 110,24 130,24"
+            points="130,2 119,26 141,26"
             fill={COLORS.rarity.drawn_once}
             stroke={COLORS.ink}
             strokeWidth={1.6}
             strokeLinejoin="round"
           />
-          <Circle cx={120} cy={120} r={10} fill={COLORS.brass} stroke={COLORS.ink} strokeWidth={2.2} />
-          <Circle cx={120} cy={120} r={3.5} fill={COLORS.ink} />
+          <Circle cx={130} cy={130} r={11} fill={COLORS.brass} stroke={COLORS.ink} strokeWidth={2.4} />
+          <Circle cx={130} cy={130} r={4} fill={COLORS.ink} />
         </Svg>
       </Animated.View>
 
-      {/* Live Countdown Pill */}
-      <View style={[styles.timerPill, danger && styles.timerPillDanger]}>
-        <Text style={styles.timerText}>
-          {remainingSeconds.toFixed(1)}s{hasBonusTime ? ' (+2.5)' : ''}
-        </Text>
+      {/* Live Status / Countdown / Grace Pill */}
+      <View
+        style={[
+          styles.timerPill,
+          phase === 'warning' && styles.pillWarn,
+          (phase === 'urgent' || phase === 'grace' || phase === 'expired') && styles.pillDanger,
+        ]}
+      >
+        <Text style={styles.timerText}>{pillText}</Text>
       </View>
     </Animated.View>
   );
@@ -183,12 +303,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dial: {
-    backgroundColor: '#f7f0e0',
-    borderWidth: 5,
-    borderColor: COLORS.brass,
+    backgroundColor: '#f8f1e2',
+    borderWidth: 5.5,
     shadowColor: '#22303e',
     shadowOpacity: 0.28,
-    shadowRadius: 12,
+    shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,
     alignItems: 'center',
@@ -203,18 +322,22 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -14,
     backgroundColor: COLORS.ink,
-    paddingHorizontal: 9,
-    paddingVertical: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
     borderRadius: 99,
     borderWidth: 2,
     borderColor: COLORS.boardPaper,
   },
-  timerPillDanger: {
+  pillWarn: {
+    backgroundColor: '#b97510',
+  },
+  pillDanger: {
     backgroundColor: COLORS.rarity.drawn_once,
   },
   timerText: {
-    color: '#f8f2e4',
+    color: '#fffdf7',
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '900',
+    letterSpacing: 0.4,
   },
 });

@@ -11,6 +11,7 @@ import {
   parseCircleDeepLink,
   sanitizeRoomCode,
 } from '../server-client';
+import { computeCrewPositions } from '../crew-layout';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -69,5 +70,20 @@ describe('Mobile guest profile & deep-link helpers', () => {
     const p = createDefaultProfile(1000);
     expect(p.playerId).toContain('guest_');
     expect(p.ola).toBe(1000);
+  });
+
+  it('positions 2 to 10 crew members cleanly inside phone bounds with valid clock angles', () => {
+    for (const count of [2, 4, 6, 8, 10]) {
+      const pts = computeCrewPositions(count, 360, 420);
+      expect(pts).toHaveLength(count);
+      for (const pt of pts) {
+        expect(pt.x).toBeGreaterThanOrEqual(40);
+        expect(pt.x).toBeLessThanOrEqual(320);
+        expect(pt.y).toBeGreaterThanOrEqual(40);
+        expect(pt.y).toBeLessThanOrEqual(380);
+        expect(pt.pointerAngleDeg).toBeGreaterThanOrEqual(0);
+        expect(pt.pointerAngleDeg).toBeLessThan(360);
+      }
+    }
   });
 });
