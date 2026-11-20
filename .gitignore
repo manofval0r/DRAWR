@@ -14,6 +14,7 @@ node_modules/
 # Expo / React Native local build caches
 .expo/
 .expo-shared/
+expo-env.d.ts
 apps/mobile/ios/
 apps/mobile/android/
 *.jks
