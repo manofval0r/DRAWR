@@ -4,6 +4,13 @@
     "slug": "deepcut",
     "owner": "manofval0r",
     "version": "0.1.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8f2af441-5c0e-4b5e-833a-d41b26453122",
+      "checkAutomatically": "ON_LOAD"
+    },
     "scheme": "deepcut",
     "orientation": "default",
     "userInterfaceStyle": "light",

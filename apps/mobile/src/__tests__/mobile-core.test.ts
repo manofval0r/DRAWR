@@ -23,6 +23,11 @@ import {
   saveLockerSelection,
 } from '../locker';
 import { resolveDeskComposition } from '../desk-composer';
+import {
+  applyDownloadedUpdate,
+  checkAndFetchOtaUpdate,
+  type OtaUpdateState,
+} from '../ota-updates';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
 
 function createMemoryStorage(): StorageLike {
@@ -117,11 +122,13 @@ describe('Mobile guest profile & deep-link helpers', () => {
       soundEnabled: true,
       serverHost: 'deepcut.workers.dev',
       typingAssist: 'casual_hints',
+      defaultSystemKeyboard: true,
     });
     const s2 = await loadSettings(storage);
     expect(s2.hapticsEnabled).toBe(false);
     expect(s2.serverHost).toBe('deepcut.workers.dev');
     expect(s2.typingAssist).toBe('casual_hints');
+    expect(s2.defaultSystemKeyboard).toBe(true);
 
     await recordDrawnOnceDiscovery(storage, {
       word: 'Andorra',
@@ -233,5 +240,34 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(allSeven.mode).toBe('grand_fallback');
     expect(allSeven.title).toBe('Grand Playing Desk');
     expect(allSeven.slots).toEqual([]);
+  });
+
+  it('tracks OTA update check, download progress, and restart cleanly', async () => {
+    const events: OtaUpdateState[] = [];
+    let reloaded = false;
+    const mockAdapter = {
+      isEnabled: true,
+      channel: 'preview',
+      runtimeVersion: '0.1.0',
+      checkForUpdateAsync: async () => ({ isAvailable: true }),
+      fetchUpdateAsync: async () => ({ isNew: true }),
+      reloadAsync: async () => {
+        reloaded = true;
+      },
+    };
+
+    const result = await checkAndFetchOtaUpdate((s) => events.push(s), mockAdapter);
+    expect(result.status).toBe('ready');
+    expect(result.progress).toBe(1);
+    expect(events.some((e) => e.status === 'checking')).toBe(true);
+    expect(events.some((e) => e.status === 'downloading')).toBe(true);
+
+    const applied = await applyDownloadedUpdate(mockAdapter);
+    expect(applied).toBe(true);
+    expect(reloaded).toBe(true);
+
+    const devRes = await checkAndFetchOtaUpdate(() => {}, null);
+    expect(devRes.status).toBe('unavailable');
+    expect(devRes.progress).toBe(1);
   });
 });
