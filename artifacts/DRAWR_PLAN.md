@@ -142,5 +142,25 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 
 ### Round 8: Cloudflare free-tier deployment and release readiness
 - [x] Provision Cloudflare Workers, Durable Objects, and D1 database via Cloudflare MCP (`drawr-db` created & migrated, `drawr-edge.workers.dev` subdomain reserved, `worker.ts` + `wrangler.toml` + `0001_init.sql` bundled and unit tested)
-- [ ] Deploy `apps/server` to Cloudflare edge and verify live WebSocket latency (blocked only on Cloudflare account email verification, error `10034`; ready for immediate `npx wrangler deploy` or MCP push once verified)
+- [x] Deploy `deepcut-server` to Cloudflare Edge (`https://deepcut-server.drawr-edge.workers.dev`) with live Durable Objects (`CircleRoomDO`, `LobbyDirectoryDO`) and D1 (`DEEPCUT_DB` -> `drawr-db`), plus `POST /validate` online Tier-2 fallback for Solo & Practice Desk
 - [x] Final regression test pass across all suites and clean production README
+
+### Round 9: Deepcut Rebrand, 8 HD Category Desks, Audio, Locker, Chalk Reactions, OTA & Onboarding
+- [x] Rebrand app, workspace packages (`@deepcut/*`), splash wordmark, deep links (`deepcut://`), and server to **Deepcut**
+- [x] Generate 8 cohesive HD top-down category desks + Multi-Category Desk Composer (single, 2-way split blend, 3–6 mosaic collage, All-7 Grand Playing Desk)
+- [x] Synthesized tabletop sound engine (`expo-audio` + Web Audio), Drawn Words History strip + drawer tab, 3-step How to Play tour (auto-shown once on first launch), Desk Locker, Live SVG Chalk Reactions, and bespoke Match Over classroom illustration
+- [x] Double all 6 non-Korea packs to 80 prompts / 3,400+ curated answers + tactile 48pt keycaps + OS `KeyboardAvoidingView` + OTA Check for Updates with dynamic progress bar
+
+### Round 10: In-Lobby QR Invite, Host Controls & Bot Difficulty Roster
+- [ ] Pure SVG QR code invite drawer (`QrCodeSvg.tsx`) for instant in-person Circle joins
+- [ ] Live Waiting Lobby Host Controls: swap categories, toggle Sequence/Random (`update_config`), and kick/remove AFK seats (`kick_player`)
+- [ ] Practice Desk Bot Difficulty (`Casual` / `Sharp` / `Grandmaster`) controlling bot speed and rarity tier selection
+
+### Round 11: Dedicated `/profile` Student Dossier, Match History & 2-Tab Global Ola Leaderboard
+- [ ] Local Match History store (`match-history.ts`) recording Circle & Solo outcomes
+- [ ] Dedicated `/profile` screen (Rank Glyph hero, win rate, Double Crowns, favorite category, shareable Student Card, Match History ledger)
+- [ ] Global Ola Standings D1 table (`0004_ola_leaderboard.sql`), `GET/POST /ola-leaderboard` API, and 2-tab `/daily-leaderboard` (`Daily Chalkboard` | `Global Ola`)
+
+### Round 12: Dedicated `/create-pack` Custom Prompt Deck Builder & Deepcut Web Round W1
+- [ ] Dedicated `/create-pack` screen to author private custom prompt decks (persisted locally + playable in Solo & Practice Desk)
+- [ ] Deepcut Web Round W1: `/c/[code]` instant browser join gate, widescreen desktop tabletop (`>= 900px`), physical keyboard native play (`Enter` to draw, `Esc` clear, `Alt+1/2/3` reactions), and 1-click Copy Invite Link (see `artifacts/DEEPCUT_WEB_PLAN.md`)

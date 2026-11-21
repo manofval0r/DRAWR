@@ -64,7 +64,7 @@ import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
-import { getServerBaseUrls } from '../../src/server-client';
+import { getServerBaseUrls, validateAnswerOnline } from '../../src/server-client';
 import { loadSettings, type TypingAssistMode } from '../../src/settings';
 import { playSound, setSoundEnabled } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
@@ -845,7 +845,7 @@ export default function CircleBoardScreen() {
     }
   };
 
-  const handleSubmit = (overrideText?: string) => {
+  const handleSubmit = async (overrideText?: string) => {
     if (!isYourTurn || !profile) return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) {
@@ -858,7 +858,33 @@ export default function CircleBoardScreen() {
       return;
     }
 
-    const match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    if (!match) {
+      const appSettings = await loadSettings(AsyncStorage);
+      const remote = await validateAnswerOnline(
+        {
+          questionId: currentPrompt.id,
+          text: raw,
+          usedKeys: Array.from(usedKeysRef.current),
+          playerName: profile.username,
+          remainingMs: remainingMs + graceRemainingMs,
+        },
+        appSettings.serverHost,
+      );
+      if (remote?.valid && remote.canonical) {
+        const isExact = normalizeGuess(remote.canonical) === normalizeGuess(raw);
+        match = {
+          canonicalKey: normalizeGuess(remote.canonical),
+          answer: {
+            canonical: remote.canonical,
+            baseRarityScore: remote.baseRarityScore ?? 0.72,
+          },
+          exact: isExact,
+          rescued: !isExact,
+          matchMethod: 'exact',
+        };
+      }
+    }
 
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!

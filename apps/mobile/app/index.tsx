@@ -129,6 +129,12 @@ export default function HomeDeskScreen() {
       void probeServer(s.serverHost);
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
+    void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
+      if (!seen) {
+        void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
+        setTimeout(() => setActiveDrawer('rules'), 1900);
+      }
+    });
   }, []);
 
   useFocusEffect(

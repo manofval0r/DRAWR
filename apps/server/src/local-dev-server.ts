@@ -150,6 +150,42 @@ const server = http.createServer((req, res) => {
   }
 
   const parsedUrl = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+  if (req.method === 'POST' && parsedUrl.pathname === '/validate') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(body) as {
+          questionId?: string;
+          text?: string;
+          usedKeys?: string[];
+          playerName?: string;
+          remainingMs?: number;
+        };
+        if (!payload.questionId || !payload.text) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ valid: false, reason: 'invalid' }));
+          return;
+        }
+        const result = await validator.validate({
+          questionId: payload.questionId,
+          rawInput: payload.text,
+          usedCanonicalKeys: new Set(Array.isArray(payload.usedKeys) ? payload.usedKeys : []),
+          playerName: payload.playerName || 'Player',
+          remainingMs: Number(payload.remainingMs ?? 12_000),
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ valid: false, reason: 'invalid' }));
+      }
+    });
+    return;
+  }
+
   if (req.method === 'GET' && parsedUrl.pathname === '/daily-leaderboard') {
     const dateKey = parsedUrl.searchParams.get('date') || new Date().toISOString().slice(0, 10);
     const map = dailyBoard.get(dateKey);
