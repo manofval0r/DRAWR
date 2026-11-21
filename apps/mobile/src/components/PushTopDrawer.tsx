@@ -19,27 +19,32 @@ import { COLORS } from '../theme';
 interface PushTopDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Optional hint for max height; drawer auto-sizes to content up to viewport cap */
   drawerHeight?: number;
   drawerContent: React.ReactNode;
   children: React.ReactNode;
 }
 
 /**
- * Push-down Top Drawer: pulls down from the top edge and physically pushes
- * the active screen downward so the desk/board remains visible below.
- * Swipe up or tap the pushed screen to slide everything cleanly back into frame.
+ * Overlay Top Drawer: slides smoothly down OVER the active screen with subtle
+ * backdrop depth (no jarring screen push-off). Auto-sizes to fit content on
+ * tall devices and becomes natively scrollable whenever content overflows on
+ * compact screens. Drag-to-dismiss is scoped strictly to the bottom brass handle
+ * lip so scrolling inside the drawer is never stolen.
  */
 export function PushTopDrawer({
   open,
   onClose,
-  drawerHeight = 320,
+  drawerHeight,
   drawerContent,
   children,
 }: PushTopDrawerProps) {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const maxAllowedHeight = Math.max(220, Math.floor((windowHeight - insets.bottom - 56) * 0.84));
-  const effectiveHeight = Math.min(drawerHeight, maxAllowedHeight);
+  const viewportCap = Math.max(240, Math.floor((windowHeight - insets.bottom - 40) * 0.86));
+  const maxDrawerHeight = drawerHeight
+    ? Math.min(Math.max(drawerHeight, viewportCap * 0.72), viewportCap)
+    : viewportCap;
 
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(open);
@@ -63,15 +68,15 @@ export function PushTopDrawer({
     if (open) {
       hapticImpact(Haptics.ImpactFeedbackStyle.Light);
       progress.value = withSpring(1, {
-        duration: 360,
-        dampingRatio: 0.88,
+        duration: 320,
+        dampingRatio: 0.9,
       });
     } else {
       progress.value = withTiming(0, {
-        duration: 210,
+        duration: 200,
         easing: Easing.bezier(0.23, 1, 0.32, 1),
       });
-      const t = setTimeout(() => setRendered(false), 220);
+      const t = setTimeout(() => setRendered(false), 210);
       return () => clearTimeout(t);
     }
   }, [open, reducedMotion, progress, dragOffsetY]);
@@ -81,19 +86,20 @@ export function PushTopDrawer({
     onClose();
   };
 
+  // Drag up on the bottom brass handle lip to dismiss (never steals ScrollView touches)
   const panGesture = Gesture.Pan()
     .enabled(open)
     .runOnJS(true)
     .onUpdate((e) => {
       if (e.translationY > 0) {
-        dragOffsetY.value = e.translationY * 0.22;
+        dragOffsetY.value = e.translationY * 0.18;
       } else {
-        dragOffsetY.value = Math.max(-effectiveHeight, e.translationY);
+        dragOffsetY.value = Math.max(-maxDrawerHeight, e.translationY);
       }
     })
     .onEnd((e) => {
       const shouldClose =
-        e.translationY < -effectiveHeight * 0.28 || e.velocityY < -420;
+        e.translationY < -72 || e.velocityY < -420;
       if (shouldClose) {
         dragOffsetY.value = 0;
         progress.value = withTiming(0, {
@@ -102,7 +108,7 @@ export function PushTopDrawer({
         });
         dismissFromGesture();
       } else {
-        dragOffsetY.value = withSpring(0, { duration: 280, dampingRatio: 0.85 });
+        dragOffsetY.value = withSpring(0, { duration: 260, dampingRatio: 0.88 });
       }
     });
 
@@ -110,69 +116,70 @@ export function PushTopDrawer({
     const baseY = interpolate(
       progress.value,
       [0, 1],
-      [-effectiveHeight - 24, 0],
+      [-maxDrawerHeight - 32, 0],
       Extrapolation.CLAMP,
     );
     return {
       transform: [{ translateY: baseY + dragOffsetY.value }],
-      opacity: interpolate(progress.value, [0, 0.25, 1], [0.6, 1, 1], Extrapolation.CLAMP),
+      opacity: interpolate(progress.value, [0, 0.25, 1], [0.7, 1, 1], Extrapolation.CLAMP),
     };
   });
 
-  const screenPushAnimatedStyle = useAnimatedStyle(() => {
-    const pushY =
-      interpolate(progress.value, [0, 1], [0, effectiveHeight - 10], Extrapolation.CLAMP) +
-      dragOffsetY.value;
-    const scale = interpolate(progress.value, [0, 1], [1, 0.965], Extrapolation.CLAMP);
-    const radius = interpolate(progress.value, [0, 1], [0, 22], Extrapolation.CLAMP);
-
+  const screenBackdropStyle = useAnimatedStyle(() => {
+    const scale = interpolate(progress.value, [0, 1], [1, 0.98], Extrapolation.CLAMP);
     return {
-      transform: [{ translateY: Math.max(0, pushY) }, { scale }],
-      borderTopLeftRadius: radius,
-      borderTopRightRadius: radius,
+      transform: [{ scale }],
     };
   });
 
   const scrimAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 1], [0, 0.22], Extrapolation.CLAMP),
+    opacity: interpolate(progress.value, [0, 1], [0, 0.38], Extrapolation.CLAMP),
   }));
 
   return (
     <View style={styles.root}>
-      {/* Pushed-down main screen */}
-      <Animated.View style={[styles.screenWrap, screenPushAnimatedStyle]}>
+      {/* Main screen stays anchored with subtle depth scrim */}
+      <Animated.View style={[styles.screenWrap, screenBackdropStyle]}>
         {children}
-        {open && (
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
-            <Animated.View style={[styles.scrim, scrimAnimatedStyle]} />
-          </Pressable>
-        )}
       </Animated.View>
 
-      {/* Top Desk Drawer — only mounted while open/closing */}
       {rendered && (
-        <GestureDetector gesture={panGesture}>
-          <Animated.View
-            pointerEvents={open ? 'auto' : 'none'}
-            style={[styles.drawer, { height: effectiveHeight }, drawerAnimatedStyle]}
+        <Pressable
+          pointerEvents={open ? 'auto' : 'none'}
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        >
+          <Animated.View style={[styles.scrim, scrimAnimatedStyle]} />
+        </Pressable>
+      )}
+
+      {/* Overlay Top Sheet — auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
+      {rendered && (
+        <Animated.View
+          pointerEvents={open ? 'auto' : 'none'}
+          style={[styles.drawer, { maxHeight: maxDrawerHeight }, drawerAnimatedStyle]}
+        >
+          <ScrollView
+            style={styles.drawerScroll}
+            contentContainerStyle={[
+              styles.drawerInner,
+              { paddingTop: Math.max(42, insets.top + 10) },
+            ]}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
+            bounces
+            keyboardShouldPersistTaps="handled"
           >
-            <ScrollView
-              style={styles.drawerScroll}
-              contentContainerStyle={[
-                styles.drawerInner,
-                { paddingTop: Math.max(42, insets.top + 10) },
-              ]}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {drawerContent}
-            </ScrollView>
-            {/* Tactile brass pull-handle at bottom lip */}
+            {drawerContent}
+          </ScrollView>
+
+          {/* GestureDetector scoped strictly to the bottom brass pull-handle lip */}
+          <GestureDetector gesture={panGesture}>
             <Pressable onPress={onClose} style={styles.handleZone}>
               <View style={styles.handleBar} />
             </Pressable>
-          </Animated.View>
-        </GestureDetector>
+          </GestureDetector>
+        </Animated.View>
       )}
     </View>
   );
@@ -194,7 +201,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: '#1d1208',
+    backgroundColor: '#1a1007',
+    zIndex: 40,
   },
   drawer: {
     position: 'absolute',
@@ -209,27 +217,28 @@ const styles = StyleSheet.create({
     borderRightWidth: 2,
     borderColor: COLORS.ink,
     shadowColor: '#1f1207',
-    shadowOpacity: 0.36,
-    shadowRadius: 16,
+    shadowOpacity: 0.42,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    elevation: 14,
     zIndex: 50,
+    overflow: 'hidden',
   },
   drawerScroll: {
-    flex: 1,
+    flexShrink: 1,
   },
   drawerInner: {
-    paddingTop: 46,
+    paddingTop: 44,
     paddingHorizontal: 16,
     paddingBottom: 10,
   },
   handleZone: {
-    height: 22,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
   handleBar: {
-    width: 44,
+    width: 46,
     height: 5,
     borderRadius: 99,
     backgroundColor: COLORS.brass,
