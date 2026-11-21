@@ -52,6 +52,7 @@ import { MechanicalClock } from '../../src/components/MechanicalClock';
 import { PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
+import { QrCodeSvg } from '../../src/components/QrCodeSvg';
 import { CrewSeatAvatar } from '../../src/components/RankGlyphAvatar';
 import {
   BackArrowIcon,
@@ -94,11 +95,17 @@ export default function CircleBoardScreen() {
   const isLandscape = width > height;
 
   const code = (params.code ?? 'K7M2').toUpperCase();
-  const mode: TurnMode = params.mode === 'random' ? 'random' : 'sequence';
-  const categories = useMemo<CategoryId[]>(() => {
+  const initialMode: TurnMode = params.mode === 'random' ? 'random' : 'sequence';
+  const initialCategories = useMemo<CategoryId[]>(() => {
     if (!params.cats) return ['countries', 'sports', 'movies', 'superheroes'];
-    return params.cats.split(',').filter((c): c is CategoryId => c in CATEGORY_META);
+    const parsed = params.cats.split(',').filter((c): c is CategoryId => c in CATEGORY_META);
+    return parsed.length > 0 ? parsed : ['countries', 'korea', 'movies'];
   }, [params.cats]);
+
+  const [mode, setMode] = useState<TurnMode>(initialMode);
+  const [categories, setCategories] = useState<CategoryId[]>(initialCategories);
+  const [botDifficulty, setBotDifficulty] = useState<'casual' | 'sharp' | 'grandmaster'>('sharp');
+  const [showQrDrawer, setShowQrDrawer] = useState(false);
 
   const filteredPool = useMemo(() => {
     const filtered = getQuestionsForCategories(categories);
@@ -298,6 +305,12 @@ export default function CircleBoardScreen() {
                   setSeats(snap.seats);
                   setHostId(snap.hostId);
                   setMatchStatus(snap.status);
+                  if (Array.isArray(snap.config?.categories) && snap.config.categories.length > 0) {
+                    setCategories(snap.config.categories);
+                  }
+                  if (snap.config?.mode === 'sequence' || snap.config?.mode === 'random') {
+                    setMode(snap.config.mode);
+                  }
                   if (snap.activePlayerId) setActivePlayerId(snap.activePlayerId);
                   if (snap.turnDurationMs) {
                     setTotalTurnMs(snap.turnDurationMs);
@@ -437,6 +450,51 @@ export default function CircleBoardScreen() {
     };
     lbRef.current.addPlayer(newSeat.playerId, newSeat.joinedAt);
     setSeats((prev) => [...prev, newSeat]);
+  };
+
+  // Host Lobby Controls: kick/remove non-host seat, swap categories, toggle mode
+  const handleKickSeat = (targetPlayerId: string) => {
+    if (!isHost || matchStatus !== 'waiting' || targetPlayerId === hostId) return;
+    hapticSelect();
+    if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'kick_player', targetPlayerId }));
+      return;
+    }
+    setSeats((prev) => {
+      const next = prev.filter((s) => s.playerId !== targetPlayerId);
+      lbRef.current = new CachedLeaderboard(
+        next.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
+      );
+      return next;
+    });
+  };
+
+  const handleToggleLobbyCategory = (cat: CategoryId) => {
+    if (!isHost || matchStatus !== 'waiting') return;
+    hapticSelect();
+    setCategories((prev) => {
+      const next = prev.includes(cat)
+        ? prev.length > 1
+          ? prev.filter((c) => c !== cat)
+          : prev
+        : [...prev, cat];
+      if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'update_config', config: { categories: next } }));
+      }
+      return next;
+    });
+  };
+
+  const handleToggleLobbyMode = () => {
+    if (!isHost || matchStatus !== 'waiting') return;
+    hapticSelect();
+    setMode((prev) => {
+      const next: TurnMode = prev === 'sequence' ? 'random' : 'sequence';
+      if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'update_config', config: { mode: next } }));
+      }
+      return next;
+    });
   };
 
   // Host starts the match (strictly requires >1 player!)
@@ -690,7 +748,16 @@ export default function CircleBoardScreen() {
     const pool = currentPrompt.answers.filter(
       (a) => !usedKeysRef.current.has(normalizeGuess(a.canonical)),
     );
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    const tierPool =
+      botDifficulty === 'casual'
+        ? pool.filter((a) => a.baseRarityScore <= 0.55)
+        : botDifficulty === 'grandmaster'
+          ? pool.filter((a) => a.baseRarityScore >= 0.6)
+          : pool;
+    const effectivePool = tierPool.length > 0 ? tierPool : pool;
+    const chosen = effectivePool[Math.floor(Math.random() * effectivePool.length)];
+    const thinkMs = botDifficulty === 'grandmaster' ? 950 : botDifficulty === 'casual' ? 2300 : 1550;
+    const keystrokeMs = botDifficulty === 'grandmaster' ? 115 : botDifficulty === 'casual' ? 210 : 160;
 
     if (!chosen) {
       // Let them think and run into grace/timeout naturally
@@ -709,11 +776,11 @@ export default function CircleBoardScreen() {
           clearInterval(typeInterval);
           setTimeout(() => {
             commitWordForPlayer(activePlayerId, chosen.canonical, chosen.baseRarityScore);
-          }, 320);
+          }, 280);
         }
-      }, 170);
+      }, keystrokeMs);
       return () => clearInterval(typeInterval);
-    }, 1600);
+    }, thinkMs);
 
     return () => clearTimeout(thinkDelay);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1026,15 +1093,41 @@ export default function CircleBoardScreen() {
   );
 
   const podiumOpen = Boolean(matchStatus === 'finished' && matchWinners);
+  const bottomDrawerOpen = podiumOpen || showQrDrawer;
   const activeTheme = resolveActiveDeskTheme(locker);
+  const inviteUrl = `https://deepcut.app/c/${code}`;
+  const allCats = Object.keys(CATEGORY_META) as CategoryId[];
 
   return (
     <PushBottomDrawer
-      open={podiumOpen}
-      onClose={handleNextRound}
-      drawerHeight={Math.min(660, Math.round(height * 0.86))}
+      open={bottomDrawerOpen}
+      onClose={() => {
+        if (showQrDrawer) setShowQrDrawer(false);
+        else handleNextRound();
+      }}
+      drawerHeight={showQrDrawer ? 390 : Math.min(660, Math.round(height * 0.86))}
       drawerContent={
-        matchWinners ? (
+        showQrDrawer ? (
+          <View style={styles.qrDrawer}>
+            <View style={styles.drawerHead}>
+              <Text style={styles.ledgerTitle}>Scan to Sit at Desk #{code}</Text>
+              <Pressable onPress={() => setShowQrDrawer(false)}>
+                <Text style={styles.drawerClose}>Done</Text>
+              </Pressable>
+            </View>
+            <View style={styles.qrCenter}>
+              <QrCodeSvg value={inviteUrl} size={184} />
+              <Text style={styles.qrCodeBig}>#{code}</Text>
+              <Text style={styles.qrUrlText}>{inviteUrl}</Text>
+            </View>
+            <Pressable
+              onPress={handleShareInvite}
+              style={({ pressed }) => [styles.startBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.startBtnText}>Share Invite Link</Text>
+            </Pressable>
+          </View>
+        ) : matchWinners ? (
           <PostMatchPodium
             embedded
             seats={seats}
@@ -1240,14 +1333,100 @@ export default function CircleBoardScreen() {
         >
           {matchStatus === 'waiting' ? (
             <View style={styles.lobbyPanel}>
-              <Text style={styles.lobbyTitle}>
-                {seats.length < 2
-                  ? 'Waiting for friends to sit down'
-                  : `${seats.length} seated around the desk`}
-              </Text>
-              <Text style={styles.lobbySub}>
-                Share code #{code}. Once the host starts, late arrivals join as spectators.
-              </Text>
+              <View style={styles.lobbyTopRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lobbyTitle}>
+                    {seats.length < 2
+                      ? 'Waiting for friends to sit down'
+                      : `${seats.length} seated around the desk`}
+                  </Text>
+                  <Text style={styles.lobbySub}>
+                    Code #{code} · {mode === 'sequence' ? 'Sequence' : 'Random'} turns · Late joiners spectate
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    setShowQrDrawer(true);
+                  }}
+                  style={styles.qrChipBtn}
+                >
+                  <Text style={styles.qrChipText}>QR Invite</Text>
+                </Pressable>
+              </View>
+
+              {/* Host Controls: swap categories, toggle turn mode, bot difficulty, remove seats */}
+              {isHost && (
+                <View style={styles.hostControlsWrap}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.lobbyChipRow}
+                  >
+                    {allCats.map((cat) => {
+                      const on = categories.includes(cat);
+                      return (
+                        <Pressable
+                          key={cat}
+                          onPress={() => handleToggleLobbyCategory(cat)}
+                          style={[
+                            styles.lobbyCatChip,
+                            on && { backgroundColor: CATEGORY_META[cat].tint, borderColor: '#f4e6b4' },
+                          ]}
+                        >
+                          <Text style={[styles.lobbyCatText, on && styles.lobbyCatTextOn]}>
+                            {CATEGORY_META[cat].label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <View style={styles.lobbyMetaControls}>
+                    <Pressable onPress={handleToggleLobbyMode} style={styles.lobbySmallChip}>
+                      <Text style={styles.lobbySmallChipText}>
+                        Mode: {mode === 'sequence' ? 'Sequence' : 'Random'}
+                      </Text>
+                    </Pressable>
+
+                    {!wsConnected && (
+                      <Pressable
+                        onPress={() => {
+                          hapticSelect();
+                          setBotDifficulty((d) =>
+                            d === 'casual' ? 'sharp' : d === 'sharp' ? 'grandmaster' : 'casual',
+                          );
+                        }}
+                        style={styles.lobbySmallChip}
+                      >
+                        <Text style={styles.lobbySmallChipText}>
+                          Bots: {botDifficulty === 'casual' ? 'Casual' : botDifficulty === 'sharp' ? 'Sharp' : 'Grandmaster'}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+
+                  {seats.length > 1 && (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.lobbyChipRow}
+                    >
+                      {seats
+                        .filter((s) => s.playerId !== hostId)
+                        .map((s) => (
+                          <Pressable
+                            key={s.playerId}
+                            onPress={() => handleKickSeat(s.playerId)}
+                            style={styles.kickSeatChip}
+                          >
+                            <Text style={styles.kickSeatText}>{s.username} ×</Text>
+                          </Pressable>
+                        ))}
+                    </ScrollView>
+                  )}
+                </View>
+              )}
 
               {isHost ? (
                 <Pressable
@@ -1638,6 +1817,95 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '900',
     color: COLORS.chalkText,
+  },
+  lobbyTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  qrChipBtn: {
+    backgroundColor: COLORS.brass,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  qrChipText: {
+    color: COLORS.ink,
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  hostControlsWrap: {
+    gap: 6,
+  },
+  lobbyChipRow: {
+    flexDirection: 'row',
+    gap: 5,
+    paddingVertical: 1,
+  },
+  lobbyCatChip: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  lobbyCatText: {
+    color: COLORS.chalkDim,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  lobbyCatTextOn: {
+    color: COLORS.ink,
+  },
+  lobbyMetaControls: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  lobbySmallChip: {
+    backgroundColor: 'rgba(244,230,180,0.16)',
+    borderWidth: 1.2,
+    borderColor: COLORS.brass,
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  lobbySmallChipText: {
+    color: '#f4e6b4',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  kickSeatChip: {
+    backgroundColor: 'rgba(197,58,39,0.22)',
+    borderWidth: 1.2,
+    borderColor: '#e57b6c',
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  kickSeatText: {
+    color: '#ffd7d0',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  qrDrawer: {
+    gap: 12,
+  },
+  qrCenter: {
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  qrCodeBig: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: COLORS.ink,
+    letterSpacing: 1.2,
+  },
+  qrUrlText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });

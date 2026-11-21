@@ -152,9 +152,9 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Double all 6 non-Korea packs to 80 prompts / 3,400+ curated answers + tactile 48pt keycaps + OS `KeyboardAvoidingView` + OTA Check for Updates with dynamic progress bar
 
 ### Round 10: In-Lobby QR Invite, Host Controls & Bot Difficulty Roster
-- [ ] Pure SVG QR code invite drawer (`QrCodeSvg.tsx`) for instant in-person Circle joins
-- [ ] Live Waiting Lobby Host Controls: swap categories, toggle Sequence/Random (`update_config`), and kick/remove AFK seats (`kick_player`)
-- [ ] Practice Desk Bot Difficulty (`Casual` / `Sharp` / `Grandmaster`) controlling bot speed and rarity tier selection
+- [x] Pure SVG QR code invite drawer (`QrCodeSvg.tsx`) for instant in-person Circle joins
+- [x] Live Waiting Lobby Host Controls: swap categories, toggle Sequence/Random (`update_config`), and kick/remove AFK seats (`kick_player`)
+- [x] Practice Desk Bot Difficulty (`Casual` / `Sharp` / `Grandmaster`) controlling bot speed and rarity tier selection
 
 ### Round 11: Dedicated `/profile` Student Dossier, Match History & 2-Tab Global Ola Leaderboard
 - [ ] Local Match History store (`match-history.ts`) recording Circle & Solo outcomes

@@ -146,6 +146,27 @@ export class CircleRoomEngine {
     return { ok: true, role: 'player' };
   }
 
+  kickPlayer(requesterId: string, targetPlayerId: string): { ok: boolean; reason?: string } {
+    if (this.status !== 'waiting') {
+      return { ok: false, reason: 'Can only remove seats while waiting in lobby.' };
+    }
+    if (requesterId !== this.hostId) {
+      return { ok: false, reason: 'Only the host can remove players.' };
+    }
+    if (targetPlayerId === this.hostId) {
+      return { ok: false, reason: 'Host cannot kick themselves.' };
+    }
+    const before = this.seats.length;
+    this.seats = this.seats.filter((s) => s.playerId !== targetPlayerId);
+    if (this.seats.length === before) {
+      return { ok: false, reason: 'Player not found.' };
+    }
+    this.leaderboard = new CachedLeaderboard(
+      this.seats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
+    );
+    return { ok: true };
+  }
+
   disconnect(playerId: string): ServerMessage | null {
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat) return null;

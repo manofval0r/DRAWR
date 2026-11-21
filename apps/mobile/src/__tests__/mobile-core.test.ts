@@ -28,6 +28,7 @@ import {
   checkAndFetchOtaUpdate,
   type OtaUpdateState,
 } from '../ota-updates';
+import { encodeQrMatrix } from '../qr-matrix';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
 
 function createMemoryStorage(): StorageLike {
@@ -269,5 +270,15 @@ describe('Mobile guest profile & deep-link helpers', () => {
     const devRes = await checkAndFetchOtaUpdate(() => {}, null);
     expect(devRes.status).toBe('unavailable');
     expect(devRes.progress).toBe(1);
+  });
+
+  it('encodes a valid 29x29 Version 3-L QR matrix with finder patterns for Circle invite URLs', () => {
+    const matrix = encodeQrMatrix('https://deepcut.app/c/K7M2');
+    expect(matrix).toHaveLength(29);
+    expect(matrix[0]).toHaveLength(29);
+    // Top-left finder pattern corner & center
+    expect(matrix[0]?.[0]).toBe(true);
+    expect(matrix[3]?.[3]).toBe(true);
+    expect(matrix[1]?.[1]).toBe(false);
   });
 });
