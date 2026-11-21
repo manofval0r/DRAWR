@@ -90,7 +90,7 @@ import {
   loadSettings,
   type TypingAssistMode,
 } from '../../src/settings';
-import { playSound, setSoundEnabled } from '../../src/sound';
+import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
@@ -400,8 +400,13 @@ export default function CircleBoardScreen() {
     void loadSettings(AsyncStorage).then((s) => {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
+      setBgmEnabled(s.bgmEnabled);
+      setBgmTrack(s.bgmTrack);
       setUseSystemKeyboard(s.defaultSystemKeyboard);
       setCustomSayonaraMessage(s.customSayonaraMessage || DEFAULT_SAYONARA_MESSAGE);
+      if (s.bgmEnabled && s.soundEnabled) {
+        startBgm(s.bgmTrack);
+      }
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadGuestProfile(AsyncStorage).then((p) => {
