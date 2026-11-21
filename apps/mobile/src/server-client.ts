@@ -161,27 +161,33 @@ export async function validateAnswerOnline(
   },
   hostOverride?: string,
 ): Promise<{ valid: boolean; canonical?: string; baseRarityScore?: number; reason?: string } | null> {
+  const EDGE_CLOUD_HTTP = 'https://deepcut-server.drawr-edge.workers.dev';
   const { http } = getServerBaseUrls(hostOverride);
-  try {
-    const res = await fetchWithTimeout(
-      `${http}/validate`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      },
-      1800,
-    );
-    if (!res.ok) return null;
-    return (await res.json()) as {
-      valid: boolean;
-      canonical?: string;
-      baseRarityScore?: number;
-      reason?: string;
-    };
-  } catch {
-    return null;
+  const candidates = http === EDGE_CLOUD_HTTP ? [http] : [http, EDGE_CLOUD_HTTP];
+
+  for (const baseUrl of candidates) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/validate`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        },
+        2400,
+      );
+      if (!res.ok) continue;
+      return (await res.json()) as {
+        valid: boolean;
+        canonical?: string;
+        baseRarityScore?: number;
+        reason?: string;
+      };
+    } catch {
+      // Try next candidate (e.g., Edge Cloud fallback when LAN server is unreachable)
+    }
   }
+  return null;
 }
 
 export async function fetchGlobalOlaLeaderboard(

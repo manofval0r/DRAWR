@@ -114,4 +114,48 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(result.valid).toBe(true);
     expect(result.canonical).toBe('Pelagic thresher');
   });
+
+  it('accepts "luna moth" on insects & arachnids and "borzoi" on dog breeds', async () => {
+    const insectQ: CuratedQuestion = {
+      id: 'animals-insects-arachnids',
+      category: 'animals',
+      text: 'Name an insect or arachnid',
+      poolSize: 'open',
+      estimatedAnswerCount: 500,
+      answers: [],
+    };
+    const mothVerifier = createWikipediaVerifier({
+      fetchImpl: makeMockFetch([
+        {
+          title: 'Luna moth',
+          snippet:
+            'Actias luna, the <span class="searchmatch">luna moth</span>, is a Nearctic moth in the family Saturniidae, subfamily Saturniinae, a group commonly known as giant silk moths.',
+        },
+      ]),
+    });
+    const mothRes = await mothVerifier({ question: insectQ, rawInput: 'luna moth' });
+    expect(mothRes.valid).toBe(true);
+    expect(mothRes.canonical).toBe('Luna moth');
+
+    const dogQ: CuratedQuestion = {
+      id: 'animals-dog-breeds',
+      category: 'animals',
+      text: 'Name a dog breed',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      answers: [],
+    };
+    const dogVerifier = createWikipediaVerifier({
+      fetchImpl: makeMockFetch([
+        {
+          title: 'Borzoi',
+          snippet:
+            'The <span class="searchmatch">Borzoi</span> is a Russian breed of hunting dog of sighthound type.',
+        },
+      ]),
+    });
+    const dogRes = await dogVerifier({ question: dogQ, rawInput: 'borzoi' });
+    expect(dogRes.valid).toBe(true);
+    expect(dogRes.canonical).toBe('Borzoi');
+  });
 });
