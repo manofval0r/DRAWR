@@ -38,6 +38,12 @@ export interface BotDeskSidePanelProps {
   score?: number;
   leaves?: number;
   compact?: boolean;
+  /** Blends into the top playing desk background as a translucent blotter inlay harmonized with top floating pills */
+  integrated?: boolean;
+  /** Compact single-line translucent desk strip for landscape play */
+  landscapeStrip?: boolean;
+  /** Extra top padding when integrated under the floating controls row */
+  topClearance?: number;
 }
 
 /**
@@ -351,21 +357,101 @@ export function BotDeskSidePanel({
   score,
   leaves,
   compact = false,
+  integrated = false,
+  landscapeStrip = false,
+  topClearance = 44,
 }: BotDeskSidePanelProps) {
   const isLoki = bot === 'loki';
   const displayName = name ?? (isLoki ? 'Loki' : 'Valor');
   const displayTitle = title ?? (isLoki ? 'Clock Trickster' : 'Desk Scholar');
-  const avatarSize = compact ? 44 : 54;
+  const avatarSize = landscapeStrip ? 30 : integrated ? 40 : compact ? 44 : 54;
+
+  // Compact translucent desk-margin strip for landscape play
+  if (landscapeStrip) {
+    return (
+      <View
+        style={[
+          styles.landscapeStrip,
+          isLoki ? styles.landscapeStripLoki : styles.landscapeStripValor,
+          isLoki && siphonActive && styles.landscapeStripSiphon,
+        ]}
+      >
+        {isLoki ? (
+          <LokiAvatarSvg size={avatarSize} active={isThinking} siphonActive={siphonActive} />
+        ) : (
+          <ValorAvatarSvg size={avatarSize} active={isThinking} />
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.nameBadgeRow}>
+            <Text
+              style={[
+                styles.landscapeName,
+                isLoki ? styles.botNameLoki : styles.botNameValor,
+              ]}
+              numberOfLines={1}
+            >
+              {displayName}
+            </Text>
+            {isLoki && siphonActive && (
+              <View style={styles.siphonBadge}>
+                <ClockSiphonGlyph size={9} color="#fff2c2" />
+                <Text style={[styles.siphonBadgeText, { fontSize: 8.5 }]}>SIPHON</Text>
+              </View>
+            )}
+            {typeof score === 'number' && (
+              <Text style={[styles.statPill, isLoki ? styles.statPillLoki : styles.statPillValor]}>
+                {score}p
+              </Text>
+            )}
+          </View>
+          {Boolean(speechText) && (
+            <Text
+              style={[
+                styles.landscapeSpeech,
+                isLoki ? styles.speechTextLoki : styles.speechTextValor,
+              ]}
+              numberOfLines={1}
+            >
+              {speechText}
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View
       style={[
-        styles.panel,
-        isLoki ? styles.panelLoki : styles.panelValor,
-        isLoki && siphonActive && styles.panelLokiSiphon,
-        compact && styles.panelCompact,
+        integrated ? styles.integratedInlay : styles.panel,
+        integrated
+          ? isLoki
+            ? styles.integratedLoki
+            : styles.integratedValor
+          : isLoki
+            ? styles.panelLoki
+            : styles.panelValor,
+        isLoki && siphonActive && (integrated ? styles.integratedLokiSiphon : styles.panelLokiSiphon),
+        !integrated && compact && styles.panelCompact,
+        integrated && { paddingTop: topClearance },
       ]}
     >
+      {/* Subtle etched crest watermark integrated directly into the desk background */}
+      {integrated && (
+        <View pointerEvents="none" style={styles.inlayWatermark}>
+          {isLoki ? (
+            <LokiAvatarSvg size={96} siphonActive={siphonActive} />
+          ) : (
+            <ValorAvatarSvg size={96} />
+          )}
+        </View>
+      )}
+      {integrated && (
+        <>
+          <View style={[styles.inlayRivet, styles.rivetBL, isLoki && styles.rivetLoki]} />
+          <View style={[styles.inlayRivet, styles.rivetBR, isLoki && styles.rivetLoki]} />
+        </>
+      )}
       <View style={styles.topRow}>
         {isLoki ? (
           <LokiAvatarSvg size={avatarSize} active={isThinking} siphonActive={siphonActive} />
@@ -462,6 +548,79 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     padding: 10,
     gap: 8,
+  },
+  integratedInlay: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    gap: 6,
+    borderBottomWidth: 1.5,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  integratedValor: {
+    backgroundColor: 'rgba(244, 239, 224, 0.78)',
+    borderBottomColor: 'rgba(181, 138, 60, 0.65)',
+  },
+  integratedLoki: {
+    backgroundColor: 'rgba(22, 15, 24, 0.82)',
+    borderBottomColor: 'rgba(217, 159, 56, 0.6)',
+  },
+  integratedLokiSiphon: {
+    backgroundColor: 'rgba(40, 12, 16, 0.86)',
+    borderBottomColor: '#e64935',
+  },
+  inlayWatermark: {
+    position: 'absolute',
+    right: -8,
+    bottom: -18,
+    opacity: 0.11,
+  },
+  inlayRivet: {
+    position: 'absolute',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.brass,
+    borderWidth: 1,
+    borderColor: '#7a571e',
+    opacity: 0.8,
+  },
+  rivetLoki: {
+    backgroundColor: '#e54d42',
+    borderColor: '#f3cb6c',
+  },
+  rivetBL: { bottom: 5, left: 7 },
+  rivetBR: { bottom: 5, right: 7 },
+  landscapeStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    maxWidth: 270,
+  },
+  landscapeStripValor: {
+    backgroundColor: 'rgba(244, 239, 224, 0.86)',
+    borderColor: 'rgba(45, 93, 68, 0.55)',
+  },
+  landscapeStripLoki: {
+    backgroundColor: 'rgba(24, 16, 28, 0.88)',
+    borderColor: 'rgba(217, 159, 56, 0.65)',
+  },
+  landscapeStripSiphon: {
+    borderColor: '#e64935',
+    backgroundColor: 'rgba(48, 14, 18, 0.92)',
+  },
+  landscapeName: {
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  landscapeSpeech: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    marginTop: 1,
   },
   panelCompact: {
     padding: 8,
