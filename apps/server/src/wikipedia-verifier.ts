@@ -52,9 +52,6 @@ const STOP_WORDS = new Set([
  */
 const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
   animals: [
-    'species',
-    'genus',
-    'family',
     'animal',
     'mammal',
     'bird',
@@ -77,14 +74,11 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'mollusc',
     'crustacean',
     'cephalopod',
-    'marine',
-    'ocean',
-    'sea',
     'wildlife',
     'fauna',
     'predator',
+    'carnivore',
     'venomous',
-    'aquatic',
     'vertebrate',
     'invertebrate',
     'primate',
@@ -96,12 +90,23 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'butterfly',
     'spider',
     'frog',
+    'toad',
     'turtle',
     'tortoise',
     'eel',
-    'ray',
+    'stingray',
+    'manta',
     'krait',
     'seahorse',
+    'porpoise',
+    'seal',
+    'walrus',
+    'penguin',
+    'shrimp',
+    'lobster',
+    'starfish',
+    'urchin',
+    'anemone',
   ],
   nigeria: [
     'nigeria',
@@ -415,6 +420,11 @@ function isTitleMatch(rawInput: string, candidateTitle: string): boolean {
   return false;
 }
 
+function hasWordMatch(haystack: string, keyword: string): boolean {
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
+}
+
 function matchesDomain(
   category: string,
   promptText: string,
@@ -429,23 +439,25 @@ function matchesDomain(
   const domainWords = CATEGORY_DOMAIN_KEYWORDS[category] ?? CATEGORY_DOMAIN_KEYWORDS.random ?? [];
   const promptWords = extractPromptKeywords(promptText);
 
-  const hasDomainHit = domainWords.some((kw) => haystack.includes(kw));
-  const hasPromptHit = promptWords.some((kw) => haystack.includes(kw));
+  const hasDomainHit = domainWords.some((kw) => hasWordMatch(haystack, kw));
+  const hasPromptHit = promptWords.some((kw) => hasWordMatch(haystack, kw));
 
-  // For specific sub-prompts like "ocean or sea" or "reptile", require either
-  // a prompt keyword hit or a domain keyword hit, and reject obvious mismatches.
+  // For specific sub-prompts like "ocean or sea", require BOTH an animal-kingdom
+  // signal AND a whole-word marine/aquatic signal so plants ("species" + "season")
+  // or objects can never slip through.
   if (category === 'animals') {
     const lowerPrompt = promptText.toLowerCase();
     if (lowerPrompt.includes('ocean') || lowerPrompt.includes('sea') || lowerPrompt.includes('marine')) {
       const marineSignals = [
         'sea',
+        'seas',
         'ocean',
+        'oceans',
         'marine',
         'aquatic',
         'reef',
         'coral',
         'coastal',
-        'water',
         'fish',
         'shark',
         'whale',
@@ -461,14 +473,15 @@ function matchesDomain(
         'krait',
         'turtle',
         'eel',
-        'ray',
+        'stingray',
         'pelagic',
         'pacific',
         'atlantic',
         'indian ocean',
       ];
-      return hasDomainHit && marineSignals.some((sig) => haystack.includes(sig));
+      return hasDomainHit && marineSignals.some((sig) => hasWordMatch(haystack, sig));
     }
+    return hasDomainHit;
   }
 
   return hasDomainHit || hasPromptHit;

@@ -58,13 +58,13 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(result.baseRarityScore).toBeGreaterThanOrEqual(0.8);
   });
 
-  it('rejects off-topic guesses like "banana" on an ocean creatures prompt', async () => {
+  it('rejects off-topic guesses like "banana" even when snippet has "species" and "season"', async () => {
     const verifier = createWikipediaVerifier({
       fetchImpl: makeMockFetch([
         {
           title: 'Banana',
           snippet:
-            'A banana is an elongated, edible fruit – botanically a berry – produced by several kinds of large herbaceous flowering plants.',
+            'A banana is an elongated, edible fruit produced by several species of large herbaceous flowering plants in Southeast Asia during the rainy season.',
         },
       ]),
     });
