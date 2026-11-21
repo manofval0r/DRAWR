@@ -1771,13 +1771,31 @@ export default function CircleBoardScreen() {
             showStickers={!isLandscape || isDesktopWeb}
           />
 
-          {/* Quiet floating corner controls (zero top bar!) */}
+          {/* Quiet floating corner controls (harmonized with Valor/Loki integrated desk inlay) */}
           <View style={styles.floatingRow}>
-            <Pressable onPress={() => router.back()} style={styles.floatBtn}>
-              <BackArrowIcon size={16} color={COLORS.ink} />
+            <Pressable
+              onPress={() => router.back()}
+              style={[styles.floatBtn, primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark]}
+            >
+              <BackArrowIcon
+                size={16}
+                color={primaryBotSeat && primaryBotId === 'loki' ? '#f5e6c8' : COLORS.ink}
+              />
             </Pressable>
-            <Pressable onPress={handleShareInvite} style={[styles.floatBtn, styles.floatPill]}>
-              <Text style={styles.floatBtnText}>
+            <Pressable
+              onPress={handleShareInvite}
+              style={[
+                styles.floatBtn,
+                styles.floatPill,
+                primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.floatBtnText,
+                  primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnTextDark,
+                ]}
+              >
                 {copiedLink
                   ? 'Invite Link Copied!'
                   : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
@@ -1785,9 +1803,17 @@ export default function CircleBoardScreen() {
             </Pressable>
             {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (
               <View style={styles.landscapePromptDock}>
-                <Text style={styles.landscapePromptMeta} numberOfLines={1}>
-                  {CATEGORY_META[currentPrompt.category].label.toUpperCase()} · {Math.round(totalTurnMs / 1000)}s
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {currentPrompt.visualClue && (
+                    <AnimalSilhouetteSvg
+                      iconId={currentPrompt.visualClue.iconId}
+                      size={16}
+                    />
+                  )}
+                  <Text style={styles.landscapePromptMeta} numberOfLines={1}>
+                    {CATEGORY_META[currentPrompt.category].label.toUpperCase()} · {Math.round(totalTurnMs / 1000)}s
+                  </Text>
+                </View>
                 <Text style={styles.landscapePromptText} numberOfLines={1}>
                   {currentPrompt.text}
                 </Text>
@@ -1803,20 +1829,36 @@ export default function CircleBoardScreen() {
             )}
             <Pressable
               onPress={() => setShowStandingsDrawer((v) => !v)}
-              style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto', flexDirection: 'row', gap: 4 }]}
+              style={[
+                styles.floatBtn,
+                styles.floatPill,
+                primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark,
+                { marginLeft: 'auto', flexDirection: 'row', gap: 4 },
+              ]}
             >
-              <Text style={styles.floatBtnText}>
+              <Text
+                style={[
+                  styles.floatBtnText,
+                  primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnTextDark,
+                ]}
+              >
                 {showStandingsDrawer ? 'Hide' : 'Standings'}
               </Text>
               {showStandingsDrawer ? (
-                <ChevronUpIcon size={13} color={COLORS.ink} />
+                <ChevronUpIcon
+                  size={13}
+                  color={primaryBotSeat && primaryBotId === 'loki' ? '#f5d87a' : COLORS.ink}
+                />
               ) : (
-                <ChevronDownIcon size={13} color={COLORS.ink} />
+                <ChevronDownIcon
+                  size={13}
+                  color={primaryBotSeat && primaryBotId === 'loki' ? '#f5d87a' : COLORS.ink}
+                />
               )}
             </Pressable>
           </View>
 
-          {/* Valor / Loki Desk-Side Rival Panel during Practice Desk matches */}
+          {/* Integrated Valor / Loki Desk-Surface Inlay (portrait/desktop top band, landscape bottom-left strip) */}
           {primaryBotSeat && (!isLandscape || isDesktopWeb) && (
             <View
               style={[
@@ -1834,6 +1876,21 @@ export default function CircleBoardScreen() {
                 score={primaryBotSeat.points}
                 leaves={primaryBotSeat.leaves}
                 compact={!isDesktopWeb}
+                integrated
+                topClearance={46}
+              />
+            </View>
+          )}
+          {primaryBotSeat && isLandscape && !isDesktopWeb && (
+            <View style={styles.landscapeBotSlot} pointerEvents="none">
+              <BotDeskSidePanel
+                bot={primaryBotId}
+                name={primaryBotMeta.name}
+                speechText={botSpeechText}
+                isThinking={matchStatus === 'playing' && activePlayerId === primaryBotSeat.playerId}
+                siphonActive={primaryBotId === 'loki' && clockSiphonActive}
+                score={primaryBotSeat.points}
+                landscapeStrip
               />
             </View>
           )}
@@ -2661,9 +2718,22 @@ const styles = StyleSheet.create({
     color: COLORS.inkSoft,
   },
   botDeskSlot: {
-    marginTop: 46,
-    marginHorizontal: 10,
+    marginTop: 0,
+    marginHorizontal: 0,
     zIndex: 12,
+  },
+  landscapeBotSlot: {
+    position: 'absolute',
+    left: 10,
+    bottom: 8,
+    zIndex: 18,
+  },
+  floatBtnDark: {
+    backgroundColor: 'rgba(28, 19, 32, 0.86)',
+    borderColor: 'rgba(217, 159, 56, 0.55)',
+  },
+  floatBtnTextDark: {
+    color: '#f7e9c8',
   },
   arenaWithBot: {
     marginTop: 4,

@@ -220,6 +220,7 @@ export default function SoloAfterHoursScreen() {
   }, [params.cats]);
 
   const [selectedCats, setSelectedCats] = useState<CategoryId[]>(initialCats);
+  const [soloBot, setSoloBot] = useState<'valor' | 'loki'>('valor');
   const [customPack, setCustomPack] = useState<CustomPromptPack | null>(null);
   const [showCatDrawer, setShowCatDrawer] = useState(false);
 
@@ -839,22 +840,39 @@ export default function SoloAfterHoursScreen() {
           />
 
           <View style={styles.floatingRow}>
-            <Pressable onPress={() => router.back()} style={styles.floatBtn}>
-              <BackArrowIcon size={16} color={COLORS.ink} />
+            <Pressable
+              onPress={() => router.back()}
+              style={[styles.floatBtn, soloBot === 'loki' && styles.floatBtnDark]}
+            >
+              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#f5e6c8' : COLORS.ink} />
             </Pressable>
-            <View style={[styles.floatBtn, styles.floatPill]}>
-              <Text style={styles.floatBtnText}>
+            <View
+              style={[
+                styles.floatBtn,
+                styles.floatPill,
+                soloBot === 'loki' && styles.floatBtnDark,
+              ]}
+            >
+              <Text style={[styles.floatBtnText, soloBot === 'loki' && styles.floatBtnTextDark]}>
                 {soloMode === 'daily' ? `Daily ${wave}/5` : `Wave ${wave}`} · {totalPoints} pts
               </Text>
             </View>
             {isLandscape && !isDesktopWeb && phaseState === 'playing' && (
               <View style={styles.landscapePromptDock}>
-                <Text style={styles.landscapePromptMeta} numberOfLines={1}>
-                  {CATEGORY_META[currentPrompt.category].label.toUpperCase()} ·{' '}
-                  {waveSpec.isBossWave
-                    ? `BOSS ${wavePoints}/${waveSpec.quotaPoints}`
-                    : `${wavePoints}/${waveSpec.quotaPoints} pts`}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {currentPrompt.visualClue && (
+                    <AnimalSilhouetteSvg
+                      iconId={currentPrompt.visualClue.iconId}
+                      size={16}
+                    />
+                  )}
+                  <Text style={styles.landscapePromptMeta} numberOfLines={1}>
+                    {CATEGORY_META[currentPrompt.category].label.toUpperCase()} ·{' '}
+                    {waveSpec.isBossWave
+                      ? `BOSS ${wavePoints}/${waveSpec.quotaPoints}`
+                      : `${wavePoints}/${waveSpec.quotaPoints} pts`}
+                  </Text>
+                </View>
                 <Text style={styles.landscapePromptText} numberOfLines={1}>
                   {currentPrompt.text}
                 </Text>
@@ -862,23 +880,44 @@ export default function SoloAfterHoursScreen() {
             )}
             <Pressable
               onPress={() => router.push('/progress')}
-              style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto' }]}
+              style={[
+                styles.floatBtn,
+                styles.floatPill,
+                soloBot === 'loki' && styles.floatBtnDark,
+                { marginLeft: 'auto' },
+              ]}
             >
-              <TrophyIcon size={14} color={COLORS.ink} />
-              <Text style={styles.floatBtnText}>{olaProgress.currentOla} VP</Text>
+              <TrophyIcon size={14} color={soloBot === 'loki' ? '#f5d87a' : COLORS.ink} />
+              <Text style={[styles.floatBtnText, soloBot === 'loki' && styles.floatBtnTextDark]}>
+                {olaProgress.currentOla} VP
+              </Text>
             </Pressable>
           </View>
 
-          {/* Valor Mentor sitting across the Solo Desk */}
-          {(!isLandscape || isDesktopWeb) && (
+          {/* Integrated Valor / Loki Desk-Surface Inlay harmonized with top floating pills */}
+          {(!isLandscape || isDesktopWeb) ? (
             <View style={styles.valorDeskSlot}>
               <BotDeskSidePanel
-                bot="valor"
-                name={BOT_PERSONAS.valor.name}
-                title="Solo Desk Mentor"
+                bot={soloBot}
+                name={BOT_PERSONAS[soloBot].name}
+                title={soloBot === 'loki' ? 'Solo Desk Challenger' : 'Solo Desk Mentor'}
                 speechText={valorSpeech}
                 isThinking={phaseState === 'playing' && waveSpec.isBossWave}
+                siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
                 compact={!isDesktopWeb}
+                integrated
+                topClearance={48}
+              />
+            </View>
+          ) : (
+            <View style={styles.landscapeBotSlot} pointerEvents="none">
+              <BotDeskSidePanel
+                bot={soloBot}
+                name={BOT_PERSONAS[soloBot].name}
+                speechText={valorSpeech}
+                isThinking={phaseState === 'playing' && waveSpec.isBossWave}
+                siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
+                landscapeStrip
               />
             </View>
           )}
@@ -999,6 +1038,19 @@ export default function SoloAfterHoursScreen() {
                   {customPack ? customPack.title : 'After Hours (Solo)'}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Pressable
+                    onPress={() => {
+                      hapticSelect();
+                      const next = soloBot === 'valor' ? 'loki' : 'valor';
+                      setSoloBot(next);
+                      setValorSpeech(pickBotQuip({ bot: next, event: 'match_start' }));
+                    }}
+                    style={styles.galleryBtn}
+                  >
+                    <Text style={styles.galleryBtnText}>
+                      Desk: {soloBot === 'loki' ? 'Loki' : 'Valor'}
+                    </Text>
+                  </Pressable>
                   <Pressable
                     onPress={() => {
                       hapticSelect();
@@ -1255,9 +1307,22 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   valorDeskSlot: {
-    marginTop: 48,
-    marginHorizontal: 10,
+    marginTop: 0,
+    marginHorizontal: 0,
     zIndex: 12,
+  },
+  landscapeBotSlot: {
+    position: 'absolute',
+    left: 10,
+    bottom: 8,
+    zIndex: 18,
+  },
+  floatBtnDark: {
+    backgroundColor: 'rgba(28, 19, 32, 0.86)',
+    borderColor: 'rgba(217, 159, 56, 0.55)',
+  },
+  floatBtnTextDark: {
+    color: '#f7e9c8',
   },
   sayonaraOverlay: {
     position: 'absolute',
