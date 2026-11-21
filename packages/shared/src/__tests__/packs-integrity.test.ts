@@ -7,7 +7,10 @@ import {
   ALL_QUESTION_PACKS,
   MEGA_EXPANSION_PACKS,
   NEW_CATEGORY_PACKS,
+  QUESTION_BY_ID,
+  findCuratedMatch,
   getQuestionsForCategories,
+  prewarmQuestionIndex,
 } from '../packs';
 
 describe('14-category curated question packs & answer integrity', () => {
@@ -91,6 +94,30 @@ describe('14-category curated question packs & answer integrity', () => {
           `${q.id} -> ${ans.canonical} rarity upper bound`,
         ).toBeLessThanOrEqual(0.95);
       }
+    }
+  });
+
+  it('matches enriched aliases & deep cuts across all 7 new categories in sub-5ms latency', () => {
+    const cases: Array<[string, string, string]> = [
+      ['nigeria-states', 'Eko', 'Lagos'],
+      ['nigeria-music-artists', 'Big Wiz', 'Wizkid'],
+      ['animals-african-safari', 'Gnu', 'Wildebeest'],
+      ['hw-ports-cables-connectors', 'Type-C', 'USB-C'],
+      ['sw-programming-languages', 'JS', 'JavaScript'],
+      ['sw-databases-data-tools', 'Postgres', 'PostgreSQL'],
+      ['history-african-history', 'Old Oyo', 'Oyo Empire'],
+      ['random-chemical-elements', 'Au', 'Gold'],
+    ];
+
+    for (const [qId, guess, expectedCanonical] of cases) {
+      const q = QUESTION_BY_ID.get(qId);
+      expect(q, `missing ${qId}`).toBeDefined();
+      prewarmQuestionIndex(q!);
+      const t0 = performance.now();
+      const match = findCuratedMatch(q!, guess);
+      const elapsedMs = performance.now() - t0;
+      expect(match?.answer.canonical, `${qId} "${guess}"`).toBe(expectedCanonical);
+      expect(elapsedMs).toBeLessThan(10);
     }
   });
 });

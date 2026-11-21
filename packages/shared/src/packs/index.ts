@@ -9,12 +9,15 @@ import { SUPERHEROES_PACK } from './superheroes';
 import { KOREA_PACK } from './korea';
 import { EXPANDED_QUESTION_PACKS } from './expanded-packs';
 import { NEW_CATEGORY_PACKS } from './new-categories';
+import { applyPackEnrichments } from './new-categories-enrichment';
 import { MEGA_EXPANSION_PACKS } from './mega-expansion';
 
 export * from './types';
 export * from './matcher';
 export { NEW_CATEGORY_PACKS } from './new-categories';
 export { MEGA_EXPANSION_PACKS } from './mega-expansion';
+
+const ENRICHED_NEW_CATEGORY_PACKS = applyPackEnrichments(NEW_CATEGORY_PACKS);
 
 export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...COUNTRIES_PACK,
@@ -25,9 +28,14 @@ export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...SUPERHEROES_PACK,
   ...KOREA_PACK,
   ...EXPANDED_QUESTION_PACKS,
-  ...NEW_CATEGORY_PACKS,
+  ...ENRICHED_NEW_CATEGORY_PACKS,
   ...MEGA_EXPANSION_PACKS,
 ];
+
+/** O(1) lookup map by question ID for ultra-low-latency validation */
+export const QUESTION_BY_ID: ReadonlyMap<string, CuratedQuestion> = new Map(
+  ALL_QUESTION_PACKS.map((q) => [q.id, q]),
+);
 
 /**
  * Returns curated questions matching the selected categories.

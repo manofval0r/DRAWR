@@ -1,0 +1,340 @@
+import type { CuratedAnswer, CuratedQuestion } from './types';
+import { normalizeGuess } from './phonetic';
+
+/**
+ * Extra verified answers and natural everyday aliases merged into the 7 new
+ * category packs (Nigeria, Animals, Random, Computer Hardware, Computer
+ * Software, History, English) so players get maximum fair answer pull with
+ * sub-millisecond O(1) exact/alias/SymSpell/phonetic matching.
+ */
+export const NEW_CATEGORY_ENRICHMENTS: Record<string, CuratedAnswer[]> = {
+  'nigeria-states': [
+    { canonical: 'FCT Abuja', aliases: ['Abuja', 'FCT', 'Federal Capital Territory'], baseRarityScore: 0.14 },
+    { canonical: 'Lagos', aliases: ['Eko', 'Lagos State'], baseRarityScore: 0.08 },
+    { canonical: 'Rivers', aliases: ['Rivers State', 'PH'], baseRarityScore: 0.22 },
+    { canonical: 'Oyo', aliases: ['Oyo State', 'Ibadan'], baseRarityScore: 0.26 },
+    { canonical: 'Kano', aliases: ['Kano State'], baseRarityScore: 0.24 },
+    { canonical: 'Anambra', aliases: ['Anambra State'], baseRarityScore: 0.34 },
+    { canonical: 'Enugu', aliases: ['Coal City', 'Enugu State'], baseRarityScore: 0.32 },
+    { canonical: 'Akwa Ibom', aliases: ['Akwa Ibom State'], baseRarityScore: 0.44 },
+    { canonical: 'Cross River', aliases: ['Cross River State'], baseRarityScore: 0.48 },
+    { canonical: 'Nasarawa', aliases: ['Nassarawa'], baseRarityScore: 0.66 },
+    { canonical: 'Zamfara', aliases: ['Zamfara State'], baseRarityScore: 0.72 },
+    { canonical: 'Yobe', aliases: ['Yobe State'], baseRarityScore: 0.76 },
+    { canonical: 'Taraba', aliases: ['Taraba State'], baseRarityScore: 0.74 },
+    { canonical: 'Bayelsa', aliases: ['Bayelsa State'], baseRarityScore: 0.64 },
+  ],
+  'nigeria-dishes-street-food': [
+    { canonical: 'Jollof Rice', aliases: ['Jollof', 'Party Jollof', 'Nigerian Jollof'], baseRarityScore: 0.08 },
+    { canonical: 'Suya', aliases: ['Beef Suya', 'Chicken Suya', 'Tsire'], baseRarityScore: 0.12 },
+    { canonical: 'Pounded Yam', aliases: ['Iyan'], baseRarityScore: 0.16 },
+    { canonical: 'Egusi Soup', aliases: ['Egusi'], baseRarityScore: 0.14 },
+    { canonical: 'Efo Riro', aliases: ['Efo'], baseRarityScore: 0.28 },
+    { canonical: 'Moi Moi', aliases: ['Moin Moin', 'Moimoi'], baseRarityScore: 0.20 },
+    { canonical: 'Akara', aliases: ['Bean Cake', 'Kosai'], baseRarityScore: 0.22 },
+    { canonical: 'Puff Puff', aliases: ['Puff-Puff', 'Bofrot'], baseRarityScore: 0.18 },
+    { canonical: 'Boli', aliases: ['Bole', 'Roasted Plantain'], baseRarityScore: 0.34 },
+    { canonical: 'Amala', aliases: ['Amala and Ewedu', 'Gbegiri'], baseRarityScore: 0.26 },
+    { canonical: 'Banga Soup', aliases: ['Banga', 'Ofe Akwu'], baseRarityScore: 0.48 },
+    { canonical: 'Afang Soup', aliases: ['Afang'], baseRarityScore: 0.42 },
+    { canonical: 'Edikang Ikong', aliases: ['Edikaikong'], baseRarityScore: 0.54 },
+    { canonical: 'Ofada Rice', aliases: ['Ofada', 'Ayamase'], baseRarityScore: 0.36 },
+    { canonical: 'Kilishi', aliases: ['Nigerian Jerky'], baseRarityScore: 0.58 },
+    { canonical: 'Nkwobi', aliases: ['Cow Foot'], baseRarityScore: 0.52 },
+    { canonical: 'Isi Ewu', aliases: ['Goat Head'], baseRarityScore: 0.56 },
+    { canonical: 'Masa', aliases: ['Waina'], baseRarityScore: 0.68 },
+    { canonical: 'Tuwo Shinkafa', aliases: ['Tuwo'], baseRarityScore: 0.60 },
+    { canonical: 'Oha Soup', aliases: ['Ofe Oha', 'Ora Soup'], baseRarityScore: 0.62 },
+    { canonical: 'Ewa Agoyin', aliases: ['Agoyin Beans'], baseRarityScore: 0.40 },
+    { canonical: 'Agege Bread', aliases: ['Agege'], baseRarityScore: 0.38 },
+    { canonical: 'Zobo', aliases: ['Zobo Drink', 'Hibiscus Drink'], baseRarityScore: 0.30 },
+    { canonical: 'Kunu', aliases: ['Kunun Aya', 'Tiger Nut Drink'], baseRarityScore: 0.64 },
+  ],
+  'nigeria-music-artists': [
+    { canonical: 'Wizkid', aliases: ['Big Wiz', 'Starboy', 'Ayodeji Balogun'], baseRarityScore: 0.08 },
+    { canonical: 'Burna Boy', aliases: ['Odogwu', 'African Giant', 'Damini Ogulu'], baseRarityScore: 0.08 },
+    { canonical: 'Davido', aliases: ['OBO', 'Omo Baba Olowo', 'David Adeleke'], baseRarityScore: 0.08 },
+    { canonical: 'Rema', aliases: ['Rave Lorde', 'Divine Ikubor'], baseRarityScore: 0.16 },
+    { canonical: 'Asake', aliases: ['Mr Money', 'Ahmed Ololade'], baseRarityScore: 0.18 },
+    { canonical: 'Tems', aliases: ['Temilade Openiyi'], baseRarityScore: 0.18 },
+    { canonical: 'Ayra Starr', aliases: ['Sabi Girl', 'Oyinkansola Aderibigbe'], baseRarityScore: 0.22 },
+    { canonical: 'Fela Kuti', aliases: ['Fela', 'Abami Eda', 'Fela Anikulapo Kuti'], baseRarityScore: 0.14 },
+    { canonical: 'Olamide', aliases: ['Baddo', 'BaddoSneh'], baseRarityScore: 0.20 },
+    { canonical: 'Tiwa Savage', aliases: ['Tiwa'], baseRarityScore: 0.22 },
+    { canonical: 'Kizz Daniel', aliases: ['Vado', 'Kiss Daniel'], baseRarityScore: 0.26 },
+    { canonical: 'Fireboy DML', aliases: ['Fireboy'], baseRarityScore: 0.28 },
+    { canonical: 'Omah Lay', aliases: ['Omah'], baseRarityScore: 0.30 },
+    { canonical: 'Victony', aliases: ['Outlaw'], baseRarityScore: 0.44 },
+    { canonical: 'Shallipopi', aliases: ['Pluto Presido'], baseRarityScore: 0.42 },
+    { canonical: 'Seyi Vibez', aliases: ['Seyi'], baseRarityScore: 0.46 },
+    { canonical: 'King Sunny Ade', aliases: ['KSA'], baseRarityScore: 0.36 },
+    { canonical: 'Ebenezer Obey', aliases: ['Chief Commander'], baseRarityScore: 0.56 },
+    { canonical: 'Lagbaja', aliases: ['Masked One'], baseRarityScore: 0.48 },
+    { canonical: '2Baba', aliases: ['2Face', '2Face Idibia', 'Tuface'], baseRarityScore: 0.24 },
+  ],
+  'nigeria-cities-towns-landmarks': [
+    { canonical: 'Zuma Rock', aliases: ['Zuma'], baseRarityScore: 0.16 },
+    { canonical: 'Olumo Rock', aliases: ['Olumo'], baseRarityScore: 0.22 },
+    { canonical: 'Lekki Conservation Centre', aliases: ['Lekki Canopy Walk', 'LCC'], baseRarityScore: 0.32 },
+    { canonical: 'Third Mainland Bridge', aliases: ['3MB', '3rd Mainland Bridge'], baseRarityScore: 0.24 },
+    { canonical: 'Yankari Game Reserve', aliases: ['Yankari', 'Wikki Warm Springs'], baseRarityScore: 0.42 },
+    { canonical: 'Obudu Mountain Resort', aliases: ['Obudu Cattle Ranch', 'Obudu'], baseRarityScore: 0.34 },
+    { canonical: 'Idanre Hills', aliases: ['Idanre'], baseRarityScore: 0.54 },
+    { canonical: 'Aso Rock', aliases: ['Aso Villa'], baseRarityScore: 0.18 },
+    { canonical: 'Erin Ijesha Waterfalls', aliases: ['Olumirin Waterfalls', 'Erin Ijesha'], baseRarityScore: 0.62 },
+    { canonical: 'Ikogosi Warm Springs', aliases: ['Ikogosi'], baseRarityScore: 0.58 },
+    { canonical: 'Kajuru Castle', aliases: ['Kajuru'], baseRarityScore: 0.66 },
+    { canonical: 'Osun-Osogbo Sacred Grove', aliases: ['Osun Grove', 'Osogbo Grove'], baseRarityScore: 0.52 },
+  ],
+  'animals-big-cats-felines': [
+    { canonical: 'Puma', aliases: ['Cougar', 'Mountain Lion', 'Panther'], baseRarityScore: 0.24 },
+    { canonical: 'Snow Leopard', aliases: ['Ounce'], baseRarityScore: 0.36 },
+    { canonical: 'Clouded Leopard', aliases: ['Sunda Clouded Leopard'], baseRarityScore: 0.58 },
+    { canonical: 'Caracal', aliases: ['Desert Lynx'], baseRarityScore: 0.62 },
+    { canonical: 'Serval', aliases: ['African Serval'], baseRarityScore: 0.60 },
+    { canonical: 'Ocelot', aliases: ['Dwarf Leopard'], baseRarityScore: 0.54 },
+    { canonical: 'Margay', aliases: ['Tree Ocelot'], baseRarityScore: 0.80 },
+    { canonical: 'Pallas Cat', aliases: ['Manul', 'Pallas\'s Cat'], baseRarityScore: 0.78 },
+    { canonical: 'Jaguarundi', aliases: ['Eyra Cat'], baseRarityScore: 0.84 },
+    { canonical: 'Sand Cat', aliases: ['Sand Dune Cat'], baseRarityScore: 0.74 },
+    { canonical: 'Fishing Cat', aliases: ['Prionailurus'], baseRarityScore: 0.82 },
+    { canonical: 'Black-Footed Cat', aliases: ['Small-Spotted Cat'], baseRarityScore: 0.88 },
+  ],
+  'animals-african-safari': [
+    { canonical: 'Wildebeest', aliases: ['Gnu'], baseRarityScore: 0.26 },
+    { canonical: 'Hippopotamus', aliases: ['Hippo'], baseRarityScore: 0.12 },
+    { canonical: 'Rhinoceros', aliases: ['Rhino', 'Black Rhino', 'White Rhino'], baseRarityScore: 0.14 },
+    { canonical: 'Cape Buffalo', aliases: ['African Buffalo', 'Buffalo'], baseRarityScore: 0.22 },
+    { canonical: 'Warthog', aliases: ['Pumbaa'], baseRarityScore: 0.28 },
+    { canonical: 'Pangolin', aliases: ['Scaly Anteater'], baseRarityScore: 0.62 },
+    { canonical: 'Okapi', aliases: ['Forest Giraffe'], baseRarityScore: 0.72 },
+    { canonical: 'Aardvark', aliases: ['Antbear'], baseRarityScore: 0.56 },
+    { canonical: 'Honey Badger', aliases: ['Ratel'], baseRarityScore: 0.50 },
+    { canonical: 'African Wild Dog', aliases: ['Painted Wolf', 'Painted Dog'], baseRarityScore: 0.58 },
+    { canonical: 'Kudu', aliases: ['Greater Kudu'], baseRarityScore: 0.64 },
+    { canonical: 'Springbok', aliases: ['Springbuck'], baseRarityScore: 0.48 },
+    { canonical: 'Secretarybird', aliases: ['Secretary Bird'], baseRarityScore: 0.74 },
+  ],
+  'animals-ocean-marine': [
+    { canonical: 'Orca', aliases: ['Killer Whale'], baseRarityScore: 0.14 },
+    { canonical: 'Manta Ray', aliases: ['Manta'], baseRarityScore: 0.26 },
+    { canonical: 'Narwhal', aliases: ['Sea Unicorn'], baseRarityScore: 0.42 },
+    { canonical: 'Beluga Whale', aliases: ['Beluga'], baseRarityScore: 0.34 },
+    { canonical: 'Nautilus', aliases: ['Chambered Nautilus'], baseRarityScore: 0.72 },
+    { canonical: 'Dugong', aliases: ['Sea Cow'], baseRarityScore: 0.68 },
+    { canonical: 'Coelacanth', aliases: ['Living Fossil Fish'], baseRarityScore: 0.88 },
+    { canonical: 'Vampire Squid', aliases: ['Vampyroteuthis'], baseRarityScore: 0.84 },
+    { canonical: 'Mantis Shrimp', aliases: ['Peacock Mantis Shrimp'], baseRarityScore: 0.66 },
+    { canonical: 'Sunfish', aliases: ['Mola Mola', 'Ocean Sunfish'], baseRarityScore: 0.64 },
+    { canonical: 'Cuttlefish', aliases: ['Cuttle'], baseRarityScore: 0.52 },
+    { canonical: 'Nudibranch', aliases: ['Sea Slug'], baseRarityScore: 0.82 },
+  ],
+  'hw-cpu-architectures-chips': [
+    { canonical: 'x86-64', aliases: ['x86', 'AMD64', 'x64'], baseRarityScore: 0.14 },
+    { canonical: 'ARM', aliases: ['ARM64', 'AArch64'], baseRarityScore: 0.16 },
+    { canonical: 'RISC-V', aliases: ['RISCV', 'RISC 5'], baseRarityScore: 0.42 },
+    { canonical: 'Apple M1', aliases: ['M1', 'M2', 'M3', 'M4', 'Apple Silicon'], baseRarityScore: 0.18 },
+    { canonical: 'Intel Core i9', aliases: ['Core i9', 'i9', 'Core i7', 'Core i5'], baseRarityScore: 0.16 },
+    { canonical: 'AMD Ryzen', aliases: ['Ryzen', 'Ryzen 9', 'Ryzen 7', 'Zen'], baseRarityScore: 0.16 },
+    { canonical: 'AMD Threadripper', aliases: ['Threadripper'], baseRarityScore: 0.44 },
+    { canonical: 'Intel Xeon', aliases: ['Xeon'], baseRarityScore: 0.32 },
+    { canonical: 'AMD EPYC', aliases: ['EPYC'], baseRarityScore: 0.46 },
+    { canonical: 'Qualcomm Snapdragon', aliases: ['Snapdragon'], baseRarityScore: 0.24 },
+    { canonical: 'MOS 6502', aliases: ['6502'], baseRarityScore: 0.72 },
+    { canonical: 'Zilog Z80', aliases: ['Z80'], baseRarityScore: 0.74 },
+    { canonical: 'Intel 4004', aliases: ['4004'], baseRarityScore: 0.64 },
+    { canonical: 'Intel 8086', aliases: ['8086'], baseRarityScore: 0.54 },
+    { canonical: 'SPARC', aliases: ['UltraSPARC'], baseRarityScore: 0.78 },
+    { canonical: 'PowerPC', aliases: ['POWER', 'PPC'], baseRarityScore: 0.62 },
+    { canonical: 'MIPS', aliases: ['MIPS64'], baseRarityScore: 0.68 },
+    { canonical: 'Itanium', aliases: ['IA-64'], baseRarityScore: 0.84 },
+  ],
+  'hw-ports-cables-connectors': [
+    { canonical: 'USB-C', aliases: ['Type-C', 'USBC', 'USB Type C'], baseRarityScore: 0.08 },
+    { canonical: 'HDMI', aliases: ['HDMI 2.1'], baseRarityScore: 0.08 },
+    { canonical: 'DisplayPort', aliases: ['DP', 'Mini DisplayPort'], baseRarityScore: 0.20 },
+    { canonical: 'Thunderbolt', aliases: ['Thunderbolt 4', 'Thunderbolt 5', 'TB4'], baseRarityScore: 0.26 },
+    { canonical: 'Ethernet', aliases: ['RJ45', 'RJ-45', 'Cat6', 'Cat5e'], baseRarityScore: 0.14 },
+    { canonical: 'VGA', aliases: ['D-Sub', 'DE-15'], baseRarityScore: 0.22 },
+    { canonical: 'DVI', aliases: ['DVI-D', 'DVI-I'], baseRarityScore: 0.34 },
+    { canonical: 'SATA', aliases: ['eSATA', 'SATA III'], baseRarityScore: 0.30 },
+    { canonical: 'PCIe', aliases: ['PCI Express'], baseRarityScore: 0.28 },
+    { canonical: 'Lightning', aliases: ['Apple Lightning'], baseRarityScore: 0.18 },
+    { canonical: '3.5mm Audio Jack', aliases: ['Aux', 'Headphone Jack', 'TRS', '3.5mm'], baseRarityScore: 0.16 },
+    { canonical: 'FireWire', aliases: ['IEEE 1394', 'i.LINK'], baseRarityScore: 0.62 },
+    { canonical: 'PS/2', aliases: ['PS2 Port'], baseRarityScore: 0.58 },
+    { canonical: 'RS-232', aliases: ['Serial Port', 'DB-9', 'COM Port'], baseRarityScore: 0.66 },
+    { canonical: 'SFP+', aliases: ['SFP', 'QSFP'], baseRarityScore: 0.82 },
+    { canonical: 'TOSLINK', aliases: ['Optical Audio', 'SPDIF'], baseRarityScore: 0.74 },
+  ],
+  'sw-programming-languages': [
+    { canonical: 'JavaScript', aliases: ['JS', 'ECMAScript'], baseRarityScore: 0.08 },
+    { canonical: 'TypeScript', aliases: ['TS'], baseRarityScore: 0.14 },
+    { canonical: 'Python', aliases: ['Py'], baseRarityScore: 0.08 },
+    { canonical: 'C++', aliases: ['CPP'], baseRarityScore: 0.12 },
+    { canonical: 'C#', aliases: ['CSharp', 'C Sharp'], baseRarityScore: 0.16 },
+    { canonical: 'Go', aliases: ['Golang'], baseRarityScore: 0.20 },
+    { canonical: 'Rust', aliases: ['Rustlang'], baseRarityScore: 0.22 },
+    { canonical: 'Zig', aliases: ['Ziglang'], baseRarityScore: 0.64 },
+    { canonical: 'Elixir', aliases: ['BEAM'], baseRarityScore: 0.58 },
+    { canonical: 'Erlang', aliases: ['Erlang OTP'], baseRarityScore: 0.66 },
+    { canonical: 'Haskell', aliases: ['GHC'], baseRarityScore: 0.56 },
+    { canonical: 'OCaml', aliases: ['Caml'], baseRarityScore: 0.70 },
+    { canonical: 'Clojure', aliases: ['ClojureScript'], baseRarityScore: 0.64 },
+    { canonical: 'Scala', aliases: ['Scala 3'], baseRarityScore: 0.48 },
+    { canonical: 'Julia', aliases: ['Julialang'], baseRarityScore: 0.60 },
+    { canonical: 'Fortran', aliases: ['FORTRAN'], baseRarityScore: 0.54 },
+    { canonical: 'COBOL', aliases: ['Cobol'], baseRarityScore: 0.52 },
+    { canonical: 'Smalltalk', aliases: ['Squeak'], baseRarityScore: 0.80 },
+    { canonical: 'Prolog', aliases: ['SWI-Prolog'], baseRarityScore: 0.74 },
+    { canonical: 'Brainfuck', aliases: ['BF'], baseRarityScore: 0.86 },
+  ],
+  'sw-web-frameworks-libraries': [
+    { canonical: 'React', aliases: ['ReactJS', 'React.js'], baseRarityScore: 0.08 },
+    { canonical: 'Next.js', aliases: ['Next', 'NextJS'], baseRarityScore: 0.14 },
+    { canonical: 'Vue', aliases: ['Vue.js', 'VueJS'], baseRarityScore: 0.16 },
+    { canonical: 'Nuxt', aliases: ['Nuxt.js', 'NuxtJS'], baseRarityScore: 0.36 },
+    { canonical: 'Svelte', aliases: ['SvelteKit'], baseRarityScore: 0.28 },
+    { canonical: 'Angular', aliases: ['AngularJS'], baseRarityScore: 0.16 },
+    { canonical: 'Tailwind CSS', aliases: ['Tailwind'], baseRarityScore: 0.18 },
+    { canonical: 'Express', aliases: ['Express.js', 'ExpressJS'], baseRarityScore: 0.22 },
+    { canonical: 'FastAPI', aliases: ['Fast API'], baseRarityScore: 0.30 },
+    { canonical: 'Ruby on Rails', aliases: ['Rails', 'RoR'], baseRarityScore: 0.24 },
+    { canonical: 'Spring Boot', aliases: ['Spring'], baseRarityScore: 0.28 },
+    { canonical: 'Hono', aliases: ['HonoJS'], baseRarityScore: 0.62 },
+    { canonical: 'Astro', aliases: ['AstroJS'], baseRarityScore: 0.46 },
+    { canonical: 'Remix', aliases: ['React Router'], baseRarityScore: 0.48 },
+    { canonical: 'SolidJS', aliases: ['Solid'], baseRarityScore: 0.58 },
+    { canonical: 'Qwik', aliases: ['Qwik City'], baseRarityScore: 0.72 },
+    { canonical: 'HTMX', aliases: ['htmx'], baseRarityScore: 0.54 },
+    { canonical: 'Phoenix', aliases: ['Phoenix LiveView'], baseRarityScore: 0.66 },
+    { canonical: 'NestJS', aliases: ['Nest'], baseRarityScore: 0.42 },
+    { canonical: 'Expo', aliases: ['React Native', 'Expo Router'], baseRarityScore: 0.34 },
+  ],
+  'sw-databases-data-tools': [
+    { canonical: 'PostgreSQL', aliases: ['Postgres', 'PG'], baseRarityScore: 0.12 },
+    { canonical: 'MySQL', aliases: ['MariaDB'], baseRarityScore: 0.10 },
+    { canonical: 'SQLite', aliases: ['LibSQL', 'Turso'], baseRarityScore: 0.18 },
+    { canonical: 'MongoDB', aliases: ['Mongo'], baseRarityScore: 0.14 },
+    { canonical: 'Redis', aliases: ['Valkey'], baseRarityScore: 0.18 },
+    { canonical: 'DuckDB', aliases: ['Duck'], baseRarityScore: 0.56 },
+    { canonical: 'ClickHouse', aliases: ['Clickhouse'], baseRarityScore: 0.58 },
+    { canonical: 'Elasticsearch', aliases: ['Elastic', 'OpenSearch'], baseRarityScore: 0.32 },
+    { canonical: 'Cassandra', aliases: ['Apache Cassandra'], baseRarityScore: 0.48 },
+    { canonical: 'DynamoDB', aliases: ['Dynamo'], baseRarityScore: 0.34 },
+    { canonical: 'Supabase', aliases: ['Supa'], baseRarityScore: 0.36 },
+    { canonical: 'Cloudflare D1', aliases: ['D1'], baseRarityScore: 0.64 },
+    { canonical: 'Neo4j', aliases: ['Neo4J'], baseRarityScore: 0.54 },
+    { canonical: 'CockroachDB', aliases: ['Cockroach'], baseRarityScore: 0.66 },
+    { canonical: 'Apache Kafka', aliases: ['Kafka'], baseRarityScore: 0.36 },
+  ],
+  'history-african-history': [
+    { canonical: 'Mali Empire', aliases: ['Mansa Musa', 'Timbuktu'], baseRarityScore: 0.16 },
+    { canonical: 'Songhai Empire', aliases: ['Songhay', 'Askia Muhammad'], baseRarityScore: 0.28 },
+    { canonical: 'Benin Empire', aliases: ['Kingdom of Benin', 'Benin Bronzes', 'Edo Kingdom'], baseRarityScore: 0.24 },
+    { canonical: 'Oyo Empire', aliases: ['Old Oyo'], baseRarityScore: 0.34 },
+    { canonical: 'Kingdom of Kush', aliases: ['Kush', 'Nubia', 'Meroe'], baseRarityScore: 0.38 },
+    { canonical: 'Aksumite Empire', aliases: ['Axum', 'Aksum'], baseRarityScore: 0.44 },
+    { canonical: 'Great Zimbabwe', aliases: ['Zimbabwe Empire'], baseRarityScore: 0.32 },
+    { canonical: 'Ashanti Empire', aliases: ['Asante', 'Golden Stool'], baseRarityScore: 0.36 },
+    { canonical: 'Kanem-Bornu Empire', aliases: ['Kanem Bornu', 'Bornu Empire'], baseRarityScore: 0.56 },
+    { canonical: 'Sokoto Caliphate', aliases: ['Usman dan Fodio'], baseRarityScore: 0.48 },
+    { canonical: 'Nok Culture', aliases: ['Nok Civilization', 'Nok'], baseRarityScore: 0.52 },
+    { canonical: 'Carthage', aliases: ['Carthaginian Empire', 'Hannibal'], baseRarityScore: 0.26 },
+    { canonical: 'Zulu Kingdom', aliases: ['Shaka Zulu', 'Zulu Empire'], baseRarityScore: 0.22 },
+    { canonical: 'Swahili Coast', aliases: ['Kilwa Sultanate', 'Kilwa'], baseRarityScore: 0.66 },
+    { canonical: 'Kingdom of Kongo', aliases: ['Kongo'], baseRarityScore: 0.54 },
+  ],
+  'english-synonyms-bright-quick': [
+    { canonical: 'Luminous', aliases: ['Luminescent'], baseRarityScore: 0.28 },
+    { canonical: 'Radiant', aliases: ['Shining'], baseRarityScore: 0.20 },
+    { canonical: 'Incandescent', aliases: ['Glowing'], baseRarityScore: 0.52 },
+    { canonical: 'Effulgent', aliases: ['Resplendent'], baseRarityScore: 0.84 },
+    { canonical: 'Scintillating', aliases: ['Sparkling'], baseRarityScore: 0.64 },
+    { canonical: 'Coruscating', aliases: ['Gleaming'], baseRarityScore: 0.90 },
+    { canonical: 'Nimble', aliases: ['Agile'], baseRarityScore: 0.24 },
+    { canonical: 'Fleet', aliases: ['Fleet-footed'], baseRarityScore: 0.46 },
+    { canonical: 'Mercurial', aliases: ['Quicksilver'], baseRarityScore: 0.62 },
+    { canonical: 'Expeditious', aliases: ['Prompt'], baseRarityScore: 0.68 },
+    { canonical: 'Celeritous', aliases: ['Celerity'], baseRarityScore: 0.92 },
+    { canonical: 'Astute', aliases: ['Sharp', 'Shrewd'], baseRarityScore: 0.36 },
+    { canonical: 'Perspicacious', aliases: ['Discerning'], baseRarityScore: 0.88 },
+    { canonical: 'Sagacious', aliases: ['Wise'], baseRarityScore: 0.78 },
+  ],
+  'english-literary-devices': [
+    { canonical: 'Metaphor', aliases: ['Extended Metaphor'], baseRarityScore: 0.10 },
+    { canonical: 'Simile', aliases: ['Comparison'], baseRarityScore: 0.10 },
+    { canonical: 'Onomatopoeia', aliases: ['Sound Word'], baseRarityScore: 0.22 },
+    { canonical: 'Oxymoron', aliases: ['Contradiction'], baseRarityScore: 0.24 },
+    { canonical: 'Synecdoche', aliases: ['Part for Whole'], baseRarityScore: 0.66 },
+    { canonical: 'Metonymy', aliases: ['Association'], baseRarityScore: 0.64 },
+    { canonical: 'Anaphora', aliases: ['Repetition'], baseRarityScore: 0.60 },
+    { canonical: 'Chiasmus', aliases: ['Antimetabole'], baseRarityScore: 0.76 },
+    { canonical: 'Zeugma', aliases: ['Syllepsis'], baseRarityScore: 0.84 },
+    { canonical: 'Litotes', aliases: ['Understatement'], baseRarityScore: 0.74 },
+    { canonical: 'Asyndeton', aliases: ['Omission'], baseRarityScore: 0.80 },
+    { canonical: 'Polysyndeton', aliases: ['Many Conjunctions'], baseRarityScore: 0.82 },
+    { canonical: 'Ekphrasis', aliases: ['Art Description'], baseRarityScore: 0.90 },
+    { canonical: 'Bildungsroman', aliases: ['Coming of Age'], baseRarityScore: 0.70 },
+  ],
+  'random-chemical-elements': [
+    { canonical: 'Gold', aliases: ['Au'], baseRarityScore: 0.08 },
+    { canonical: 'Silver', aliases: ['Ag'], baseRarityScore: 0.10 },
+    { canonical: 'Iron', aliases: ['Fe'], baseRarityScore: 0.10 },
+    { canonical: 'Mercury', aliases: ['Hg', 'Quicksilver'], baseRarityScore: 0.18 },
+    { canonical: 'Tungsten', aliases: ['W', 'Wolfram'], baseRarityScore: 0.42 },
+    { canonical: 'Bismuth', aliases: ['Bi'], baseRarityScore: 0.56 },
+    { canonical: 'Antimony', aliases: ['Sb'], baseRarityScore: 0.68 },
+    { canonical: 'Molybdenum', aliases: ['Mo'], baseRarityScore: 0.74 },
+    { canonical: 'Ytterbium', aliases: ['Yb'], baseRarityScore: 0.84 },
+    { canonical: 'Praseodymium', aliases: ['Pr'], baseRarityScore: 0.90 },
+    { canonical: 'Oganesson', aliases: ['Og'], baseRarityScore: 0.78 },
+    { canonical: 'Tennessine', aliases: ['Ts'], baseRarityScore: 0.82 },
+    { canonical: 'Moscovium', aliases: ['Mc'], baseRarityScore: 0.80 },
+  ],
+};
+
+/**
+ * Merges enrichment answers and aliases into a list of CuratedQuestions without
+ * duplicating canonical keys. Existing answers gain any new aliases seamlessly.
+ */
+export function applyPackEnrichments(questions: CuratedQuestion[]): CuratedQuestion[] {
+  return questions.map((q) => {
+    const extras = NEW_CATEGORY_ENRICHMENTS[q.id];
+    if (!extras || extras.length === 0) return q;
+
+    const byKey = new Map<string, CuratedAnswer>();
+    const ordered: CuratedAnswer[] = [];
+
+    for (const ans of q.answers) {
+      const key = normalizeGuess(ans.canonical);
+      const copy: CuratedAnswer = {
+        ...ans,
+        aliases: ans.aliases ? [...ans.aliases] : undefined,
+      };
+      byKey.set(key, copy);
+      ordered.push(copy);
+    }
+
+    for (const extra of extras) {
+      const key = normalizeGuess(extra.canonical);
+      const existing = byKey.get(key);
+      if (existing) {
+        const mergedAliases = new Set<string>(existing.aliases ?? []);
+        for (const a of extra.aliases ?? []) mergedAliases.add(a);
+        if (mergedAliases.size > 0) {
+          existing.aliases = Array.from(mergedAliases);
+        }
+      } else {
+        byKey.set(key, extra);
+        ordered.push(extra);
+      }
+    }
+
+    return {
+      ...q,
+      estimatedAnswerCount: Math.max(q.estimatedAnswerCount, ordered.length),
+      answers: ordered,
+    };
+  });
+}

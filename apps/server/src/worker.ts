@@ -195,6 +195,13 @@ export default {
           { status: 400, headers: CORS_HEADERS },
         );
       }
+      const targetQuestion = ALL_QUESTION_PACKS.find((q) => q.id === payload.questionId);
+      if (!targetQuestion) {
+        return Response.json(
+          { valid: false, reason: 'unknown_question' },
+          { headers: CORS_HEADERS },
+        );
+      }
       const ledger: DrawnOnceLedger = env.DEEPCUT_DB
         ? new D1DrawnOnceLedger(env.DEEPCUT_DB)
         : new InMemoryDrawnOnceLedger();
@@ -205,7 +212,8 @@ export default {
         groqApiKey: env.GROQ_API_KEY,
         geminiApiKey: env.GEMINI_API_KEY,
       });
-      const validator = new AnswerValidator(ALL_QUESTION_PACKS, {
+      // Index ONLY the single requested question (WeakMap-cached in shared matcher -> sub-1ms CPU!)
+      const validator = new AnswerValidator([targetQuestion], {
         ledger,
         knowledgeTier,
         fallback,
