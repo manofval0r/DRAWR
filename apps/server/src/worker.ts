@@ -77,10 +77,10 @@ class D1KnowledgeTierStore implements KnowledgeTierStore {
     normalizedInput: string;
     rawInput: string;
   }): Promise<{ canonical: string; baseRarityScore: number } | null> {
-    // 1. Check persistent LLM write-through cache for this exact question
+    // 1. Check persistent LLM/Wikipedia write-through cache for this exact question
     const cached = await this.db
       .prepare(
-        'SELECT canonical_label, base_rarity_score FROM cached_fallback_answers WHERE question_id = ? AND canonical_key = ?',
+        'SELECT canonical_label, base_rarity_score FROM cached_fallback_answers WHERE question_id = ? AND normalized_input = ?',
       )
       .bind(input.question.id, input.normalizedInput)
       .first<{ canonical_label: string; base_rarity_score: number }>();
@@ -132,7 +132,7 @@ class D1KnowledgeTierStore implements KnowledgeTierStore {
   }): Promise<void> {
     await this.db
       .prepare(
-        'INSERT OR IGNORE INTO cached_fallback_answers (question_id, canonical_key, canonical_label, base_rarity_score, cached_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT OR IGNORE INTO cached_fallback_answers (question_id, normalized_input, canonical_label, base_rarity_score, created_at) VALUES (?, ?, ?, ?, ?)',
       )
       .bind(
         input.questionId,
