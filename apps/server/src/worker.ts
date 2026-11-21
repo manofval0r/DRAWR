@@ -643,6 +643,35 @@ export class CircleRoomDO {
               await this.scheduleTurnAlarm();
             }
           }
+        } else if (msg.type === 'kick_player') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const res = engine.kickPlayer(playerId, msg.targetPlayerId);
+            if (res.ok) {
+              for (const [sock, pid] of this.sockets.entries()) {
+                if (pid === msg.targetPlayerId) {
+                  try {
+                    sock.send(JSON.stringify({ type: 'error', message: 'Removed from lobby by host.' }));
+                    sock.close();
+                  } catch {
+                    // ignore
+                  }
+                  this.sockets.delete(sock);
+                }
+              }
+              this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+              await this.syncLobby();
+            }
+          }
+        } else if (msg.type === 'update_config') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const res = engine.updateConfig(playerId, msg.config);
+            if (res.ok) {
+              this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+              await this.syncLobby();
+            }
+          }
         }
       } catch {
         server.send(JSON.stringify({ type: 'error', message: 'Malformed message' }));

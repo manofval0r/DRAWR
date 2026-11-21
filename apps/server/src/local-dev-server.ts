@@ -324,6 +324,22 @@ wss.on('connection', (ws, req) => {
         if (result.valid) {
           scheduleTurnTimer(live);
         }
+      } else if (msg.type === 'kick_player' && currentPlayerId) {
+        const res = live.engine.kickPlayer(currentPlayerId, msg.targetPlayerId);
+        if (res.ok) {
+          const targetSock = live.sockets.get(msg.targetPlayerId);
+          targetSock?.send(JSON.stringify({ type: 'error', message: 'Removed from lobby by host.' }));
+          targetSock?.close();
+          live.sockets.delete(msg.targetPlayerId);
+          syncDirectory(live);
+          broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+        }
+      } else if (msg.type === 'update_config' && currentPlayerId) {
+        const res = live.engine.updateConfig(currentPlayerId, msg.config);
+        if (res.ok) {
+          syncDirectory(live);
+          broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+        }
       }
     } catch {
       ws.send(JSON.stringify({ type: 'error', message: 'Malformed message' }));

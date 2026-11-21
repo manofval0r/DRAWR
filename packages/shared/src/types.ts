@@ -98,6 +98,7 @@ export type ClientMessage =
   | { type: 'typing'; text: string }
   | { type: 'submit_answer'; text: string }
   | { type: 'reaction'; reactionId: ReactionId }
+  | { type: 'kick_player'; targetPlayerId: string }
   | { type: 'update_config'; config: Partial<CircleConfig> };
 
 export type ServerMessage =
