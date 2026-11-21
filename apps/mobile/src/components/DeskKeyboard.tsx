@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import type { AutocompleteSuggestion } from '@deepcut/shared';
 import { hapticImpact, hapticSelect } from '../haptics';
@@ -7,11 +8,16 @@ import { playSound } from '../sound';
 import { COLORS } from '../theme';
 import { BackspaceIcon } from './UiIcons';
 
+const PORTRAIT_NUMBER_ROW = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
 const PORTRAIT_ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
   ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
   ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
 ];
+
+const SPLIT_LEFT_NUMBERS = ['1', '2', '3', '4', '5'];
+const SPLIT_RIGHT_NUMBERS = ['6', '7', '8', '9', '0'];
 
 const SPLIT_LEFT_ROWS = [
   ['Q', 'W', 'E', 'R', 'T'],
@@ -24,6 +30,19 @@ const SPLIT_RIGHT_ROWS = [
   ['H', 'J', 'K', 'L'],
   ['N', 'M'],
 ];
+
+function ClearDraftIcon({ size = 14, color = '#d6e3da' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5"
+        stroke={color}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 
 interface DeskKeyboardProps {
   value: string;
@@ -165,13 +184,25 @@ export function DeskKeyboard({
   }
 
   // LANDSCAPE SPLIT-THUMB MODE:
-  // Left thumb handles Q-T / A-G / Z-B + SPACE; right thumb handles Y-P / H-L / N-M + BKSP + DRAW!
-  // Center channel stays open for the live chalk input bar and casual hints.
+  // Left thumb handles 1-5 / Q-T / A-G / Z-B; right thumb handles 6-0 / Y-P / H-L / N-M + BKSP + DRAW!
+  // Center channel stays open for the live chalk input bar, SPACE/OS utility, and casual hints.
   if (landscapeSplit && !useSystemKeyboard) {
     return (
       <View style={[styles.splitTray, canSubmit && styles.trayMyTurn]}>
         {/* Left Thumb Wing */}
         <View style={styles.wing}>
+          <View style={styles.splitRow}>
+            {SPLIT_LEFT_NUMBERS.map((n) => (
+              <Pressable
+                key={n}
+                hitSlop={3}
+                onPressIn={() => handleKey(n)}
+                style={({ pressed }) => [styles.splitNumKey, pressed && styles.keyPressed]}
+              >
+                <Text style={styles.splitNumKeyText}>{n}</Text>
+              </Pressable>
+            ))}
+          </View>
           {SPLIT_LEFT_ROWS.map((row, rIdx) => (
             <View key={rIdx} style={styles.splitRow}>
               {row.map((k) => (
@@ -239,6 +270,18 @@ export function DeskKeyboard({
         {/* Right Thumb Wing */}
         <View style={styles.wing}>
           <View style={styles.splitRow}>
+            {SPLIT_RIGHT_NUMBERS.map((n) => (
+              <Pressable
+                key={n}
+                hitSlop={3}
+                onPressIn={() => handleKey(n)}
+                style={({ pressed }) => [styles.splitNumKey, pressed && styles.keyPressed]}
+              >
+                <Text style={styles.splitNumKeyText}>{n}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.splitRow}>
             {SPLIT_RIGHT_ROWS[0]!.map((k) => (
               <Pressable
                 key={k}
@@ -298,24 +341,42 @@ export function DeskKeyboard({
     );
   }
 
-  // PORTRAIT (AND OS KEYBOARD) MODE: Tactile 48pt keycaps with instant onPressIn actuation
+  // PORTRAIT (AND OS KEYBOARD) MODE: Tactile 53pt letter keycaps + 38pt mechanical numbers row
   return (
     <View style={[styles.tray, canSubmit && styles.trayMyTurn]}>
       <View style={styles.inputRow}>
         {useSystemKeyboard ? (
-          <TextInput
-            style={[styles.systemInput, canSubmit && styles.chalkFieldActive]}
-            value={value}
-            onChangeText={onChangeText}
-            onSubmitEditing={handleSubmit}
-            placeholder={canSubmit ? 'Type and tap DRAW!' : 'Pre-type your answer...'}
-            placeholderTextColor="#9eb5a6"
-            autoFocus
-            autoCorrect={false}
-            blurOnSubmit={false}
-            editable={!typingLocked}
-            returnKeyType={canSubmit ? 'send' : 'done'}
-          />
+          <View style={[styles.systemInputWrap, canSubmit && styles.chalkFieldActive]}>
+            <TextInput
+              style={styles.systemInput}
+              value={value}
+              onChangeText={(text) => onChangeText(text.slice(0, 30))}
+              onSubmitEditing={handleSubmit}
+              placeholder={canSubmit ? 'Type and tap DRAW!' : 'Pre-type your answer...'}
+              placeholderTextColor="#9eb5a6"
+              autoFocus={!typingLocked}
+              autoCorrect={false}
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="words"
+              blurOnSubmit={false}
+              editable={!typingLocked}
+              returnKeyType={canSubmit ? 'send' : 'done'}
+            />
+            {!typingLocked && value.length > 0 && (
+              <Pressable
+                hitSlop={6}
+                onPress={() => {
+                  hapticSelect();
+                  onChangeText('');
+                }}
+                accessibilityLabel="Clear answer"
+                style={({ pressed }) => [styles.clearDraftBtn, pressed && styles.pressed]}
+              >
+                <ClearDraftIcon size={13} color="#d6e3da" />
+              </Pressable>
+            )}
+          </View>
         ) : (
           <View style={[styles.chalkField, canSubmit && styles.chalkFieldActive]}>
             <Text style={styles.chalkValue} numberOfLines={1}>
@@ -328,6 +389,7 @@ export function DeskKeyboard({
         <Pressable
           hitSlop={4}
           onPress={onToggleSystemKeyboard}
+          accessibilityLabel={useSystemKeyboard ? 'Switch to desk tray keyboard' : 'Switch to system keyboard'}
           style={({ pressed }) => [styles.modeBtn, pressed && styles.pressed]}
         >
           <Text style={styles.modeBtnText}>{useSystemKeyboard ? 'Tray' : 'OS'}</Text>
@@ -371,6 +433,20 @@ export function DeskKeyboard({
 
       {!useSystemKeyboard && (
         <View style={styles.keysWrap}>
+          {/* Crisp Mechanical Numbers Row (1-0) */}
+          <View style={styles.row}>
+            {PORTRAIT_NUMBER_ROW.map((n) => (
+              <Pressable
+                key={n}
+                hitSlop={3}
+                onPressIn={() => handleKey(n)}
+                style={({ pressed }) => [styles.numKey, pressed && styles.keyPressed]}
+              >
+                <Text style={styles.numKeyText}>{n}</Text>
+              </Pressable>
+            ))}
+          </View>
+
           {PORTRAIT_ROWS.map((row, rIdx) => (
             <View key={rIdx} style={styles.row}>
               {rIdx === 2 && (
@@ -444,17 +520,33 @@ const styles = StyleSheet.create({
   chalkFieldActive: {
     borderColor: COLORS.brass,
   },
-  systemInput: {
+  systemInputWrap: {
     flex: 1,
-    height: 42,
+    height: 44,
     backgroundColor: COLORS.chalkBg,
     borderWidth: 2,
     borderColor: '#7d532d',
     borderRadius: 10,
-    paddingHorizontal: 11,
+    paddingLeft: 11,
+    paddingRight: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  systemInput: {
+    flex: 1,
+    height: '100%',
     color: COLORS.chalkText,
     fontSize: 15,
     fontWeight: '700',
+  },
+  clearDraftBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chalkValue: {
     flex: 1,
@@ -535,14 +627,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4.5,
   },
+  numKey: {
+    flex: 1,
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: '#f5ecda',
+    borderWidth: 1.2,
+    borderColor: '#d4c2a3',
+    borderBottomWidth: 2.8,
+    borderBottomColor: '#ae9672',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  numKeyText: {
+    color: COLORS.ink,
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
   key: {
     flex: 1,
-    height: 48,
+    height: 53,
     borderRadius: 9,
     backgroundColor: '#fcf7ec',
     borderWidth: 1.2,
     borderColor: '#d9cbb3',
-    borderBottomWidth: 3.2,
+    borderBottomWidth: 3.4,
     borderBottomColor: '#b7a282',
     alignItems: 'center',
     justifyContent: 'center',
@@ -559,7 +668,7 @@ const styles = StyleSheet.create({
   },
   keyText: {
     color: COLORS.ink,
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '800',
   },
   wideKeyText: {
@@ -587,21 +696,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 4,
   },
+  splitNumKey: {
+    flex: 1,
+    height: 32,
+    borderRadius: 7,
+    backgroundColor: '#f5ecda',
+    borderWidth: 1.1,
+    borderColor: '#d4c2a3',
+    borderBottomWidth: 2.4,
+    borderBottomColor: '#ae9672',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitNumKeyText: {
+    color: COLORS.ink,
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
   splitKey: {
     flex: 1,
-    height: 39,
+    height: 43,
     borderRadius: 8,
     backgroundColor: '#fcf7ec',
     borderWidth: 1.2,
     borderColor: '#d9cbb3',
-    borderBottomWidth: 2.8,
+    borderBottomWidth: 3,
     borderBottomColor: '#b7a282',
     alignItems: 'center',
     justifyContent: 'center',
   },
   splitKeyText: {
     color: COLORS.ink,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '800',
   },
   splitCenter: {
@@ -616,7 +742,7 @@ const styles = StyleSheet.create({
   splitUtilRow: {
     flexDirection: 'row',
     gap: 5,
-    height: 36,
+    height: 40,
   },
   splitSpaceBtn: {
     flex: 1,
@@ -638,7 +764,7 @@ const styles = StyleSheet.create({
   },
   splitDrawBtn: {
     flex: 2.3,
-    height: 36,
+    height: 43,
     borderRadius: 8,
     backgroundColor: '#c53a27',
     borderWidth: 2,
@@ -688,6 +814,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pressed: {
-    transform: [{ scale: 0.95 }],
+    transform: [{ scale: 0.97 }],
   },
 });

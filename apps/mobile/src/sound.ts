@@ -16,14 +16,37 @@ export type SoundEffect =
   | 'bell'
   | 'reaction';
 
+export type BgmTrack = 'study_desk' | 'chalkboard_groove' | 'clock_sprint';
+
 let soundEnabled = true;
+let bgmEnabled = true;
+let activeBgmTrack: BgmTrack = 'study_desk';
+let bgmPlaying = false;
+let bgmTimer: ReturnType<typeof setInterval> | null = null;
+let bgmStep = 0;
+let bgmMasterGain: GainNode | null = null;
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
+  if (!enabled) {
+    stopBgm();
+  }
 }
 
 export function isSoundEnabled(): boolean {
   return soundEnabled;
+}
+
+export function isBgmEnabled(): boolean {
+  return bgmEnabled;
+}
+
+export function getBgmTrack(): BgmTrack {
+  return activeBgmTrack;
+}
+
+export function isBgmPlaying(): boolean {
+  return bgmPlaying;
 }
 
 // --- Web Audio API Synthesizer (zero latency in browser) ---
@@ -222,5 +245,179 @@ export function playSound(effect: SoundEffect): void {
     }
   } catch {
     // Never interrupt gameplay on audio device errors
+  }
+}
+
+// --- Procedural Tabletop Ambient BGM Loop Controller ---
+// Soft, non-intrusive Web Audio chord & pulse patterns on web; safe state toggle on native.
+const BGM_PATTERNS: Record<
+  BgmTrack,
+  {
+    stepMs: number;
+    gainPeak: number;
+    chords: readonly (readonly number[])[];
+    pulseNote?: readonly number[];
+    wave: OscillatorType;
+  }
+> = {
+  // Warm Rhodes-like study chords: Cmaj7 -> Am7 -> Fmaj7 -> G6
+  study_desk: {
+    stepMs: 2200,
+    gainPeak: 0.026,
+    wave: 'sine',
+    chords: [
+      [261.63, 329.63, 392.0, 493.88],
+      [220.0, 261.63, 329.63, 392.0],
+      [174.61, 220.0, 261.63, 329.63],
+      [196.0, 246.94, 293.66, 329.63],
+    ],
+  },
+  // Gentle tabletop lo-fi chord groove with soft marimba-like pulse
+  chalkboard_groove: {
+    stepMs: 920,
+    gainPeak: 0.024,
+    wave: 'triangle',
+    chords: [
+      [293.66, 349.23, 440.0],
+      [261.63, 329.63, 392.0],
+      [220.0, 261.63, 329.63],
+      [246.94, 293.66, 392.0],
+    ],
+    pulseNote: [587.33, 523.25, 440.0, 493.88],
+  },
+  // Crisp, focused tabletop clock sprint pulse
+  clock_sprint: {
+    stepMs: 560,
+    gainPeak: 0.022,
+    wave: 'triangle',
+    chords: [
+      [220.0, 329.63],
+      [261.63, 392.0],
+      [293.66, 440.0],
+      [246.94, 369.99],
+    ],
+    pulseNote: [659.25, 587.33, 659.25, 783.99],
+  },
+};
+
+function scheduleWebBgmStep(track: BgmTrack, stepIndex: number): void {
+  const ctx = getWebAudioContext();
+  if (!ctx) return;
+
+  if (!bgmMasterGain) {
+    bgmMasterGain = ctx.createGain();
+    bgmMasterGain.gain.setValueAtTime(0.85, ctx.currentTime);
+    bgmMasterGain.connect(ctx.destination);
+  }
+
+  const pattern = BGM_PATTERNS[track];
+  const chord = pattern.chords[stepIndex % pattern.chords.length]!;
+  const now = ctx.currentTime;
+  const durationSec = Math.min(2.6, (pattern.stepMs / 1000) * 1.15);
+
+  for (const freq of chord) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = pattern.wave;
+    osc.frequency.setValueAtTime(freq, now);
+
+    const perVoiceGain = pattern.gainPeak / Math.max(1, chord.length);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(perVoiceGain, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    osc.connect(gain);
+    gain.connect(bgmMasterGain);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.04);
+  }
+
+  if (pattern.pulseNote && pattern.pulseNote.length > 0) {
+    const pulseFreq = pattern.pulseNote[stepIndex % pattern.pulseNote.length]!;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(pulseFreq, now + 0.04);
+    gain.gain.setValueAtTime(0.0001, now + 0.04);
+    gain.gain.linearRampToValueAtTime(pattern.gainPeak * 0.45, now + 0.065);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    osc.connect(gain);
+    gain.connect(bgmMasterGain);
+    osc.start(now + 0.04);
+    osc.stop(now + 0.27);
+  }
+}
+
+function clearBgmTimer(): void {
+  if (bgmTimer !== null) {
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+  }
+  if (bgmMasterGain && webAudioCtx) {
+    try {
+      const now = webAudioCtx.currentTime;
+      bgmMasterGain.gain.cancelScheduledValues(now);
+      bgmMasterGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    } catch {
+      // ignore audio teardown errors
+    }
+  }
+}
+
+export function stopBgm(): void {
+  bgmPlaying = false;
+  clearBgmTimer();
+}
+
+export function startBgm(track?: BgmTrack): void {
+  if (track) {
+    activeBgmTrack = track;
+  }
+  if (!bgmEnabled || !soundEnabled) {
+    stopBgm();
+    return;
+  }
+
+  clearBgmTimer();
+  bgmPlaying = true;
+  bgmStep = 0;
+
+  try {
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      if (bgmMasterGain && webAudioCtx) {
+        bgmMasterGain.gain.setTargetAtTime(0.85, webAudioCtx.currentTime, 0.08);
+      }
+      const pattern = BGM_PATTERNS[activeBgmTrack];
+      scheduleWebBgmStep(activeBgmTrack, bgmStep++);
+      bgmTimer = setInterval(() => {
+        if (!bgmEnabled || !soundEnabled || !bgmPlaying) {
+          stopBgm();
+          return;
+        }
+        try {
+          scheduleWebBgmStep(activeBgmTrack, bgmStep++);
+        } catch {
+          // Never interrupt gameplay on audio device errors
+        }
+      }, pattern.stepMs);
+    }
+  } catch {
+    // Safe no-op on native or unsupported environments
+  }
+}
+
+export function setBgmEnabled(enabled: boolean): void {
+  bgmEnabled = enabled;
+  if (!enabled) {
+    stopBgm();
+  } else if (bgmPlaying && soundEnabled) {
+    startBgm(activeBgmTrack);
+  }
+}
+
+export function setBgmTrack(track: BgmTrack): void {
+  activeBgmTrack = track;
+  if (bgmPlaying && bgmEnabled && soundEnabled) {
+    startBgm(track);
   }
 }

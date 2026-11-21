@@ -12,7 +12,12 @@ import {
   sanitizeRoomCode,
 } from '../server-client';
 import { computeCrewPositions } from '../crew-layout';
-import { loadSettings, saveSettings } from '../settings';
+import {
+  DEFAULT_SAYONARA_MESSAGE,
+  SETTINGS_STORAGE_KEY,
+  loadSettings,
+  saveSettings,
+} from '../settings';
 import { loadDrawnOnceLedger, recordDrawnOnceDiscovery } from '../ledger';
 import { loadProgressStats, recordProgressEvent } from '../progress-store';
 import {
@@ -35,7 +40,18 @@ import {
 } from '../ota-updates';
 import { encodeQrMatrix } from '../qr-matrix';
 import { loadMatchHistory, recordMatchHistory, summarizeMatchHistory } from '../match-history';
-import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
+import {
+  getBgmTrack,
+  isBgmEnabled,
+  isBgmPlaying,
+  isSoundEnabled,
+  playSound,
+  setBgmEnabled,
+  setBgmTrack,
+  setSoundEnabled,
+  startBgm,
+  stopBgm,
+} from '../sound';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -56,7 +72,7 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(sanitizeUsername('   ')).toBe('DeskPlayer');
 
     const initial = await loadGuestProfile(storage);
-    expect(initial.ola).toBe(1000);
+    expect(initial.ola).toBe(1200);
 
     const saved = await saveGuestProfile(storage, {
       ...initial,
@@ -100,7 +116,7 @@ describe('Mobile guest profile & deep-link helpers', () => {
   it('creates deterministic default profile structure', () => {
     const p = createDefaultProfile(1000);
     expect(p.playerId).toContain('guest_');
-    expect(p.ola).toBe(1000);
+    expect(p.ola).toBe(1200);
   });
 
   it('positions 2 to 10 crew members cleanly inside phone bounds with valid clock angles', () => {
@@ -240,13 +256,28 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(five.slots).toHaveLength(4);
     expect(five.overflowCategories).toHaveLength(1);
 
-    const allSeven = resolveDeskComposition(
-      ['countries', 'korea', 'movies', 'sports', 'music', 'famous_people', 'superheroes'],
+    const allFourteen = resolveDeskComposition(
+      [
+        'countries',
+        'korea',
+        'movies',
+        'sports',
+        'music',
+        'famous_people',
+        'superheroes',
+        'nigeria',
+        'animals',
+        'random',
+        'computer_hardware',
+        'computer_software',
+        'history',
+        'english',
+      ],
       'korea',
     );
-    expect(allSeven.mode).toBe('grand_fallback');
-    expect(allSeven.title).toBe('Grand Playing Desk');
-    expect(allSeven.slots).toEqual([]);
+    expect(allFourteen.mode).toBe('grand_fallback');
+    expect(allFourteen.title).toBe('Grand Playing Desk');
+    expect(allFourteen.slots).toEqual([]);
   });
 
   it('tracks OTA update check, download progress, and restart cleanly', async () => {
@@ -335,5 +366,75 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(q.answers).toHaveLength(5);
     expect(q.answers[0]?.baseRarityScore).toBe(0.25);
     expect(q.answers[4]?.baseRarityScore).toBe(0.85);
+  });
+
+  it('loads safe defaults for legacy settings JSON and persists Sayonara & BGM preferences', async () => {
+    const storage = createMemoryStorage();
+    // Simulate older stored JSON missing customSayonaraMessage, bgmEnabled, bgmTrack
+    await storage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        hapticsEnabled: true,
+        soundEnabled: true,
+        serverHost: 'deepcut.workers.dev',
+        typingAssist: 'rescue_only',
+        defaultSystemKeyboard: false,
+      }),
+    );
+
+    const legacyLoaded = await loadSettings(storage);
+    expect(legacyLoaded.customSayonaraMessage).toBe(DEFAULT_SAYONARA_MESSAGE);
+    expect(legacyLoaded.bgmEnabled).toBe(true);
+    expect(legacyLoaded.bgmTrack).toBe('study_desk');
+
+    await saveSettings(storage, {
+      ...legacyLoaded,
+      customSayonaraMessage: 'Catch you at the next bell!',
+      bgmEnabled: false,
+      bgmTrack: 'clock_sprint',
+    });
+
+    const updated = await loadSettings(storage);
+    expect(updated.customSayonaraMessage).toBe('Catch you at the next bell!');
+    expect(updated.bgmEnabled).toBe(false);
+    expect(updated.bgmTrack).toBe('clock_sprint');
+
+    // Blank Sayonara message & unknown track fall back safely
+    await saveSettings(storage, {
+      ...updated,
+      customSayonaraMessage: '   ',
+      bgmTrack: 'invalid_track' as never,
+    });
+    const sanitized = await loadSettings(storage);
+    expect(sanitized.customSayonaraMessage).toBe(DEFAULT_SAYONARA_MESSAGE);
+    expect(sanitized.bgmTrack).toBe('study_desk');
+  });
+
+  it('controls procedural BGM ambient loop state safely without throwing', () => {
+    setSoundEnabled(true);
+    setBgmEnabled(true);
+    expect(isBgmEnabled()).toBe(true);
+
+    setBgmTrack('chalkboard_groove');
+    expect(getBgmTrack()).toBe('chalkboard_groove');
+
+    expect(() => startBgm()).not.toThrow();
+    expect(isBgmPlaying()).toBe(true);
+
+    setBgmTrack('clock_sprint');
+    expect(getBgmTrack()).toBe('clock_sprint');
+    expect(isBgmPlaying()).toBe(true);
+
+    setBgmEnabled(false);
+    expect(isBgmEnabled()).toBe(false);
+    expect(isBgmPlaying()).toBe(false);
+
+    // Starting while disabled stays stopped
+    startBgm('study_desk');
+    expect(getBgmTrack()).toBe('study_desk');
+    expect(isBgmPlaying()).toBe(false);
+
+    stopBgm();
+    expect(isBgmPlaying()).toBe(false);
   });
 });
