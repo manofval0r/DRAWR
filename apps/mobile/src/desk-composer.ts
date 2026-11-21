@@ -1,7 +1,35 @@
 import type { CategoryId } from '@deepcut/shared';
 import { CATEGORY_META } from './theme';
 
-export const TOTAL_CATEGORY_COUNT = 7;
+export const TOTAL_CATEGORY_COUNT = 14;
+
+export type BaseDeskArtKey =
+  | 'countries'
+  | 'korea'
+  | 'movies'
+  | 'sports'
+  | 'music'
+  | 'famous_people'
+  | 'superheroes'
+  | 'grand';
+
+export const DESK_ART_MAP: Record<CategoryId | 'grand', { artKey: BaseDeskArtKey; tint?: string }> = {
+  countries: { artKey: 'countries' },
+  korea: { artKey: 'korea' },
+  movies: { artKey: 'movies' },
+  sports: { artKey: 'sports' },
+  music: { artKey: 'music' },
+  famous_people: { artKey: 'famous_people' },
+  superheroes: { artKey: 'superheroes' },
+  nigeria: { artKey: 'countries', tint: 'rgba(18, 122, 67, 0.16)' },
+  animals: { artKey: 'countries', tint: 'rgba(75, 123, 47, 0.16)' },
+  history: { artKey: 'famous_people', tint: 'rgba(140, 90, 43, 0.14)' },
+  computer_hardware: { artKey: 'superheroes', tint: 'rgba(22, 46, 74, 0.24)' },
+  computer_software: { artKey: 'movies', tint: 'rgba(18, 56, 66, 0.24)' },
+  english: { artKey: 'korea', tint: 'rgba(142, 59, 82, 0.12)' },
+  random: { artKey: 'grand' },
+  grand: { artKey: 'grand' },
+};
 
 export const DESK_TITLES: Record<CategoryId | 'grand', string> = {
   countries: "Cartographer's Atlas Desk",
@@ -11,6 +39,13 @@ export const DESK_TITLES: Record<CategoryId | 'grand', string> = {
   music: 'Vinyl Studio Desk',
   famous_people: "Curator's Study Desk",
   superheroes: 'Comic Drafting Desk',
+  nigeria: 'Heritage & Atlas Desk',
+  animals: "Naturalist's Field Desk",
+  random: 'Grand Wildcard Desk',
+  computer_hardware: 'Silicon Workbench Desk',
+  computer_software: 'Studio Blueprint Desk',
+  history: "Archivist's Chronicle Desk",
+  english: "Lexicon Scholar's Desk",
   grand: 'Grand Playing Desk',
 };
 
@@ -59,7 +94,7 @@ export function resolveDeskComposition(
     return {
       mode: 'grand_fallback',
       title: DESK_TITLES.grand,
-      subtitle: 'All 7 Categories',
+      subtitle: `All ${TOTAL_CATEGORY_COUNT} Categories`,
       slots: [],
       overflowCategories: [],
       activeCategory: effectiveActive,

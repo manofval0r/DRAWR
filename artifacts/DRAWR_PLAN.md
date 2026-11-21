@@ -50,25 +50,25 @@ Solo mode works offline using the local pre-indexed category packs and gives pla
 2. **Ghost Seat (race Past You):** Drawr saves your best run locally. On future attempts, a faint pencil-sketch seat of Past You sits across the table, replaying your own previous words and timestamps live on its sticky-note slip so you literally play against yourself.
 3. **Daily Chalkboard:** Five shared daily prompts (same seed worldwide), one attempt per day, ending with a shareable clover and rarity stamp card.
 
-## Ola rating and rank system (chess Elo, floor 900)
+## Valoran Points (VP) rating and rank system (chess Elo, floor 900)
 
-Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can never drop below `900`) and a starting rating of `1000`.
+Deepcut uses a skill rating called **Valoran Points (VPs)** (formerly Ola; backward-compatible API/DB keys preserved) with a hard floor of `900 VP` (ratings can never drop below `900`) and a starting rating of `1200 VP`.
 
-- **Multiplayer calculation (pairwise Elo for 2 to 10 seats):** Each match blends 40% Survival placement and 60% Rarity Leaderboard placement into a match score, then runs pairwise Elo comparisons against every other seat in the Circle (beating higher-Ola players awards more; losing to much higher-Ola players costs very little).
-- **Rarity kicker:** Landing a `Drawn Once` adds a flat `+6 Ola` bonus.
-- **K-factor tuning:** `K = 40` for the first 10 provisional matches, `K = 24` standard, `K = 16` above `1800 Ola`. Final rating is always clamped with `Math.max(900, Math.round(current + delta))`.
-- **Solo safeguard:** Solo runs can award small Ola gains up to a `1500 Ola` cap so players can warm up and climb early ranks offline, while pushing past `1500 Ola` requires live multiplayer Circles.
+- **Multiplayer calculation (pairwise Elo for 2 to 10 seats):** Each match blends 40% Survival placement and 60% Rarity Leaderboard placement into a match score, then runs pairwise Elo comparisons against every other seat in the Circle (beating higher-VP players awards more; losing to much higher-VP players costs very little).
+- **Rarity & Rival kickers:** Landing a `Drawn Once` adds a flat `+6 VP` bonus, and beating **Loki** applies a `rivalMultiplier` (up to `1.35x` on positive VP gains).
+- **Steeper diminishing-gain K-factor curve:** `K = 38` for the first 8 provisional matches under `1450 VP`, scaling down smoothly (`30` -> `24` -> `18` -> `13` -> `9` -> `6` at `2400+ VP`) with an upper-tier positive-gain dampener (`1.0` -> `0.5`) so climbing gets genuinely harder at Phantom & Drawn Once ranks while losses keep competitive weight. Final rating is always clamped with `Math.max(900, Math.round(current + delta))`.
+- **Solo safeguard:** Solo runs can award small VP gains up to a `1500 VP` cap so players can warm up and climb early ranks offline, while pushing past `1500 VP` requires live multiplayer Circles or beating Loki.
 
-### Ola rank ladder (6 classroom desk pins)
+### Valoran Points (VP) rank ladder (6 classroom desk pins)
 
-| Ola range | Rank | Desk pin |
+| VP range | Rank | Desk pin |
 | :--- | :--- | :--- |
-| 900 to 1099 | Doodler | Yellow #2 pencil stub |
-| 1100 to 1299 | Front Row | Brass paperclip and star |
-| 1300 to 1549 | Chalkhand | Forest-green slate and chalk |
-| 1550 to 1799 | Clockmaker | Spun-brass watch gear |
-| 1800 to 2049 | Phantom | Burnished gold wax seal |
-| 2050+ | Drawn Once | Crimson and gold 4-leaf seal |
+| 900 to 1199 | Doodler | Yellow #2 pencil stub |
+| 1200 to 1449 | Front Row | Brass paperclip and star |
+| 1450 to 1749 | Chalkhand | Forest-green slate and chalk |
+| 1750 to 2049 | Clockmaker | Spun-brass watch gear |
+| 2050 to 2399 | Phantom | Burnished gold wax seal |
+| 2400+ | Drawn Once | Crimson and gold 4-leaf seal |
 
 ## Architecture and stack (`pnpm` + Expo Go + Cloudflare Free Tier)
 
@@ -164,3 +164,21 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 ### Round 12: Dedicated `/create-pack` Custom Prompt Deck Builder & Deepcut Web Round W1
 - [x] Dedicated `/create-pack` screen to author private custom prompt decks (persisted locally + playable in Solo & Practice Desk)
 - [x] Deepcut Web Round W1: `/c/[code]` instant browser join gate, widescreen desktop tabletop (`>= 900px`), physical keyboard native play (`Enter` to draw, `Esc` clear, `Alt+1/2/3` reactions), and 1-click Copy Invite Link (see `artifacts/DEEPCUT_WEB_PLAN.md`)
+
+### Round 13: Keyboard +10% Height & Numbers Row, Post-Match Podium Pinned Footer Fix, Custom Device Keyboard Polish, and Desk BGM (3 Open-Source Tracks) + Settings Upgrade
+- [x] Upgrade `DeskKeyboard` with +10% keycap height, a dedicated `1–0` numbers row for numeric/year/hardware answers, and refined tactile press feedback
+- [x] Fix Post-Match Podium layout with a pinned bottom action footer so `Next Round` / `Return to Desk` buttons never clip on compact mobile screens
+- [x] Polish custom/device OS keyboard toggle and `KeyboardAvoidingView` behavior plus floating retry/notice pills that never shift the keyboard tray
+- [x] Add procedural & open-source **Desk BGM** (3 curated tabletop tracks: *Cozy Study Desk*, *Chalkboard Groove*, *Brass Clock Sprint*) with dedicated BGM toggle, volume/track selector, and Custom Sayonara message input in Settings
+
+### Round 14: 7 New Categories & Mega Question Expansion (192 Prompts / 6,845+ Answers)
+- [x] Expand `CategoryId` from 7 to **14 categories** across `@deepcut/shared`, `@deepcut/server`, and `@deepcut/mobile` by adding **Nigeria**, **Animals** (with SVG `animal_silhouette` visual clue cards), **Random** (wildcard grab-bag that mixes across packs), **Computer Hardware**, **Computer Software**, **History**, and **English**
+- [x] Ship curated packs for all 7 new categories (`new-categories.ts`) plus a mega expansion across all 7 original categories (`mega-expansion.ts`), reaching **192 prompts / 6,845+ verified answers** with zero-repeat session depth
+- [x] Update server health, validator, `CircleRoomEngine` snapshot `visualClue` forwarding, and 14-category server test suites (`packs.test.ts`, `worker.test.ts`)
+
+### Round 15: Two-Bot System (Valor & Loki), Valoran Points (1200 VP Start), Spar Setup Drawer, Skip & Sayonara, and Home/Solo Desk Upgrades
+- [x] Launch the **Two-Bot System** (`packages/shared/src/bots.ts`): **Valor** (encouraging, conservative mentor seated across the Practice & Solo After Hours desk) and **Loki** (fast-typing, razor-sharp rival with **Dynamic Clock Siphon** that trims your clock only when you're playing hot, plus witty memory-callback roasts & grudging respect quips)
+- [x] Rebrand Ola to **Valoran Points (VPs)** starting at **1200 VP** (`VP_FLOOR = 900`) with steeper diminishing-gain K-factor curves, upper-tier gain dampener, Loki `rivalMultiplier` bonus, and server `1200 VP` defaults across `worker.ts`, `local-dev-server.ts`, and `circle-room.ts`
+- [x] Upgrade the **Spar Setup Drawer** to pick between **Valor** or **Loki** and choose **Sequence** vs **Random** turn modes before sitting down
+- [x] Add **Skip Turn / Skip Question** (forfeits 1 leaf to advance to a fresh prompt) and **Sayonara ("Bye")** (appears on your final leaf `leaves === 1`, displaying your custom Sayonara chalk banner from Settings before bowing out gracefully)
+- [x] Apply Home Desk & Solo After Hours visual polish (tactile wooden desk hierarchy, Valor's live mentor side panel in Solo, SVG animal silhouette clue chips, and zero-emoji restraint)

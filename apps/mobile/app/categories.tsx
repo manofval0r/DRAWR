@@ -36,7 +36,24 @@ const CATEGORY_BLURBS: Record<CategoryId, string> = {
   music: 'Grammy trailblazers, halftime icons, and 30M-selling records.',
   superheroes: 'Powerless vigilantes, hammer-wielders, and comic deep cuts.',
   korea: 'K-Dramas, Joseon and Goryeo dynasties, royal titles, actors, and culture.',
+  nigeria: 'States, Nollywood, Afrobeats icons, landmarks, and Nigerian heritage.',
+  animals: 'Apex predators, ocean oddities, nocturnal hunters, and silhouette clues.',
+  random: 'Wildcard grab-bag mixing unexpected trivia across every classroom desk.',
+  computer_hardware: 'CPUs, GPUs, ports, memory architectures, and silicon legends.',
+  computer_software: 'Languages, frameworks, OS kernels, protocols, and tech milestones.',
+  history: 'World empires, African and Asian dynasties, treaties, and revolutions.',
+  english: 'Synonyms, idioms, etymology, literary devices, and rare vocabulary.',
 };
+
+const NEW_CATEGORIES = new Set<CategoryId>([
+  'nigeria',
+  'animals',
+  'random',
+  'computer_hardware',
+  'computer_software',
+  'history',
+  'english',
+]);
 
 const COMING_SOON_PACKS = [
   'Anime & Manga',
@@ -175,10 +192,12 @@ export default function CategoryGalleryScreen() {
                 }}
                 style={styles.quickBtn}
               >
-                <Text style={styles.quickBtnText}>All 7</Text>
+                <Text style={styles.quickBtnText}>All {ALL_CATEGORIES.length}</Text>
               </Pressable>
               <View style={styles.countPill}>
-                <Text style={styles.countText}>{selected.length}/7</Text>
+                <Text style={styles.countText}>
+                  {selected.length}/{ALL_CATEGORIES.length}
+                </Text>
               </View>
             </View>
           </View>
@@ -229,7 +248,7 @@ export default function CategoryGalleryScreen() {
           >
             <Text style={styles.heading}>Choose Your Desks</Text>
             <Text style={styles.sub}>
-              Pick 1 for a dedicated HD desk, 2 for a split blend, 3 to 6 for a desk collage, or all 7 for the Grand Playing Desk.
+              Pick 1 for a dedicated HD desk, 2 for a split blend, 3 to {ALL_CATEGORIES.length - 1} for a desk collage, or all {ALL_CATEGORIES.length} for the Grand Playing Desk.
             </Text>
 
             <View style={styles.deck}>
@@ -263,7 +282,7 @@ export default function CategoryGalleryScreen() {
                     <View style={{ flex: 1 }}>
                       <View style={styles.catTitleRow}>
                         <Text style={styles.catTitle}>{meta.label}</Text>
-                        {cat === 'korea' && (
+                        {NEW_CATEGORIES.has(cat) && (
                           <View style={styles.newPill}>
                             <Text style={styles.newPillText}>NEW</Text>
                           </View>

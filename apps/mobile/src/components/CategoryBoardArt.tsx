@@ -1,10 +1,15 @@
 import React, { useMemo } from 'react';
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import type { CategoryId } from '@deepcut/shared';
-import { resolveDeskComposition } from '../desk-composer';
+import {
+  DESK_ART_MAP,
+  resolveDeskComposition,
+  TOTAL_CATEGORY_COUNT,
+  type BaseDeskArtKey,
+} from '../desk-composer';
 import { CATEGORY_META, COLORS } from '../theme';
 
-const DESK_IMAGES: Record<CategoryId | 'grand', ImageSourcePropType> = {
+const BASE_DESK_IMAGES: Record<BaseDeskArtKey, ImageSourcePropType> = {
   countries: require('../../assets/desks/countries.jpg') as ImageSourcePropType,
   korea: require('../../assets/desks/korea.jpg') as ImageSourcePropType,
   movies: require('../../assets/desks/movies.jpg') as ImageSourcePropType,
@@ -14,6 +19,15 @@ const DESK_IMAGES: Record<CategoryId | 'grand', ImageSourcePropType> = {
   superheroes: require('../../assets/desks/superheroes.jpg') as ImageSourcePropType,
   grand: require('../../assets/desks/grand_desk.jpg') as ImageSourcePropType,
 };
+
+function getDeskImage(cat: CategoryId | 'grand'): ImageSourcePropType {
+  const mapped = DESK_ART_MAP[cat] ?? DESK_ART_MAP.grand;
+  return BASE_DESK_IMAGES[mapped.artKey];
+}
+
+function getDeskTint(cat: CategoryId | 'grand'): string | undefined {
+  return DESK_ART_MAP[cat]?.tint;
+}
 
 interface CategoryBoardArtProps {
   activeCategory: CategoryId;
@@ -47,10 +61,10 @@ export function CategoryBoardArt({
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {/* MODE 1: All 7 Categories -> Upgraded Grand Playing Desk */}
+      {/* MODE 1: All 14 Categories -> Upgraded Grand Playing Desk */}
       {comp.mode === 'grand_fallback' && (
         <Image
-          source={DESK_IMAGES.grand}
+          source={getDeskImage('grand')}
           resizeMode="cover"
           style={styles.fullImage}
         />
@@ -58,11 +72,21 @@ export function CategoryBoardArt({
 
       {/* MODE 2: Pure Single High-Def Category Desk */}
       {comp.mode === 'single' && comp.slots[0] && (
-        <Image
-          source={DESK_IMAGES[comp.slots[0]]}
-          resizeMode="cover"
-          style={styles.fullImage}
-        />
+        <View style={StyleSheet.absoluteFill}>
+          <Image
+            source={getDeskImage(comp.slots[0])}
+            resizeMode="cover"
+            style={styles.fullImage}
+          />
+          {getDeskTint(comp.slots[0]) && (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: getDeskTint(comp.slots[0]) },
+              ]}
+            />
+          )}
+        </View>
       )}
 
       {/* MODE 3: 2-Category Split Blend (e.g. Korea x Countries) */}
@@ -76,10 +100,18 @@ export function CategoryBoardArt({
             ]}
           >
             <Image
-              source={DESK_IMAGES[comp.slots[0]]}
+              source={getDeskImage(comp.slots[0])}
               resizeMode="cover"
               style={styles.splitLeftImage}
             />
+            {getDeskTint(comp.slots[0]) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[0]) },
+                ]}
+              />
+            )}
           </View>
           {/* Right half displays true right side of Desk B */}
           <View
@@ -89,10 +121,18 @@ export function CategoryBoardArt({
             ]}
           >
             <Image
-              source={DESK_IMAGES[comp.slots[1]]}
+              source={getDeskImage(comp.slots[1])}
               resizeMode="cover"
               style={styles.splitRightImage}
             />
+            {getDeskTint(comp.slots[1]) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[1]) },
+                ]}
+              />
+            )}
           </View>
           {/* Subtle tactile masking-tape seam between the two fused desks */}
           <View style={styles.splitSeam} />
@@ -105,24 +145,48 @@ export function CategoryBoardArt({
         <View style={StyleSheet.absoluteFill}>
           <View style={styles.trioTopClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[0]!]}
+              source={getDeskImage(comp.slots[0]!)}
               resizeMode="cover"
               style={styles.trioTopImage}
             />
+            {getDeskTint(comp.slots[0]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[0]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.quadBLClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[1]!]}
+              source={getDeskImage(comp.slots[1]!)}
               resizeMode="cover"
               style={styles.quadBLImage}
             />
+            {getDeskTint(comp.slots[1]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[1]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.quadBRClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[2]!]}
+              source={getDeskImage(comp.slots[2]!)}
               resizeMode="cover"
               style={styles.quadBRImage}
             />
+            {getDeskTint(comp.slots[2]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[2]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.seamHoriz} />
           <View style={styles.seamVertBottom} />
@@ -136,36 +200,68 @@ export function CategoryBoardArt({
         </View>
       )}
 
-      {/* MODE 5: 4 to 6 Category Mosaic Collage (4 Real HD Corner Desks + Pinned Parchment Mat) */}
+      {/* MODE 5: 4+ Category Mosaic Collage (4 Real HD Corner Desks + Pinned Parchment Mat) */}
       {comp.mode === 'quad_collage' && comp.slots.length === 4 && (
         <View style={StyleSheet.absoluteFill}>
           <View style={styles.quadTLClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[0]!]}
+              source={getDeskImage(comp.slots[0]!)}
               resizeMode="cover"
               style={styles.quadTLImage}
             />
+            {getDeskTint(comp.slots[0]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[0]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.quadTRClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[1]!]}
+              source={getDeskImage(comp.slots[1]!)}
               resizeMode="cover"
               style={styles.quadTRImage}
             />
+            {getDeskTint(comp.slots[1]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[1]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.quadBLClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[2]!]}
+              source={getDeskImage(comp.slots[2]!)}
               resizeMode="cover"
               style={styles.quadBLImage}
             />
+            {getDeskTint(comp.slots[2]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[2]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.quadBRClip}>
             <Image
-              source={DESK_IMAGES[comp.slots[3]!]}
+              source={getDeskImage(comp.slots[3]!)}
               resizeMode="cover"
               style={styles.quadBRImage}
             />
+            {getDeskTint(comp.slots[3]!) && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: getDeskTint(comp.slots[3]!) },
+                ]}
+              />
+            )}
           </View>
           <View style={styles.seamHoriz} />
           <View style={styles.seamVertFull} />
@@ -188,7 +284,7 @@ export function CategoryBoardArt({
           {comp.mode === 'grand_fallback' ? (
             <View style={[styles.sticker, styles.grandSticker]}>
               <Text style={styles.grandStickerText}>
-                All 7 · {CATEGORY_META[activeCategory].label}
+                All {TOTAL_CATEGORY_COUNT} · {CATEGORY_META[activeCategory].label}
               </Text>
             </View>
           ) : (

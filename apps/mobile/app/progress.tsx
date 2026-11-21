@@ -4,10 +4,11 @@ import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  DEFAULT_STARTING_VP,
   EMPTY_PROGRESS_STATS,
   evaluateAchievements,
   getOlaRankProgress,
-  OLA_RANKS,
+  VP_RANKS,
   type PlayerProgressStats,
 } from '@deepcut/shared';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
@@ -33,9 +34,9 @@ export default function ProgressAndAchievementsScreen() {
     void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
-  const ola = profile?.ola ?? 1000;
+  const vp = profile?.ola ?? DEFAULT_STARTING_VP;
   const activeTheme = resolveActiveDeskTheme(locker);
-  const olaProgress = getOlaRankProgress(ola);
+  const vpProgress = getOlaRankProgress(vp);
   const achievements = evaluateAchievements(stats);
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
@@ -62,49 +63,49 @@ export default function ProgressAndAchievementsScreen() {
           </View>
         </View>
 
-        {/* OLA RANK PROGRESS TRACK */}
+        {/* VALORAN POINTS RANK TRACK */}
         <View style={styles.card}>
-          <Text style={styles.heading}>Ola Rank Track</Text>
+          <Text style={styles.heading}>Valoran Points Track</Text>
           <Text style={styles.sub}>
-            Floor 900 Ola · Solo climbs up to 1500, Circles climb all the way to Drawn Once.
+            Floor 900 VP · Start at 1200 VP · Solo climbs up to 1500, Circles climb all the way to Drawn Once.
           </Text>
 
           <View style={styles.trackHero}>
             <View style={styles.rankSide}>
-              <RankGlyph ola={olaProgress.currentOla} size={50} />
-              <Text style={styles.rankSideName}>{olaProgress.currentRank.label}</Text>
-              <Text style={styles.rankSideVal}>{olaProgress.currentOla} Ola</Text>
+              <RankGlyph ola={vpProgress.currentOla} size={50} />
+              <Text style={styles.rankSideName}>{vpProgress.currentRank.label}</Text>
+              <Text style={styles.rankSideVal}>{vpProgress.currentOla} VP</Text>
             </View>
 
             <View style={styles.barWrap}>
               <Text style={styles.barCaption}>
-                {olaProgress.nextRank
-                  ? `${olaProgress.pointsToNext} Ola to ${olaProgress.nextRank.label}`
+                {vpProgress.nextRank
+                  ? `${vpProgress.pointsToNext} VP to ${vpProgress.nextRank.label}`
                   : 'Top Classroom Rank Reached'}
               </Text>
               <View style={styles.barTrack}>
                 <View
                   style={[
                     styles.barFill,
-                    { width: `${Math.max(8, Math.round(olaProgress.ratio * 100))}%` },
+                    { width: `${Math.max(8, Math.round(vpProgress.ratio * 100))}%` },
                   ]}
                 />
               </View>
             </View>
 
-            {olaProgress.nextRank && (
+            {vpProgress.nextRank && (
               <View style={[styles.rankSide, { opacity: 0.72 }]}>
-                <RankGlyph ola={olaProgress.nextRank.minOla} size={46} />
-                <Text style={styles.rankSideName}>{olaProgress.nextRank.label}</Text>
-                <Text style={styles.rankSideVal}>{olaProgress.nextRank.minOla}+</Text>
+                <RankGlyph ola={vpProgress.nextRank.minOla} size={46} />
+                <Text style={styles.rankSideName}>{vpProgress.nextRank.label}</Text>
+                <Text style={styles.rankSideVal}>{vpProgress.nextRank.minOla}+</Text>
               </View>
             )}
           </View>
 
           {/* 6-Rank Visual Ladder */}
           <View style={styles.ladderRow}>
-            {OLA_RANKS.map((r) => {
-              const reached = ola >= r.minOla;
+            {VP_RANKS.map((r) => {
+              const reached = vp >= r.minVp;
               return (
                 <View
                   key={r.id}
@@ -113,7 +114,7 @@ export default function ProgressAndAchievementsScreen() {
                   <Text style={[styles.ladderName, reached && styles.ladderNameOn]}>
                     {r.label}
                   </Text>
-                  <Text style={styles.ladderMin}>{r.minOla}</Text>
+                  <Text style={styles.ladderMin}>{r.minVp} VP</Text>
                 </View>
               );
             })}

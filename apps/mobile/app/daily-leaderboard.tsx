@@ -116,7 +116,7 @@ export default function DailyLeaderboardScreen() {
             style={[styles.tabBtn, tab === 'ola' && styles.tabBtnActive]}
           >
             <Text style={[styles.tabText, tab === 'ola' && styles.tabTextActive]}>
-              Global Ola ({olaEntries.length})
+              Global VPs ({olaEntries.length})
             </Text>
           </Pressable>
         </View>
@@ -165,7 +165,7 @@ export default function DailyLeaderboardScreen() {
                         {item.username} {isMe ? '(You)' : ''}
                       </Text>
                       <Text style={styles.rowMeta}>
-                        {item.ola} Ola · {item.leavesLeft} leaves
+                        {item.ola} VP · {item.leavesLeft} leaves
                         {item.drawnOnceCount > 0 ? ` · ${item.drawnOnceCount} Drawn Once` : ''}
                       </Text>
                     </View>
@@ -178,14 +178,14 @@ export default function DailyLeaderboardScreen() {
         </View>
         ) : (
         <View style={styles.listCard}>
-          <Text style={styles.sectionTitle}>Global Ola Rankings</Text>
+          <Text style={styles.sectionTitle}>Global Valoran Points</Text>
           {olaEntries.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyTitle}>
-                {loading ? 'Loading global Ola standings...' : 'No Ola ratings synced yet'}
+                {loading ? 'Loading global Valoran Points...' : 'No Valoran Points synced yet'}
               </Text>
               <Text style={styles.emptySub}>
-                Finish a Circle or Solo match to sync your Ola rank onto the global board.
+                Finish a Circle or Solo match to sync your VP rank onto the global board.
               </Text>
             </View>
           ) : (
@@ -206,7 +206,7 @@ export default function DailyLeaderboardScreen() {
                         {item.doubleCrowns > 0 ? ` · ${item.doubleCrowns} Double Crowns` : ''}
                       </Text>
                     </View>
-                    <Text style={styles.rowScore}>{item.ola} Ola</Text>
+                    <Text style={styles.rowScore}>{item.ola} VP</Text>
                   </View>
                 );
               })}
