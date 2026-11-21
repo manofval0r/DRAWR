@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {
   getOlaRank,
@@ -98,198 +98,221 @@ export function PostMatchPodium({
     subtitle = `${rarityChamp.username} claimed Rarity · ${survivor.username} kept the last clover.`;
   }
 
+  const { height: windowHeight } = useWindowDimensions();
+  const embeddedHeight = Math.max(300, Math.min(660, Math.round(windowHeight * 0.86)) - 60);
+  const modalMaxHeight = Math.max(340, Math.min(680, Math.round(windowHeight * 0.9)));
+  const isCompactScreen = windowHeight < 700;
+
   const myRank = myOlaDelta ? getOlaRank(myOlaDelta.nextOla) : null;
   const myOlaProg = myOlaDelta ? getOlaRankProgress(myOlaDelta.nextOla) : null;
 
   const content = (
-    <View style={[styles.card, embedded && styles.cardEmbedded]}>
-      {/* Bespoke Illustrated Header */}
-      <MatchOverIllustration
-        variant={variant}
-        accentColor={inkAccentColor}
-      />
+    <View
+      style={[
+        styles.card,
+        embedded
+          ? [styles.cardEmbedded, { height: embeddedHeight }]
+          : { maxHeight: modalMaxHeight },
+      ]}
+    >
+      {/* Scrollable Top Body: Illustration, Crowns, Valoran Points (VP), Ink Marks, Final Desk Ledger */}
+      <ScrollView
+        style={styles.bodyScroll}
+        contentContainerStyle={styles.bodyScrollContent}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+      >
+        {/* Bespoke Illustrated Header */}
+        <MatchOverIllustration
+          variant={variant}
+          accentColor={inkAccentColor}
+          compact={isCompactScreen}
+        />
 
-      <View style={styles.titleBlock}>
-        <Text style={styles.heading}>{headline}</Text>
-        <Text style={styles.sub}>{subtitle}</Text>
-      </View>
-
-      {/* Grand Unified Sweep Card OR Dual Split-Crown Podium */}
-      {isSweep && survivor ? (
-        <View style={styles.sweepCard}>
-          <View style={styles.sweepBadges}>
-            <View style={styles.goldPill}>
-              <MiniCrownIcon size={12} color="#fff7d6" />
-              <Text style={styles.goldPillText}>RARITY · {survivor.points} PTS</Text>
-            </View>
-            <View style={styles.cloverPill}>
-              <Text style={styles.cloverPillText}>
-                LAST CLOVER · {survivor.leaves} {survivor.leaves === 1 ? 'LEAF' : 'LEAVES'}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.sweepHero}>
-            <RankGlyph ola={survivor.ola ?? 1000} size={54} isActive />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sweepName} numberOfLines={1}>
-                {survivor.username}
-                {survivor.playerId === myPlayerId ? ' (You)' : ''}
-              </Text>
-              <Text style={styles.sweepCaption}>
-                Swept both crowns for maximum Ola gain
-              </Text>
-            </View>
-            <LivingClover leaves={Math.max(1, survivor.leaves)} size={32} />
-          </View>
+        <View style={styles.titleBlock}>
+          <Text style={styles.heading}>{headline}</Text>
+          <Text style={styles.sub}>{subtitle}</Text>
         </View>
-      ) : (
-        <View style={styles.crownsRow}>
-          <View style={[styles.crownBox, styles.rarityBox]}>
-            <View style={styles.crownHeader}>
-              <MiniCrownIcon size={13} color={COLORS.brass} />
-              <Text style={styles.crownTag}>RARITY · 60%</Text>
-            </View>
-            {rarityChamp && (
-              <>
-                <RankGlyph ola={rarityChamp.ola ?? 1000} size={46} isActive={iWonRarity} />
-                <Text style={styles.winnerName} numberOfLines={1}>
-                  {rarityChamp.username}
-                </Text>
-                <View style={styles.goldPill}>
-                  <Text style={styles.goldPillText}>{rarityChamp.points} pts</Text>
-                </View>
-                <Text style={styles.winnerStat}>
-                  {rarityChamp.leaves > 0 ? 'Still standing' : 'Eliminated · Still #1'}
-                </Text>
-              </>
-            )}
-          </View>
 
-          <View style={[styles.crownBox, styles.survivorBox]}>
-            <View style={styles.crownHeader}>
-              <LivingClover leaves={Math.max(1, survivor?.leaves ?? 1)} size={18} />
-              <Text style={styles.crownTag}>SURVIVAL · 40%</Text>
+        {/* Grand Unified Sweep Card OR Dual Split-Crown Podium */}
+        {isSweep && survivor ? (
+          <View style={styles.sweepCard}>
+            <View style={styles.sweepBadges}>
+              <View style={styles.goldPill}>
+                <MiniCrownIcon size={12} color="#fff7d6" />
+                <Text style={styles.goldPillText}>RARITY · {survivor.points} PTS</Text>
+              </View>
+              <View style={styles.cloverPill}>
+                <Text style={styles.cloverPillText}>
+                  LAST CLOVER · {survivor.leaves} {survivor.leaves === 1 ? 'LEAF' : 'LEAVES'}
+                </Text>
+              </View>
             </View>
-            {survivor && (
-              <>
-                <RankGlyph ola={survivor.ola ?? 1000} size={46} isActive={iWonSurvivor} />
-                <Text style={styles.winnerName} numberOfLines={1}>
+            <View style={styles.sweepHero}>
+              <RankGlyph ola={survivor.ola ?? 1000} size={54} isActive />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sweepName} numberOfLines={1}>
                   {survivor.username}
+                  {survivor.playerId === myPlayerId ? ' (You)' : ''}
                 </Text>
-                <View style={styles.cloverPill}>
-                  <Text style={styles.cloverPillText}>
-                    {survivor.leaves} {survivor.leaves === 1 ? 'leaf' : 'leaves'}
+                <Text style={styles.sweepCaption}>
+                  Swept both crowns for maximum VP gain
+                </Text>
+              </View>
+              <LivingClover leaves={Math.max(1, survivor.leaves)} size={32} />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.crownsRow}>
+            <View style={[styles.crownBox, styles.rarityBox]}>
+              <View style={styles.crownHeader}>
+                <MiniCrownIcon size={13} color={COLORS.brass} />
+                <Text style={styles.crownTag}>RARITY · 60%</Text>
+              </View>
+              {rarityChamp && (
+                <>
+                  <RankGlyph ola={rarityChamp.ola ?? 1000} size={46} isActive={iWonRarity} />
+                  <Text style={styles.winnerName} numberOfLines={1}>
+                    {rarityChamp.username}
                   </Text>
-                </View>
-                <Text style={styles.winnerStat}>{survivor.points} rarity pts</Text>
-              </>
-            )}
-          </View>
-        </View>
-      )}
-
-      {/* Visual Ola Rating & Rank Progress Banner */}
-      {myOlaDelta && myRank && myOlaProg && (
-        <View style={styles.olaBanner}>
-          <View style={styles.olaTopRow}>
-            <RankGlyph ola={myOlaDelta.nextOla} size={42} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.olaBannerTitle}>
-                {myOlaDelta.nextOla} Ola · {myRank.label}
-              </Text>
-              <Text style={styles.olaBannerSub}>
-                {myOlaProg.nextRank
-                  ? `${myOlaProg.pointsToNext} Ola to ${myOlaProg.nextRank.label} · 60% Rarity / 40% Survival`
-                  : 'Top Classroom Rank · 60% Rarity / 40% Survival'}
-              </Text>
+                  <View style={styles.goldPill}>
+                    <Text style={styles.goldPillText}>{rarityChamp.points} pts</Text>
+                  </View>
+                  <Text style={styles.winnerStat}>
+                    {rarityChamp.leaves > 0 ? 'Still standing' : 'Eliminated · Still #1'}
+                  </Text>
+                </>
+              )}
             </View>
-            <View
-              style={[
-                styles.deltaPill,
-                myOlaDelta.delta >= 0 ? styles.deltaPos : styles.deltaNeg,
-              ]}
-            >
-              <Text style={styles.deltaText}>
-                {myOlaDelta.delta >= 0 ? `+${myOlaDelta.delta}` : myOlaDelta.delta}
-              </Text>
+
+            <View style={[styles.crownBox, styles.survivorBox]}>
+              <View style={styles.crownHeader}>
+                <LivingClover leaves={Math.max(1, survivor?.leaves ?? 1)} size={18} />
+                <Text style={styles.crownTag}>SURVIVAL · 40%</Text>
+              </View>
+              {survivor && (
+                <>
+                  <RankGlyph ola={survivor.ola ?? 1000} size={46} isActive={iWonSurvivor} />
+                  <Text style={styles.winnerName} numberOfLines={1}>
+                    {survivor.username}
+                  </Text>
+                  <View style={styles.cloverPill}>
+                    <Text style={styles.cloverPillText}>
+                      {survivor.leaves} {survivor.leaves === 1 ? 'leaf' : 'leaves'}
+                    </Text>
+                  </View>
+                  <Text style={styles.winnerStat}>{survivor.points} rarity pts</Text>
+                </>
+              )}
             </View>
           </View>
-          <View style={styles.olaTrack}>
-            <View
-              style={[
-                styles.olaFill,
-                { width: `${Math.max(8, Math.round(myOlaProg.ratio * 100))}%` },
-              ]}
-            />
-          </View>
-        </View>
-      )}
+        )}
 
-      {/* Drawn Once / Phantom Ink Highlights */}
-      {inkMarks.length > 0 && (
-        <View style={styles.highlightsBox}>
-          <Text style={styles.sectionTitle}>Rare Ink Etched on This Desk</Text>
-          <View style={styles.stampsWrap}>
-            {inkMarks.map((m, idx) => (
+        {/* Visual Valoran Points (VP) & Rank Progress Banner */}
+        {myOlaDelta && myRank && myOlaProg && (
+          <View style={styles.olaBanner}>
+            <View style={styles.olaTopRow}>
+              <RankGlyph ola={myOlaDelta.nextOla} size={42} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.olaBannerTitle}>
+                  {myOlaDelta.nextOla} VP · {myRank.label}
+                </Text>
+                <Text style={styles.olaBannerSub}>
+                  {myOlaProg.nextRank
+                    ? `${myOlaProg.pointsToNext} VP to ${myOlaProg.nextRank.label} · Valoran Points (60/40)`
+                    : 'Top Classroom Rank · Valoran Points (60/40)'}
+                </Text>
+              </View>
               <View
-                key={m.id}
                 style={[
-                  styles.stampChip,
-                  {
-                    borderColor: m.color,
-                    transform: [{ rotate: idx % 2 === 0 ? '-2deg' : '2deg' }],
-                  },
+                  styles.deltaPill,
+                  myOlaDelta.delta >= 0 ? styles.deltaPos : styles.deltaNeg,
                 ]}
               >
-                <Text style={[styles.stampChipText, { color: m.color }]}>{m.text}</Text>
+                <Text style={styles.deltaText}>
+                  {myOlaDelta.delta >= 0 ? `+${myOlaDelta.delta} VP` : `${myOlaDelta.delta} VP`}
+                </Text>
               </View>
-            ))}
+            </View>
+            <View style={styles.olaTrack}>
+              <View
+                style={[
+                  styles.olaFill,
+                  { width: `${Math.max(8, Math.round(myOlaProg.ratio * 100))}%` },
+                ]}
+              />
+            </View>
           </View>
+        )}
+
+        {/* Drawn Once / Phantom Ink Highlights */}
+        {inkMarks.length > 0 && (
+          <View style={styles.highlightsBox}>
+            <Text style={styles.sectionTitle}>Rare Ink Etched on This Desk</Text>
+            <View style={styles.stampsWrap}>
+              {inkMarks.map((m, idx) => (
+                <View
+                  key={m.id}
+                  style={[
+                    styles.stampChip,
+                    {
+                      borderColor: m.color,
+                      transform: [{ rotate: idx % 2 === 0 ? '-2deg' : '2deg' }],
+                    },
+                  ]}
+                >
+                  <Text style={[styles.stampChipText, { color: m.color }]}>{m.text}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Final Table Ledger */}
+        <View style={styles.standingsBox}>
+          <Text style={styles.sectionTitle}>Final Desk Ledger</Text>
+          {sorted.map((s, idx) => (
+            <View
+              key={s.playerId}
+              style={[styles.row, s.playerId === myPlayerId && styles.rowMe]}
+            >
+              <Text style={styles.rank}>#{idx + 1}</Text>
+              <RankGlyph ola={s.ola ?? 1000} size={26} />
+              <Text style={styles.rowName} numberOfLines={1}>
+                {s.username}
+                {s.playerId === myPlayerId ? ' (You)' : ''}
+              </Text>
+              {s.leaves > 0 ? (
+                <LivingClover leaves={s.leaves} size={18} />
+              ) : (
+                <Text style={styles.outTag}>OUT</Text>
+              )}
+              <Text style={styles.rowPts}>{s.points} pts</Text>
+            </View>
+          ))}
         </View>
-      )}
+      </ScrollView>
 
-      {/* Final Table Ledger */}
-      <View style={styles.standingsBox}>
-        <Text style={styles.sectionTitle}>Final Desk Ledger</Text>
-        {sorted.map((s, idx) => (
-          <View
-            key={s.playerId}
-            style={[styles.row, s.playerId === myPlayerId && styles.rowMe]}
+      {/* Pinned Sticky Footer: Home Desk & Play Next Round are always 100% visible */}
+      <View style={[styles.stickyFooter, embedded && styles.stickyFooterEmbedded]}>
+        <View style={styles.actionsRow}>
+          <Pressable
+            onPress={onLeaveDesk}
+            style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.rank}>#{idx + 1}</Text>
-            <RankGlyph ola={s.ola ?? 1000} size={26} />
-            <Text style={styles.rowName} numberOfLines={1}>
-              {s.username}
-              {s.playerId === myPlayerId ? ' (You)' : ''}
+            <Text style={styles.secondaryText}>Home Desk</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={onNextRound}
+            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.primaryText}>
+              {isHost ? 'Play Next Round' : 'Ready for Next'}
             </Text>
-            {s.leaves > 0 ? (
-              <LivingClover leaves={s.leaves} size={18} />
-            ) : (
-              <Text style={styles.outTag}>OUT</Text>
-            )}
-            <Text style={styles.rowPts}>{s.points} pts</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* Actions */}
-      <View style={styles.actionsRow}>
-        <Pressable
-          onPress={onLeaveDesk}
-          style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.secondaryText}>Home Desk</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={onNextRound}
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.primaryText}>
-            {isHost ? 'Play Next Round' : 'Ready for Next'}
-          </Text>
-          <ForwardArrowIcon size={16} color="#fffdf7" />
-        </Pressable>
+            <ForwardArrowIcon size={16} color="#fffdf7" />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -298,9 +321,7 @@ export function PostMatchPodium({
 
   return (
     <View style={styles.overlay}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {content}
-      </ScrollView>
+      <View style={styles.modalCenter}>{content}</View>
     </View>
   );
 }
@@ -314,25 +335,49 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: 'rgba(30, 18, 8, 0.72)',
     zIndex: 60,
-  },
-  scroll: {
-    flexGrow: 1,
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 16,
+  },
+  modalCenter: {
+    width: '100%',
+    maxWidth: 460,
   },
   card: {
     backgroundColor: COLORS.boardPaper,
     borderWidth: 3,
     borderColor: COLORS.ink,
     borderRadius: 24,
-    padding: 14,
-    gap: 9,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 12,
+    overflow: 'hidden',
   },
   cardEmbedded: {
     borderWidth: 0,
     borderRadius: 0,
-    padding: 0,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
     backgroundColor: 'transparent',
+  },
+  bodyScroll: {
+    flex: 1,
+    flexShrink: 1,
+  },
+  bodyScrollContent: {
+    gap: 9,
+    paddingBottom: 10,
+  },
+  stickyFooter: {
+    borderTopWidth: 1.5,
+    borderTopColor: '#d9cbb3',
+    backgroundColor: COLORS.boardPaper,
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
+  stickyFooterEmbedded: {
+    paddingBottom: 4,
   },
   titleBlock: {
     gap: 1,

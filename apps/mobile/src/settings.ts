@@ -2,12 +2,38 @@ import type { StorageLike } from './profile';
 
 export type TypingAssistMode = 'rescue_only' | 'casual_hints';
 
+export type BgmTrackId = 'study_desk' | 'chalkboard_groove' | 'clock_sprint';
+
+export const DEFAULT_SAYONARA_MESSAGE = 'Sayonara, deskmates!';
+
 export interface AppSettings {
   hapticsEnabled: boolean;
   soundEnabled: boolean;
   serverHost: string;
   typingAssist: TypingAssistMode;
   defaultSystemKeyboard: boolean;
+  customSayonaraMessage: string;
+  bgmEnabled: boolean;
+  bgmTrack: BgmTrackId;
+}
+
+const VALID_BGM_TRACKS: readonly BgmTrackId[] = [
+  'study_desk',
+  'chalkboard_groove',
+  'clock_sprint',
+];
+
+function sanitizeBgmTrack(value: unknown): BgmTrackId {
+  if (typeof value === 'string' && VALID_BGM_TRACKS.includes(value as BgmTrackId)) {
+    return value as BgmTrackId;
+  }
+  return 'study_desk';
+}
+
+function sanitizeSayonaraMessage(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_SAYONARA_MESSAGE;
+  const trimmed = value.trim().slice(0, 80);
+  return trimmed.length > 0 ? trimmed : DEFAULT_SAYONARA_MESSAGE;
 }
 
 export const SETTINGS_STORAGE_KEY = 'deepcut.settings.v1';
@@ -52,6 +78,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   serverHost: detectLiveLanServerHost(),
   typingAssist: 'rescue_only',
   defaultSystemKeyboard: false,
+  customSayonaraMessage: DEFAULT_SAYONARA_MESSAGE,
+  bgmEnabled: true,
+  bgmTrack: 'study_desk',
 };
 
 export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
@@ -71,6 +100,9 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
         typingAssist:
           parsed.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
         defaultSystemKeyboard: Boolean(parsed.defaultSystemKeyboard),
+        customSayonaraMessage: sanitizeSayonaraMessage(parsed.customSayonaraMessage),
+        bgmEnabled: parsed.bgmEnabled ?? DEFAULT_SETTINGS.bgmEnabled,
+        bgmTrack: sanitizeBgmTrack(parsed.bgmTrack),
       };
     }
   } catch {
@@ -81,14 +113,26 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
 
 export async function saveSettings(
   storage: StorageLike,
-  next: AppSettings,
+  next: Partial<AppSettings>,
 ): Promise<AppSettings> {
   const safe: AppSettings = {
-    hapticsEnabled: Boolean(next.hapticsEnabled),
-    soundEnabled: Boolean(next.soundEnabled),
-    serverHost: next.serverHost.trim() || detectLiveLanServerHost(),
+    hapticsEnabled:
+      next.hapticsEnabled !== undefined
+        ? Boolean(next.hapticsEnabled)
+        : DEFAULT_SETTINGS.hapticsEnabled,
+    soundEnabled:
+      next.soundEnabled !== undefined
+        ? Boolean(next.soundEnabled)
+        : DEFAULT_SETTINGS.soundEnabled,
+    serverHost: next.serverHost?.trim() || detectLiveLanServerHost(),
     typingAssist: next.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
     defaultSystemKeyboard: Boolean(next.defaultSystemKeyboard),
+    customSayonaraMessage: sanitizeSayonaraMessage(next.customSayonaraMessage),
+    bgmEnabled:
+      next.bgmEnabled !== undefined
+        ? Boolean(next.bgmEnabled)
+        : DEFAULT_SETTINGS.bgmEnabled,
+    bgmTrack: sanitizeBgmTrack(next.bgmTrack),
   };
   await storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(safe));
   return safe;
