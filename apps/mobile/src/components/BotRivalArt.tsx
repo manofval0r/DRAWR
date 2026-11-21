@@ -377,53 +377,67 @@ export function LokiTrappedCardArt({ active = false }: { active?: boolean }) {
             </RadialGradient>
           </Defs>
 
-          {/* Wide mist body stretching across card width, flattened at walls */}
+          {/* Heavy glossy black symbiote ink mass flattening against all 4 container walls */}
           <Path
-            d="M10 48 C10 18 32 6 70 8 C108 10 132 4 172 8 C202 11 212 24 212 48 C212 74 198 88 164 89 C126 90 92 86 58 89 C26 91 10 74 10 48 Z"
+            d="M3 46 C3 14 14 4 46 4 C84 4 114 9 144 4 C182 2 217 10 217 46 C217 82 204 92 168 92 C132 92 106 86 72 92 C28 94 3 82 3 46 Z"
             fill="url(#lokiBodyGrad)"
             stroke="#22c55e"
-            strokeWidth="1.6"
-            strokeOpacity="0.62"
+            strokeWidth="1.5"
+            strokeOpacity="0.65"
           />
 
-          {/* Tendrils pressing & flattening against left, right, top, and bottom borders */}
+          {/* Glossy liquid symbiote specular highlights (wet ink sheen) */}
           <Path
-            d="M12 34 C4 34 2 22 4 12 M12 64 C4 64 2 76 6 86"
-            stroke="#4ade80"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeOpacity="0.72"
+            d="M24 22 C44 12 78 13 102 18 C78 19 46 20 26 28 Z"
+            fill="#86efac"
+            fillOpacity="0.16"
           />
           <Path
-            d="M208 32 C216 32 218 20 216 10 M208 66 C216 66 218 78 214 88"
-            stroke="#22c55e"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeOpacity="0.72"
-          />
-          <Path
-            d="M84 8 C96 2 126 2 142 8 M78 88 C98 94 134 94 152 88"
-            stroke="#4ade80"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeOpacity="0.58"
+            d="M158 14 C178 11 198 18 206 32 C194 24 176 19 158 19 Z"
+            fill="#4ade80"
+            fillOpacity="0.18"
           />
 
-          {/* Claw-like mist wisps pushing against the right & left walls */}
+          {/* Symbiote ink pseudopods & taut tendrils slammed flat against left, right, top & bottom glass */}
           <Path
-            d="M174 26 Q198 20 212 28 M178 50 Q200 48 214 52 M172 72 Q196 76 212 68"
-            stroke="#22c55e"
-            strokeWidth="2"
+            d="M5 26 C1 20 1 10 8 5 M5 70 C1 76 1 86 10 91"
+            stroke="#4ade80"
+            strokeWidth="2.8"
             strokeLinecap="round"
-            strokeOpacity="0.55"
+            strokeOpacity="0.78"
           />
           <Path
-            d="M46 28 Q24 22 10 30 M42 68 Q22 72 10 66"
+            d="M215 24 C219 16 219 8 210 4 M215 72 C219 80 219 88 210 92"
+            stroke="#22c55e"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeOpacity="0.78"
+          />
+          <Path
+            d="M72 4 C96 1 136 1 162 4 M64 92 C94 95 140 95 166 92"
+            stroke="#4ade80"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeOpacity="0.64"
+          />
+          <Path
+            d="M168 24 Q196 14 216 24 M176 48 Q202 46 217 50 M168 74 Q198 82 216 70"
+            stroke="#22c55e"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeOpacity="0.6"
+          />
+          <Path
+            d="M52 24 Q24 14 4 26 M48 72 Q22 80 4 68"
             stroke="#16a34a"
-            strokeWidth="1.8"
+            strokeWidth="2"
             strokeLinecap="round"
-            strokeOpacity="0.5"
+            strokeOpacity="0.54"
           />
+          {/* Ink droplets trapped near container corners */}
+          <Circle cx="18" cy="14" r="3" fill="#071810" stroke="#4ade80" strokeWidth="1" />
+          <Circle cx="202" cy="82" r="2.8" fill="#071810" stroke="#22c55e" strokeWidth="1" />
+          <Circle cx="198" cy="14" r="2.2" fill="#4ade80" fillOpacity="0.75" />
 
           {/* Sharp glowing emerald trickster eyes */}
           <Path d="M114 34 L132 39 L119 45 Z" fill="#4ade80" />
@@ -563,52 +577,94 @@ export function ValorChillCardArt({ active = false }: { active?: boolean }) {
 }
 
 /**
- * Animated 2D Vinyl Record Turntable glyph for Desk Audio & BGM Settings.
+ * Dynamic 2D Vinyl Record Turntable glyph for Desk Audio & BGM Settings.
+ * Spins smoothly, switches center-label color by active record, and pivots the tonearm onto the groove.
  */
 export function VinylRecordGlyph({
-  size = 54,
+  size = 56,
   playing = false,
+  track = 'study_desk',
 }: {
   size?: number;
   playing?: boolean;
+  track?: 'study_desk' | 'chalkboard_groove' | 'clock_sprint';
 }) {
   const reducedMotion = useReducedMotion();
   const spin = useSharedValue(0);
+  const arm = useSharedValue(playing ? 1 : 0);
 
   useEffect(() => {
+    arm.value = withTiming(playing ? 1 : 0, {
+      duration: reducedMotion ? 0 : 280,
+      easing: Easing.out(Easing.cubic),
+    });
     if (!playing || reducedMotion) {
       spin.value = 0;
       return;
     }
+    const speedMs = track === 'clock_sprint' ? 3800 : track === 'chalkboard_groove' ? 5200 : 6800;
     spin.value = withRepeat(
-      withTiming(360, { duration: 6400, easing: Easing.linear }),
+      withTiming(360, { duration: speedMs, easing: Easing.linear }),
       -1,
       false,
     );
-  }, [playing, reducedMotion, spin]);
+  }, [arm, playing, reducedMotion, spin, track]);
 
   const spinStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.value}deg` }],
   }));
 
+  const armStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${-22 + arm.value * 24}deg` }],
+  }));
+
+  const labelColor = !playing
+    ? '#4a3d31'
+    : track === 'clock_sprint'
+      ? '#c98a1a'
+      : track === 'chalkboard_groove'
+        ? '#245c3c'
+        : '#8f221b';
+
   return (
-    <Animated.View style={[{ width: size, height: size }, spinStyle]}>
-      <Svg width={size} height={size} viewBox="0 0 72 72" fill="none">
-        <Circle cx="36" cy="36" r="34" fill="#13100d" stroke="#c99a3b" strokeWidth="1.8" />
-        <Circle cx="36" cy="36" r="27" stroke="#2d261f" strokeWidth="1.3" />
-        <Circle cx="36" cy="36" r="21" stroke="#2d261f" strokeWidth="1.3" />
-        <Circle cx="36" cy="36" r="15" stroke="#2d261f" strokeWidth="1.3" />
-        <Path
-          d="M15 24 A24 24 0 0 1 28 13"
-          stroke="#ffffff"
-          strokeOpacity="0.16"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <Circle cx="36" cy="36" r="11.5" fill={playing ? '#8f221b' : '#4a3d31'} />
-        <Circle cx="36" cy="36" r="3.2" fill="#f7f1e3" />
-      </Svg>
-    </Animated.View>
+    <View style={{ width: size + 10, height: size, justifyContent: 'center' }}>
+      <Animated.View style={[{ width: size, height: size }, spinStyle]}>
+        <Svg width={size} height={size} viewBox="0 0 72 72" fill="none">
+          <Circle cx="36" cy="36" r="34" fill="#13100d" stroke="#c99a3b" strokeWidth="1.8" />
+          <Circle cx="36" cy="36" r="27" stroke="#2d261f" strokeWidth="1.3" />
+          <Circle cx="36" cy="36" r="21" stroke="#2d261f" strokeWidth="1.3" />
+          <Circle cx="36" cy="36" r="15" stroke="#2d261f" strokeWidth="1.3" />
+          <Path
+            d="M15 24 A24 24 0 0 1 28 13"
+            stroke="#ffffff"
+            strokeOpacity="0.18"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <Circle cx="36" cy="36" r="11.5" fill={labelColor} />
+          <Circle cx="36" cy="36" r="3.2" fill="#f7f1e3" />
+        </Svg>
+      </Animated.View>
+      {/* Dynamic pivoting brass tonearm */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            right: 0,
+            top: 4,
+            width: 18,
+            height: 36,
+          },
+          armStyle,
+        ]}
+      >
+        <Svg width={18} height={36} viewBox="0 0 18 36" fill="none">
+          <Circle cx="12" cy="6" r="4" fill="#c99a3b" stroke="#181410" strokeWidth="1.4" />
+          <Path d="M12 10 L7 29 L4 32" stroke="#e8c362" strokeWidth="2.2" strokeLinecap="round" />
+        </Svg>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -618,41 +674,75 @@ export function VinylRecordGlyph({
  * - Valor: Warm sunlit cream & golden-sage luminous arcs.
  */
 function DeskMistBackdrop({ isLoki, siphonActive }: { isLoki: boolean; siphonActive: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const surge = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    surge.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: isLoki ? (siphonActive ? 1100 : 1900) : 2900, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: isLoki ? (siphonActive ? 1100 : 1900) : 2900, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+  }, [isLoki, reducedMotion, siphonActive, surge]);
+
+  const inkSurgeStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: isLoki ? (surge.value - 0.5) * 10 : 0 },
+      { scaleX: isLoki ? 1 + surge.value * 0.03 : 1 },
+    ],
+  }));
+
   if (isLoki) {
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 360 150" preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="lokiDeskBg" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0%" stopColor="#050b08" />
-              <Stop offset="55%" stopColor="#0a1c14" />
-              <Stop offset="100%" stopColor="#06120c" />
+              <Stop offset="0%" stopColor="#040906" />
+              <Stop offset="55%" stopColor="#081a11" />
+              <Stop offset="100%" stopColor="#05110b" />
             </LinearGradient>
-            <RadialGradient id="lokiDeskGlow" cx="85%" cy="35%" r="55%">
-              <Stop offset="0%" stopColor={siphonActive ? '#4ade80' : '#22c55e'} stopOpacity={siphonActive ? '0.32' : '0.2'} />
+            <RadialGradient id="lokiDeskGlow" cx="85%" cy="35%" r="58%">
+              <Stop offset="0%" stopColor={siphonActive ? '#4ade80' : '#22c55e'} stopOpacity={siphonActive ? '0.36' : '0.22'} />
               <Stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Path d="M0 0 H360 V150 H0 Z" fill="url(#lokiDeskBg)" />
-          <Circle cx="305" cy="52" r="115" fill="url(#lokiDeskGlow)" />
-          <Path
-            d="M-10 120 C60 88 135 140 215 104 C275 78 320 112 370 86 L370 150 L-10 150 Z"
-            fill="#14532d"
-            fillOpacity="0.34"
-          />
-          <Path
-            d="M-10 134 C85 104 165 148 250 116 C305 96 340 122 370 108 L370 150 L-10 150 Z"
-            fill="#22c55e"
-            fillOpacity={siphonActive ? '0.2' : '0.12'}
-          />
-          <Path
-            d="M18 38 C72 16 122 52 178 28 C230 8 285 44 345 18"
-            stroke="#4ade80"
-            strokeOpacity="0.22"
-            strokeWidth="2"
-            fill="none"
-          />
+          <Circle cx="305" cy="52" r="120" fill="url(#lokiDeskGlow)" />
         </Svg>
+        {/* Symbiote ink tendrils straining against the desk container walls */}
+        <Animated.View style={[StyleSheet.absoluteFill, inkSurgeStyle]}>
+          <Svg width="100%" height="100%" viewBox="0 0 360 150" preserveAspectRatio="none">
+            <Path
+              d="M-6 118 C62 82 135 138 215 98 C278 68 324 108 366 80 L366 152 L-6 152 Z"
+              fill="#0a2417"
+              fillOpacity="0.82"
+            />
+            <Path
+              d="M-6 132 C85 98 168 148 252 112 C308 90 342 120 366 104 L366 152 L-6 152 Z"
+              fill="#22c55e"
+              fillOpacity={siphonActive ? '0.24' : '0.14'}
+            />
+            <Path
+              d="M14 28 C74 6 124 44 182 18 C236 -2 292 38 352 12"
+              stroke="#4ade80"
+              strokeOpacity="0.28"
+              strokeWidth="2.4"
+              fill="none"
+            />
+            <Path
+              d="M4 18 V132 M356 18 V132"
+              stroke="#4ade80"
+              strokeOpacity={siphonActive ? '0.52' : '0.28'}
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </Svg>
+        </Animated.View>
       </View>
     );
   }

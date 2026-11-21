@@ -184,7 +184,7 @@ export function PushBottomDrawer({
               styles.drawerInner,
               { paddingBottom: drawerFooter ? 12 : Math.max(24, insets.bottom + 14) },
             ]}
-            showsVerticalScrollIndicator
+            showsVerticalScrollIndicator={false}
             nestedScrollEnabled
             bounces
             keyboardShouldPersistTaps="handled"

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -87,6 +88,12 @@ import {
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
+const FAN_DESK_ART = [
+  require('../assets/desks/countries.jpg'),
+  require('../assets/desks/korea.jpg'),
+  require('../assets/desks/movies.jpg'),
+  require('../assets/desks/music.jpg'),
+] as const;
 const CORE_MIX_CATEGORIES: CategoryId[] = [
   'countries',
   'korea',
@@ -198,7 +205,7 @@ export default function HomeDeskScreen() {
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>([]);
 
   const [activeDrawer, setActiveDrawer] = useState<
-    'none' | 'create' | 'spar' | 'rules' | 'ranks' | 'settings'
+    'none' | 'create' | 'spar' | 'rules' | 'ranks' | 'settings' | 'menu' | 'tables'
   >('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [locker, setLocker] = useState<LockerSelection>(DEFAULT_LOCKER);
@@ -710,8 +717,130 @@ export default function HomeDeskScreen() {
     }
   };
 
+  const menuDrawerNode = (
+    <View style={styles.drawerPad}>
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>Desk Directory</Text>
+        <Pressable hitSlop={8} onPress={() => setActiveDrawer('none')}>
+          <Text style={styles.sheetClose}>Done</Text>
+        </Pressable>
+      </View>
+      <View style={{ gap: 8 }}>
+        {[
+          {
+            title: 'Daily Chalkboard Leaderboard',
+            sub: "Today's global class standings & VP board",
+            route: '/daily-leaderboard' as Href,
+          },
+          {
+            title: 'The Ledger',
+            sub: 'Every ultra-rare Drawn Once first you discovered',
+            route: '/ledger' as Href,
+          },
+          {
+            title: 'Progress & Milestones',
+            sub: 'Valoran Points rank ladder & 6 table milestones',
+            route: '/progress' as Href,
+          },
+          {
+            title: 'Student Dossier',
+            sub: 'Edit name, crown rate & recent match history',
+            route: '/profile' as Href,
+          },
+          {
+            title: 'Desk Locker',
+            sub: 'Equip desk wood, clock face & wax seal ink',
+            route: '/locker' as Href,
+          },
+        ].map((item) => (
+          <Pressable
+            key={item.title}
+            onPress={() => {
+              hapticSelect();
+              setActiveDrawer('none');
+              router.push(item.route);
+            }}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>{item.title}</Text>
+              <Text style={styles.menuRowSub}>{item.sub}</Text>
+            </View>
+            <ForwardArrowIcon size={16} color={COLORS.cloverDeep} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+
+  const tablesDrawerNode = (
+    <View style={styles.drawerPad}>
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>All Open Tables ({publicCircles.length})</Text>
+        <Pressable
+          hitSlop={8}
+          onPress={() => {
+            hapticSelect();
+            void probeServer(settings.serverHost);
+          }}
+        >
+          <Text style={styles.sheetClose}>
+            {serverStatus === 'checking' ? 'Checking...' : 'Refresh'}
+          </Text>
+        </Pressable>
+      </View>
+      <View style={{ gap: 9 }}>
+        {publicCircles.length === 0 ? (
+          <View style={styles.emptyTablesCard}>
+            <Text style={styles.emptyTablesTitle}>
+              {serverStatus === 'offline'
+                ? 'Multiplayer server unreachable'
+                : 'No public Circles open yet'}
+            </Text>
+            <Text style={styles.emptyTablesSub}>
+              Host a Circle to open the first live classroom table.
+            </Text>
+          </View>
+        ) : (
+          publicCircles.map((c) => {
+            const inPlay = c.status === 'playing';
+            return (
+              <Pressable
+                key={c.code}
+                onPress={() => {
+                  setActiveDrawer('none');
+                  router.push({
+                    pathname: '/circle/[code]',
+                    params: { code: c.code, spectate: inPlay ? '1' : '0' },
+                  });
+                }}
+                style={({ pressed }) => [styles.tableCardClean, pressed && styles.pressed]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.tableCardName} numberOfLines={1}>
+                    {c.title}
+                  </Text>
+                  <Text style={styles.tableCardMeta} numberOfLines={1}>
+                    {c.categories.map((cat) => CATEGORY_META[cat]?.label ?? cat).join(' · ')} ·{' '}
+                    {c.playerCount}/{c.maxPlayers} {inPlay ? 'playing' : 'seated'}
+                  </Text>
+                </View>
+                <View style={[styles.tableActionBtn, inPlay && styles.tableActionBtnWatch]}>
+                  <Text style={styles.tableActionText}>{inPlay ? 'Watch' : 'Sit Down'}</Text>
+                </View>
+              </Pressable>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
+
   const topDrawerNode =
-    activeDrawer === 'settings' ? (
+    activeDrawer === 'menu'
+      ? menuDrawerNode
+      : activeDrawer === 'settings'
+        ? (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
           <View>
@@ -842,8 +971,9 @@ export default function HomeDeskScreen() {
           <View style={styles.bgmDeck}>
             <View style={styles.vinylStage}>
               <VinylRecordGlyph
-                size={52}
+                size={54}
                 playing={settings.bgmEnabled && settings.soundEnabled}
+                track={settings.bgmTrack}
               />
               <View style={{ flex: 1 }}>
                 <Text style={styles.vinylTitle}>Desk Turntable</Text>
@@ -1102,18 +1232,27 @@ export default function HomeDeskScreen() {
 
   return (
     <PushBottomDrawer
-      open={activeDrawer === 'create' || activeDrawer === 'spar' || activeDrawer === 'rules'}
+      open={
+        activeDrawer === 'create' ||
+        activeDrawer === 'spar' ||
+        activeDrawer === 'rules' ||
+        activeDrawer === 'tables'
+      }
       onClose={() => !creatingCircle && setActiveDrawer('none')}
       drawerHeight={
         activeDrawer === 'rules'
           ? 320
-          : activeDrawer === 'spar'
-            ? Math.min(540, Math.round(height * 0.72))
-            : Math.min(480, Math.round(height * 0.66))
+          : activeDrawer === 'tables'
+            ? Math.min(500, Math.round(height * 0.68))
+            : activeDrawer === 'spar'
+              ? Math.min(540, Math.round(height * 0.72))
+              : Math.min(480, Math.round(height * 0.66))
       }
       drawerContent={
         activeDrawer === 'rules' ? (
           <HowToPlayDrawer onClose={() => setActiveDrawer('none')} />
+        ) : activeDrawer === 'tables' ? (
+          tablesDrawerNode
         ) : activeDrawer === 'spar' ? (
           sparDrawerNode
         ) : (
@@ -1129,9 +1268,15 @@ export default function HomeDeskScreen() {
       }
     >
       <PushTopDrawer
-        open={activeDrawer === 'ranks' || activeDrawer === 'settings'}
+        open={activeDrawer === 'ranks' || activeDrawer === 'settings' || activeDrawer === 'menu'}
         onClose={() => setActiveDrawer('none')}
-        drawerHeight={activeDrawer === 'settings' ? Math.min(560, Math.round(height * 0.74)) : 340}
+        drawerHeight={
+          activeDrawer === 'settings'
+            ? Math.min(560, Math.round(height * 0.74))
+            : activeDrawer === 'menu'
+              ? Math.min(440, Math.round(height * 0.62))
+              : 340
+        }
         drawerContent={topDrawerNode}
       >
       <SafeAreaView style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}>
@@ -1154,311 +1299,350 @@ export default function HomeDeskScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          isLandscape && styles.contentLandscape,
+          isLandscape && styles.contentLandscapeWrap,
         ]}
         showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
       >
-        {/* LEFT / PRIMARY DESK COLUMN */}
-        <View style={[styles.heroCol, isLandscape && styles.heroColLandscape]}>
-          {/* Floating Student Nametag Strip (direct on wood desk) */}
-          {profile && (
-            <View style={styles.nametagBar}>
+        {/* TOP NAVIGATION BAR */}
+        <View style={styles.topBar}>
+          <View style={styles.topBarLeft}>
+            <Pressable
+              hitSlop={6}
+              accessibilityLabel="Desk Directory Menu"
+              onPress={() => {
+                hapticSelect();
+                setActiveDrawer('menu');
+              }}
+              style={({ pressed }) => [styles.circleNavBtn, pressed && styles.pressed]}
+            >
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M4 7h16M4 12h16M4 17h16"
+                  stroke={COLORS.ink}
+                  strokeWidth={2.3}
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </Pressable>
+
+            {profile && (
               <Pressable
-                hitSlop={6}
                 onPress={() => {
                   hapticSelect();
                   setActiveDrawer('ranks');
                 }}
-                style={({ pressed }) => [styles.glyphTap, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.playerPill, pressed && styles.pressed]}
               >
-                <RankGlyph ola={profile.ola} size={46} />
-              </Pressable>
-
-              <View style={{ flex: 1 }}>
-                <TextInput
-                  value={nameInput}
-                  onChangeText={setNameInput}
-                  onBlur={commitUsername}
-                  onSubmitEditing={commitUsername}
-                  style={styles.deskNameInput}
-                  placeholder="Write your name"
-                  placeholderTextColor="#5e3d21"
-                />
-                <Pressable
-                  onPress={() => {
-                    hapticSelect();
-                    setActiveDrawer('ranks');
-                  }}
-                  style={styles.olaRow}
-                >
-                  <View style={[styles.olaDot, { backgroundColor: myRank.accent }]} />
-                  <Text style={styles.olaText}>
+                <RankGlyph ola={profile.ola} size={30} />
+                <View style={{ maxWidth: 165 }}>
+                  <Text style={styles.playerPillName} numberOfLines={1}>
+                    {profile.username}
+                  </Text>
+                  <Text style={styles.playerPillMeta} numberOfLines={1}>
                     {profile.ola} VP · {myRank.label}
                   </Text>
-                  <Text style={styles.olaMore}>
-                    {myOlaProg.nextRank ? `${myOlaProg.pointsToNext} VP to ${myOlaProg.nextRank.label}` : 'Max Rank'}
-                  </Text>
-                </Pressable>
-                <View style={styles.nametagBarTrack}>
-                  <View
-                    style={[
-                      styles.nametagBarFill,
-                      { width: `${Math.max(8, Math.round(myOlaProg.ratio * 100))}%` },
-                    ]}
-                  />
                 </View>
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                <Pressable
-                  hitSlop={6}
-                  accessibilityLabel="How Deepcut Works"
-                  onPress={() => {
-                    hapticSelect();
-                    setActiveDrawer('rules');
-                  }}
-                  style={({ pressed }) => [styles.settingsChip, pressed && styles.pressed]}
-                >
-                  <Text style={styles.rulesGlyph}>?</Text>
-                </Pressable>
-                <Pressable
-                  hitSlop={6}
-                  accessibilityLabel="Desk Settings"
-                  onPress={() => {
-                    hapticSelect();
-                    setActiveDrawer('settings');
-                  }}
-                  style={({ pressed }) => [styles.settingsChip, pressed && styles.pressed]}
-                >
-                  <GearIcon size={18} color={COLORS.ink} />
-                </Pressable>
-              </View>
-            </View>
-          )}
-
-          {/* Hero Tabletop Emblem: Isolated Live Brass Clock + Bold Deepcut Wordmark */}
-          <View style={styles.heroCenter}>
-            <HeroBrassClock
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setActiveDrawer('create');
-              }}
-            />
-
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroWordmark}>Deepcut</Text>
-              <Text style={styles.heroTagline}>Rare words beat safe ones.</Text>
-            </View>
+              </Pressable>
+            )}
           </View>
 
-          {/* Primary Action: Host a Circle */}
-          <Pressable
-            onPress={() => {
-              hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
-              setActiveDrawer('create');
-            }}
-            style={({ pressed }) => [styles.hostCta, pressed && styles.pressed]}
-          >
-            <View>
-              <Text style={styles.hostCtaTitle}>Host a Circle</Text>
-              <Text style={styles.hostCtaSub}>Pick categories, 2 to 10 seats, you control Start</Text>
-            </View>
-            <ForwardArrowIcon size={22} color="#f5d87a" />
-          </Pressable>
-
-          {/* Direct Chalk-Slate Room Code Bar */}
-          <View style={styles.codeBar}>
-            <TextInput
-              value={joinCode}
-              onChangeText={(t) => setJoinCode(sanitizeRoomCode(t))}
-              placeholder="ENTER ROOM CODE (K7M2)"
-              placeholderTextColor={COLORS.chalkDim}
-              autoCapitalize="characters"
-              style={styles.codeSlateInput}
-            />
+          <View style={styles.topBarRight}>
             <Pressable
-              onPress={handleJoinCode}
-              style={({ pressed }) => [styles.codeJoinBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.codeJoinText}>Sit Down</Text>
-            </Pressable>
-          </View>
-
-          {/* 2x2 Tabletop Desk Grid: Unified boardPaper cards with crisp left accent stripes */}
-          <View style={styles.deskTileGrid}>
-            <Pressable
-              onPress={() => router.push('/solo')}
-              style={({ pressed }) => [
-                styles.deskTile,
-                { borderLeftColor: COLORS.clover },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.deskTileHead}>
-                <ClockSmallIcon size={17} color={COLORS.cloverDeep} />
-                <Text style={styles.deskTileTitle}>After Hours</Text>
-              </View>
-              <Text style={styles.deskTileSub}>Solo waves · Valor Desk</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() =>
-                router.push({
-                  pathname: '/categories',
-                  params: { target: 'circle', cats: selectedCats.join(',') },
-                })
-              }
-              style={({ pressed }) => [
-                styles.deskTile,
-                { borderLeftColor: '#9e2a3b' },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.deskTileHead}>
-                <GridCardsIcon size={17} color="#9e2a3b" />
-                <Text style={styles.deskTileTitle}>Categories</Text>
-              </View>
-              <Text style={styles.deskTileSub}>{ALL_CATEGORIES.length} boards · 7 new</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/progress')}
-              style={({ pressed }) => [
-                styles.deskTile,
-                { borderLeftColor: COLORS.brassDark },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.deskTileHead}>
-                <TrophyIcon size={17} color={COLORS.brassDark} />
-                <Text style={styles.deskTileTitle}>Progress</Text>
-              </View>
-              <Text style={styles.deskTileSub}>VP track · 6 milestones</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/ledger')}
-              style={({ pressed }) => [
-                styles.deskTile,
-                { borderLeftColor: COLORS.rarity.drawn_once },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.deskTileHead}>
-                <BookIcon size={17} color={COLORS.rarity.drawn_once} />
-                <Text style={styles.deskTileTitle}>The Ledger</Text>
-              </View>
-              <Text style={styles.deskTileSub}>Drawn Once firsts</Text>
-            </Pressable>
-          </View>
-
-          <Pressable
-            onPress={() => {
-              hapticImpact(Haptics.ImpactFeedbackStyle.Light);
-              setActiveDrawer('spar');
-            }}
-            style={({ pressed }) => [styles.sandboxLink, pressed && styles.pressed]}
-          >
-            <Text style={styles.sandboxText}>Open Practice Desk · Spar with Valor or Loki</Text>
-          </Pressable>
-        </View>
-
-        {/* RIGHT / LIVE OPEN TABLES BOARD (zero fake/static tables) */}
-        <View style={styles.tablesCol}>
-          <View style={styles.tablesHeader}>
-            <Text style={styles.tablesHeading}>Live Open Tables</Text>
-            <Pressable
+              hitSlop={6}
+              accessibilityLabel="How Deepcut Works"
               onPress={() => {
                 hapticSelect();
-                void probeServer(settings.serverHost);
+                setActiveDrawer('rules');
               }}
-              style={({ pressed }) => [styles.refreshPill, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.circleNavBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.refreshText}>
-                {serverStatus === 'checking'
-                  ? 'Checking...'
-                  : `${publicCircles.length} live · Refresh`}
-              </Text>
+              <Text style={styles.rulesGlyph}>?</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              accessibilityLabel="Desk Settings"
+              onPress={() => {
+                hapticSelect();
+                setActiveDrawer('settings');
+              }}
+              style={({ pressed }) => [styles.circleNavBtn, pressed && styles.pressed]}
+            >
+              <GearIcon size={18} color={COLORS.ink} />
             </Pressable>
           </View>
+        </View>
 
-          <View style={styles.slipsStack}>
-            {publicCircles.length === 0 ? (
-              <View style={styles.emptyTablesCard}>
-                <Text style={styles.emptyTablesTitle}>
-                  {serverStatus === 'offline'
-                    ? 'Multiplayer server unreachable'
-                    : 'No public Circles open yet'}
-                </Text>
-                <Text style={styles.emptyTablesSub}>
-                  {serverStatus === 'offline'
-                    ? 'Check Desk Settings or spar with Valor or Loki while offline.'
-                    : 'Host a Circle to open the first live classroom table.'}
-                </Text>
+        {/* RESPONSIVE HOME GRID: 2 columns in landscape, clean stack in portrait */}
+        <View style={isLandscape ? styles.homeGridLandscape : styles.homeGridPortrait}>
+          {/* COLUMN 1: HERO + SOLO & SPAR */}
+          <View style={[styles.colStack, isLandscape && styles.colStackLeft]}>
+            <View style={styles.heroParchmentCard}>
+              <View style={styles.heroCardHead}>
+                <View style={styles.heroBrandRow}>
+                  <HeroBrassClock
+                    onPress={() => {
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setActiveDrawer('create');
+                    }}
+                  />
+                  <Text style={styles.heroWordmarkClean}>Deepcut</Text>
+                </View>
+                <Pressable
+                  onPress={() => router.push('/daily-leaderboard' as Href)}
+                  style={({ pressed }) => [styles.dailyStampBadge, pressed && styles.pressed]}
+                >
+                  <Text style={styles.dailyStampText}>DAILY OPEN</Text>
+                </Pressable>
+              </View>
+
+              <Text style={styles.heroCopyClean}>
+                Draw rarer answers before the brass hand stops. Hold your clovers and climb Valoran Points.
+              </Text>
+
+              <View style={styles.heroActionRow}>
+                <Pressable
+                  onPress={() => {
+                    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+                    setActiveDrawer('create');
+                  }}
+                  style={({ pressed }) => [styles.hostBtnClean, pressed && styles.pressed]}
+                >
+                  <Text style={styles.hostBtnText}>Host a Circle</Text>
+                  <ForwardArrowIcon size={16} color="#fff9f0" />
+                </Pressable>
+
+                <View style={styles.joinInlineBox}>
+                  <TextInput
+                    value={joinCode}
+                    onChangeText={(t) => setJoinCode(sanitizeRoomCode(t))}
+                    placeholder="Room code.."
+                    placeholderTextColor="#7a6852"
+                    autoCapitalize="characters"
+                    maxLength={6}
+                    style={styles.joinInlineInput}
+                  />
+                  <Pressable
+                    onPress={handleJoinCode}
+                    style={({ pressed }) => [styles.sitBtnClean, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.sitBtnText}>Sit</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            {/* SOLO & SPAR */}
+            <View style={{ gap: 8 }}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.whiteSectionHeading}>Solo &amp; Spar</Text>
                 <Pressable
                   onPress={() => {
                     hapticSelect();
-                    setActiveDrawer('create');
+                    setActiveDrawer('spar');
                   }}
-                  style={({ pressed }) => [styles.emptyTablesBtn, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.sectionPillBtn, pressed && styles.pressed]}
                 >
-                  <Text style={styles.emptyTablesBtnText}>Host a Circle</Text>
+                  <Text style={styles.sectionPillText}>Setup Desk</Text>
                 </Pressable>
               </View>
-            ) : (
-              publicCircles.map((c, idx) => {
-                const inPlay = c.status === 'playing';
-                return (
+
+              <View style={styles.soloParchmentCard}>
+                <View style={styles.botCardRow}>
                   <Pressable
-                    key={c.code}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/circle/[code]',
-                        params: { code: c.code, spectate: inPlay ? '1' : '0' },
-                      })
-                    }
+                    onPress={() => {
+                      hapticSelect();
+                      setSparBot('valor');
+                      setActiveDrawer('spar');
+                    }}
                     style={({ pressed }) => [
-                      styles.indexSlip,
-                      {
-                        transform: [
-                          { rotate: idx % 2 === 0 ? '-0.8deg' : '0.8deg' },
-                          { scale: pressed ? 0.97 : 1 },
-                        ],
-                      },
+                      styles.botCard,
+                      styles.botCardValor,
+                      sparBot === 'valor' && styles.botCardValorOn,
+                      pressed && styles.pressed,
                     ]}
                   >
-                    <View style={styles.slipTack} />
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.slipTopRow}>
-                        <Text style={styles.slipTitle}>{c.title}</Text>
-                        <Text style={styles.slipMode}>
-                          {c.mode === 'sequence' ? 'Sequence' : 'Random'}
-                        </Text>
-                      </View>
-                      <View style={styles.stickerStrip}>
-                        {c.categories.map((cat) => (
-                          <View
-                            key={cat}
-                            style={[styles.miniSticker, { backgroundColor: CATEGORY_META[cat].tint }]}
-                          >
-                            <Text style={styles.miniStickerText}>{CATEGORY_META[cat].label}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-
-                    <View style={[styles.slipAction, inPlay && styles.slipActionSpectate]}>
-                      <Text style={styles.slipActionTop}>
-                        {c.playerCount}/{c.maxPlayers}
-                      </Text>
-                      <Text style={styles.slipActionSub}>
-                        {inPlay ? 'Spectate' : 'Join'}
-                      </Text>
-                    </View>
+                    <ValorChillCardArt active={sparBot === 'valor'} />
+                    <Text style={styles.botCardTitleValor}>Valor</Text>
                   </Pressable>
-                );
-              })
-            )}
+
+                  <Pressable
+                    onPress={() => {
+                      hapticSelect();
+                      setSparBot('loki');
+                      setActiveDrawer('spar');
+                    }}
+                    style={({ pressed }) => [
+                      styles.botCard,
+                      styles.botCardLoki,
+                      sparBot === 'loki' && styles.botCardLokiOn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <LokiTrappedCardArt active={sparBot === 'loki'} />
+                    <Text style={styles.botCardTitleLoki}>Loki</Text>
+                  </Pressable>
+                </View>
+
+                <View style={styles.soloFooterStrip}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.soloFooterTitle}>After Hours · Solo Run</Text>
+                    <Text style={styles.soloFooterSub}>
+                      Beat the Bell waves &amp; Daily Chalkboard
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+                      router.push('/solo');
+                    }}
+                    style={({ pressed }) => [styles.playSoloBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.playSoloBtnText}>Play Solo</Text>
+                    <ForwardArrowIcon size={14} color="#f8f4ea" />
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* COLUMN 2: OPEN TABLES (MAX 2 + DRAWER) + CURATED CATEGORY DESKS */}
+          <View style={[styles.colStack, isLandscape && styles.colStackRight]}>
+            {/* OPEN TABLES */}
+            <View style={{ gap: 8 }}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.whiteSectionHeading}>Open Tables</Text>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    if (publicCircles.length > 0) {
+                      setActiveDrawer('tables');
+                    } else {
+                      void probeServer(settings.serverHost);
+                    }
+                  }}
+                  style={({ pressed }) => [styles.sectionPillBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.sectionPillText}>
+                    {serverStatus === 'checking'
+                      ? 'Checking...'
+                      : publicCircles.length > 0
+                        ? `All ${publicCircles.length} Tables →`
+                        : 'Refresh'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={{ gap: 9 }}>
+                {publicCircles.length === 0 ? (
+                  <View style={styles.emptyTablesCard}>
+                    <Text style={styles.emptyTablesTitle}>
+                      {serverStatus === 'offline'
+                        ? 'Multiplayer server unreachable'
+                        : 'No public Circles open yet'}
+                    </Text>
+                    <Text style={styles.emptyTablesSub}>
+                      {serverStatus === 'offline'
+                        ? 'Check Desk Settings or spar with Valor or Loki while offline.'
+                        : 'Host a Circle to open the first live classroom table.'}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        hapticSelect();
+                        setActiveDrawer('create');
+                      }}
+                      style={({ pressed }) => [styles.emptyTablesBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.emptyTablesBtnText}>Host a Circle</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  publicCircles.slice(0, 2).map((c) => {
+                    const inPlay = c.status === 'playing';
+                    return (
+                      <Pressable
+                        key={c.code}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/circle/[code]',
+                            params: { code: c.code, spectate: inPlay ? '1' : '0' },
+                          })
+                        }
+                        style={({ pressed }) => [styles.tableCardClean, pressed && styles.pressed]}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.tableCardName} numberOfLines={1}>
+                            {c.title}
+                          </Text>
+                          <Text style={styles.tableCardMeta} numberOfLines={1}>
+                            {c.categories
+                              .slice(0, 3)
+                              .map((cat) => CATEGORY_META[cat]?.label ?? cat)
+                              .join(' · ')}{' '}
+                            · {c.playerCount}/{c.maxPlayers} {inPlay ? 'playing' : 'seated'}
+                          </Text>
+                        </View>
+                        <View style={[styles.tableActionBtn, inPlay && styles.tableActionBtnWatch]}>
+                          <Text style={styles.tableActionText}>
+                            {inPlay ? 'Watch' : 'Sit Down'}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })
+                )}
+              </View>
+            </View>
+
+            {/* CURATED CATEGORY DESKS (with real desk illustrations!) */}
+            <View style={{ gap: 8 }}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.whiteSectionHeading}>Category Desks</Text>
+                <Text style={styles.whiteSectionMeta}>
+                  {ALL_CATEGORIES.length} boards · 192 packs
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  hapticSelect();
+                  router.push({
+                    pathname: '/categories',
+                    params: { target: 'circle', cats: selectedCats.join(',') },
+                  });
+                }}
+                style={({ pressed }) => [styles.curatedBoardsCard, pressed && styles.pressed]}
+              >
+                <View style={styles.fanStage}>
+                  {FAN_DESK_ART.map((imgSrc, idx) => (
+                    <Image
+                      key={idx}
+                      source={imgSrc}
+                      resizeMode="cover"
+                      style={[
+                        styles.fanBoardImg,
+                        idx === 0 && styles.fanBoard0,
+                        idx === 1 && styles.fanBoard1,
+                        idx === 2 && styles.fanBoard2,
+                        idx === 3 && styles.fanBoard3,
+                      ]}
+                    />
+                  ))}
+                </View>
+
+                <View style={styles.curatedBoardsFoot}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.curatedBoardsTitle}>Browse &amp; Build Decks</Text>
+                    <Text style={styles.curatedBoardsSub}>
+                      Nigeria, Animals, Hardware, Software, History, English + Custom
+                    </Text>
+                  </View>
+                  <View style={styles.all14Pill}>
+                    <Text style={styles.all14Text}>All {ALL_CATEGORIES.length} →</Text>
+                  </View>
+                </View>
+              </Pressable>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -2372,6 +2556,424 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.inkSoft,
     marginTop: -6,
+  },
+  contentLandscapeWrap: {
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    maxWidth: 1060,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  topBarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  topBarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  circleNavBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(248, 243, 232, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(58, 40, 25, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  playerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(248, 243, 232, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(58, 40, 25, 0.22)',
+    borderRadius: 99,
+    paddingVertical: 4,
+    paddingLeft: 5,
+    paddingRight: 13,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  playerPillName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.ink,
+    lineHeight: 15,
+  },
+  playerPillMeta: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.cloverDeep,
+    fontVariant: ['tabular-nums'],
+  },
+  homeGridPortrait: {
+    gap: 16,
+  },
+  homeGridLandscape: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 18,
+  },
+  colStack: {
+    gap: 16,
+  },
+  colStackLeft: {
+    flex: 1.05,
+  },
+  colStackRight: {
+    flex: 0.95,
+  },
+  heroParchmentCard: {
+    backgroundColor: 'rgba(247, 241, 227, 0.97)',
+    borderWidth: 2,
+    borderColor: 'rgba(58, 40, 25, 0.24)',
+    borderRadius: 22,
+    padding: 16,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+  },
+  heroCardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  heroBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  heroWordmarkClean: {
+    fontSize: 30,
+    fontWeight: '900',
+    letterSpacing: -0.9,
+    color: '#1f140d',
+  },
+  dailyStampBadge: {
+    borderWidth: 1.6,
+    borderColor: '#a63429',
+    backgroundColor: 'rgba(166, 52, 41, 0.06)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    transform: [{ rotate: '3deg' }],
+  },
+  dailyStampText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    color: '#a63429',
+  },
+  heroCopyClean: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    lineHeight: 19,
+    color: COLORS.inkSoft,
+  },
+  heroActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  hostBtnClean: {
+    flex: 1.15,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#8f221b',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    shadowColor: '#5c120d',
+    shadowOpacity: 0.34,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  hostBtnText: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#fff9f0',
+  },
+  joinInlineBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderBottomWidth: 1.6,
+    borderBottomColor: 'rgba(58, 40, 25, 0.36)',
+    paddingBottom: 4,
+  },
+  joinInlineInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+    paddingVertical: 4,
+  },
+  sitBtnClean: {
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: COLORS.cloverDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sitBtnText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#f8f4ea',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  whiteSectionHeading: {
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    color: '#fffaf0',
+    textShadowColor: 'rgba(10, 6, 3, 0.88)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 8,
+  },
+  whiteSectionMeta: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#f7eedc',
+    fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(10, 6, 3, 0.85)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  sectionPillBtn: {
+    backgroundColor: 'rgba(34, 24, 16, 0.68)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 250, 240, 0.28)',
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  sectionPillText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#f7eedc',
+  },
+  soloParchmentCard: {
+    backgroundColor: 'rgba(247, 241, 227, 0.97)',
+    borderWidth: 2,
+    borderColor: 'rgba(58, 40, 25, 0.22)',
+    borderRadius: 22,
+    padding: 13,
+    gap: 11,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  },
+  soloFooterStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(58, 40, 25, 0.12)',
+  },
+  soloFooterTitle: {
+    fontSize: 14.5,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  soloFooterSub: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    marginTop: 1,
+  },
+  playSoloBtn: {
+    height: 36,
+    paddingHorizontal: 13,
+    borderRadius: 11,
+    backgroundColor: COLORS.cloverDeep,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  playSoloBtnText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#f8f4ea',
+  },
+  tableCardClean: {
+    backgroundColor: 'rgba(247, 241, 227, 0.97)',
+    borderWidth: 1.8,
+    borderColor: 'rgba(58, 40, 25, 0.2)',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  tableCardName: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  tableCardMeta: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  tableActionBtn: {
+    height: 34,
+    paddingHorizontal: 13,
+    borderRadius: 10,
+    backgroundColor: COLORS.cloverDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tableActionBtnWatch: {
+    backgroundColor: '#614228',
+  },
+  tableActionText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#f8f4ea',
+  },
+  curatedBoardsCard: {
+    backgroundColor: 'rgba(247, 241, 227, 0.97)',
+    borderWidth: 2,
+    borderColor: 'rgba(58, 40, 25, 0.22)',
+    borderRadius: 22,
+    padding: 15,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  },
+  fanStage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 92,
+  },
+  fanBoardImg: {
+    width: 82,
+    height: 70,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#fffdf7',
+    marginLeft: -16,
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  fanBoard0: {
+    marginLeft: 0,
+    transform: [{ rotate: '-7deg' }, { translateY: 4 }],
+  },
+  fanBoard1: {
+    transform: [{ rotate: '-2deg' }, { translateY: -2 }],
+  },
+  fanBoard2: {
+    transform: [{ rotate: '3deg' }, { translateY: -3 }],
+  },
+  fanBoard3: {
+    transform: [{ rotate: '8deg' }, { translateY: 3 }],
+  },
+  curatedBoardsFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  curatedBoardsTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  curatedBoardsSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    marginTop: 2,
+  },
+  all14Pill: {
+    backgroundColor: 'rgba(58, 40, 25, 0.1)',
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  all14Text: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.5,
+    borderColor: '#d4c5aa',
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  menuRowTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  menuRowSub: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    marginTop: 1,
+  },
+  drawerPad: {
+    gap: 10,
   },
   pressed: {
     transform: [{ scale: 0.97 }],
