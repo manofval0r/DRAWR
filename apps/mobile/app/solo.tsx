@@ -57,7 +57,7 @@ import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
-import { submitDailyScore } from '../src/server-client';
+import { submitDailyScore, validateAnswerOnline } from '../src/server-client';
 import { loadSettings, type TypingAssistMode } from '../src/settings';
 import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
@@ -336,12 +336,39 @@ export default function SoloAfterHoursScreen() {
     setGraceRemainingMs(2_000);
   };
 
-  const handleSubmit = (overrideText?: string) => {
+  const handleSubmit = async (overrideText?: string) => {
     if (phaseState !== 'playing') return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) return;
 
-    const match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    if (!match) {
+      const appSettings = await loadSettings(AsyncStorage);
+      const remote = await validateAnswerOnline(
+        {
+          questionId: currentPrompt.id,
+          text: raw,
+          usedKeys: Array.from(usedKeysRef.current),
+          playerName: profile?.username ?? 'You',
+          remainingMs,
+        },
+        appSettings.serverHost,
+      );
+      if (remote?.valid && remote.canonical) {
+        const isExact = remote.canonical.toLowerCase() === raw.toLowerCase();
+        match = {
+          canonicalKey: remote.canonical.toLowerCase(),
+          answer: {
+            canonical: remote.canonical,
+            baseRarityScore: remote.baseRarityScore ?? 0.72,
+          },
+          exact: isExact,
+          rescued: !isExact,
+          matchMethod: 'exact',
+        };
+      }
+    }
+
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');

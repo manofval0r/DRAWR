@@ -166,4 +166,26 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(board.entries[1]?.playerId).toBe('guest_tomi');
     expect(board.entries[1]?.score).toBe(88);
   });
+
+  it('validates Solo / Practice Desk answers via POST /validate', async () => {
+    const { env } = createMockEnv();
+    const res = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionId: 'countries-ending-a',
+          text: 'andora',
+          usedKeys: [],
+          playerName: 'Tomi',
+          remainingMs: 12_000,
+        }),
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { valid: boolean; canonical?: string };
+    expect(body.valid).toBe(true);
+    expect(body.canonical).toBe('Andorra');
+  });
 });

@@ -14,10 +14,13 @@ export const SETTINGS_STORAGE_KEY = 'deepcut.settings.v1';
 
 const PRIVATE_IP_RE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/i;
 
+export const PRODUCTION_EDGE_HOST = 'deepcut-server.drawr-edge.workers.dev';
+
 /**
  * Auto-detects the live LAN multiplayer server host from Expo Go's active
- * Metro bundler hostUri (e.g. "192.168.1.176:8081" -> "192.168.1.176:8787")
- * so switching Wi-Fi or hotspot networks works without manual edits.
+ * Metro bundler hostUri (e.g. "192.168.1.176:8081" -> "192.168.1.176:8787").
+ * On standalone Preview/Production builds without a local Metro hostUri,
+ * automatically targets the live Cloudflare Edge Worker.
  */
 export function detectLiveLanServerHost(): string {
   try {
@@ -40,7 +43,7 @@ export function detectLiveLanServerHost(): string {
   } catch {
     // Non-RN test environment
   }
-  return process.env.EXPO_PUBLIC_SERVER_HOST || '192.168.1.176:8787';
+  return process.env.EXPO_PUBLIC_SERVER_HOST || PRODUCTION_EDGE_HOST;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

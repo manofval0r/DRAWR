@@ -171,6 +171,48 @@ export default {
       );
     }
 
+    if (request.method === 'POST' && url.pathname === '/validate') {
+      const payload = (await request.json().catch(() => null)) as {
+        questionId?: string;
+        text?: string;
+        usedKeys?: string[];
+        playerName?: string;
+        remainingMs?: number;
+      } | null;
+      if (!payload?.questionId || !payload?.text) {
+        return Response.json(
+          { valid: false, reason: 'invalid' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
+      const ledger: DrawnOnceLedger = env.DEEPCUT_DB
+        ? new D1DrawnOnceLedger(env.DEEPCUT_DB)
+        : new InMemoryDrawnOnceLedger();
+      const knowledgeTier: KnowledgeTierStore | undefined = env.DEEPCUT_DB
+        ? new D1KnowledgeTierStore(env.DEEPCUT_DB)
+        : undefined;
+      const fallback = createFastLlmFallback({
+        groqApiKey: env.GROQ_API_KEY,
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+      const validator = new AnswerValidator(ALL_QUESTION_PACKS, {
+        ledger,
+        knowledgeTier,
+        fallback,
+      });
+      const usedSet = new Set<string>(
+        Array.isArray(payload.usedKeys) ? payload.usedKeys.map((k) => normalizeGuess(k)) : [],
+      );
+      const result = await validator.validate({
+        questionId: payload.questionId,
+        rawInput: payload.text,
+        usedCanonicalKeys: usedSet,
+        playerName: payload.playerName || 'Player',
+        remainingMs: Number(payload.remainingMs ?? 12_000),
+      });
+      return Response.json(result, { headers: CORS_HEADERS });
+    }
+
     if (url.pathname === '/daily-leaderboard') {
       const dateKey = (url.searchParams.get('date') || new Date().toISOString().slice(0, 10)).slice(0, 10);
 

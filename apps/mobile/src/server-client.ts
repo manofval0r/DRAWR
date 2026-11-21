@@ -145,3 +145,36 @@ export async function submitDailyScore(
     return null;
   }
 }
+
+export async function validateAnswerOnline(
+  input: {
+    questionId: string;
+    text: string;
+    usedKeys: string[];
+    playerName: string;
+    remainingMs: number;
+  },
+  hostOverride?: string,
+): Promise<{ valid: boolean; canonical?: string; baseRarityScore?: number; reason?: string } | null> {
+  const { http } = getServerBaseUrls(hostOverride);
+  try {
+    const res = await fetchWithTimeout(
+      `${http}/validate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+      1800,
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as {
+      valid: boolean;
+      canonical?: string;
+      baseRarityScore?: number;
+      reason?: string;
+    };
+  } catch {
+    return null;
+  }
+}

@@ -37,7 +37,7 @@ export function HowToPlayDrawer({ onClose }: HowToPlayDrawerProps) {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>How Deepcut Works</Text>
         <Pressable onPress={onClose}>
-          <Text style={styles.closeText}>Done</Text>
+          <Text style={styles.closeText}>Skip</Text>
         </Pressable>
       </View>
 
