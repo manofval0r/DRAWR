@@ -1818,7 +1818,12 @@ export default function CircleBoardScreen() {
 
           {/* Valor / Loki Desk-Side Rival Panel during Practice Desk matches */}
           {primaryBotSeat && (!isLandscape || isDesktopWeb) && (
-            <View style={styles.botDeskSlot}>
+            <View
+              style={[
+                styles.botDeskSlot,
+                !isDesktopWeb && matchStatus === 'playing' && { paddingRight: 42 },
+              ]}
+            >
               <BotDeskSidePanel
                 bot={primaryBotId}
                 name={primaryBotMeta.name}
@@ -2607,6 +2612,7 @@ const styles = StyleSheet.create({
   },
   lobbyMetaControls: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
   },
   lobbySmallChip: {

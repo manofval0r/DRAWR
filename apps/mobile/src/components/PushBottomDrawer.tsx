@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -20,6 +21,8 @@ interface PushBottomDrawerProps {
   onClose: () => void;
   drawerHeight?: number;
   drawerContent: React.ReactNode;
+  /** Optional sticky footer pinned below the scroll area (never clipped on short phones) */
+  drawerFooter?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -27,14 +30,21 @@ interface PushBottomDrawerProps {
  * Push-up Bottom Drawer: symmetric companion to PushTopDrawer.
  * Pulls up from the bottom edge and physically slides the current screen
  * upward with spring physics, rounded bottom edge, and drag-down dismiss.
+ * Automatically clamps height to the device viewport & safe-area insets.
  */
 export function PushBottomDrawer({
   open,
   onClose,
   drawerHeight = 400,
   drawerContent,
+  drawerFooter,
   children,
 }: PushBottomDrawerProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const maxAllowedHeight = Math.max(260, Math.floor((windowHeight - insets.top - 44) * 0.88));
+  const effectiveHeight = Math.min(drawerHeight, maxAllowedHeight);
+
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(open);
   const progress = useSharedValue(open ? 1 : 0);
@@ -85,12 +95,12 @@ export function PushBottomDrawer({
       if (e.translationY < 0) {
         dragOffsetY.value = e.translationY * 0.22;
       } else {
-        dragOffsetY.value = Math.min(drawerHeight, e.translationY);
+        dragOffsetY.value = Math.min(effectiveHeight, e.translationY);
       }
     })
     .onEnd((e) => {
       const shouldClose =
-        e.translationY > drawerHeight * 0.26 || e.velocityY > 420;
+        e.translationY > effectiveHeight * 0.26 || e.velocityY > 420;
       if (shouldClose) {
         dragOffsetY.value = 0;
         progress.value = withTiming(0, {
@@ -107,7 +117,7 @@ export function PushBottomDrawer({
     const baseY = interpolate(
       progress.value,
       [0, 1],
-      [drawerHeight + 24, 0],
+      [effectiveHeight + 24, 0],
       Extrapolation.CLAMP,
     );
     return {
@@ -118,7 +128,7 @@ export function PushBottomDrawer({
 
   const screenPushAnimatedStyle = useAnimatedStyle(() => {
     const pushY =
-      interpolate(progress.value, [0, 1], [0, -(drawerHeight - 10)], Extrapolation.CLAMP) +
+      interpolate(progress.value, [0, 1], [0, -(effectiveHeight - 10)], Extrapolation.CLAMP) +
       dragOffsetY.value;
     const scale = interpolate(progress.value, [0, 1], [1, 0.965], Extrapolation.CLAMP);
     const radius = interpolate(progress.value, [0, 1], [0, 22], Extrapolation.CLAMP);
@@ -151,7 +161,7 @@ export function PushBottomDrawer({
         <GestureDetector gesture={panGesture}>
           <Animated.View
             pointerEvents={open ? 'auto' : 'none'}
-            style={[styles.drawer, { height: drawerHeight }, drawerAnimatedStyle]}
+            style={[styles.drawer, { height: effectiveHeight }, drawerAnimatedStyle]}
           >
             {/* Tactile brass pull-handle at top lip */}
             <Pressable onPress={onClose} style={styles.handleZone}>
@@ -159,12 +169,25 @@ export function PushBottomDrawer({
             </Pressable>
             <ScrollView
               style={styles.drawerScroll}
-              contentContainerStyle={styles.drawerInner}
+              contentContainerStyle={[
+                styles.drawerInner,
+                { paddingBottom: drawerFooter ? 12 : Math.max(24, insets.bottom + 14) },
+              ]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
               {drawerContent}
             </ScrollView>
+            {drawerFooter ? (
+              <View
+                style={[
+                  styles.drawerFooter,
+                  { paddingBottom: Math.max(14, insets.bottom + 8) },
+                ]}
+              >
+                {drawerFooter}
+              </View>
+            ) : null}
           </Animated.View>
         </GestureDetector>
       )}
@@ -228,6 +251,13 @@ const styles = StyleSheet.create({
   drawerInner: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    paddingBottom: 28,
+    paddingBottom: 24,
+  },
+  drawerFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderTopWidth: 1.5,
+    borderTopColor: '#ded1b8',
+    backgroundColor: COLORS.boardPaper,
   },
 });

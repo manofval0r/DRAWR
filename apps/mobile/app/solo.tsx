@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -791,17 +792,19 @@ export default function SoloAfterHoursScreen() {
           );
         })}
       </View>
-
-      <Pressable
-        onPress={() => startRun('endless')}
-        style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-      >
-        <Text style={styles.primaryBtnText}>
-          Shuffle & Start ({filteredPool.length} prompts)
-        </Text>
-        <ForwardArrowIcon size={16} color="#fffdf7" />
-      </Pressable>
     </View>
+  );
+
+  const catDrawerFooter = (
+    <Pressable
+      onPress={() => startRun('endless')}
+      style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+    >
+      <Text style={styles.primaryBtnText}>
+        Shuffle & Start ({filteredPool.length} prompts)
+      </Text>
+      <ForwardArrowIcon size={16} color="#fffdf7" />
+    </Pressable>
   );
 
   const activeTheme = resolveActiveDeskTheme(locker);
@@ -810,8 +813,9 @@ export default function SoloAfterHoursScreen() {
     <PushBottomDrawer
       open={showCatDrawer}
       onClose={() => setShowCatDrawer(false)}
-      drawerHeight={375}
+      drawerHeight={Math.min(460, Math.round(height * 0.72))}
       drawerContent={catDrawerContent}
+      drawerFooter={catDrawerFooter}
     >
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
       <KeyboardAvoidingView
@@ -1025,7 +1029,12 @@ export default function SoloAfterHoursScreen() {
                 Pick categories for Endless waves, hit each rarity quota to bank seconds, clear Boss Waves for extra clover leaves, and race Past You.
               </Text>
 
-              <View style={styles.catChips}>
+              <ScrollView
+                style={{ maxHeight: Math.min(132, Math.max(76, Math.floor(height * 0.18))) }}
+                contentContainerStyle={styles.catChips}
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
                 {ALL_CATEGORIES.map((cat) => {
                   const active = selectedCats.includes(cat);
                   return (
@@ -1043,7 +1052,7 @@ export default function SoloAfterHoursScreen() {
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
 
               <Pressable
                 onPress={() => startRun('endless')}
