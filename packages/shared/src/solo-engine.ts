@@ -76,6 +76,8 @@ export function computeSoloOlaUpdate(input: {
   };
 }
 
+export const computeSoloVpUpdate = computeSoloOlaUpdate;
+
 /**
  * Returns the latest ghost word Past You typed on this wave up to `elapsedMs`.
  */

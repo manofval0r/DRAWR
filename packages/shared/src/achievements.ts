@@ -1,4 +1,4 @@
-import { getOlaRank, OLA_RANKS, type OlaRankMeta } from './ola';
+import { getVpRank, VP_FLOOR, VP_RANKS, type VpRankMeta } from './ola';
 import type { CategoryId } from './types';
 
 export interface PlayerProgressStats {
@@ -93,37 +93,44 @@ export function evaluateAchievements(stats: PlayerProgressStats): AchievementPro
   });
 }
 
-export interface OlaRankProgress {
-  currentRank: OlaRankMeta;
-  nextRank: OlaRankMeta | null;
+export interface VpRankProgress {
+  currentRank: VpRankMeta;
+  nextRank: VpRankMeta | null;
+  currentVp: number;
   currentOla: number;
   pointsToNext: number;
   ratio: number;
 }
 
-export function getOlaRankProgress(ola: number): OlaRankProgress {
-  const safeOla = Math.max(900, Math.floor(ola));
-  const currentRank = getOlaRank(safeOla);
-  const idx = OLA_RANKS.findIndex((r) => r.id === currentRank.id);
-  const nextRank = idx >= 0 && idx < OLA_RANKS.length - 1 ? OLA_RANKS[idx + 1]! : null;
+export type OlaRankProgress = VpRankProgress;
+
+export function getVpRankProgress(vp: number): VpRankProgress {
+  const safeVp = Math.max(VP_FLOOR, Math.floor(vp));
+  const currentRank = getVpRank(safeVp);
+  const idx = VP_RANKS.findIndex((r) => r.id === currentRank.id);
+  const nextRank = idx >= 0 && idx < VP_RANKS.length - 1 ? VP_RANKS[idx + 1]! : null;
 
   if (!nextRank) {
     return {
       currentRank,
       nextRank: null,
-      currentOla: safeOla,
+      currentVp: safeVp,
+      currentOla: safeVp,
       pointsToNext: 0,
       ratio: 1,
     };
   }
 
-  const span = Math.max(1, nextRank.minOla - currentRank.minOla);
-  const into = Math.max(0, safeOla - currentRank.minOla);
+  const span = Math.max(1, nextRank.minVp - currentRank.minVp);
+  const into = Math.max(0, safeVp - currentRank.minVp);
   return {
     currentRank,
     nextRank,
-    currentOla: safeOla,
-    pointsToNext: Math.max(0, nextRank.minOla - safeOla),
+    currentVp: safeVp,
+    currentOla: safeVp,
+    pointsToNext: Math.max(0, nextRank.minVp - safeVp),
     ratio: Math.min(1, into / span),
   };
 }
+
+export const getOlaRankProgress = getVpRankProgress;

@@ -1,4 +1,6 @@
 import {
+  DEFAULT_STARTING_VP,
+  VP_FLOOR,
   damerauLevenshtein,
   getMaxTypoDistance,
   normalizeGuess,
@@ -270,11 +272,16 @@ export default {
           return Response.json({ error: 'playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
         const entryDate = (payload.dateKey || dateKey).slice(0, 10);
+        const rating = Math.max(
+          VP_FLOOR,
+          Math.floor(Number(payload.vp ?? payload.ola ?? DEFAULT_STARTING_VP)),
+        );
         const entry: DailyLeaderboardEntry = {
           dateKey: entryDate,
           playerId: String(payload.playerId).trim(),
           username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
-          ola: Math.max(900, Math.floor(Number(payload.ola ?? 1000))),
+          vp: rating,
+          ola: rating,
           score: Math.max(0, Math.floor(Number(payload.score ?? 0))),
           leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
           drawnOnceCount: Math.max(0, Math.floor(Number(payload.drawnOnceCount ?? 0))),
@@ -394,10 +401,15 @@ export default {
         if (!payload?.playerId) {
           return Response.json({ error: 'playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
+        const rating = Math.max(
+          VP_FLOOR,
+          Math.floor(Number(payload.vp ?? payload.ola ?? DEFAULT_STARTING_VP)),
+        );
         const entry: GlobalOlaEntry = {
           playerId: String(payload.playerId).trim(),
           username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
-          ola: Math.max(900, Math.floor(Number(payload.ola ?? 1000))),
+          vp: rating,
+          ola: rating,
           matchesPlayed: Math.max(0, Math.floor(Number(payload.matchesPlayed ?? 1))),
           doubleCrowns: Math.max(0, Math.floor(Number(payload.doubleCrowns ?? 0))),
           drawnOnceTotal: Math.max(0, Math.floor(Number(payload.drawnOnceTotal ?? 0))),

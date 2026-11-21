@@ -8,9 +8,13 @@ import { MUSIC_PACK } from './music';
 import { SUPERHEROES_PACK } from './superheroes';
 import { KOREA_PACK } from './korea';
 import { EXPANDED_QUESTION_PACKS } from './expanded-packs';
+import { NEW_CATEGORY_PACKS } from './new-categories';
+import { MEGA_EXPANSION_PACKS } from './mega-expansion';
 
 export * from './types';
 export * from './matcher';
+export { NEW_CATEGORY_PACKS } from './new-categories';
+export { MEGA_EXPANSION_PACKS } from './mega-expansion';
 
 export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...COUNTRIES_PACK,
@@ -21,10 +25,20 @@ export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...SUPERHEROES_PACK,
   ...KOREA_PACK,
   ...EXPANDED_QUESTION_PACKS,
+  ...NEW_CATEGORY_PACKS,
+  ...MEGA_EXPANSION_PACKS,
 ];
 
+/**
+ * Returns curated questions matching the selected categories.
+ * When `random` is included, returns all `random` prompts PLUS a full cross-pack mix
+ * from every other category so grab-bag sessions stay rich and non-repeating.
+ */
 export function getQuestionsForCategories(categories: CategoryId[]): CuratedQuestion[] {
   const allowed = new Set<CategoryId>(categories);
+  if (allowed.has('random')) {
+    return [...ALL_QUESTION_PACKS];
+  }
   return ALL_QUESTION_PACKS.filter((q) => allowed.has(q.category));
 }
 

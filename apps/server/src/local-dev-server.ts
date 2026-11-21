@@ -1,10 +1,12 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import type {
-  CircleConfig,
-  ClientMessage,
-  DailyLeaderboardEntry,
-  GlobalOlaEntry,
+import {
+  DEFAULT_STARTING_VP,
+  VP_FLOOR,
+  type CircleConfig,
+  type ClientMessage,
+  type DailyLeaderboardEntry,
+  type GlobalOlaEntry,
 } from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
@@ -214,10 +216,15 @@ const server = http.createServer((req, res) => {
           res.end(JSON.stringify({ error: 'playerId required' }));
           return;
         }
+        const rating = Math.max(
+          VP_FLOOR,
+          Math.floor(Number(p.vp ?? p.ola ?? DEFAULT_STARTING_VP)),
+        );
         olaBoard.set(p.playerId, {
           playerId: String(p.playerId),
           username: String(p.username || 'DeskPlayer').slice(0, 20),
-          ola: Math.max(900, Math.floor(Number(p.ola ?? 1000))),
+          vp: rating,
+          ola: rating,
           matchesPlayed: Math.max(0, Math.floor(Number(p.matchesPlayed ?? 1))),
           doubleCrowns: Math.max(0, Math.floor(Number(p.doubleCrowns ?? 0))),
           drawnOnceTotal: Math.max(0, Math.floor(Number(p.drawnOnceTotal ?? 0))),
@@ -259,11 +266,16 @@ const server = http.createServer((req, res) => {
           res.end(JSON.stringify({ error: 'playerId required' }));
           return;
         }
+        const rating = Math.max(
+          VP_FLOOR,
+          Math.floor(Number(payload.vp ?? payload.ola ?? DEFAULT_STARTING_VP)),
+        );
         const entry: DailyLeaderboardEntry = {
           dateKey,
           playerId,
           username,
-          ola: Math.max(900, Math.floor(Number(payload.ola ?? 1000))),
+          vp: rating,
+          ola: rating,
           score,
           leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
           drawnOnceCount: Math.max(0, Math.floor(Number(payload.drawnOnceCount ?? 0))),

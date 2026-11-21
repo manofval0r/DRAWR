@@ -1,6 +1,6 @@
 import {
   CachedLeaderboard,
-  OLA_START,
+  DEFAULT_STARTING_VP,
   STARTING_CLOVER_LEAVES,
   applyCloverReward,
   computeGraceDurationMs,
@@ -52,6 +52,7 @@ export interface RoomSnapshot {
     validAnswers: number;
     failures: number;
     graceTurnsRemaining: number | null;
+    visualClue?: CuratedQuestion['visualClue'];
   } | null;
   standings: LeaderboardEntry[];
   inkMarks: InkStampMark[];
@@ -92,25 +93,31 @@ export class CircleRoomEngine {
   }
 
   join(
-    player: { playerId: string; username: string; mascot: MascotId; ola?: number },
+    player: { playerId: string; username: string; mascot: MascotId; vp?: number; ola?: number },
     now = Date.now(),
   ): { ok: boolean; role?: 'player' | 'spectator'; reason?: string } {
+    const incomingVp = player.vp ?? player.ola;
     const existing = this.seats.find((s) => s.playerId === player.playerId);
     if (existing) {
       existing.connected = true;
       existing.username = player.username;
       existing.mascot = player.mascot;
-      if (player.ola) existing.ola = player.ola;
+      if (incomingVp) {
+        existing.vp = incomingVp;
+        existing.ola = incomingVp;
+      }
       return { ok: true, role: 'player' };
     }
 
     // Once a match has started, newcomers cannot enter active seats — they spectate!
     if (this.status === 'playing') {
       if (!this.spectators.some((sp) => sp.playerId === player.playerId)) {
+        const rating = incomingVp ?? DEFAULT_STARTING_VP;
         this.spectators.push({
           playerId: player.playerId,
           username: player.username,
-          ola: player.ola ?? OLA_START,
+          vp: rating,
+          ola: rating,
           joinedAt: now,
         });
       }
@@ -121,11 +128,13 @@ export class CircleRoomEngine {
       return { ok: false, reason: 'Circle is full.' };
     }
 
+    const rating = incomingVp ?? DEFAULT_STARTING_VP;
     const seat: PlayerSeat = {
       playerId: player.playerId,
       username: player.username,
       mascot: player.mascot,
-      ola: player.ola ?? OLA_START,
+      vp: rating,
+      ola: rating,
       joinedAt: now,
       connected: true,
       readyForNext: true,
@@ -384,6 +393,7 @@ export class CircleRoomEngine {
               validAnswers: this.lifecycle.validAnswers,
               failures: this.lifecycle.failures,
               graceTurnsRemaining: this.lifecycle.graceTurnsRemaining,
+              visualClue: this.currentQuestion.visualClue,
             }
           : null,
       standings: this.leaderboard.getStandings().map((e) => ({ ...e })),
