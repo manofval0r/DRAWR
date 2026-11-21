@@ -53,6 +53,11 @@ import {
   TrophyIcon,
 } from '../src/components/UiIcons';
 import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
+import {
+  customPackToQuestion,
+  getCustomPackById,
+  type CustomPromptPack,
+} from '../src/custom-packs';
 import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { recordMatchHistory } from '../src/match-history';
@@ -72,8 +77,9 @@ const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
 export default function SoloAfterHoursScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ cats?: string }>();
+  const params = useLocalSearchParams<{ cats?: string; customPackId?: string }>();
   const { width, height } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
 
   const initialCats = useMemo<CategoryId[]>(() => {
@@ -85,16 +91,34 @@ export default function SoloAfterHoursScreen() {
   }, [params.cats]);
 
   const [selectedCats, setSelectedCats] = useState<CategoryId[]>(initialCats);
+  const [customPack, setCustomPack] = useState<CustomPromptPack | null>(null);
   const [showCatDrawer, setShowCatDrawer] = useState(false);
+
+  useEffect(() => {
+    if (!params.customPackId) {
+      setCustomPack(null);
+      return;
+    }
+    void getCustomPackById(params.customPackId).then((pack) => {
+      if (pack) {
+        setCustomPack(pack);
+        setSelectedCats([pack.category]);
+      }
+    });
+  }, [params.customPackId]);
+
   const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const dailyDeck = useMemo(
     () => getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5),
     [dateKey],
   );
   const filteredPool = useMemo(() => {
+    if (customPack) {
+      return [customPackToQuestion(customPack)];
+    }
     const filtered = getQuestionsForCategories(selectedCats);
     return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
-  }, [selectedCats]);
+  }, [selectedCats, customPack]);
   const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
     shuffleQuestions(filteredPool),
   );
@@ -728,7 +752,9 @@ export default function SoloAfterHoursScreen() {
           {phaseState === 'ready' ? (
             <View style={styles.chalkCard}>
               <View style={styles.readyHead}>
-                <Text style={styles.title}>After Hours (Solo)</Text>
+                <Text style={styles.title}>
+                  {customPack ? customPack.title : 'After Hours (Solo)'}
+                </Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <Pressable
                     onPress={() => {
@@ -857,7 +883,7 @@ export default function SoloAfterHoursScreen() {
             </View>
           ) : (
             <>
-              {!isLandscape && (
+              {(!isLandscape || isDesktopWeb) && (
                 <View style={styles.chalkCard}>
                   <View style={styles.metaRow}>
                     <Text style={styles.metaText}>
@@ -894,7 +920,7 @@ export default function SoloAfterHoursScreen() {
                 </View>
               )}
 
-              <DrawnHistoryStrip entries={drawnHistory} compact={isLandscape} />
+              <DrawnHistoryStrip entries={drawnHistory} compact={isLandscape && !isDesktopWeb} />
 
               <DeskKeyboard
                 value={draft}
@@ -903,7 +929,8 @@ export default function SoloAfterHoursScreen() {
                 useSystemKeyboard={useSystemKeyboard}
                 onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                 canSubmit
-                landscapeSplit={isLandscape}
+                landscapeSplit={isLandscape && !isDesktopWeb}
+                desktopWeb={isDesktopWeb}
                 suggestions={suggestions}
                 onSelectSuggestion={(canonical) => {
                   setDraft(canonical);

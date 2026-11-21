@@ -60,6 +60,11 @@ import {
   ChevronUpIcon,
 } from '../../src/components/UiIcons';
 import { computeCrewPositions } from '../../src/crew-layout';
+import {
+  customPackToQuestion,
+  getCustomPackById,
+  type CustomPromptPack,
+} from '../../src/custom-packs';
 import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
@@ -95,8 +100,10 @@ export default function CircleBoardScreen() {
     mode?: TurnMode;
     cats?: string;
     spectate?: string;
+    customPackId?: string;
   }>();
   const { width, height } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
 
   const code = (params.code ?? 'K7M2').toUpperCase();
@@ -109,13 +116,31 @@ export default function CircleBoardScreen() {
 
   const [mode, setMode] = useState<TurnMode>(initialMode);
   const [categories, setCategories] = useState<CategoryId[]>(initialCategories);
+  const [customPack, setCustomPack] = useState<CustomPromptPack | null>(null);
   const [botDifficulty, setBotDifficulty] = useState<'casual' | 'sharp' | 'grandmaster'>('sharp');
   const [showQrDrawer, setShowQrDrawer] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    if (!params.customPackId) {
+      setCustomPack(null);
+      return;
+    }
+    void getCustomPackById(params.customPackId).then((pack) => {
+      if (pack) {
+        setCustomPack(pack);
+        setCategories([pack.category]);
+      }
+    });
+  }, [params.customPackId]);
 
   const filteredPool = useMemo(() => {
+    if (customPack) {
+      return [customPackToQuestion(customPack)];
+    }
     const filtered = getQuestionsForCategories(categories);
     return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
-  }, [categories]);
+  }, [categories, customPack]);
 
   const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
     shuffleQuestions(filteredPool),
@@ -1039,10 +1064,53 @@ export default function CircleBoardScreen() {
     : Math.max(112, Math.min(156, Math.min(arenaSize.width, arenaSize.height) * 0.42));
 
   const handleShareInvite = async () => {
+    const webUrl =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? `${window.location.origin}/c/${code}`
+        : `https://deepcut.app/c/${code}`;
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard?.writeText
+    ) {
+      try {
+        await navigator.clipboard.writeText(webUrl);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2200);
+        return;
+      } catch {
+        // Fallback to Share below
+      }
+    }
     await Share.share({
-      message: `Join my Deepcut Circle! Code: ${code} · deepcut://c/${code}`,
+      message: `Join my Deepcut Circle! Code: ${code} · ${webUrl}`,
     });
   };
+
+  // Desktop Web physical keyboard shortcuts: Esc clears draft, Alt+1/2/3 fire SVG Chalk Reactions
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleTypingChange('');
+        return;
+      }
+      if (matchStatus === 'playing' && e.altKey) {
+        if (e.key === '1') {
+          e.preventDefault();
+          handleSendReaction('clap');
+        } else if (e.key === '2') {
+          e.preventDefault();
+          handleSendReaction('spark');
+        } else if (e.key === '3') {
+          e.preventDefault();
+          handleSendReaction('respect');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [matchStatus]);
 
   const standingsDrawerNode = (
     <View style={styles.standingsDrawer}>
@@ -1202,7 +1270,7 @@ export default function CircleBoardScreen() {
       <View
         style={[
           styles.root,
-          isLandscape && matchStatus !== 'playing'
+          isDesktopWeb || (isLandscape && matchStatus !== 'playing')
             ? styles.rootLandscape
             : styles.rootPortrait,
         ]}
@@ -1212,7 +1280,7 @@ export default function CircleBoardScreen() {
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={categories}
-            showStickers={!isLandscape}
+            showStickers={!isLandscape || isDesktopWeb}
           />
 
           {/* Quiet floating corner controls (zero top bar!) */}
@@ -1222,10 +1290,12 @@ export default function CircleBoardScreen() {
             </Pressable>
             <Pressable onPress={handleShareInvite} style={[styles.floatBtn, styles.floatPill]}>
               <Text style={styles.floatBtnText}>
-                #{code} · {wsConnected ? 'LIVE' : 'DESK'}
+                {copiedLink
+                  ? 'Invite Link Copied!'
+                  : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
               </Text>
             </Pressable>
-            {isLandscape && matchStatus === 'playing' && (
+            {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (
               <View style={styles.landscapePromptDock}>
                 <Text style={styles.landscapePromptMeta} numberOfLines={1}>
                   {CATEGORY_META[currentPrompt.category].label.toUpperCase()} · {Math.round(totalTurnMs / 1000)}s
@@ -1363,11 +1433,13 @@ export default function CircleBoardScreen() {
           {matchStatus === 'playing' && <ChalkReactionBar onReact={handleSendReaction} />}
         </View>
 
-        {/* CONTROLS RAIL: Waiting Lobby Start OR Split-Thumb Landscape / Portrait Chalkboard + Keyboard */}
+        {/* CONTROLS RAIL: Waiting Lobby Start OR Split-Thumb Landscape / Portrait / Desktop Web Dock */}
         <View
           style={[
             styles.sideRail,
-            isLandscape && matchStatus !== 'playing' && styles.sideRailLandscape,
+            isDesktopWeb
+              ? styles.sideRailDesktop
+              : isLandscape && matchStatus !== 'playing' && styles.sideRailLandscape,
           ]}
         >
           {matchStatus === 'waiting' ? (
@@ -1489,8 +1561,8 @@ export default function CircleBoardScreen() {
             </View>
           ) : (
             <>
-              {/* Chalkboard Question Card (docked inside board top-center during landscape play) */}
-              {!isLandscape && (
+              {/* Chalkboard Question Card (docked inside board top-center during mobile landscape play) */}
+              {(!isLandscape || isDesktopWeb) && (
                 <View style={styles.chalkboard}>
                   <View style={styles.chalkMeta}>
                     <Text style={styles.chalkMetaText}>
@@ -1512,6 +1584,28 @@ export default function CircleBoardScreen() {
                 </View>
               )}
 
+              {/* Desktop Web Inline Standings Card */}
+              {isDesktopWeb && standings.length > 0 && (
+                <View style={styles.desktopStandingsCard}>
+                  <Text style={styles.desktopStandingsTitle}>LIVE STANDINGS</Text>
+                  {standings.slice(0, 6).map((entry, idx) => {
+                    const seat = seats.find((s) => s.playerId === entry.playerId);
+                    return (
+                      <View
+                        key={entry.playerId}
+                        style={[styles.desktopStandingRow, idx === 0 && styles.desktopStandingTop]}
+                      >
+                        <Text style={styles.desktopStandingRank}>#{idx + 1}</Text>
+                        <Text style={styles.desktopStandingName} numberOfLines={1}>
+                          {seat?.username ?? entry.playerId}
+                        </Text>
+                        <Text style={styles.desktopStandingPts}>{entry.points} pts</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
               {/* Spectator Banner OR Pre-Typeable Desk Keyboard */}
               {isSpectator ? (
                 <View style={styles.spectatorBar}>
@@ -1529,7 +1623,7 @@ export default function CircleBoardScreen() {
                   )}
                   <DrawnHistoryStrip
                     entries={drawnHistory}
-                    compact={isLandscape}
+                    compact={isLandscape && !isDesktopWeb}
                     onOpenFullHistory={() => {
                       hapticSelect();
                       setTopDrawerTab('history');
@@ -1544,7 +1638,8 @@ export default function CircleBoardScreen() {
                     onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                     canSubmit={isYourTurn}
                     typingLocked={matchStatus !== 'playing'}
-                    landscapeSplit={isLandscape}
+                    landscapeSplit={isLandscape && !isDesktopWeb}
+                    desktopWeb={isDesktopWeb}
                     suggestions={suggestions}
                     onSelectSuggestion={(canonical) => {
                       handleTypingChange(canonical);
@@ -1656,6 +1751,49 @@ const styles = StyleSheet.create({
   stampSub: { fontSize: 11.5, fontWeight: '700', color: COLORS.ink, marginTop: 2 },
   sideRail: { gap: 6 },
   sideRailLandscape: { width: 312, justifyContent: 'space-between' },
+  sideRailDesktop: { width: 392, justifyContent: 'space-between', gap: 10 },
+  desktopStandingsCard: {
+    backgroundColor: 'rgba(255, 250, 238, 0.94)',
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    padding: 10,
+    gap: 5,
+  },
+  desktopStandingsTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+    letterSpacing: 1.1,
+  },
+  desktopStandingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+  },
+  desktopStandingTop: {
+    backgroundColor: '#f5e8c2',
+  },
+  desktopStandingRank: {
+    width: 24,
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: COLORS.cloverDeep,
+  },
+  desktopStandingName: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  desktopStandingPts: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
   lobbyPanel: {
     backgroundColor: COLORS.chalkBg,
     borderWidth: 3,

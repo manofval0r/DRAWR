@@ -162,5 +162,5 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Global Ola Standings D1 table (`0004_ola_leaderboard.sql`), `GET/POST /ola-leaderboard` API, and 2-tab `/daily-leaderboard` (`Daily Chalkboard` | `Global Ola`)
 
 ### Round 12: Dedicated `/create-pack` Custom Prompt Deck Builder & Deepcut Web Round W1
-- [ ] Dedicated `/create-pack` screen to author private custom prompt decks (persisted locally + playable in Solo & Practice Desk)
-- [ ] Deepcut Web Round W1: `/c/[code]` instant browser join gate, widescreen desktop tabletop (`>= 900px`), physical keyboard native play (`Enter` to draw, `Esc` clear, `Alt+1/2/3` reactions), and 1-click Copy Invite Link (see `artifacts/DEEPCUT_WEB_PLAN.md`)
+- [x] Dedicated `/create-pack` screen to author private custom prompt decks (persisted locally + playable in Solo & Practice Desk)
+- [x] Deepcut Web Round W1: `/c/[code]` instant browser join gate, widescreen desktop tabletop (`>= 900px`), physical keyboard native play (`Enter` to draw, `Esc` clear, `Alt+1/2/3` reactions), and 1-click Copy Invite Link (see `artifacts/DEEPCUT_WEB_PLAN.md`)

@@ -37,6 +37,8 @@ interface DeskKeyboardProps {
   typingLocked?: boolean;
   /** Enables two-handed split-thumb landscape ergonomics */
   landscapeSplit?: boolean;
+  /** Desktop Web mode: hides touch key tray, uses physical keyboard input bar */
+  desktopWeb?: boolean;
   /** Optional casual-only Common/Clever hints (empty in Rescue Only / competitive mode) */
   suggestions?: AutocompleteSuggestion[];
   onSelectSuggestion?: (canonical: string) => void;
@@ -51,6 +53,7 @@ export function DeskKeyboard({
   canSubmit,
   typingLocked = false,
   landscapeSplit = false,
+  desktopWeb = false,
   suggestions = [],
   onSelectSuggestion,
 }: DeskKeyboardProps) {
@@ -95,6 +98,71 @@ export function DeskKeyboard({
       onChangeText(canonical);
     }
   };
+
+  // DESKTOP WEB MODE: Physical keyboard native chalk dock (no on-screen touch keys)
+  if (desktopWeb) {
+    return (
+      <View style={[styles.desktopDock, canSubmit && styles.trayMyTurn]}>
+        {!typingLocked && suggestions.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
+            contentContainerStyle={styles.suggestRow}
+          >
+            {suggestions.map((s) => (
+              <Pressable
+                key={s.canonicalKey}
+                onPress={() => handlePickSuggestion(s.canonical)}
+                style={({ pressed }) => [styles.suggestPill, pressed && styles.pressed]}
+              >
+                <Text style={styles.suggestText} numberOfLines={1}>
+                  {s.canonical}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
+        <View style={styles.desktopInputRow}>
+          <TextInput
+            style={[styles.desktopInput, canSubmit && styles.chalkFieldActive]}
+            value={value}
+            onChangeText={onChangeText}
+            onSubmitEditing={handleSubmit}
+            placeholder={
+              typingLocked
+                ? 'Spectating desk...'
+                : canSubmit
+                  ? 'Type your answer and press Enter...'
+                  : 'Pre-type your draft before your turn...'
+            }
+            placeholderTextColor="#9eb5a6"
+            autoFocus={!typingLocked}
+            autoCorrect={false}
+            blurOnSubmit={false}
+            editable={!typingLocked}
+            returnKeyType={canSubmit ? 'send' : 'done'}
+          />
+          <Pressable
+            onPress={handleSubmit}
+            disabled={!canSubmit || typingLocked}
+            style={({ pressed }) => [
+              styles.desktopDrawBtn,
+              (!canSubmit || typingLocked) && styles.drawBtnLocked,
+              pressed && canSubmit && styles.pressed,
+            ]}
+          >
+            <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.desktopHint}>
+          Enter to DRAW! · Esc to clear · Alt+1 / 2 / 3 Reactions
+        </Text>
+      </View>
+    );
+  }
 
   // LANDSCAPE SPLIT-THUMB MODE:
   // Left thumb handles Q-T / A-G / Z-B + SPACE; right thumb handles Y-P / H-L / N-M + BKSP + DRAW!
@@ -577,6 +645,47 @@ const styles = StyleSheet.create({
     borderColor: '#f0c975',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  desktopDock: {
+    backgroundColor: '#3a2212',
+    borderWidth: 2,
+    borderColor: '#5c381f',
+    borderRadius: 16,
+    padding: 12,
+    gap: 8,
+  },
+  desktopInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  desktopInput: {
+    flex: 1,
+    height: 46,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.brass,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    color: '#fffdf7',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  desktopDrawBtn: {
+    height: 46,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: '#c53a27',
+    borderWidth: 2,
+    borderColor: '#f0c975',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopHint: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#d4be96',
+    textAlign: 'center',
   },
   pressed: {
     transform: [{ scale: 0.95 }],

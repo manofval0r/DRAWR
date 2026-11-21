@@ -24,6 +24,11 @@ import {
 } from '../locker';
 import { resolveDeskComposition } from '../desk-composer';
 import {
+  customPackToQuestion,
+  parseAnswerList,
+  validateCustomPackInput,
+} from '../custom-packs';
+import {
   applyDownloadedUpdate,
   checkAndFetchOtaUpdate,
   type OtaUpdateState,
@@ -309,5 +314,26 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(summary.winRatePct).toBe(50);
     expect(summary.bestScore).toBe(68);
     expect(summary.favoriteCategory).toBe('korea');
+  });
+
+  it('parses, validates, and converts custom prompt packs into playable CuratedQuestions', () => {
+    const parsed = parseAnswerList('Jollof Rice, Suya\nEgusi, suya, Akara, Moi Moi');
+    expect(parsed).toEqual(['Jollof Rice', 'Suya', 'Egusi', 'Akara', 'Moi Moi']);
+    expect(validateCustomPackInput('A', 'Prompt?', parsed)).toContain('title');
+    expect(validateCustomPackInput('West African Food', 'Name a dish', parsed.slice(0, 3))).toContain('at least 5');
+    expect(validateCustomPackInput('West African Food', 'Name a classic dish', parsed)).toBeNull();
+
+    const q = customPackToQuestion({
+      id: 'test1',
+      title: 'West African Food',
+      prompt: 'Name a classic dish',
+      answers: parsed,
+      category: 'countries',
+      createdAt: '2026-11-21T00:00:00Z',
+    });
+    expect(q.poolSize).toBe('tight');
+    expect(q.answers).toHaveLength(5);
+    expect(q.answers[0]?.baseRarityScore).toBe(0.25);
+    expect(q.answers[4]?.baseRarityScore).toBe(0.85);
   });
 });
