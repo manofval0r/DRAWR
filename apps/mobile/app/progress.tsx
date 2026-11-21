@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -24,6 +31,8 @@ import { COLORS } from '../src/theme';
 
 export default function ProgressAndAchievementsScreen() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height && width >= 560;
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [stats, setStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
@@ -42,17 +51,29 @@ export default function ProgressAndAchievementsScreen() {
 
   return (
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
-      <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+          >
             <BackArrowIcon size={16} color={COLORS.ink} />
             <Text style={styles.backText}>Home Desk</Text>
           </Pressable>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Pressable onPress={() => router.push('/profile' as Href)} style={styles.lockerBtn}>
+            <Pressable
+              onPress={() => router.push('/profile' as Href)}
+              style={({ pressed }) => [styles.lockerBtn, pressed && styles.pressed]}
+            >
               <Text style={styles.lockerBtnText}>Dossier</Text>
             </Pressable>
-            <Pressable onPress={() => router.push('/locker' as Href)} style={styles.lockerBtn}>
+            <Pressable
+              onPress={() => router.push('/locker' as Href)}
+              style={({ pressed }) => [styles.lockerBtn, pressed && styles.pressed]}
+            >
               <Text style={styles.lockerBtnText}>Locker</Text>
             </Pressable>
             <View style={styles.pillCount}>
@@ -63,8 +84,9 @@ export default function ProgressAndAchievementsScreen() {
           </View>
         </View>
 
-        {/* VALORAN POINTS RANK TRACK */}
-        <View style={styles.card}>
+        <View style={isLandscape ? styles.landscapeGrid : styles.portraitStack}>
+          {/* VALORAN POINTS RANK TRACK */}
+          <View style={[styles.card, isLandscape && styles.landscapeColLeft]}>
           <Text style={styles.heading}>Valoran Points Track</Text>
           <Text style={styles.sub}>
             Floor 900 VP · Start at 1200 VP · Solo climbs up to 1500, Circles climb all the way to Drawn Once.
@@ -122,7 +144,7 @@ export default function ProgressAndAchievementsScreen() {
         </View>
 
         {/* ACHIEVEMENTS BOOK */}
-        <View style={styles.card}>
+        <View style={[styles.card, isLandscape && styles.landscapeColRight]}>
           <Text style={styles.heading}>Table Milestones</Text>
           <View style={styles.achList}>
             {achievements.map((a) => (
@@ -160,6 +182,7 @@ export default function ProgressAndAchievementsScreen() {
             ))}
           </View>
         </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -167,7 +190,13 @@ export default function ProgressAndAchievementsScreen() {
 
 const styles = StyleSheet.create({
   deskBg: { flex: 1, backgroundColor: COLORS.woodMid },
-  wrap: { padding: 14, gap: 14 },
+  wrap: { padding: 14, gap: 14, width: '100%', maxWidth: 1020, alignSelf: 'center' },
+  wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
+  portraitStack: { gap: 14 },
+  landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  landscapeColLeft: { flex: 0.95 },
+  landscapeColRight: { flex: 1.05 },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
     flexDirection: 'row',

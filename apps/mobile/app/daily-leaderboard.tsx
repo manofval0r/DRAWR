@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +24,8 @@ import { COLORS } from '../src/theme';
 
 export default function DailyLeaderboardScreen() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height && width >= 560;
   const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const [tab, setTab] = useState<'daily' | 'ola'>('daily');
@@ -51,9 +60,15 @@ export default function DailyLeaderboardScreen() {
 
   return (
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
-      <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+          >
             <BackArrowIcon size={16} color={COLORS.ink} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
@@ -62,83 +77,96 @@ export default function DailyLeaderboardScreen() {
               hapticSelect();
               void refresh();
             }}
-            style={styles.refreshBtn}
+            style={({ pressed }) => [styles.refreshBtn, pressed && styles.pressed]}
           >
             <Text style={styles.refreshText}>{loading ? 'Checking...' : 'Refresh'}</Text>
           </Pressable>
         </View>
 
-        <View style={styles.heroCard}>
-          <View style={styles.heroHead}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>GLOBAL DAILY CHALKBOARD · {dateKey}</Text>
-              <Text style={styles.title}>Today&apos;s Class Standings</Text>
-            </View>
-            <TrophyIcon size={28} color={COLORS.brass} />
-          </View>
-          <Text style={styles.sub}>
-            Same 5 deterministic prompts worldwide. Highest rarity score wins; clovers left break ties.
-          </Text>
-          <View style={styles.statusRow}>
-            <View style={[styles.statusDot, { backgroundColor: live ? '#3ec46d' : '#d98a1c' }]} />
-            <Text style={styles.statusText}>
-              {live
-                ? `Live server board · ${entries.length} ${entries.length === 1 ? 'player' : 'players'} logged`
-                : 'Server unreachable right now · pull to retry'}
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => router.push('/solo')}
-            style={({ pressed }) => [styles.playBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.playBtnText}>Play Today&apos;s Daily Chalkboard</Text>
-            <ForwardArrowIcon size={16} color="#fffdf7" />
-          </Pressable>
-        </View>
-
-        <View style={styles.tabRow}>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              setTab('daily');
-            }}
-            style={[styles.tabBtn, tab === 'daily' && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === 'daily' && styles.tabTextActive]}>
-              Daily Chalkboard
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              setTab('ola');
-            }}
-            style={[styles.tabBtn, tab === 'ola' && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === 'ola' && styles.tabTextActive]}>
-              Global VPs ({olaEntries.length})
-            </Text>
-          </Pressable>
-        </View>
-
-        {tab === 'daily' && topThree.length > 0 && (
-          <View style={styles.podiumRow}>
-            {topThree.map((item, idx) => (
-              <View
-                key={item.playerId}
-                style={[styles.podiumCard, idx === 0 && styles.podiumCardFirst]}
-              >
-                <Text style={styles.podiumRank}>#{idx + 1}</Text>
-                <RankGlyph ola={item.ola} size={36} isActive={idx === 0} />
-                <Text style={styles.podiumName} numberOfLines={1}>
-                  {item.username}
-                </Text>
-                <Text style={styles.podiumScore}>{item.score} pts</Text>
-                <LivingClover leaves={item.leavesLeft} size={20} />
+        <View style={isLandscape ? styles.landscapeGrid : styles.portraitStack}>
+          <View style={isLandscape ? styles.landscapeColLeft : styles.portraitStack}>
+            <View style={styles.heroCard}>
+              <View style={styles.heroHead}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.title}>Today&apos;s Class Standings</Text>
+                  <Text style={styles.dateMeta}>{dateKey}</Text>
+                </View>
+                <TrophyIcon size={28} color={COLORS.brass} />
               </View>
-            ))}
+              <Text style={styles.sub}>
+                Same 5 deterministic prompts worldwide. Highest rarity score wins; clovers left break ties.
+              </Text>
+              <View style={styles.statusRow}>
+                <View style={[styles.statusDot, { backgroundColor: live ? '#3ec46d' : '#d98a1c' }]} />
+                <Text style={styles.statusText}>
+                  {live
+                    ? `Live server board · ${entries.length} ${entries.length === 1 ? 'player' : 'players'} logged`
+                    : 'Server unreachable right now · pull to retry'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => router.push('/solo')}
+                style={({ pressed }) => [styles.playBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.playBtnText}>Play Today&apos;s Daily Chalkboard</Text>
+                <ForwardArrowIcon size={16} color="#fffdf7" />
+              </Pressable>
+            </View>
+
+            <View style={styles.tabRow}>
+              <Pressable
+                onPress={() => {
+                  hapticSelect();
+                  setTab('daily');
+                }}
+                style={({ pressed }) => [
+                  styles.tabBtn,
+                  tab === 'daily' && styles.tabBtnActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.tabText, tab === 'daily' && styles.tabTextActive]}>
+                  Daily Chalkboard
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  hapticSelect();
+                  setTab('ola');
+                }}
+                style={({ pressed }) => [
+                  styles.tabBtn,
+                  tab === 'ola' && styles.tabBtnActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.tabText, tab === 'ola' && styles.tabTextActive]}>
+                  Global VPs ({olaEntries.length})
+                </Text>
+              </Pressable>
+            </View>
+
+            {tab === 'daily' && topThree.length > 0 && (
+              <View style={styles.podiumRow}>
+                {topThree.map((item, idx) => (
+                  <View
+                    key={item.playerId}
+                    style={[styles.podiumCard, idx === 0 && styles.podiumCardFirst]}
+                  >
+                    <Text style={styles.podiumRank}>#{idx + 1}</Text>
+                    <RankGlyph ola={item.ola} size={36} isActive={idx === 0} />
+                    <Text style={styles.podiumName} numberOfLines={1}>
+                      {item.username}
+                    </Text>
+                    <Text style={styles.podiumScore}>{item.score} pts</Text>
+                    <LivingClover leaves={item.leavesLeft} size={20} />
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
-        )}
+
+          <View style={isLandscape ? styles.landscapeColRight : styles.portraitStack}>
 
         {tab === 'daily' ? (
         <View style={styles.listCard}>
@@ -214,6 +242,8 @@ export default function DailyLeaderboardScreen() {
           )}
         </View>
         )}
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -221,7 +251,12 @@ export default function DailyLeaderboardScreen() {
 
 const styles = StyleSheet.create({
   deskBg: { flex: 1 },
-  wrap: { padding: 14, gap: 14 },
+  wrap: { padding: 14, gap: 14, width: '100%', maxWidth: 1020, alignSelf: 'center' },
+  wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
+  portraitStack: { gap: 14 },
+  landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  landscapeColLeft: { flex: 0.95, gap: 12 },
+  landscapeColRight: { flex: 1.05, gap: 12 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
     flexDirection: 'row',
@@ -253,7 +288,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  eyebrow: { color: '#f4e6b4', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.7 },
+  dateMeta: {
+    color: '#f4e6b4',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   title: { color: COLORS.chalkText, fontSize: 21, fontWeight: '900' },
   sub: { color: COLORS.chalkDim, fontSize: 12.5, fontWeight: '600', lineHeight: 17.5 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -288,9 +329,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff8e1',
     borderColor: COLORS.brassDark,
   },
-  podiumRank: { fontSize: 12, fontWeight: '900', color: COLORS.brassDark },
+  podiumRank: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.brassDark,
+    fontVariant: ['tabular-nums'],
+  },
   podiumName: { fontSize: 12, fontWeight: '900', color: COLORS.ink },
-  podiumScore: { fontSize: 14, fontWeight: '900', color: COLORS.cloverDeep },
+  podiumScore: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.cloverDeep,
+    fontVariant: ['tabular-nums'],
+  },
   listCard: {
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2.5,
@@ -326,10 +377,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#edf7f0',
     borderColor: COLORS.clover,
   },
-  rowRank: { width: 26, fontSize: 12, fontWeight: '900', color: COLORS.inkSoft },
+  rowRank: {
+    width: 28,
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+    fontVariant: ['tabular-nums'],
+  },
   rowName: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
-  rowMeta: { fontSize: 11, fontWeight: '700', color: COLORS.inkSoft },
-  rowScore: { fontSize: 14, fontWeight: '900', color: COLORS.ink },
+  rowMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+    fontVariant: ['tabular-nums'],
+  },
+  rowScore: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
   tabRow: { flexDirection: 'row', gap: 8 },
   tabBtn: {
     flex: 1,

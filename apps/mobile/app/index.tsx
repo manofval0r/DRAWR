@@ -24,6 +24,11 @@ import {
   type TurnMode,
 } from '@deepcut/shared';
 import { HowToPlayDrawer } from '../src/components/HowToPlayDrawer';
+import {
+  LokiTrappedCardArt,
+  ValorChillCardArt,
+  VinylRecordGlyph,
+} from '../src/components/BotRivalArt';
 import { LivingClover } from '../src/components/LivingClover';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../src/components/PushTopDrawer';
@@ -552,19 +557,13 @@ export default function HomeDeskScreen() {
             }}
             style={({ pressed }) => [
               styles.botCard,
+              styles.botCardValor,
               sparBot === 'valor' && styles.botCardValorOn,
               pressed && styles.pressed,
             ]}
           >
-            <View style={styles.botCardHead}>
-              <Text style={styles.botCardTitle}>Valor</Text>
-              <View style={[styles.botTag, { backgroundColor: '#e6f5eb' }]}>
-                <Text style={[styles.botTagText, { color: COLORS.cloverDeep }]}>MENTOR</Text>
-              </View>
-            </View>
-            <Text style={styles.botCardSub}>
-              Smart & encouraging. Steady desk rhythm for sharpening deep cuts.
-            </Text>
+            <ValorChillCardArt active={sparBot === 'valor'} />
+            <Text style={styles.botCardTitleValor}>Valor</Text>
           </Pressable>
 
           <Pressable
@@ -574,19 +573,13 @@ export default function HomeDeskScreen() {
             }}
             style={({ pressed }) => [
               styles.botCard,
+              styles.botCardLoki,
               sparBot === 'loki' && styles.botCardLokiOn,
               pressed && styles.pressed,
             ]}
           >
-            <View style={styles.botCardHead}>
-              <Text style={styles.botCardTitle}>Loki</Text>
-              <View style={[styles.botTag, { backgroundColor: '#fcebe8' }]}>
-                <Text style={[styles.botTagText, { color: COLORS.rarity.drawn_once }]}>RIVAL</Text>
-              </View>
-            </View>
-            <Text style={styles.botCardSub}>
-              Fast rival · Dynamic Clock Siphon · Bonus VPs when you beat him.
-            </Text>
+            <LokiTrappedCardArt active={sparBot === 'loki'} />
+            <Text style={styles.botCardTitleLoki}>Loki</Text>
           </Pressable>
         </View>
 
@@ -847,6 +840,23 @@ export default function HomeDeskScreen() {
           </View>
 
           <View style={styles.bgmDeck}>
+            <View style={styles.vinylStage}>
+              <VinylRecordGlyph
+                size={52}
+                playing={settings.bgmEnabled && settings.soundEnabled}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.vinylTitle}>Desk Turntable</Text>
+                <Text style={styles.vinylSub}>
+                  {settings.bgmEnabled && settings.soundEnabled
+                    ? `Spinning · ${
+                        BGM_TRACK_OPTIONS.find((t) => t.id === settings.bgmTrack)?.title ??
+                        'Ambient Loop'
+                      }`
+                    : 'Paused · Tap any record below to spin'}
+                </Text>
+              </View>
+            </View>
             {BGM_TRACK_OPTIONS.map((track) => {
               const active = settings.bgmTrack === track.id;
               return (
@@ -2204,47 +2214,64 @@ const styles = StyleSheet.create({
   },
   botCard: {
     flex: 1,
-    backgroundColor: '#fffdf8',
+    height: 92,
     borderWidth: 2,
-    borderColor: '#d4c5aa',
-    borderRadius: 14,
-    padding: 10,
-    gap: 4,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  botCardValor: {
+    borderColor: 'rgba(45, 93, 68, 0.28)',
+    backgroundColor: '#fcf6e4',
   },
   botCardValorOn: {
-    borderColor: COLORS.clover,
-    backgroundColor: '#edf7f0',
+    borderColor: '#2d5d44',
+  },
+  botCardLoki: {
+    borderColor: 'rgba(34, 197, 94, 0.42)',
+    backgroundColor: '#050b08',
   },
   botCardLokiOn: {
-    borderColor: COLORS.rarity.drawn_once,
-    backgroundColor: '#fdf3f1',
+    borderColor: '#4ade80',
   },
-  botCardHead: {
+  botCardTitleValor: {
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    color: '#1b3a29',
+  },
+  botCardTitleLoki: {
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    color: '#ecfdf5',
+    textShadowColor: 'rgba(0, 0, 0, 0.85)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  vinylStage: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 4,
+    gap: 12,
+    backgroundColor: '#181410',
+    borderRadius: 14,
+    padding: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(201, 154, 59, 0.36)',
+    marginBottom: 4,
   },
-  botCardTitle: {
-    fontSize: 15,
+  vinylTitle: {
+    fontSize: 13.5,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: '#f8f2e4',
   },
-  botTag: {
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  botTagText: {
-    fontSize: 8.5,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  botCardSub: {
+  vinylSub: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.inkSoft,
-    lineHeight: 15,
+    color: '#cbbba3',
+    marginTop: 2,
   },
   toggleChipActive: {
     backgroundColor: COLORS.chalkBg,

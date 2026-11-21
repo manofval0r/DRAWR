@@ -1,9 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { EMPTY_PROGRESS_STATS, type PlayerProgressStats } from '@deepcut/shared';
+import {
+  DEFAULT_STARTING_VP,
+  EMPTY_PROGRESS_STATS,
+  type PlayerProgressStats,
+} from '@deepcut/shared';
 import { MechanicalClock } from '../src/components/MechanicalClock';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, CheckMarkIcon } from '../src/components/UiIcons';
@@ -25,6 +36,8 @@ import { COLORS } from '../src/theme';
 
 export default function DeskLockerScreen() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height && width >= 560;
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [stats, setStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
   const [selection, setSelection] = useState<LockerSelection>(DEFAULT_LOCKER);
@@ -35,7 +48,8 @@ export default function DeskLockerScreen() {
     void loadLockerSelection(AsyncStorage).then(setSelection);
   }, []);
 
-  const ola = profile?.ola ?? 1000;
+  const vp = profile?.ola ?? DEFAULT_STARTING_VP;
+  const ola = vp;
   const activeTheme = resolveActiveDeskTheme(selection);
 
   const equip = async (patch: Partial<LockerSelection>) => {
@@ -47,19 +61,26 @@ export default function DeskLockerScreen() {
 
   return (
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
-      <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+          >
             <BackArrowIcon size={16} color={COLORS.ink} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
           <View style={styles.pillTitle}>
-            <Text style={styles.pillTitleText}>Desk Locker · {ola} Ola</Text>
+            <Text style={styles.pillTitleText}>Desk Locker · {vp} VP</Text>
           </View>
         </View>
 
-        {/* Live Tabletop Preview */}
-        <View style={styles.previewCard}>
+        <View style={isLandscape ? styles.landscapeGrid : styles.portraitStack}>
+          {/* Live Tabletop Preview */}
+          <View style={[styles.previewCard, isLandscape && styles.landscapeColLeft]}>
           <View style={[styles.previewWood, { backgroundColor: activeTheme.wood.deskBg }]}>
             <View style={styles.previewPaper}>
               <MechanicalClock
@@ -92,7 +113,8 @@ export default function DeskLockerScreen() {
           </Text>
         </View>
 
-        {/* Section 1: Desk Wood */}
+          <View style={isLandscape ? styles.landscapeColRight : styles.portraitStack}>
+            {/* Section 1: Desk Wood */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Desk Wood Surface</Text>
           <View style={styles.grid}>
@@ -186,6 +208,8 @@ export default function DeskLockerScreen() {
             })}
           </View>
         </View>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -193,7 +217,12 @@ export default function DeskLockerScreen() {
 
 const styles = StyleSheet.create({
   deskBg: { flex: 1 },
-  wrap: { padding: 14, gap: 14 },
+  wrap: { padding: 14, gap: 14, width: '100%', maxWidth: 1020, alignSelf: 'center' },
+  wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
+  portraitStack: { gap: 14 },
+  landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  landscapeColLeft: { flex: 0.85 },
+  landscapeColRight: { flex: 1.15, gap: 14 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
     flexDirection: 'row',
@@ -215,7 +244,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  pillTitleText: { color: '#f4e6b4', fontSize: 12, fontWeight: '900' },
+  pillTitleText: {
+    color: '#f4e6b4',
+    fontSize: 12,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
   previewCard: {
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2.5,

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -33,6 +34,8 @@ const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
 export default function CreatePackScreen() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height && width >= 560;
   const [packs, setPacks] = useState<CustomPromptPack[]>([]);
   const [title, setTitle] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -119,12 +122,16 @@ export default function CreatePackScreen() {
 
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            isLandscape && styles.scrollContentLandscape,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Builder Card */}
-          <View style={styles.card}>
+          <View style={isLandscape ? styles.landscapeGrid : styles.portraitStack}>
+            {/* Builder Card */}
+            <View style={[styles.card, isLandscape && styles.landscapeColLeft]}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle}>Draft a Custom Desk Pack</Text>
               <Text style={styles.cardSub}>
@@ -214,7 +221,8 @@ export default function CreatePackScreen() {
             </Pressable>
           </View>
 
-          {/* Saved Custom Decks */}
+          <View style={isLandscape ? styles.landscapeColRight : styles.portraitStack}>
+            {/* Saved Custom Decks */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>YOUR SAVED DECKS</Text>
           </View>
@@ -266,6 +274,8 @@ export default function CreatePackScreen() {
               </View>
             ))
           )}
+            </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -310,15 +320,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  countPillText: { fontSize: 11, fontWeight: '800', color: COLORS.ink },
+  countPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
   scrollContent: {
     padding: 14,
     paddingBottom: 32,
     gap: 14,
-    maxWidth: 760,
+    maxWidth: 1040,
     width: '100%',
     alignSelf: 'center',
   },
+  scrollContentLandscape: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+  },
+  portraitStack: { gap: 14 },
+  landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  landscapeColLeft: { flex: 1.05 },
+  landscapeColRight: { flex: 0.95, gap: 12 },
   card: {
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2.5,

@@ -293,6 +293,326 @@ export function LokiAvatarSvg({
 }
 
 /**
+ * Loki Trapped Card Art: Full-width black & emerald mist creature integrated
+ * directly into the card background, visibly trapped inside the card walls—
+ * lunging and pressing its tendrils against the borders to no avail.
+ */
+export function LokiTrappedCardArt({ active = false }: { active?: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const pushX = useSharedValue(0);
+  const pushY = useSharedValue(0);
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    pushX.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1350, easing: Easing.inOut(Easing.cubic) }),
+        withTiming(-1, { duration: 1700, easing: Easing.inOut(Easing.cubic) }),
+        withTiming(0.65, { duration: 950, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    pushY.value = withRepeat(
+      withSequence(
+        withTiming(-1, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0.85, { duration: 1400, easing: Easing.inOut(Easing.cubic) }),
+        withTiming(0, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1250, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1250, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+  }, [pulse, pushX, pushY, reducedMotion]);
+
+  const bodyStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: pushX.value * 8 },
+      { translateY: pushY.value * 4.5 },
+      { scaleX: 1 + Math.abs(pushX.value) * 0.045 },
+      { scaleY: 1 + Math.abs(pushY.value) * 0.035 },
+    ],
+  }));
+
+  const strainStyle = useAnimatedStyle(() => ({
+    opacity: 0.35 + pulse.value * (active ? 0.5 : 0.32),
+  }));
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {/* Static obsidian & emerald pressure-wall backdrop */}
+      <Svg width="100%" height="100%" viewBox="0 0 220 96" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="lokiCardBg" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor="#040906" />
+            <Stop offset="55%" stopColor="#081a11" />
+            <Stop offset="100%" stopColor="#05110b" />
+          </LinearGradient>
+          <RadialGradient id="lokiEdgeStrain" cx="52%" cy="50%" r="60%">
+            <Stop offset="45%" stopColor="#040906" stopOpacity="0" />
+            <Stop offset="100%" stopColor="#22c55e" stopOpacity={active ? '0.32' : '0.18'} />
+          </RadialGradient>
+        </Defs>
+        <Path d="M0 0 H220 V96 H0 Z" fill="url(#lokiCardBg)" />
+        <Path d="M0 0 H220 V96 H0 Z" fill="url(#lokiEdgeStrain)" />
+      </Svg>
+
+      {/* Trapped mist creature pushing against all four borders */}
+      <Animated.View style={[StyleSheet.absoluteFill, bodyStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice">
+          <Defs>
+            <RadialGradient id="lokiBodyGrad" cx="55%" cy="48%" r="52%">
+              <Stop offset="0%" stopColor="#050b08" stopOpacity="0.98" />
+              <Stop offset="68%" stopColor="#0a2417" stopOpacity="0.94" />
+              <Stop offset="100%" stopColor="#22c55e" stopOpacity="0.24" />
+            </RadialGradient>
+          </Defs>
+
+          {/* Wide mist body stretching across card width, flattened at walls */}
+          <Path
+            d="M10 48 C10 18 32 6 70 8 C108 10 132 4 172 8 C202 11 212 24 212 48 C212 74 198 88 164 89 C126 90 92 86 58 89 C26 91 10 74 10 48 Z"
+            fill="url(#lokiBodyGrad)"
+            stroke="#22c55e"
+            strokeWidth="1.6"
+            strokeOpacity="0.62"
+          />
+
+          {/* Tendrils pressing & flattening against left, right, top, and bottom borders */}
+          <Path
+            d="M12 34 C4 34 2 22 4 12 M12 64 C4 64 2 76 6 86"
+            stroke="#4ade80"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeOpacity="0.72"
+          />
+          <Path
+            d="M208 32 C216 32 218 20 216 10 M208 66 C216 66 218 78 214 88"
+            stroke="#22c55e"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeOpacity="0.72"
+          />
+          <Path
+            d="M84 8 C96 2 126 2 142 8 M78 88 C98 94 134 94 152 88"
+            stroke="#4ade80"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeOpacity="0.58"
+          />
+
+          {/* Claw-like mist wisps pushing against the right & left walls */}
+          <Path
+            d="M174 26 Q198 20 212 28 M178 50 Q200 48 214 52 M172 72 Q196 76 212 68"
+            stroke="#22c55e"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeOpacity="0.55"
+          />
+          <Path
+            d="M46 28 Q24 22 10 30 M42 68 Q22 72 10 66"
+            stroke="#16a34a"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeOpacity="0.5"
+          />
+
+          {/* Sharp glowing emerald trickster eyes */}
+          <Path d="M114 34 L132 39 L119 45 Z" fill="#4ade80" />
+          <Path d="M162 34 L144 39 L157 45 Z" fill="#4ade80" />
+          <Circle cx="123" cy="40" r="1.6" fill="#040806" />
+          <Circle cx="153" cy="40" r="1.6" fill="#040806" />
+
+          {/* Wicked wide crescent grin */}
+          <Path
+            d="M112 52 C125 68 151 68 164 52 C154 61 122 61 112 52 Z"
+            fill="#22c55e"
+          />
+          <Path
+            d="M122 57 L122 61 M132 60 L132 64 M144 60 L144 64 M154 57 L154 61"
+            stroke="#040806"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </Svg>
+      </Animated.View>
+
+      {/* Border impact glow pulses where mist hits the frame */}
+      <Animated.View style={[StyleSheet.absoluteFill, strainStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 220 96" preserveAspectRatio="none">
+          <Path
+            d="M2 16 V80 M218 16 V80 M44 2 H176 M44 94 H176"
+            stroke="#4ade80"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeOpacity="0.55"
+          />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Valor Chill Card Art: Warm sunlit golden-cream & sage spirit aura floating
+ * peacefully inside the card background.
+ */
+export function ValorChillCardArt({ active = false }: { active?: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const drift = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    drift.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 2800, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 2800, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+  }, [drift, reducedMotion]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -drift.value * 2.5 },
+      { scale: 1 + drift.value * 0.025 },
+    ],
+  }));
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" viewBox="0 0 220 96" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="valorCardBg" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor="#fffdf6" />
+            <Stop offset="58%" stopColor="#faf1d6" />
+            <Stop offset="100%" stopColor="#e8f1e6" />
+          </LinearGradient>
+        </Defs>
+        <Path d="M0 0 H220 V96 H0 Z" fill="url(#valorCardBg)" />
+      </Svg>
+
+      <Animated.View style={[StyleSheet.absoluteFill, animStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice">
+          <Defs>
+            <RadialGradient id="valorSoftHalo" cx="72%" cy="50%" r="44%">
+              <Stop offset="0%" stopColor="#fff9e3" stopOpacity="1" />
+              <Stop offset="58%" stopColor="#f4dc92" stopOpacity={active ? '0.88' : '0.72'} />
+              <Stop offset="100%" stopColor="#6bbd8c" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Circle cx="152" cy="48" r="46" fill="url(#valorSoftHalo)" />
+          <Path
+            d="M120 55 C113 43 118 24 133 19 C144 15 159 16 170 22 C184 29 187 46 180 59 C175 69 165 77 152 79 C138 80 125 72 120 55 Z"
+            fill="#fffdf4"
+            fillOpacity="0.92"
+            stroke="#2d5d44"
+            strokeWidth="1.8"
+            strokeOpacity="0.45"
+          />
+          <Path
+            d="M126 28 C119 20 125 11 135 12"
+            stroke="#d5a342"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeOpacity="0.78"
+          />
+          <Path
+            d="M174 28 C182 21 178 12 168 14"
+            stroke="#52a475"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeOpacity="0.78"
+          />
+          {/* Chill smiling eyes */}
+          <Path
+            d="M132 45 C135.5 39 142.5 39 146 45"
+            stroke="#1b3a29"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <Path
+            d="M156 45 C159.5 39 166.5 39 170 45"
+            stroke="#1b3a29"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <Ellipse cx="131" cy="52" rx="4.5" ry="2.2" fill="#e8b85a" fillOpacity="0.45" />
+          <Ellipse cx="171" cy="52" rx="4.5" ry="2.2" fill="#e8b85a" fillOpacity="0.45" />
+          <Path
+            d="M139 54 C144.5 62 157.5 62 163 54"
+            stroke="#1b3a29"
+            strokeWidth="2.9"
+            strokeLinecap="round"
+          />
+          <Circle cx="114" cy="34" r="2.2" fill="#e8c362" />
+          <Circle cx="192" cy="40" r="2" fill="#52a475" />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Animated 2D Vinyl Record Turntable glyph for Desk Audio & BGM Settings.
+ */
+export function VinylRecordGlyph({
+  size = 54,
+  playing = false,
+}: {
+  size?: number;
+  playing?: boolean;
+}) {
+  const reducedMotion = useReducedMotion();
+  const spin = useSharedValue(0);
+
+  useEffect(() => {
+    if (!playing || reducedMotion) {
+      spin.value = 0;
+      return;
+    }
+    spin.value = withRepeat(
+      withTiming(360, { duration: 6400, easing: Easing.linear }),
+      -1,
+      false,
+    );
+  }, [playing, reducedMotion, spin]);
+
+  const spinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value}deg` }],
+  }));
+
+  return (
+    <Animated.View style={[{ width: size, height: size }, spinStyle]}>
+      <Svg width={size} height={size} viewBox="0 0 72 72" fill="none">
+        <Circle cx="36" cy="36" r="34" fill="#13100d" stroke="#c99a3b" strokeWidth="1.8" />
+        <Circle cx="36" cy="36" r="27" stroke="#2d261f" strokeWidth="1.3" />
+        <Circle cx="36" cy="36" r="21" stroke="#2d261f" strokeWidth="1.3" />
+        <Circle cx="36" cy="36" r="15" stroke="#2d261f" strokeWidth="1.3" />
+        <Path
+          d="M15 24 A24 24 0 0 1 28 13"
+          stroke="#ffffff"
+          strokeOpacity="0.16"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <Circle cx="36" cy="36" r="11.5" fill={playing ? '#8f221b' : '#4a3d31'} />
+        <Circle cx="36" cy="36" r="3.2" fill="#f7f1e3" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/**
  * Full-bleed 2D background atmosphere SVG integrated into the Solo/Spar playing desk surface.
  * - Loki: Dark obsidian & glowing emerald mist currents.
  * - Valor: Warm sunlit cream & golden-sage luminous arcs.

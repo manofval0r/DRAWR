@@ -399,6 +399,14 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'video game',
     'weapon',
     'artifact',
+    'android',
+    'automaton',
+    'justice league',
+    'teen titans',
+    'dc comics',
+    'marvel comics',
+    'superheroine',
+    'metahuman',
   ],
   korea: [
     'korea',
@@ -724,7 +732,7 @@ export function createWikipediaVerifier(
       const url =
         'https://en.wikipedia.org/w/api.php' +
         `?action=query&list=search&srsearch=${encodeURIComponent(cleaned)}` +
-        '&srlimit=3&utf8=1&format=json';
+        '&srlimit=5&utf8=1&format=json';
 
       const res = await fetchFn(url, {
         method: 'GET',
