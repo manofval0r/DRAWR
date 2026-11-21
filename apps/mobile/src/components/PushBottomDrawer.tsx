@@ -53,6 +53,7 @@ export function PushBottomDrawer({
   const [rendered, setRendered] = useState(open);
   const progress = useSharedValue(open ? 1 : 0);
   const dragOffsetY = useSharedValue(0);
+  const measuredHeight = useSharedValue(Math.min(maxDrawerHeight, Math.round(windowHeight * 0.56)));
 
   useEffect(() => {
     dragOffsetY.value = 0;
@@ -130,22 +131,23 @@ export function PushBottomDrawer({
     };
   });
 
-  // Subtle depth scale on underlying screen (overlays cleanly instead of pushing screen away)
-  const screenBackdropStyle = useAnimatedStyle(() => {
-    const scale = interpolate(progress.value, [0, 1], [1, 0.98], Extrapolation.CLAMP);
+  // Signature Push-Up effect: shifts the active screen cleanly upward as the bottom drawer rises
+  const screenPushStyle = useAnimatedStyle(() => {
+    const pushCap = Math.min(measuredHeight.value, Math.round(windowHeight * 0.52));
+    const effective = Math.max(0, progress.value * pushCap - Math.max(0, dragOffsetY.value) * 0.6);
     return {
-      transform: [{ scale }],
+      transform: [{ translateY: -effective }],
     };
   });
 
   const scrimAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 1], [0, 0.38], Extrapolation.CLAMP),
+    opacity: interpolate(progress.value, [0, 1], [0, 0.28], Extrapolation.CLAMP),
   }));
 
   return (
     <View style={styles.root}>
-      {/* Main screen stays anchored with subtle depth scrim */}
-      <Animated.View style={[styles.screenWrap, screenBackdropStyle]}>
+      {/* Main screen pushes smoothly upward when bottom drawer opens */}
+      <Animated.View style={[styles.screenWrap, screenPushStyle]}>
         {children}
       </Animated.View>
 
@@ -159,10 +161,14 @@ export function PushBottomDrawer({
         </Pressable>
       )}
 
-      {/* Overlay Bottom Sheet — auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
+      {/* Push Bottom Sheet — auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
       {rendered && (
         <Animated.View
           pointerEvents={open ? 'auto' : 'none'}
+          onLayout={(e) => {
+            const h = e.nativeEvent.layout.height;
+            if (h > 0) measuredHeight.value = Math.min(h, maxDrawerHeight);
+          }}
           style={[styles.drawer, { maxHeight: maxDrawerHeight }, drawerAnimatedStyle]}
         >
           {/* GestureDetector scoped strictly to the brass pull-handle lip */}

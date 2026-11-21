@@ -348,10 +348,57 @@ function scheduleWebBgmStep(track: BgmTrack, stepIndex: number): void {
   }
 }
 
+let nativeBgmPlayer: { play: () => void; pause?: () => void; release?: () => void; loop?: boolean } | null = null;
+const nativeBgmWavCache = new Map<BgmTrack, string>();
+
+function buildNativeBgmLoopWav(track: BgmTrack): string {
+  const cached = nativeBgmWavCache.get(track);
+  if (cached) return cached;
+
+  const pattern = BGM_PATTERNS[track];
+  const sr = 8000; // Lightweight 8kHz mono PCM for instant synthesis & tiny memory
+  const stepSec = Math.min(1.0, Math.max(0.45, pattern.stepMs / 1000));
+  const totalSec = stepSec * pattern.chords.length;
+  const totalSamples = Math.floor(sr * totalSec);
+  const samples = new Float32Array(totalSamples);
+  const stepSamples = Math.floor(sr * stepSec);
+
+  for (let cIdx = 0; cIdx < pattern.chords.length; cIdx++) {
+    const chord = pattern.chords[cIdx]!;
+    const pulse = pattern.pulseNote?.[cIdx % (pattern.pulseNote?.length || 1)];
+    const startSample = cIdx * stepSamples;
+    for (let i = 0; i < stepSamples && startSample + i < totalSamples; i++) {
+      const t = i / sr;
+      const env = Math.min(1, t / 0.08) * Math.exp(-t * 2.2);
+      let v = 0;
+      for (const f of chord) {
+        v += Math.sin(2 * Math.PI * f * t) / chord.length;
+      }
+      if (pulse && t < 0.25) {
+        v += 0.35 * Math.sin(2 * Math.PI * pulse * t) * Math.exp(-t * 10);
+      }
+      samples[startSample + i] = v * env * 0.22;
+    }
+  }
+
+  const uri = encodeWavBase64(samples, sr);
+  nativeBgmWavCache.set(track, uri);
+  return uri;
+}
+
 function clearBgmTimer(): void {
   if (bgmTimer !== null) {
     clearInterval(bgmTimer);
     bgmTimer = null;
+  }
+  if (nativeBgmPlayer) {
+    try {
+      nativeBgmPlayer.pause?.();
+      nativeBgmPlayer.release?.();
+    } catch {
+      // ignore native player teardown errors
+    }
+    nativeBgmPlayer = null;
   }
   if (bgmMasterGain && webAudioCtx) {
     try {
@@ -400,6 +447,23 @@ export function startBgm(track?: BgmTrack): void {
           // Never interrupt gameplay on audio device errors
         }
       }, pattern.stepMs);
+    } else if (typeof navigator !== 'undefined' && navigator.product === 'ReactNative') {
+      if (!nativeAudioMod) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        nativeAudioMod = require('expo-audio') as typeof nativeAudioMod;
+      }
+      if (nativeAudioMod?.createAudioPlayer) {
+        const uri = buildNativeBgmLoopWav(activeBgmTrack);
+        const player = nativeAudioMod.createAudioPlayer({ uri }) as unknown as {
+          play: () => void;
+          pause?: () => void;
+          release?: () => void;
+          loop?: boolean;
+        };
+        player.loop = true;
+        player.play();
+        nativeBgmPlayer = player;
+      }
     }
   } catch {
     // Safe no-op on native or unsupported environments

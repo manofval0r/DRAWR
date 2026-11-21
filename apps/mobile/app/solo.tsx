@@ -59,7 +59,7 @@ import {
   GridCardsIcon,
   TrophyIcon,
 } from '../src/components/UiIcons';
-import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
+import { hapticImpact, hapticNotify, hapticSelect, setHapticsEnabled } from '../src/haptics';
 import {
   customPackToQuestion,
   getCustomPackById,
@@ -80,7 +80,7 @@ import {
   loadSettings,
   type TypingAssistMode,
 } from '../src/settings';
-import { playSound, setSoundEnabled } from '../src/sound';
+import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
@@ -336,10 +336,19 @@ export default function SoloAfterHoursScreen() {
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadSettings(AsyncStorage).then((s) => {
       setTypingAssist(s.typingAssist);
+      setHapticsEnabled(s.hapticsEnabled);
       setSoundEnabled(s.soundEnabled);
+      setBgmEnabled(s.bgmEnabled);
+      setBgmTrack(s.bgmTrack);
       setUseSystemKeyboard(s.defaultSystemKeyboard);
       setCustomSayonaraMessage(s.customSayonaraMessage || DEFAULT_SAYONARA_MESSAGE);
+      if (s.bgmEnabled && s.soundEnabled) {
+        startBgm(s.bgmTrack);
+      }
     });
+    return () => {
+      stopBgm();
+    };
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
@@ -844,7 +853,7 @@ export default function SoloAfterHoursScreen() {
               onPress={() => router.back()}
               style={[styles.floatBtn, soloBot === 'loki' && styles.floatBtnDark]}
             >
-              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#f5e6c8' : COLORS.ink} />
+              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#86efac' : COLORS.ink} />
             </Pressable>
             <View
               style={[
@@ -887,7 +896,7 @@ export default function SoloAfterHoursScreen() {
                 { marginLeft: 'auto' },
               ]}
             >
-              <TrophyIcon size={14} color={soloBot === 'loki' ? '#f5d87a' : COLORS.ink} />
+              <TrophyIcon size={14} color={soloBot === 'loki' ? '#86efac' : COLORS.ink} />
               <Text style={[styles.floatBtnText, soloBot === 'loki' && styles.floatBtnTextDark]}>
                 {olaProgress.currentOla} VP
               </Text>
@@ -1318,11 +1327,11 @@ const styles = StyleSheet.create({
     zIndex: 18,
   },
   floatBtnDark: {
-    backgroundColor: 'rgba(28, 19, 32, 0.86)',
-    borderColor: 'rgba(217, 159, 56, 0.55)',
+    backgroundColor: 'rgba(6, 20, 14, 0.92)',
+    borderColor: 'rgba(74, 222, 128, 0.58)',
   },
   floatBtnTextDark: {
-    color: '#f7e9c8',
+    color: '#ecfdf5',
   },
   sayonaraOverlay: {
     position: 'absolute',

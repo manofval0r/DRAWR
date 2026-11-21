@@ -240,6 +240,7 @@ export default function HomeDeskScreen() {
       setNameInput(p.username);
     });
     void loadSettings(AsyncStorage).then((s) => {
+      settingsRef.current = s;
       setSettings(s);
       setHapticsEnabled(s.hapticsEnabled);
       setSoundEnabled(s.soundEnabled);
@@ -309,8 +310,21 @@ export default function HomeDeskScreen() {
     });
   };
 
+  const settingsRef = React.useRef<AppSettings>(DEFAULT_SETTINGS);
+
   const updateSettings = async (patch: Partial<AppSettings>) => {
-    const saved = await saveSettings(AsyncStorage, { ...settings, ...patch });
+    const merged: AppSettings = {
+      ...settingsRef.current,
+      ...patch,
+      // Auto-enable sound if user explicitly enables BGM or picks a BGM track
+      ...(patch.bgmEnabled === true || patch.bgmTrack !== undefined
+        ? { soundEnabled: true }
+        : null),
+    };
+    settingsRef.current = merged;
+    setSettings(merged);
+    const saved = await saveSettings(AsyncStorage, merged);
+    settingsRef.current = saved;
     setSettings(saved);
     setHapticsEnabled(saved.hapticsEnabled);
     setSoundEnabled(saved.soundEnabled);
@@ -713,7 +727,13 @@ export default function HomeDeskScreen() {
           </View>
           <Pressable
             hitSlop={6}
-            onPress={() => setActiveDrawer('none')}
+            onPress={() => {
+              void updateSettings({
+                customSayonaraMessage: settings.customSayonaraMessage,
+                serverHost: settings.serverHost,
+              });
+              setActiveDrawer('none');
+            }}
             style={({ pressed }) => [pressed && styles.pressed]}
           >
             <Text style={styles.sheetClose}>Done</Text>
@@ -1040,7 +1060,13 @@ export default function HomeDeskScreen() {
           <Text style={styles.sheetTitle}>Valoran Points Evolution</Text>
           <Pressable
             hitSlop={6}
-            onPress={() => setActiveDrawer('none')}
+            onPress={() => {
+              void updateSettings({
+                customSayonaraMessage: settings.customSayonaraMessage,
+                serverHost: settings.serverHost,
+              });
+              setActiveDrawer('none');
+            }}
             style={({ pressed }) => [pressed && styles.pressed]}
           >
             <Text style={styles.sheetClose}>Done</Text>
