@@ -55,9 +55,14 @@ import {
 import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
 import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
+import { recordMatchHistory } from '../src/match-history';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
-import { submitDailyScore, validateAnswerOnline } from '../src/server-client';
+import {
+  submitDailyScore,
+  syncGlobalOlaStanding,
+  validateAnswerOnline,
+} from '../src/server-client';
 import { loadSettings, type TypingAssistMode } from '../src/settings';
 import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
@@ -254,8 +259,27 @@ export default function SoloAfterHoursScreen() {
         setProfile(saved);
       }
 
+      const appSettings = await loadSettings(AsyncStorage);
+      const hist = await recordMatchHistory(AsyncStorage, {
+        mode: soloMode === 'daily' ? 'solo_daily' : 'solo_endless',
+        categories: soloMode === 'daily' ? [currentPrompt.category] : selectedCats,
+        points: finalScore,
+        olaDelta: update.delta,
+        outcome: soloMode === 'daily' && leaves > 0 ? 'double_crown' : 'completed',
+      });
+      void syncGlobalOlaStanding(
+        {
+          playerId: profile.playerId,
+          username: profile.username,
+          ola: update.nextOla,
+          matchesPlayed: hist.length,
+          doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
+          drawnOnceTotal: dOnce,
+        },
+        appSettings.serverHost,
+      );
+
       if (soloMode === 'daily') {
-        const appSettings = await loadSettings(AsyncStorage);
         void submitDailyScore(
           {
             dateKey,

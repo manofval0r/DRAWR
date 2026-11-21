@@ -428,11 +428,21 @@ export default function HomeDeskScreen() {
           <Pressable
             onPress={() => {
               hapticSelect();
+              setActiveDrawer('none');
+              router.push('/profile' as Href);
+            }}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText}>Dossier</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
               setActiveDrawer('rules');
             }}
             style={styles.toggleChip}
           >
-            <Text style={styles.toggleChipText}>How to Play</Text>
+            <Text style={styles.toggleChipText}>Rules</Text>
           </Pressable>
         </View>
 

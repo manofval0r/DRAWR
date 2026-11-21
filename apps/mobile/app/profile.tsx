@@ -1,0 +1,354 @@
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getOlaRankProgress } from '@deepcut/shared';
+import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import { BackArrowIcon, TrophyIcon } from '../src/components/UiIcons';
+import { hapticSelect } from '../src/haptics';
+import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
+import {
+  loadMatchHistory,
+  summarizeMatchHistory,
+  type MatchHistoryRecord,
+  type MatchOutcomeBadge,
+} from '../src/match-history';
+import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
+import { CATEGORY_META, COLORS } from '../src/theme';
+
+const OUTCOME_LABELS: Record<MatchOutcomeBadge, { label: string; bg: string; color: string }> = {
+  double_crown: { label: 'DOUBLE CROWN', bg: '#fff5d6', color: '#8f5d08' },
+  rarity_crown: { label: 'RARITY CROWN', bg: '#f5ebff', color: '#6b3296' },
+  last_clover: { label: 'LAST CLOVER', bg: '#e6f7ec', color: '#1f6d3b' },
+  completed: { label: 'PLAYED', bg: '#efe7d8', color: COLORS.inkSoft },
+};
+
+export default function StudentDossierScreen() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<GuestProfile | null>(null);
+  const [nameInput, setNameInput] = useState('');
+  const [history, setHistory] = useState<MatchHistoryRecord[]>([]);
+  const [locker, setLocker] = useState(DEFAULT_LOCKER);
+
+  useEffect(() => {
+    void loadGuestProfile(AsyncStorage).then((p) => {
+      setProfile(p);
+      setNameInput(p.username);
+    });
+    void loadMatchHistory(AsyncStorage).then(setHistory);
+    void loadLockerSelection(AsyncStorage).then(setLocker);
+  }, []);
+
+  const ola = profile?.ola ?? 1000;
+  const olaProg = getOlaRankProgress(ola);
+  const summary = summarizeMatchHistory(history);
+  const activeTheme = resolveActiveDeskTheme(locker);
+
+  const commitName = async () => {
+    if (!profile) return;
+    const saved = await saveGuestProfile(AsyncStorage, { ...profile, username: nameInput });
+    setProfile(saved);
+    setNameInput(saved.username);
+  };
+
+  const shareCard = async () => {
+    hapticSelect();
+    await Share.share({
+      message: [
+        `Deepcut Student Dossier | ${profile?.username ?? 'DeskPlayer'}`,
+        `Rank: ${olaProg.currentRank.label} (${ola} Ola)`,
+        `Matches: ${summary.totalMatches} | Win Rate: ${summary.winRatePct}% | Double Crowns: ${summary.doubleCrowns}`,
+        `Best Score: ${summary.bestScore} pts`,
+      ].join('\n'),
+    });
+  };
+
+  return (
+    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+      <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
+        <View style={styles.topRow}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <BackArrowIcon size={16} color={COLORS.ink} />
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable
+              onPress={() => router.push('/locker' as Href)}
+              style={styles.pillBtn}
+            >
+              <Text style={styles.pillBtnText}>Locker</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/daily-leaderboard' as Href)}
+              style={styles.pillBtn}
+            >
+              <TrophyIcon size={13} color="#f4e6b4" />
+              <Text style={styles.pillBtnText}>Global</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Student Identity Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTop}>
+            <RankGlyph ola={ola} size={62} isActive />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.eyebrow}>STUDENT DOSSIER</Text>
+              <TextInput
+                value={nameInput}
+                onChangeText={setNameInput}
+                onBlur={commitName}
+                onSubmitEditing={commitName}
+                style={styles.nameInput}
+                placeholder="Your desk name"
+                placeholderTextColor={COLORS.chalkDim}
+              />
+              <Text style={styles.rankSub}>
+                {ola} Ola · {olaProg.currentRank.label}
+                {olaProg.nextRank ? ` · ${olaProg.pointsToNext} to ${olaProg.nextRank.label}` : ' · Max Rank'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.olaTrack}>
+            <View
+              style={[
+                styles.olaFill,
+                { width: `${Math.max(8, Math.round(olaProg.ratio * 100))}%` },
+              ]}
+            />
+          </View>
+
+          <Pressable
+            onPress={() => void shareCard()}
+            style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.shareBtnText}>Share Student Card</Text>
+          </Pressable>
+        </View>
+
+        {/* 2x2 Stats Grid */}
+        <View style={styles.statGrid}>
+          <View style={styles.statTile}>
+            <Text style={styles.statVal}>{summary.totalMatches}</Text>
+            <Text style={styles.statLabel}>Matches</Text>
+          </View>
+          <View style={styles.statTile}>
+            <Text style={styles.statVal}>{summary.winRatePct}%</Text>
+            <Text style={styles.statLabel}>Crown Rate</Text>
+          </View>
+          <View style={styles.statTile}>
+            <Text style={styles.statVal}>{summary.doubleCrowns}</Text>
+            <Text style={styles.statLabel}>Double Crowns</Text>
+          </View>
+          <View style={styles.statTile}>
+            <Text style={styles.statVal}>{summary.bestScore}</Text>
+            <Text style={styles.statLabel}>Best Score</Text>
+          </View>
+        </View>
+
+        {summary.favoriteCategory && (
+          <View style={styles.favBar}>
+            <Text style={styles.favLabel}>Most Played Desk</Text>
+            <View
+              style={[
+                styles.favBadge,
+                { backgroundColor: CATEGORY_META[summary.favoriteCategory].tint },
+              ]}
+            >
+              <Text style={styles.favBadgeText}>
+                {CATEGORY_META[summary.favoriteCategory].label}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Match History Ledger */}
+        <View style={styles.ledgerCard}>
+          <Text style={styles.sectionTitle}>Recent Match History</Text>
+          {history.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>No matches logged yet</Text>
+              <Text style={styles.emptySub}>
+                Finish a Circle or After Hours Solo run and your scores, crowns, and Ola changes will appear here.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ gap: 7 }}>
+              {history.map((item) => {
+                const badge = OUTCOME_LABELS[item.outcome];
+                return (
+                  <View key={item.id} style={styles.histRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                          <Text style={[styles.badgeText, { color: badge.color }]}>
+                            {badge.label}
+                          </Text>
+                        </View>
+                        <Text style={styles.histMode}>
+                          {item.mode === 'circle'
+                            ? 'Circle'
+                            : item.mode === 'solo_daily'
+                              ? 'Daily Chalkboard'
+                              : 'Solo Waves'}
+                        </Text>
+                      </View>
+                      <Text style={styles.histMeta} numberOfLines={1}>
+                        {item.categories.map((c) => CATEGORY_META[c]?.label ?? c).join(' · ')}
+                        {item.topWord ? ` · Top: ${item.topWord}` : ''}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={styles.histPts}>{item.points} pts</Text>
+                      <Text
+                        style={[
+                          styles.histDelta,
+                          { color: item.olaDelta >= 0 ? COLORS.cloverDeep : COLORS.rarity.drawn_once },
+                        ]}
+                      >
+                        {item.olaDelta >= 0 ? `+${item.olaDelta}` : item.olaDelta} Ola
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  deskBg: { flex: 1 },
+  wrap: { padding: 14, gap: 12 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  pillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  pillBtnText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
+  heroCard: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 3,
+    borderColor: COLORS.chalkFrame,
+    borderRadius: 20,
+    padding: 15,
+    gap: 10,
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  eyebrow: { color: '#f4e6b4', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 },
+  nameInput: {
+    color: COLORS.chalkText,
+    fontSize: 22,
+    fontWeight: '900',
+    paddingVertical: 0,
+  },
+  rankSub: { color: COLORS.chalkDim, fontSize: 12, fontWeight: '700' },
+  olaTrack: {
+    height: 7,
+    borderRadius: 99,
+    backgroundColor: 'rgba(244,241,230,0.2)',
+    overflow: 'hidden',
+  },
+  olaFill: { height: '100%', backgroundColor: COLORS.brass, borderRadius: 99 },
+  shareBtn: {
+    backgroundColor: COLORS.brass,
+    borderRadius: 11,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  shareBtnText: { color: COLORS.ink, fontSize: 13, fontWeight: '900' },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statTile: {
+    width: '48.5%',
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 15,
+    padding: 12,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statVal: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
+  statLabel: { fontSize: 11.5, fontWeight: '800', color: COLORS.inkSoft },
+  favBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+  },
+  favLabel: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  favBadge: {
+    borderWidth: 1.5,
+    borderColor: COLORS.ink,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  favBadgeText: { fontSize: 11.5, fontWeight: '900', color: COLORS.ink },
+  ledgerCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 18,
+    padding: 14,
+    gap: 10,
+  },
+  sectionTitle: { fontSize: 16, fontWeight: '900', color: COLORS.ink },
+  emptyBox: {
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.5,
+    borderColor: '#d4c5aa',
+    borderRadius: 13,
+    padding: 14,
+    gap: 4,
+  },
+  emptyTitle: { fontSize: 14, fontWeight: '900', color: COLORS.ink },
+  emptySub: { fontSize: 12, fontWeight: '600', color: COLORS.inkSoft, lineHeight: 17 },
+  histRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.5,
+    borderColor: '#d4c5aa',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  badge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  badgeText: { fontSize: 9.5, fontWeight: '900', letterSpacing: 0.4 },
+  histMode: { fontSize: 11.5, fontWeight: '800', color: COLORS.ink },
+  histMeta: { fontSize: 11, fontWeight: '600', color: COLORS.inkSoft },
+  histPts: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  histDelta: { fontSize: 11, fontWeight: '800' },
+  pressed: { transform: [{ scale: 0.97 }] },
+});

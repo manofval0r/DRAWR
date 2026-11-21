@@ -91,6 +91,16 @@ export interface DailyLeaderboardEntry {
   submittedAt: number;
 }
 
+export interface GlobalOlaEntry {
+  playerId: string;
+  username: string;
+  ola: number;
+  matchesPlayed: number;
+  doubleCrowns: number;
+  drawnOnceTotal: number;
+  updatedAt: number;
+}
+
 export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId }
   | { type: 'ready'; ready: boolean }

@@ -48,8 +48,11 @@ export default function ProgressAndAchievementsScreen() {
             <Text style={styles.backText}>Home Desk</Text>
           </Pressable>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Pressable onPress={() => router.push('/profile' as Href)} style={styles.lockerBtn}>
+              <Text style={styles.lockerBtnText}>Dossier</Text>
+            </Pressable>
             <Pressable onPress={() => router.push('/locker' as Href)} style={styles.lockerBtn}>
-              <Text style={styles.lockerBtnText}>Desk Locker</Text>
+              <Text style={styles.lockerBtnText}>Locker</Text>
             </Pressable>
             <View style={styles.pillCount}>
               <Text style={styles.pillCountText}>

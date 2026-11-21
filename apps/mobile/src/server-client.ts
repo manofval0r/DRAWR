@@ -1,4 +1,9 @@
-import type { CircleConfig, CircleSummary, DailyLeaderboardEntry } from '@deepcut/shared';
+import type {
+  CircleConfig,
+  CircleSummary,
+  DailyLeaderboardEntry,
+  GlobalOlaEntry,
+} from '@deepcut/shared';
 import { detectLiveLanServerHost } from './settings';
 
 export function sanitizeRoomCode(raw: string): string {
@@ -176,5 +181,40 @@ export async function validateAnswerOnline(
     };
   } catch {
     return null;
+  }
+}
+
+export async function fetchGlobalOlaLeaderboard(
+  hostOverride?: string,
+): Promise<{ entries: GlobalOlaEntry[]; live: boolean }> {
+  const { http } = getServerBaseUrls(hostOverride);
+  try {
+    const res = await fetchWithTimeout(`${http}/ola-leaderboard`, {}, 3000);
+    if (!res.ok) return { entries: [], live: false };
+    const data = (await res.json()) as { entries?: GlobalOlaEntry[] };
+    return { entries: data.entries ?? [], live: true };
+  } catch {
+    return { entries: [], live: false };
+  }
+}
+
+export async function syncGlobalOlaStanding(
+  entry: Omit<GlobalOlaEntry, 'updatedAt'>,
+  hostOverride?: string,
+): Promise<boolean> {
+  const { http } = getServerBaseUrls(hostOverride);
+  try {
+    const res = await fetchWithTimeout(
+      `${http}/ola-leaderboard`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      },
+      2500,
+    );
+    return res.ok;
+  } catch {
+    return false;
   }
 }

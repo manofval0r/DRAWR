@@ -29,6 +29,7 @@ import {
   type OtaUpdateState,
 } from '../ota-updates';
 import { encodeQrMatrix } from '../qr-matrix';
+import { loadMatchHistory, recordMatchHistory, summarizeMatchHistory } from '../match-history';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
 
 function createMemoryStorage(): StorageLike {
@@ -280,5 +281,33 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(matrix[0]?.[0]).toBe(true);
     expect(matrix[3]?.[3]).toBe(true);
     expect(matrix[1]?.[1]).toBe(false);
+  });
+
+  it('persists Match History and summarizes Student Dossier stats accurately', async () => {
+    const storage = createMemoryStorage();
+    await recordMatchHistory(storage, {
+      mode: 'circle',
+      categories: ['korea', 'countries'],
+      points: 44,
+      olaDelta: 22,
+      outcome: 'double_crown',
+      topWord: 'Andorra',
+    });
+    await recordMatchHistory(storage, {
+      mode: 'solo_endless',
+      categories: ['korea'],
+      points: 68,
+      olaDelta: 12,
+      outcome: 'completed',
+    });
+
+    const hist = await loadMatchHistory(storage);
+    expect(hist).toHaveLength(2);
+    const summary = summarizeMatchHistory(hist);
+    expect(summary.totalMatches).toBe(2);
+    expect(summary.doubleCrowns).toBe(1);
+    expect(summary.winRatePct).toBe(50);
+    expect(summary.bestScore).toBe(68);
+    expect(summary.favoriteCategory).toBe('korea');
   });
 });
