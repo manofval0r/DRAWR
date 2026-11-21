@@ -1,4 +1,5 @@
 import type { FallbackValidator } from './validator';
+import { createWikipediaVerifier } from './wikipedia-verifier';
 
 export interface LlmFallbackOptions {
   groqApiKey?: string;
@@ -111,5 +112,28 @@ export function createFastLlmFallback(options: LlmFallbackOptions): FallbackVali
     } finally {
       clearTimeout(timer);
     }
+  };
+}
+
+/**
+ * Tiered open-knowledge fallback chain:
+ * 1. If GROQ_API_KEY or GEMINI_API_KEY is configured, tries the fast LLM judge first.
+ * 2. Always falls back to the Tier 2.5 Zero-Key Wikipedia Verifier so ultra-rare
+ *    valid answers (e.g. "banded seacrait" -> "Banded sea krait") are never rejected
+ *    and get write-through cached into D1 for sub-5ms future hits.
+ */
+export function createTieredFallback(options?: LlmFallbackOptions): FallbackValidator {
+  const llm = options ? createFastLlmFallback(options) : undefined;
+  const wiki = createWikipediaVerifier({
+    timeoutMs: options?.timeoutMs ? Math.max(options.timeoutMs, 1200) : 1400,
+    fetchImpl: options?.fetchImpl,
+  });
+
+  return async (input) => {
+    if (llm) {
+      const llmResult = await llm(input);
+      if (llmResult.valid) return llmResult;
+    }
+    return wiki(input);
   };
 }

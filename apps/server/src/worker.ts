@@ -12,7 +12,7 @@ import {
   type GlobalOlaEntry,
 } from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
-import { createFastLlmFallback } from './llm-fallback';
+import { createTieredFallback } from './llm-fallback';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
 import {
@@ -208,7 +208,7 @@ export default {
       const knowledgeTier: KnowledgeTierStore | undefined = env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(env.DEEPCUT_DB)
         : undefined;
-      const fallback = createFastLlmFallback({
+      const fallback = createTieredFallback({
         groqApiKey: env.GROQ_API_KEY,
         geminiApiKey: env.GEMINI_API_KEY,
       });
@@ -556,7 +556,7 @@ export class CircleRoomDO {
       const knowledgeTier: KnowledgeTierStore | undefined = this.env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(this.env.DEEPCUT_DB)
         : undefined;
-      const fallback = createFastLlmFallback({
+      const fallback = createTieredFallback({
         groqApiKey: this.env.GROQ_API_KEY,
         geminiApiKey: this.env.GEMINI_API_KEY,
       });
