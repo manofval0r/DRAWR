@@ -401,11 +401,7 @@ export default function HomeDeskScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={{ gap: 10 }}>
         <TextInput
           value={circleTitle}
           onChangeText={setCircleTitle}
@@ -494,23 +490,25 @@ export default function HomeDeskScreen() {
             <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
           </Pressable>
         </View>
-      </ScrollView>
-
-      <Pressable
-        onPress={handleHostCircle}
-        disabled={creatingCircle}
-        style={({ pressed }) => [
-          styles.sheetLaunchBtn,
-          creatingCircle && { opacity: 0.7 },
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={styles.sheetLaunchText}>
-          {creatingCircle ? 'Opening Table...' : 'Open Circle Lobby'}
-        </Text>
-        <ForwardArrowIcon size={17} color="#fffdf7" />
-      </Pressable>
+      </View>
     </View>
+  );
+
+  const createDrawerFooter = (
+    <Pressable
+      onPress={handleHostCircle}
+      disabled={creatingCircle}
+      style={({ pressed }) => [
+        styles.sheetLaunchBtn,
+        creatingCircle && { opacity: 0.7 },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={styles.sheetLaunchText}>
+        {creatingCircle ? 'Opening Table...' : 'Open Circle Lobby'}
+      </Text>
+      <ForwardArrowIcon size={17} color="#fffdf7" />
+    </Pressable>
   );
 
   const sparDrawerNode = (
@@ -529,11 +527,7 @@ export default function HomeDeskScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={{ gap: 10 }}>
         {/* Opponent Selection */}
         <Text style={styles.settingsSectionLabel}>OPPONENT</Text>
         <View style={styles.botCardRow}>
@@ -676,22 +670,24 @@ export default function HomeDeskScreen() {
             );
           })}
         </View>
-      </ScrollView>
-
-      <Pressable
-        onPress={handleStartSparring}
-        style={({ pressed }) => [
-          styles.sheetLaunchBtn,
-          sparBot === 'loki' && { backgroundColor: COLORS.chalkBg },
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={[styles.sheetLaunchText, sparBot === 'loki' && { color: '#f5d87a' }]}>
-          Start Sparring · {sparBot === 'loki' ? 'vs Loki' : 'vs Valor'}
-        </Text>
-        <ForwardArrowIcon size={17} color={sparBot === 'loki' ? '#f5d87a' : '#fffdf7'} />
-      </Pressable>
+      </View>
     </View>
+  );
+
+  const sparDrawerFooter = (
+    <Pressable
+      onPress={handleStartSparring}
+      style={({ pressed }) => [
+        styles.sheetLaunchBtn,
+        sparBot === 'loki' && { backgroundColor: COLORS.chalkBg },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.sheetLaunchText, sparBot === 'loki' && { color: '#f5d87a' }]}>
+        Start Sparring · {sparBot === 'loki' ? 'vs Loki' : 'vs Valor'}
+      </Text>
+      <ForwardArrowIcon size={17} color={sparBot === 'loki' ? '#f5d87a' : '#fffdf7'} />
+    </Pressable>
   );
 
   const handleCheckOtaUpdates = async () => {
@@ -1091,6 +1087,13 @@ export default function HomeDeskScreen() {
         ) : (
           createDrawerNode
         )
+      }
+      drawerFooter={
+        activeDrawer === 'spar'
+          ? sparDrawerFooter
+          : activeDrawer === 'create'
+            ? createDrawerFooter
+            : undefined
       }
     >
       <PushTopDrawer

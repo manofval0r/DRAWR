@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -35,6 +36,11 @@ export function PushTopDrawer({
   drawerContent,
   children,
 }: PushTopDrawerProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const maxAllowedHeight = Math.max(220, Math.floor((windowHeight - insets.bottom - 56) * 0.84));
+  const effectiveHeight = Math.min(drawerHeight, maxAllowedHeight);
+
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(open);
   const progress = useSharedValue(open ? 1 : 0);
@@ -82,12 +88,12 @@ export function PushTopDrawer({
       if (e.translationY > 0) {
         dragOffsetY.value = e.translationY * 0.22;
       } else {
-        dragOffsetY.value = Math.max(-drawerHeight, e.translationY);
+        dragOffsetY.value = Math.max(-effectiveHeight, e.translationY);
       }
     })
     .onEnd((e) => {
       const shouldClose =
-        e.translationY < -drawerHeight * 0.28 || e.velocityY < -420;
+        e.translationY < -effectiveHeight * 0.28 || e.velocityY < -420;
       if (shouldClose) {
         dragOffsetY.value = 0;
         progress.value = withTiming(0, {
@@ -104,7 +110,7 @@ export function PushTopDrawer({
     const baseY = interpolate(
       progress.value,
       [0, 1],
-      [-drawerHeight - 24, 0],
+      [-effectiveHeight - 24, 0],
       Extrapolation.CLAMP,
     );
     return {
@@ -115,7 +121,7 @@ export function PushTopDrawer({
 
   const screenPushAnimatedStyle = useAnimatedStyle(() => {
     const pushY =
-      interpolate(progress.value, [0, 1], [0, drawerHeight - 10], Extrapolation.CLAMP) +
+      interpolate(progress.value, [0, 1], [0, effectiveHeight - 10], Extrapolation.CLAMP) +
       dragOffsetY.value;
     const scale = interpolate(progress.value, [0, 1], [1, 0.965], Extrapolation.CLAMP);
     const radius = interpolate(progress.value, [0, 1], [0, 22], Extrapolation.CLAMP);
@@ -148,11 +154,14 @@ export function PushTopDrawer({
         <GestureDetector gesture={panGesture}>
           <Animated.View
             pointerEvents={open ? 'auto' : 'none'}
-            style={[styles.drawer, { height: drawerHeight }, drawerAnimatedStyle]}
+            style={[styles.drawer, { height: effectiveHeight }, drawerAnimatedStyle]}
           >
             <ScrollView
               style={styles.drawerScroll}
-              contentContainerStyle={styles.drawerInner}
+              contentContainerStyle={[
+                styles.drawerInner,
+                { paddingTop: Math.max(42, insets.top + 10) },
+              ]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
