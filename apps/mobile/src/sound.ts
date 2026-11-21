@@ -356,8 +356,8 @@ function buildNativeBgmLoopWav(track: BgmTrack): string {
   if (cached) return cached;
 
   const pattern = BGM_PATTERNS[track];
-  const sr = 8000; // Lightweight 8kHz mono PCM for instant synthesis & tiny memory
-  const stepSec = Math.min(1.0, Math.max(0.45, pattern.stepMs / 1000));
+  const sr = 12000; // Crisp 12kHz mono PCM with smooth zero-click loop boundaries
+  const stepSec = Math.min(1.4, Math.max(0.5, pattern.stepMs / 1000));
   const totalSec = stepSec * pattern.chords.length;
   const totalSamples = Math.floor(sr * totalSec);
   const samples = new Float32Array(totalSamples);
@@ -365,19 +365,22 @@ function buildNativeBgmLoopWav(track: BgmTrack): string {
 
   for (let cIdx = 0; cIdx < pattern.chords.length; cIdx++) {
     const chord = pattern.chords[cIdx]!;
+    const bassFreq = (chord[0] ?? 220) * 0.5;
     const pulse = pattern.pulseNote?.[cIdx % (pattern.pulseNote?.length || 1)];
     const startSample = cIdx * stepSamples;
     for (let i = 0; i < stepSamples && startSample + i < totalSamples; i++) {
       const t = i / sr;
-      const env = Math.min(1, t / 0.08) * Math.exp(-t * 2.2);
-      let v = 0;
+      const attack = Math.min(1, t / 0.06);
+      const release = Math.min(1, (stepSamples - i) / (sr * 0.08));
+      const env = attack * release * Math.exp(-t * 1.45);
+      let v = 0.34 * Math.sin(2 * Math.PI * bassFreq * t);
       for (const f of chord) {
-        v += Math.sin(2 * Math.PI * f * t) / chord.length;
+        v += (0.66 / chord.length) * (Math.sin(2 * Math.PI * f * t) + 0.14 * Math.sin(4 * Math.PI * f * t));
       }
-      if (pulse && t < 0.25) {
-        v += 0.35 * Math.sin(2 * Math.PI * pulse * t) * Math.exp(-t * 10);
+      if (pulse && t < 0.32) {
+        v += 0.28 * Math.sin(2 * Math.PI * pulse * t) * Math.exp(-t * 8.5);
       }
-      samples[startSample + i] = v * env * 0.22;
+      samples[startSample + i] = Math.max(-0.9, Math.min(0.9, v * env * 0.28));
     }
   }
 

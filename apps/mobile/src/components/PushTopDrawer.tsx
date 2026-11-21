@@ -172,7 +172,7 @@ export function PushTopDrawer({
               styles.drawerInner,
               { paddingTop: Math.max(42, insets.top + 10) },
             ]}
-            showsVerticalScrollIndicator
+            showsVerticalScrollIndicator={false}
             nestedScrollEnabled
             bounces
             keyboardShouldPersistTaps="handled"
