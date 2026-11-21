@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -16,6 +16,53 @@ import Svg, {
 import { COLORS } from '../theme';
 
 export type BotRivalId = 'valor' | 'loki';
+
+const BOT_PORTRAIT_SOURCES: Record<BotRivalId, ImageSourcePropType> = {
+  valor: require('../../assets/bots/valor.jpg'),
+  loki: require('../../assets/bots/loki.jpg'),
+};
+
+function BotSketchbookPortrait({
+  bot,
+  size,
+  active = false,
+  siphonActive = false,
+}: {
+  bot: BotRivalId;
+  size: number;
+  active?: boolean;
+  siphonActive?: boolean;
+}) {
+  const isLoki = bot === 'loki';
+  const borderColor = isLoki
+    ? siphonActive
+      ? '#ff5940'
+      : active
+        ? '#f3cb6c'
+        : '#b88635'
+    : active
+      ? '#f5d87a'
+      : '#2d5d44';
+  return (
+    <View
+      style={[
+        styles.portraitFrame,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderColor,
+        },
+      ]}
+    >
+      <Image
+        source={BOT_PORTRAIT_SOURCES[bot]}
+        style={{ width: size, height: size, borderRadius: size / 2 }}
+        resizeMode="cover"
+      />
+    </View>
+  );
+}
 
 export interface ValorAvatarSvgProps {
   size?: number;
@@ -376,11 +423,12 @@ export function BotDeskSidePanel({
           isLoki && siphonActive && styles.landscapeStripSiphon,
         ]}
       >
-        {isLoki ? (
-          <LokiAvatarSvg size={avatarSize} active={isThinking} siphonActive={siphonActive} />
-        ) : (
-          <ValorAvatarSvg size={avatarSize} active={isThinking} />
-        )}
+        <BotSketchbookPortrait
+          bot={bot}
+          size={avatarSize}
+          active={isThinking}
+          siphonActive={siphonActive}
+        />
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.nameBadgeRow}>
             <Text
@@ -436,14 +484,14 @@ export function BotDeskSidePanel({
         integrated && { paddingTop: topClearance },
       ]}
     >
-      {/* Subtle etched crest watermark integrated directly into the desk background */}
+      {/* Subtle etched sketchbook portrait integrated directly into the desk background */}
       {integrated && (
         <View pointerEvents="none" style={styles.inlayWatermark}>
-          {isLoki ? (
-            <LokiAvatarSvg size={96} siphonActive={siphonActive} />
-          ) : (
-            <ValorAvatarSvg size={96} />
-          )}
+          <Image
+            source={BOT_PORTRAIT_SOURCES[bot]}
+            style={styles.inlayWatermarkImg}
+            resizeMode="cover"
+          />
         </View>
       )}
       {integrated && (
@@ -453,11 +501,12 @@ export function BotDeskSidePanel({
         </>
       )}
       <View style={styles.topRow}>
-        {isLoki ? (
-          <LokiAvatarSvg size={avatarSize} active={isThinking} siphonActive={siphonActive} />
-        ) : (
-          <ValorAvatarSvg size={avatarSize} active={isThinking} />
-        )}
+        <BotSketchbookPortrait
+          bot={bot}
+          size={avatarSize}
+          active={isThinking}
+          siphonActive={siphonActive}
+        />
 
         <View style={styles.identityCol}>
           <View style={styles.nameBadgeRow}>
@@ -571,9 +620,19 @@ const styles = StyleSheet.create({
   },
   inlayWatermark: {
     position: 'absolute',
-    right: -8,
-    bottom: -18,
-    opacity: 0.11,
+    right: -6,
+    bottom: -14,
+    opacity: 0.16,
+  },
+  inlayWatermarkImg: {
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+  },
+  portraitFrame: {
+    borderWidth: 2.2,
+    overflow: 'hidden',
+    backgroundColor: '#f3ede0',
   },
   inlayRivet: {
     position: 'absolute',
