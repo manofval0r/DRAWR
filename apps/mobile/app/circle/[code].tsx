@@ -14,11 +14,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import Svg, { Circle, Ellipse, Path, Polygon } from 'react-native-svg';
 import {
   ALL_QUESTION_PACKS,
+  BOT_PERSONAS,
   CachedLeaderboard,
+  LOKI_MIN_VP_MULTIPLIER,
   computeGraceDurationMs,
-  computeMultiplayerOlaDeltas,
+  computeLokiClockShrinkMs,
+  computeMultiplayerVpDeltas,
   computeTurnTimerPlan,
   createQuestionLifecycle,
   findCuratedMatch,
@@ -26,11 +30,14 @@ import {
   getClockUrgencyPhase,
   getQuestionsForCategories,
   normalizeGuess,
+  pickBotQuip,
   pickNextTurnPlayer,
   recordQuestionOutcome,
   resolveMatchWinners,
   scoreAnswer,
   shuffleQuestions,
+  type BotPersonaId,
+  type BotQuipEvent,
   type CategoryId,
   type CuratedQuestion,
   type MatchWinners,
@@ -39,7 +46,9 @@ import {
   type RarityTier,
   type ReactionId,
   type TurnMode,
+  type VisualClue,
 } from '@deepcut/shared';
+import { BotDeskSidePanel } from '../../src/components/BotRivalArt';
 import { CategoryBoardArt } from '../../src/components/CategoryBoardArt';
 import {
   ChalkReactionBar,
@@ -76,12 +85,16 @@ import {
   syncGlobalOlaStanding,
   validateAnswerOnline,
 } from '../../src/server-client';
-import { loadSettings, type TypingAssistMode } from '../../src/settings';
+import {
+  DEFAULT_SAYONARA_MESSAGE,
+  loadSettings,
+  type TypingAssistMode,
+} from '../../src/settings';
 import { playSound, setSoundEnabled } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
-  { id: 'bot_amina', name: 'Amina', ola: 1840 },
+  { id: 'bot_valor', name: 'Valor', ola: 1580 },
   { id: 'bot_kofi', name: 'Kofi', ola: 1380 },
   { id: 'bot_nadia', name: 'Nadia', ola: 1620 },
   { id: 'bot_sam', name: 'Sam', ola: 1140 },
@@ -92,11 +105,152 @@ const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
   { id: 'bot_leo', name: 'Leo', ola: 1210 },
 ];
 
+const LOKI_BOT_SEAT = { id: 'bot_loki', name: 'Loki', ola: 1950 };
+
+function SkipTurnIcon({ size = 15, color = '#f4e6b4' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polygon
+        points="4,5 14,12 4,19"
+        fill={color}
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+      <Path d="M18 5v14" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function SayonaraIcon({ size = 15, color = '#ffd9d2' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 19V5h8v3M10 12h10M16 8l4 4-4 4"
+        stroke={color}
+        strokeWidth={2.1}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function ClockSiphonBoltIcon({ size = 12, color = '#fff2c2' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M11.5 2L4.5 11H10L8.5 18L15.5 9H10L11.5 2Z"
+        fill={color}
+        stroke="#240b0a"
+        strokeWidth={1.1}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function AnimalSilhouetteSvg({ iconId, size = 28 }: { iconId: string; size?: number }) {
+  switch (iconId) {
+    case 'big_cat':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M8 14L6 7l6 3.5c2-1 10-1 12 0L30 7l-2 7c2.5 3 2.5 8 0 11.5-2.5 3-6.5 4.5-10 4.5s-7.5-1.5-10-4.5C5.5 22 5.5 17 8 14z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={14} cy={18} r={1.8} fill="#1d3227" />
+          <Circle cx={22} cy={18} r={1.8} fill="#1d3227" />
+          <Polygon points="18,21 15.5,24 20.5,24" fill="#1d3227" />
+        </Svg>
+      );
+    case 'safari_mammal':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M7 27v-7c0-4 3-7 7-7h7l4-5 3 1-2 6c2 1.5 3 4 3 7v5h-3v-5h-3v5h-3v-5h-7v5H7z"
+            fill="#f4e6b4"
+          />
+          <Path d="M25 8l3-3M27 9l4-1" stroke="#f4e6b4" strokeWidth={1.8} strokeLinecap="round" />
+        </Svg>
+      );
+    case 'raptor_wing':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M4 16c5-6 11-6 14-1 3-5 9-5 14 1-4 1-7 4-9 8-2.5-2.5-3.5-3-5-3s-2.5.5-5 3c-2-4-5-7-9-8z"
+            fill="#f4e6b4"
+          />
+          <Polygon points="18,19 16,25 20,25" fill="#d5a342" />
+        </Svg>
+      );
+    case 'ocean_fin':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M6 25c4-7 10-13 18-16-2 6-1 11 4 16H6z"
+            fill="#f4e6b4"
+          />
+          <Path d="M4 28c4-2 8 2 12 0s8 2 16 0" stroke="#9ad6c0" strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+      );
+    case 'reptile_crest':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M7 23c3-6 8-9 15-8l3-4 2 4 3-2-1 5c-2 4-6 7-13 7H7z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={24} cy={18} r={1.6} fill="#1d3227" />
+        </Svg>
+      );
+    case 'nocturnal_owl':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M10 12l-2-5 6 3h8l6-3-2 5c2.5 3.5 2 10-1.5 14-2 2.5-4.5 3.5-6.5 3.5s-4.5-1-6.5-3.5C8 22 7.5 15.5 10 12z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={14.5} cy={17.5} r={2.6} fill="#1d3227" />
+          <Circle cx={21.5} cy={17.5} r={2.6} fill="#1d3227" />
+          <Polygon points="18,19.5 16.3,22.5 19.7,22.5" fill="#d5a342" />
+        </Svg>
+      );
+    default:
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Ellipse cx={18} cy={22} rx={7} ry={6} fill="#f4e6b4" />
+          <Circle cx={11} cy={13} r={2.8} fill="#f4e6b4" />
+          <Circle cx={16} cy={10} r={2.8} fill="#f4e6b4" />
+          <Circle cx={21} cy={10} r={2.8} fill="#f4e6b4" />
+          <Circle cx={26} cy={13} r={2.8} fill="#f4e6b4" />
+        </Svg>
+      );
+  }
+}
+
+function VisualClueBanner({ clue }: { clue: VisualClue }) {
+  return (
+    <View style={styles.visualClueChip}>
+      <View style={styles.visualClueIconWrap}>
+        <AnimalSilhouetteSvg iconId={clue.iconId} size={26} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.visualClueTag}>SILHOUETTE CLUE</Text>
+        <Text style={styles.visualClueHint} numberOfLines={2}>
+          {clue.hint}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export default function CircleBoardScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     code?: string;
     practice?: string;
+    bot?: 'valor' | 'loki';
     mode?: TurnMode;
     cats?: string;
     spectate?: string;
@@ -107,6 +261,7 @@ export default function CircleBoardScreen() {
   const isLandscape = width > height;
 
   const code = (params.code ?? 'K7M2').toUpperCase();
+  const initialBot: BotPersonaId = params.bot === 'loki' ? 'loki' : 'valor';
   const initialMode: TurnMode = params.mode === 'random' ? 'random' : 'sequence';
   const initialCategories = useMemo<CategoryId[]>(() => {
     if (!params.cats) return ['countries', 'sports', 'movies', 'superheroes'];
@@ -117,9 +272,27 @@ export default function CircleBoardScreen() {
   const [mode, setMode] = useState<TurnMode>(initialMode);
   const [categories, setCategories] = useState<CategoryId[]>(initialCategories);
   const [customPack, setCustomPack] = useState<CustomPromptPack | null>(null);
-  const [botDifficulty, setBotDifficulty] = useState<'casual' | 'sharp' | 'grandmaster'>('sharp');
+  const [activeBotPersona, setActiveBotPersona] = useState<BotPersonaId>(initialBot);
+  const [botDifficulty, setBotDifficulty] = useState<'casual' | 'sharp' | 'grandmaster'>(
+    initialBot === 'loki' ? 'grandmaster' : 'sharp',
+  );
   const [showQrDrawer, setShowQrDrawer] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [customSayonaraMessage, setCustomSayonaraMessage] = useState(DEFAULT_SAYONARA_MESSAGE);
+  const [sayonaraBanner, setSayonaraBanner] = useState<string | null>(null);
+  const [botSpeechText, setBotSpeechText] = useState<string>(() =>
+    pickBotQuip({ bot: initialBot, event: 'match_start' }),
+  );
+  const [clockSiphonActive, setClockSiphonActive] = useState(false);
+  const [clockSiphonShrinkMs, setClockSiphonShrinkMs] = useState(0);
+  const lokiVpMultiplierRef = useRef<number>(1.0);
+  const playerTurnStartRef = useRef<number>(0);
+  const playerResponseTimesRef = useRef<number[]>([]);
+  const playerStreakRef = useRef<number>(0);
+  const playerCategoriesRef = useRef<Set<CategoryId>>(new Set());
+  const playerTiersRef = useRef<Set<RarityTier>>(new Set());
+  const lastPlayerWordRef = useRef<string | null>(null);
+  const lastMissedWordRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!params.customPackId) {
@@ -228,6 +401,7 @@ export default function CircleBoardScreen() {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
       setUseSystemKeyboard(s.defaultSystemKeyboard);
+      setCustomSayonaraMessage(s.customSayonaraMessage || DEFAULT_SAYONARA_MESSAGE);
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadGuestProfile(AsyncStorage).then((p) => {
@@ -240,6 +414,7 @@ export default function CircleBoardScreen() {
           username: b.name,
           mascot: 'owl',
           ola: b.ola,
+          vp: b.ola,
           joinedAt: i + 1,
           connected: true,
           readyForNext: true,
@@ -260,12 +435,14 @@ export default function CircleBoardScreen() {
         return;
       }
 
+      const practiceBotSeat = initialBot === 'loki' ? LOKI_BOT_SEAT : EXTRA_BOT_ROSTER[0]!;
       const initialSeats: PlayerSeat[] = [
         {
           playerId: p.playerId,
           username: p.username,
           mascot: p.mascot,
           ola: p.ola,
+          vp: p.ola,
           joinedAt: 1,
           connected: true,
           readyForNext: true,
@@ -275,14 +452,15 @@ export default function CircleBoardScreen() {
           lastTier: null,
           liveTyping: '',
         },
-        // In practice sandbox, start with 1 friend seated so host can immediately hit Start or add up to 10!
+        // In practice sandbox, seat Valor or Loki so host can immediately hit Start or add up to 10!
         ...(params.practice === '1'
           ? [
               {
-                playerId: EXTRA_BOT_ROSTER[0]!.id,
-                username: EXTRA_BOT_ROSTER[0]!.name,
-                mascot: 'owl' as const,
-                ola: EXTRA_BOT_ROSTER[0]!.ola,
+                playerId: practiceBotSeat.id,
+                username: practiceBotSeat.name,
+                mascot: (initialBot === 'loki' ? 'mask' : 'owl') as PlayerSeat['mascot'],
+                ola: practiceBotSeat.ola,
+                vp: practiceBotSeat.ola,
                 joinedAt: 2,
                 connected: true,
                 readyForNext: true,
@@ -527,6 +705,74 @@ export default function CircleBoardScreen() {
     });
   };
 
+  const handleSwitchPracticeBot = (nextBot: BotPersonaId) => {
+    if (!isHost || matchStatus !== 'waiting' || wsConnected) return;
+    hapticSelect();
+    setActiveBotPersona(nextBot);
+    setBotDifficulty(nextBot === 'loki' ? 'grandmaster' : 'sharp');
+    setBotSpeechText(pickBotQuip({ bot: nextBot, event: 'match_start' }));
+    const replacement = nextBot === 'loki' ? LOKI_BOT_SEAT : EXTRA_BOT_ROSTER[0]!;
+    setSeats((prev) => {
+      const hasPrimary = prev.some((s) => s.playerId === 'bot_valor' || s.playerId === 'bot_loki');
+      const updated = hasPrimary
+        ? prev.map((s) =>
+            s.playerId === 'bot_valor' || s.playerId === 'bot_loki'
+              ? {
+                  ...s,
+                  playerId: replacement.id,
+                  username: replacement.name,
+                  mascot: (nextBot === 'loki' ? 'mask' : 'owl') as PlayerSeat['mascot'],
+                  ola: replacement.ola,
+                  vp: replacement.ola,
+                }
+              : s,
+          )
+        : [
+            ...prev,
+            {
+              playerId: replacement.id,
+              username: replacement.name,
+              mascot: (nextBot === 'loki' ? 'mask' : 'owl') as PlayerSeat['mascot'],
+              ola: replacement.ola,
+              vp: replacement.ola,
+              joinedAt: prev.length + 1,
+              connected: true,
+              readyForNext: true,
+              leaves: 3,
+              points: 0,
+              lastWord: null,
+              lastTier: null,
+              liveTyping: '',
+            },
+          ];
+      lbRef.current = new CachedLeaderboard(
+        updated.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
+      );
+      return updated;
+    });
+  };
+
+  const updateBotQuip = (
+    event: BotQuipEvent,
+    opts?: {
+      bot?: BotPersonaId;
+      playerLastWord?: string | null;
+      playerMissedWord?: string | null;
+      playerLeading?: boolean;
+    },
+  ) => {
+    const botId = opts?.bot ?? (seats.some((s) => s.playerId === 'bot_loki') ? 'loki' : activeBotPersona);
+    setBotSpeechText(
+      pickBotQuip({
+        bot: botId,
+        event,
+        playerLastWord: opts?.playerLastWord ?? lastPlayerWordRef.current,
+        playerMissedWord: opts?.playerMissedWord ?? lastMissedWordRef.current,
+        playerLeading: opts?.playerLeading,
+      }),
+    );
+  };
+
   // Host starts the match (strictly requires >1 player!)
   const handleHostStart = () => {
     if (!isHost || seats.length < 2) {
@@ -547,6 +793,22 @@ export default function CircleBoardScreen() {
     usedKeysRef.current.clear();
     setDrawnHistory([]);
     lastUrgentSecRef.current = -1;
+    playerResponseTimesRef.current = [];
+    playerStreakRef.current = 0;
+    playerCategoriesRef.current.clear();
+    playerTiersRef.current.clear();
+    lastPlayerWordRef.current = null;
+    lastMissedWordRef.current = null;
+    lokiVpMultiplierRef.current = seats.some((s) => s.playerId === 'bot_loki')
+      ? LOKI_MIN_VP_MULTIPLIER
+      : 1.0;
+    setClockSiphonActive(false);
+    setClockSiphonShrinkMs(0);
+    setSayonaraBanner(null);
+
+    const isLoki = seats.some((s) => s.playerId === 'bot_loki');
+    setBotSpeechText(pickBotQuip({ bot: isLoki ? 'loki' : 'valor', event: 'match_start' }));
+
     const firstPrompt = freshDeck[0] ?? currentPrompt;
 
     const freshLifecycle = createQuestionLifecycle({
@@ -584,9 +846,51 @@ export default function CircleBoardScreen() {
       hasTop40Bonus,
     });
 
+    let effectiveTurnMs = plan.turnDurationMs;
+    const lokiSeat = currentSeats.find((s) => s.playerId === 'bot_loki' && s.leaves > 0);
+    if (!wsConnected && profile && playerId === profile.playerId) {
+      playerTurnStartRef.current = Date.now();
+      if (lokiSeat) {
+        const times = playerResponseTimesRef.current;
+        const playerAvgResponseMs =
+          times.length > 0 ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0;
+        const catDiversity = Math.min(1, playerCategoriesRef.current.size / 3);
+        const tierDiversity = Math.min(1, playerTiersRef.current.size / 3);
+        const adaptabilityScore = Number((catDiversity * 0.45 + tierDiversity * 0.55).toFixed(2));
+        const mySeat = currentSeats.find((s) => s.playerId === profile.playerId);
+        const siphon = computeLokiClockShrinkMs({
+          baseTurnMs: plan.turnDurationMs,
+          playerAvgResponseMs,
+          playerRarityPts: mySeat?.points ?? 0,
+          lokiRarityPts: lokiSeat.points,
+          playerStreak: playerStreakRef.current,
+          adaptabilityScore,
+        });
+        effectiveTurnMs = siphon.effectiveTurnMs;
+        setClockSiphonActive(siphon.active);
+        setClockSiphonShrinkMs(siphon.shrinkMs);
+        lokiVpMultiplierRef.current = Math.max(
+          lokiVpMultiplierRef.current,
+          siphon.vpBonusMultiplier,
+        );
+        if (siphon.active) {
+          updateBotQuip('clock_shrink', {
+            bot: 'loki',
+            playerLeading: (mySeat?.points ?? 0) >= lokiSeat.points,
+          });
+        }
+      } else {
+        setClockSiphonActive(false);
+        setClockSiphonShrinkMs(0);
+      }
+    } else {
+      setClockSiphonActive(false);
+      setClockSiphonShrinkMs(0);
+    }
+
     expiredHandledRef.current = false;
-    setTotalTurnMs(plan.turnDurationMs);
-    setRemainingMs(plan.turnDurationMs);
+    setTotalTurnMs(effectiveTurnMs);
+    setRemainingMs(effectiveTurnMs);
     setTotalGraceMs(graceMs);
     setGraceRemainingMs(graceMs);
   };
@@ -642,6 +946,10 @@ export default function CircleBoardScreen() {
     expiredHandledRef.current = true;
     playSound('bell');
     setLossTrigger((n) => n + 1);
+    if (profile && activePlayerId === profile.playerId) {
+      playerStreakRef.current = 0;
+      updateBotQuip('player_timeout');
+    }
 
     setSeats((prev) =>
       prev.map((s) =>
@@ -693,18 +1001,38 @@ export default function CircleBoardScreen() {
       finalSeats.map((s) => ({ playerId: s.playerId, leaves: s.leaves, points: s.points })),
     );
     setMatchWinners(winners);
+    setClockSiphonActive(false);
 
     const byRarity = [...finalSeats].sort((a, b) => b.points - a.points);
     const bySurvival = [...finalSeats].sort((a, b) => b.leaves - a.leaves || b.points - a.points);
 
-    const deltas = computeMultiplayerOlaDeltas(
+    const lokiSeated = finalSeats.some((s) => s.playerId === 'bot_loki');
+    const playerWon = Boolean(
+      profile &&
+        (winners.survivorWinnerId === profile.playerId ||
+          winners.rarityWinnerId === profile.playerId),
+    );
+    const lokiBonusMult =
+      lokiSeated && playerWon
+        ? Math.max(LOKI_MIN_VP_MULTIPLIER, lokiVpMultiplierRef.current)
+        : 1;
+
+    if (!wsConnected && finalSeats.some((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor')) {
+      updateBotQuip(playerWon ? 'player_win' : 'bot_win', {
+        bot: lokiSeated ? 'loki' : 'valor',
+      });
+    }
+
+    const deltas = computeMultiplayerVpDeltas(
       finalSeats.map((s) => ({
         playerId: s.playerId,
-        currentOla: s.ola ?? 1000,
+        currentVp: s.vp ?? s.ola ?? 1200,
+        currentOla: s.ola ?? 1200,
         matchesPlayed: 5,
         rarityRank: byRarity.findIndex((x) => x.playerId === s.playerId) + 1,
         survivalRank: bySurvival.findIndex((x) => x.playerId === s.playerId) + 1,
         drawnOnceCount: s.playerId === profile?.playerId ? myDrawnOnceCountRef.current : 0,
+        rivalMultiplier: s.playerId === profile?.playerId ? lokiBonusMult : 1,
       })),
     );
 
@@ -805,48 +1133,76 @@ export default function CircleBoardScreen() {
     });
   };
 
-  // Bot turn simulation (streams realistic live keystrokes on their slip!)
+  // Bot turn simulation (Loki = razor-sharp & fast; Valor = steady scholar!)
   useEffect(() => {
     if (matchStatus !== 'playing' || !activePlayerId.startsWith('bot_')) return;
+
+    const isLokiTurn = activePlayerId === 'bot_loki';
+    const isValorTurn = activePlayerId === 'bot_valor';
+    if (isLokiTurn || isValorTurn) {
+      updateBotQuip('bot_turn', { bot: isLokiTurn ? 'loki' : 'valor' });
+    }
 
     const pool = currentPrompt.answers.filter(
       (a) => !usedKeysRef.current.has(normalizeGuess(a.canonical)),
     );
-    const tierPool =
-      botDifficulty === 'casual'
-        ? pool.filter((a) => a.baseRarityScore <= 0.55)
-        : botDifficulty === 'grandmaster'
-          ? pool.filter((a) => a.baseRarityScore >= 0.6)
-          : pool;
+    const tierPool = isLokiTurn
+      ? pool.filter((a) => a.baseRarityScore >= 0.58)
+      : isValorTurn
+        ? pool.filter((a) => a.baseRarityScore <= 0.65)
+        : botDifficulty === 'casual'
+          ? pool.filter((a) => a.baseRarityScore <= 0.55)
+          : botDifficulty === 'grandmaster'
+            ? pool.filter((a) => a.baseRarityScore >= 0.6)
+            : pool;
     const effectivePool = tierPool.length > 0 ? tierPool : pool;
     const chosen = effectivePool[Math.floor(Math.random() * effectivePool.length)];
-    const thinkMs = botDifficulty === 'grandmaster' ? 950 : botDifficulty === 'casual' ? 2300 : 1550;
-    const keystrokeMs = botDifficulty === 'grandmaster' ? 115 : botDifficulty === 'casual' ? 210 : 160;
+    const thinkMs = isLokiTurn
+      ? 760
+      : isValorTurn
+        ? 1720
+        : botDifficulty === 'grandmaster'
+          ? 950
+          : botDifficulty === 'casual'
+            ? 2300
+            : 1550;
+    const keystrokeMs = isLokiTurn
+      ? 92
+      : isValorTurn
+        ? 170
+        : botDifficulty === 'grandmaster'
+          ? 115
+          : botDifficulty === 'casual'
+            ? 210
+            : 160;
 
     if (!chosen) {
       // Let them think and run into grace/timeout naturally
       return;
     }
 
+    let typeInterval: ReturnType<typeof setInterval> | null = null;
     const thinkDelay = setTimeout(() => {
       let i = 0;
-      const typeInterval = setInterval(() => {
+      typeInterval = setInterval(() => {
         i += 1;
         const slice = chosen.canonical.slice(0, i);
         setSeats((prev) =>
           prev.map((s) => (s.playerId === activePlayerId ? { ...s, liveTyping: slice } : s)),
         );
         if (i >= chosen.canonical.length) {
-          clearInterval(typeInterval);
+          if (typeInterval) clearInterval(typeInterval);
           setTimeout(() => {
             commitWordForPlayer(activePlayerId, chosen.canonical, chosen.baseRarityScore);
-          }, 280);
+          }, isLokiTurn ? 180 : 280);
         }
       }, keystrokeMs);
-      return () => clearInterval(typeInterval);
     }, thinkMs);
 
-    return () => clearTimeout(thinkDelay);
+    return () => {
+      clearTimeout(thinkDelay);
+      if (typeInterval) clearInterval(typeInterval);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePlayerId, matchStatus, promptIdx]);
 
@@ -914,18 +1270,46 @@ export default function CircleBoardScreen() {
     }
 
     if (playerId === profile?.playerId) {
+      if (playerTurnStartRef.current > 0) {
+        const elapsed = Math.max(250, Date.now() - playerTurnStartRef.current);
+        playerResponseTimesRef.current = [...playerResponseTimesRef.current.slice(-7), elapsed];
+      }
+      playerStreakRef.current += 1;
+      playerCategoriesRef.current.add(currentPrompt.category);
+      playerTiersRef.current.add(scored.tier);
+      lastPlayerWordRef.current = canonical;
+
       const isObscurePlus =
         scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
-      if (isObscurePlus && !wsConnected) {
-        const botPeer = seats.find((s) => s.playerId.startsWith('bot_'));
+      if (!wsConnected) {
+        const botPeer = seats.find((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor');
         if (botPeer) {
-          setTimeout(() => {
-            playSound('reaction');
-            spawnReactionBurst(
-              botPeer.username,
-              scored.tier === 'drawn_once' || scored.tier === 'phantom' ? 'respect' : 'spark',
-            );
-          }, 480);
+          const myNextPts = (player?.points ?? 0) + scored.points;
+          const quipEvent: BotQuipEvent =
+            scored.tier === 'drawn_once' || scored.tier === 'phantom'
+              ? 'player_phantom'
+              : scored.tier === 'obscure'
+                ? 'player_rare'
+                : scored.tier === 'clever'
+                  ? 'player_clever'
+                  : 'player_common';
+          updateBotQuip(quipEvent, {
+            bot: botPeer.playerId === 'bot_loki' ? 'loki' : 'valor',
+            playerLastWord: canonical,
+            playerLeading: myNextPts >= botPeer.points,
+          });
+        }
+        if (isObscurePlus) {
+          const reactionPeer = seats.find((s) => s.playerId.startsWith('bot_'));
+          if (reactionPeer) {
+            setTimeout(() => {
+              playSound('reaction');
+              spawnReactionBurst(
+                reactionPeer.username,
+                scored.tier === 'drawn_once' || scored.tier === 'phantom' ? 'respect' : 'spark',
+              );
+            }, 480);
+          }
         }
       }
       void recordProgressEvent(AsyncStorage, {
@@ -1021,6 +1405,11 @@ export default function CircleBoardScreen() {
       // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
+      lastMissedWordRef.current = raw;
+      playerStreakRef.current = 0;
+      if (!wsConnected && seats.some((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor')) {
+        updateBotQuip('player_miss', { playerMissedWord: raw });
+      }
       setDraft('');
       setSeats((prev) =>
         prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
@@ -1038,6 +1427,97 @@ export default function CircleBoardScreen() {
       match.rescued ? `Rescued "${raw}" -> ${match.answer.canonical}` : null,
     );
     commitWordForPlayer(profile.playerId, match.answer.canonical, match.answer.baseRarityScore);
+  };
+
+  // Skip Turn: forfeits current turn, loses 1 clover leaf, advances to a fresh question
+  const handleSkipTurn = () => {
+    if (!isYourTurn || !profile || matchStatus !== 'playing' || isSpectator || wsConnected) return;
+    hapticNotify(Haptics.NotificationFeedbackType.Warning);
+    playSound('wrong');
+    setLossTrigger((n) => n + 1);
+    playerStreakRef.current = 0;
+    setDraft('');
+    setRetryNotice(null);
+
+    if (seats.some((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor')) {
+      updateBotQuip('player_timeout');
+    }
+
+    const updatedSeats = seats.map((s) =>
+      s.playerId === profile.playerId
+        ? {
+            ...s,
+            leaves: Math.max(0, s.leaves - 1),
+            liveTyping: '',
+            lastWord: s.leaves <= 1 ? 'Out · Skip' : 'Skipped',
+          }
+        : s,
+    );
+    setSeats(updatedSeats);
+    showStamp('SKIPPED', 'Lost 1 clover leaf · Fresh question', COLORS.rarity.drawn_once);
+
+    const alive = updatedSeats.filter((s) => s.leaves > 0);
+    if (alive.length <= 1) {
+      setTimeout(() => {
+        finalizeMatchAndUpdateOla(updatedSeats);
+      }, 950);
+      return;
+    }
+
+    usedKeysRef.current.clear();
+    setDrawnHistory([]);
+    const nextCursor = promptIdx + 1;
+    let nextP = shuffledDeck[nextCursor];
+    if (!nextP) {
+      const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+      setShuffledDeck(reshuffled);
+      setPromptIdx(0);
+      nextP = reshuffled[0]!;
+    } else {
+      setPromptIdx(nextCursor);
+    }
+
+    const fresh = createQuestionLifecycle({
+      alivePlayers: Math.max(2, alive.length),
+      poolSize: nextP.poolSize,
+      estimatedAnswerCount: nextP.estimatedAnswerCount,
+      seed: Date.now(),
+    });
+    setLifecycle(fresh);
+
+    const nextId =
+      pickNextTurnPlayer({
+        mode,
+        seats: updatedSeats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
+        currentPlayerId: profile.playerId,
+      }) ?? alive[0]!.playerId;
+    setActivePlayerId(nextId);
+    armTurnClock(nextId, nextP.poolSize, 0, updatedSeats);
+  };
+
+  // Sayonara ("Bye"): ONLY available on last leaf (leaves === 1); dramatic chalk banner + graceful bow-out
+  const handleSayonara = () => {
+    if (matchStatus !== 'playing' || !profile || isSpectator) return;
+    const mySeat = seats.find((s) => s.playerId === profile.playerId);
+    if (!mySeat || mySeat.leaves !== 1) return;
+
+    hapticNotify(Haptics.NotificationFeedbackType.Warning);
+    playSound('bell');
+    setDraft('');
+    setRetryNotice(null);
+    setSayonaraBanner(customSayonaraMessage);
+
+    const updatedSeats = seats.map((s) =>
+      s.playerId === profile.playerId
+        ? { ...s, leaves: 0, liveTyping: '', lastWord: 'Sayonara' }
+        : s,
+    );
+    setSeats(updatedSeats);
+
+    setTimeout(() => {
+      setSayonaraBanner(null);
+      finalizeMatchAndUpdateOla(updatedSeats);
+    }, 1350);
   };
 
   const crewPoints = useMemo(
@@ -1204,6 +1684,13 @@ export default function CircleBoardScreen() {
   const activeTheme = resolveActiveDeskTheme(locker);
   const inviteUrl = `https://deepcut.app/c/${code}`;
   const allCats = Object.keys(CATEGORY_META) as CategoryId[];
+  const mySeatObj = profile ? seats.find((s) => s.playerId === profile.playerId) : undefined;
+  const myLeaves = mySeatObj?.leaves ?? 0;
+  const primaryBotSeat = !wsConnected
+    ? seats.find((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor') ?? null
+    : null;
+  const primaryBotId: BotPersonaId = primaryBotSeat?.playerId === 'bot_loki' ? 'loki' : 'valor';
+  const primaryBotMeta = BOT_PERSONAS[primaryBotId];
 
   return (
     <PushBottomDrawer
@@ -1265,7 +1752,8 @@ export default function CircleBoardScreen() {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        enabled={useSystemKeyboard}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        enabled={useSystemKeyboard && !isDesktopWeb}
       >
       <View
         style={[
@@ -1328,6 +1816,23 @@ export default function CircleBoardScreen() {
             </Pressable>
           </View>
 
+          {/* Valor / Loki Desk-Side Rival Panel during Practice Desk matches */}
+          {primaryBotSeat && (!isLandscape || isDesktopWeb) && (
+            <View style={styles.botDeskSlot}>
+              <BotDeskSidePanel
+                bot={primaryBotId}
+                name={primaryBotMeta.name}
+                title={primaryBotMeta.title}
+                speechText={botSpeechText}
+                isThinking={matchStatus === 'playing' && activePlayerId === primaryBotSeat.playerId}
+                siphonActive={primaryBotId === 'loki' && clockSiphonActive}
+                score={primaryBotSeat.points}
+                leaves={primaryBotSeat.leaves}
+                compact={!isDesktopWeb}
+              />
+            </View>
+          )}
+
           {/* Permanent ink stamp residue left by Phantom / Drawn Once */}
           {inkMarks.map((m, idx) => (
             <View
@@ -1349,7 +1854,7 @@ export default function CircleBoardScreen() {
 
           {/* Full-screen Crew Perimeter Arena + Oversized Mechanical Clock */}
           <View
-            style={styles.arena}
+            style={[styles.arena, primaryBotSeat && (!isLandscape || isDesktopWeb) && styles.arenaWithBot]}
             onLayout={(e) => {
               const { width: w, height: h } = e.nativeEvent.layout;
               if (w > 0 && h > 0) setArenaSize({ width: w, height: h });
@@ -1408,8 +1913,16 @@ export default function CircleBoardScreen() {
             })}
           </View>
 
+          {/* Dramatic Sayonara Chalk Banner Overlay */}
+          {sayonaraBanner && (
+            <View style={styles.sayonaraOverlay} pointerEvents="none">
+              <Text style={styles.sayonaraBannerTitle}>SAYONARA</Text>
+              <Text style={styles.sayonaraBannerSub}>{sayonaraBanner}</Text>
+            </View>
+          )}
+
           {/* Wax-Seal / Rarity Stamp Overlay */}
-          {stampBanner && (
+          {stampBanner && !sayonaraBanner && (
             <View
               style={[
                 styles.stampPopup,
@@ -1425,6 +1938,15 @@ export default function CircleBoardScreen() {
                 {stampBanner.title}
               </Text>
               <Text style={styles.stampSub}>{stampBanner.sub}</Text>
+            </View>
+          )}
+
+          {/* Floating Retry Notice (never shifts DeskKeyboard!) */}
+          {retryNotice && (
+            <View style={styles.floatingRetryWrap} pointerEvents="none">
+              <View style={styles.retryPill}>
+                <Text style={styles.retryText}>{retryNotice}</Text>
+              </View>
             </View>
           )}
 
@@ -1501,19 +2023,32 @@ export default function CircleBoardScreen() {
                     </Pressable>
 
                     {!wsConnected && (
-                      <Pressable
-                        onPress={() => {
-                          hapticSelect();
-                          setBotDifficulty((d) =>
-                            d === 'casual' ? 'sharp' : d === 'sharp' ? 'grandmaster' : 'casual',
-                          );
-                        }}
-                        style={styles.lobbySmallChip}
-                      >
-                        <Text style={styles.lobbySmallChipText}>
-                          Bots: {botDifficulty === 'casual' ? 'Casual' : botDifficulty === 'sharp' ? 'Sharp' : 'Grandmaster'}
-                        </Text>
-                      </Pressable>
+                      <>
+                        <Pressable
+                          onPress={() => handleSwitchPracticeBot(primaryBotId === 'loki' ? 'valor' : 'loki')}
+                          style={[
+                            styles.lobbySmallChip,
+                            primaryBotId === 'loki' && styles.lobbyLokiChip,
+                          ]}
+                        >
+                          <Text style={styles.lobbySmallChipText}>
+                            Rival: {primaryBotId === 'loki' ? 'Loki (1950 VP)' : 'Valor (Chill)'}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            hapticSelect();
+                            setBotDifficulty((d) =>
+                              d === 'casual' ? 'sharp' : d === 'sharp' ? 'grandmaster' : 'casual',
+                            );
+                          }}
+                          style={styles.lobbySmallChip}
+                        >
+                          <Text style={styles.lobbySmallChipText}>
+                            Bots: {botDifficulty === 'casual' ? 'Casual' : botDifficulty === 'sharp' ? 'Sharp' : 'Grandmaster'}
+                          </Text>
+                        </Pressable>
+                      </>
                     )}
                   </View>
 
@@ -1568,11 +2103,22 @@ export default function CircleBoardScreen() {
                     <Text style={styles.chalkMetaText}>
                       {CATEGORY_META[currentPrompt.category].label.toUpperCase()}
                     </Text>
-                    <Text style={styles.poolBadge}>
-                      {currentPrompt.poolSize} · {Math.round(totalTurnMs / 1000)}s clock
-                    </Text>
+                    <View style={styles.chalkMetaBadges}>
+                      {clockSiphonActive && (
+                        <View style={styles.siphonChalkPill}>
+                          <ClockSiphonBoltIcon size={11} color="#fff2c2" />
+                          <Text style={styles.siphonChalkText}>
+                            CLOCK SIPHON -{Math.max(1, Math.round(clockSiphonShrinkMs / 1000))}s
+                          </Text>
+                        </View>
+                      )}
+                      <Text style={styles.poolBadge}>
+                        {currentPrompt.poolSize} · {Math.round(totalTurnMs / 1000)}s clock
+                      </Text>
+                    </View>
                   </View>
                   <Text style={styles.chalkPrompt}>{currentPrompt.text}</Text>
+                  {currentPrompt.visualClue && <VisualClueBanner clue={currentPrompt.visualClue} />}
                   <View style={styles.notches}>
                     {Array.from({ length: Math.min(12, lifecycle.maxAnswers) }).map((_, i) => (
                       <View
@@ -1616,20 +2162,44 @@ export default function CircleBoardScreen() {
                 </View>
               ) : (
                 <>
-                  {retryNotice && (
-                    <View style={styles.retryPill}>
-                      <Text style={styles.retryText}>{retryNotice}</Text>
+                  <View style={styles.actionStripRow}>
+                    <View style={{ flex: 1 }}>
+                      <DrawnHistoryStrip
+                        entries={drawnHistory}
+                        compact={isLandscape && !isDesktopWeb}
+                        onOpenFullHistory={() => {
+                          hapticSelect();
+                          setTopDrawerTab('history');
+                          setShowStandingsDrawer(true);
+                        }}
+                      />
                     </View>
-                  )}
-                  <DrawnHistoryStrip
-                    entries={drawnHistory}
-                    compact={isLandscape && !isDesktopWeb}
-                    onOpenFullHistory={() => {
-                      hapticSelect();
-                      setTopDrawerTab('history');
-                      setShowStandingsDrawer(true);
-                    }}
-                  />
+                    {!wsConnected && (
+                      <Pressable
+                        onPress={handleSkipTurn}
+                        disabled={!isYourTurn}
+                        style={({ pressed }) => [
+                          styles.skipIconBtn,
+                          !isYourTurn && styles.actionBtnDisabled,
+                          pressed && isYourTurn && styles.pressed,
+                        ]}
+                        accessibilityLabel="Skip Turn"
+                      >
+                        <SkipTurnIcon size={14} color="#f4e6b4" />
+                        <Text style={styles.skipIconText}>Skip</Text>
+                      </Pressable>
+                    )}
+                    {myLeaves === 1 && (
+                      <Pressable
+                        onPress={handleSayonara}
+                        style={({ pressed }) => [styles.sayonaraIconBtn, pressed && styles.pressed]}
+                        accessibilityLabel="Sayonara"
+                      >
+                        <SayonaraIcon size={14} color="#ffe0da" />
+                        <Text style={styles.sayonaraIconText}>Bye</Text>
+                      </Pressable>
+                    )}
+                  </View>
                   <DeskKeyboard
                     value={draft}
                     onChangeText={handleTypingChange}
@@ -2083,6 +2653,153 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.inkSoft,
+  },
+  botDeskSlot: {
+    marginTop: 46,
+    marginHorizontal: 10,
+    zIndex: 12,
+  },
+  arenaWithBot: {
+    marginTop: 4,
+  },
+  sayonaraOverlay: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '36%',
+    left: 20,
+    right: 20,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 3,
+    borderColor: COLORS.brass,
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    alignItems: 'center',
+    gap: 4,
+    zIndex: 45,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  sayonaraBannerTitle: {
+    color: '#f6d57a',
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: 1.6,
+  },
+  sayonaraBannerSub: {
+    color: COLORS.chalkText,
+    fontSize: 14,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  floatingRetryWrap: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 44,
+    alignItems: 'center',
+    zIndex: 30,
+  },
+  lobbyLokiChip: {
+    backgroundColor: 'rgba(197, 58, 39, 0.28)',
+    borderColor: '#ff7058',
+  },
+  chalkMetaBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  siphonChalkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#c53a27',
+    borderWidth: 1,
+    borderColor: '#ffd46b',
+    borderRadius: 99,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  siphonChalkText: {
+    color: '#fff6dc',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  visualClueChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(244, 230, 180, 0.11)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(244, 230, 180, 0.36)',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  visualClueIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: 'rgba(18, 34, 25, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(213, 163, 66, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  visualClueTag: {
+    color: '#f4e6b4',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  visualClueHint: {
+    color: COLORS.chalkDim,
+    fontSize: 11,
+    fontWeight: '700',
+    lineHeight: 14,
+  },
+  actionStripRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  skipIconBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  skipIconText: {
+    color: '#f4e6b4',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  sayonaraIconBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#7a1f16',
+    borderWidth: 1.5,
+    borderColor: '#f3a698',
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  sayonaraIconText: {
+    color: '#ffe8e3',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  actionBtnDisabled: {
+    opacity: 0.42,
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });

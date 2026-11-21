@@ -14,9 +14,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import {
+  DEFAULT_STARTING_VP,
   getOlaRank,
   getOlaRankProgress,
-  OLA_RANKS,
+  VP_RANKS,
+  type BotPersonaId,
   type CategoryId,
   type CircleSummary,
   type TurnMode,
@@ -32,6 +34,7 @@ import {
   ForwardArrowIcon,
   GearIcon,
   GridCardsIcon,
+  MusicNoteIcon,
   TrophyIcon,
 } from '../src/components/UiIcons';
 import { hapticImpact, hapticSelect, setHapticsEnabled } from '../src/haptics';
@@ -53,11 +56,13 @@ import {
   sanitizeRoomCode,
 } from '../src/server-client';
 import {
+  DEFAULT_SAYONARA_MESSAGE,
   DEFAULT_SETTINGS,
   detectLiveLanServerHost,
   loadSettings,
   saveSettings,
   type AppSettings,
+  type BgmTrackId,
 } from '../src/settings';
 import {
   INITIAL_OTA_STATE,
@@ -66,10 +71,116 @@ import {
   getOtaMetadata,
   type OtaUpdateState,
 } from '../src/ota-updates';
-import { playSound, setSoundEnabled } from '../src/sound';
+import {
+  playSound,
+  setBgmEnabled,
+  setBgmTrack,
+  setSoundEnabled,
+  startBgm,
+  stopBgm,
+} from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
+const CORE_MIX_CATEGORIES: CategoryId[] = [
+  'countries',
+  'korea',
+  'movies',
+  'nigeria',
+  'animals',
+  'sports',
+];
+
+const BGM_TRACK_OPTIONS: ReadonlyArray<{
+  id: BgmTrackId;
+  title: string;
+  theme: string;
+  meta: string;
+}> = [
+  {
+    id: 'study_desk',
+    title: 'Study And Relax',
+    theme: 'Cozy Study Desk',
+    meta: '72 BPM · Lo-Fi Jazz',
+  },
+  {
+    id: 'chalkboard_groove',
+    title: 'Music to Delight',
+    theme: 'Chalkboard Groove',
+    meta: '104 BPM · Woodblock',
+  },
+  {
+    id: 'clock_sprint',
+    title: 'Chase Pulse',
+    theme: 'Brass Clock Sprint',
+    meta: '135 BPM · Loki Sprint',
+  },
+];
+
+const HeroBrassClock = React.memo(function HeroBrassClock({
+  onPress,
+}: {
+  onPress: () => void;
+}) {
+  const [clockTickDeg, setClockTickDeg] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setClockTickDeg((d) => (d + 6) % 360), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.heroClockWrap, pressed && styles.pressed]}
+    >
+      <Svg width={92} height={92} viewBox="0 0 92 92">
+        <Circle cx={46} cy={46} r={41} fill="#f8f1e2" stroke={COLORS.brass} strokeWidth={5} />
+        <Circle
+          cx={46}
+          cy={46}
+          r={34}
+          fill="none"
+          stroke="rgba(34,48,62,0.16)"
+          strokeWidth={1.5}
+          strokeDasharray="3 3"
+        />
+        <Line x1={46} y1={12} x2={46} y2={18} stroke={COLORS.rarity.drawn_once} strokeWidth={2.5} strokeLinecap="round" />
+        <Line x1={80} y1={46} x2={74} y2={46} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
+        <Line x1={46} y1={80} x2={46} y2={74} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
+        <Line x1={12} y1={46} x2={18} y2={46} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
+        {/* Ticking short hand */}
+        <Path
+          d="M46 46 L46 24"
+          stroke="#a67218"
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          rotation={clockTickDeg}
+          origin="46, 46"
+        />
+        {/* Long crimson pointer */}
+        <Polygon
+          points="46,11 41,24 51,24"
+          fill={COLORS.rarity.drawn_once}
+          rotation={-32}
+          origin="46, 46"
+        />
+        <Path
+          d="M46 52 L46 21"
+          stroke={COLORS.ink}
+          strokeWidth={3.2}
+          strokeLinecap="round"
+          rotation={-32}
+          origin="46, 46"
+        />
+        <Circle cx={46} cy={46} r={5} fill={COLORS.brass} stroke={COLORS.ink} strokeWidth={1.6} />
+      </Svg>
+      <View style={styles.heroClover}>
+        <LivingClover leaves={4} size={34} />
+      </View>
+    </Pressable>
+  );
+});
 
 export default function HomeDeskScreen() {
   const router = useRouter();
@@ -81,7 +192,9 @@ export default function HomeDeskScreen() {
   const [joinCode, setJoinCode] = useState('');
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>([]);
 
-  const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'rules' | 'ranks' | 'settings'>('none');
+  const [activeDrawer, setActiveDrawer] = useState<
+    'none' | 'create' | 'spar' | 'rules' | 'ranks' | 'settings'
+  >('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [locker, setLocker] = useState<LockerSelection>(DEFAULT_LOCKER);
   const [otaState, setOtaState] = useState<OtaUpdateState>(() => {
@@ -92,7 +205,6 @@ export default function HomeDeskScreen() {
       runtimeVersion: meta.runtimeVersion,
     };
   });
-  const [clockTickDeg, setClockTickDeg] = useState(0);
   const [creatingCircle, setCreatingCircle] = useState(false);
   const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
   const [serverHostLabel, setServerHostLabel] = useState('');
@@ -103,6 +215,11 @@ export default function HomeDeskScreen() {
   const [mode, setMode] = useState<TurnMode>('sequence');
   const [maxPlayers, setMaxPlayers] = useState(6);
   const [isPublic, setIsPublic] = useState(true);
+
+  // Practice Spar Desk configuration
+  const [sparBot, setSparBot] = useState<BotPersonaId>('valor');
+  const [sparMode, setSparMode] = useState<TurnMode>('sequence');
+  const [sparCats, setSparCats] = useState<CategoryId[]>(CORE_MIX_CATEGORIES);
 
   const probeServer = async (hostOverride?: string) => {
     setServerStatus('checking');
@@ -126,6 +243,8 @@ export default function HomeDeskScreen() {
       setSettings(s);
       setHapticsEnabled(s.hapticsEnabled);
       setSoundEnabled(s.soundEnabled);
+      setBgmEnabled(s.bgmEnabled);
+      setBgmTrack(s.bgmTrack);
       void probeServer(s.serverHost);
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
@@ -142,12 +261,6 @@ export default function HomeDeskScreen() {
       void loadLockerSelection(AsyncStorage).then(setLocker);
     }, []),
   );
-
-  // Gentle ticking desk clock emblem on the Home Desk
-  useEffect(() => {
-    const t = setInterval(() => setClockTickDeg((d) => (d + 6) % 360), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const commitUsername = async () => {
     if (!profile) return;
@@ -170,13 +283,50 @@ export default function HomeDeskScreen() {
     );
   };
 
+  const toggleSparCategory = (cat: CategoryId) => {
+    hapticSelect();
+    setSparCats((prev) =>
+      prev.includes(cat)
+        ? prev.length > 1
+          ? prev.filter((c) => c !== cat)
+          : prev
+        : [...prev, cat],
+    );
+  };
+
+  const handleStartSparring = () => {
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    setActiveDrawer('none');
+    router.push({
+      pathname: '/circle/[code]',
+      params: {
+        code: 'DESK',
+        practice: '1',
+        bot: sparBot,
+        mode: sparMode,
+        cats: sparCats.join(','),
+      },
+    });
+  };
+
   const updateSettings = async (patch: Partial<AppSettings>) => {
     const saved = await saveSettings(AsyncStorage, { ...settings, ...patch });
     setSettings(saved);
     setHapticsEnabled(saved.hapticsEnabled);
     setSoundEnabled(saved.soundEnabled);
+    setBgmEnabled(saved.bgmEnabled);
+    setBgmTrack(saved.bgmTrack);
     if (patch.soundEnabled === true) {
       playSound('accept');
+    }
+    if (patch.bgmEnabled === false || patch.soundEnabled === false) {
+      stopBgm();
+    } else if (
+      (patch.bgmEnabled === true || patch.bgmTrack !== undefined) &&
+      saved.bgmEnabled &&
+      saved.soundEnabled
+    ) {
+      startBgm(saved.bgmTrack);
     }
     if (patch.serverHost !== undefined) {
       void probeServer(saved.serverHost);
@@ -233,77 +383,118 @@ export default function HomeDeskScreen() {
     router.push({ pathname: '/circle/[code]', params: { code: clean } });
   };
 
-  const myRank = getOlaRank(profile?.ola ?? 1000);
-  const myOlaProg = getOlaRankProgress(profile?.ola ?? 1000);
+  const myVp = profile?.ola ?? DEFAULT_STARTING_VP;
+  const myRank = getOlaRank(myVp);
+  const myOlaProg = getOlaRankProgress(myVp);
   const activeDeskTheme = resolveActiveDeskTheme(locker);
 
   const createDrawerNode = (
     <View style={styles.drawerBody}>
       <View style={styles.sheetHeader}>
         <Text style={styles.sheetTitle}>Set Up Your Desk</Text>
-        <Pressable onPress={() => !creatingCircle && setActiveDrawer('none')}>
+        <Pressable
+          hitSlop={6}
+          onPress={() => !creatingCircle && setActiveDrawer('none')}
+          style={({ pressed }) => [pressed && styles.pressed]}
+        >
           <Text style={styles.sheetClose}>Close</Text>
         </Pressable>
       </View>
 
-      <TextInput
-        value={circleTitle}
-        onChangeText={setCircleTitle}
-        style={styles.sheetInput}
-        placeholder="Table name"
-        placeholderTextColor={COLORS.inkSoft}
-      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <TextInput
+          value={circleTitle}
+          onChangeText={setCircleTitle}
+          style={styles.sheetInput}
+          placeholder="Table name"
+          placeholderTextColor={COLORS.inkSoft}
+        />
 
-      <View style={styles.catGrid}>
-        {ALL_CATEGORIES.map((cat) => {
-          const active = selectedCats.includes(cat);
-          return (
-            <Pressable
-              key={cat}
-              onPress={() => toggleCategory(cat)}
-              style={[
-                styles.catPill,
-                { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
-                active && styles.catPillActive,
-              ]}
-            >
-              <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.togglesRow}>
-        <Pressable
-          onPress={() => {
-            hapticSelect();
-            setMode(mode === 'sequence' ? 'random' : 'sequence');
-          }}
-          style={styles.toggleChip}
-        >
-          <Text style={styles.toggleChipText}>
-            {mode === 'sequence' ? 'Sequence' : 'Random'}
+        <View style={styles.catGridHeader}>
+          <Text style={styles.settingsSectionLabel}>
+            CATEGORIES ({selectedCats.length}/{ALL_CATEGORIES.length})
           </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            hapticSelect();
-            setMaxPlayers((m) => (m >= 10 ? 2 : m + 2));
-          }}
-          style={styles.toggleChip}
-        >
-          <Text style={styles.toggleChipText}>Max {maxPlayers}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            hapticSelect();
-            setIsPublic((p) => !p);
-          }}
-          style={styles.toggleChip}
-        >
-          <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
-        </Pressable>
-      </View>
+          <View style={styles.presetRow}>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                setSelectedCats(ALL_CATEGORIES);
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>All {ALL_CATEGORIES.length}</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                setSelectedCats(CORE_MIX_CATEGORIES);
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>Core Mix</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.catGrid}>
+          {ALL_CATEGORIES.map((cat) => {
+            const active = selectedCats.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                hitSlop={4}
+                onPress={() => toggleCategory(cat)}
+                style={({ pressed }) => [
+                  styles.catPill,
+                  { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
+                  active && styles.catPillActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.togglesRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setMode(mode === 'sequence' ? 'random' : 'sequence');
+            }}
+            style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
+          >
+            <Text style={styles.toggleChipText}>
+              {mode === 'sequence' ? 'Sequence' : 'Random'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setMaxPlayers((m) => (m >= 10 ? 2 : m + 2));
+            }}
+            style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
+          >
+            <Text style={styles.toggleChipText}>Max {maxPlayers}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setIsPublic((p) => !p);
+            }}
+            style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
+          >
+            <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
 
       <Pressable
         onPress={handleHostCircle}
@@ -318,6 +509,187 @@ export default function HomeDeskScreen() {
           {creatingCircle ? 'Opening Table...' : 'Open Circle Lobby'}
         </Text>
         <ForwardArrowIcon size={17} color="#fffdf7" />
+      </Pressable>
+    </View>
+  );
+
+  const sparDrawerNode = (
+    <View style={styles.drawerBody}>
+      <View style={styles.sheetHeader}>
+        <View>
+          <Text style={styles.sheetTitle}>Practice Desk Setup</Text>
+          <Text style={styles.settingsSub}>Choose your rival, turn order, and boards</Text>
+        </View>
+        <Pressable
+          hitSlop={6}
+          onPress={() => setActiveDrawer('none')}
+          style={({ pressed }) => [pressed && styles.pressed]}
+        >
+          <Text style={styles.sheetClose}>Close</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Opponent Selection */}
+        <Text style={styles.settingsSectionLabel}>OPPONENT</Text>
+        <View style={styles.botCardRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setSparBot('valor');
+            }}
+            style={({ pressed }) => [
+              styles.botCard,
+              sparBot === 'valor' && styles.botCardValorOn,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.botCardHead}>
+              <Text style={styles.botCardTitle}>Valor</Text>
+              <View style={[styles.botTag, { backgroundColor: '#e6f5eb' }]}>
+                <Text style={[styles.botTagText, { color: COLORS.cloverDeep }]}>MENTOR</Text>
+              </View>
+            </View>
+            <Text style={styles.botCardSub}>
+              Smart & encouraging. Steady desk rhythm for sharpening deep cuts.
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setSparBot('loki');
+            }}
+            style={({ pressed }) => [
+              styles.botCard,
+              sparBot === 'loki' && styles.botCardLokiOn,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.botCardHead}>
+              <Text style={styles.botCardTitle}>Loki</Text>
+              <View style={[styles.botTag, { backgroundColor: '#fcebe8' }]}>
+                <Text style={[styles.botTagText, { color: COLORS.rarity.drawn_once }]}>RIVAL</Text>
+              </View>
+            </View>
+            <Text style={styles.botCardSub}>
+              Fast rival · Dynamic Clock Siphon · Bonus VPs when you beat him.
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Turn Order */}
+        <Text style={styles.settingsSectionLabel}>TURN ORDER</Text>
+        <View style={styles.togglesRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setSparMode('sequence');
+            }}
+            style={({ pressed }) => [
+              styles.toggleChip,
+              sparMode === 'sequence' && styles.toggleChipActive,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text
+              style={[
+                styles.toggleChipText,
+                sparMode === 'sequence' && styles.toggleChipTextActive,
+              ]}
+            >
+              Sequence
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setSparMode('random');
+            }}
+            style={({ pressed }) => [
+              styles.toggleChip,
+              sparMode === 'random' && styles.toggleChipActive,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text
+              style={[
+                styles.toggleChipText,
+                sparMode === 'random' && styles.toggleChipTextActive,
+              ]}
+            >
+              Random
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Categories */}
+        <View style={styles.catGridHeader}>
+          <Text style={styles.settingsSectionLabel}>
+            CATEGORIES ({sparCats.length}/{ALL_CATEGORIES.length})
+          </Text>
+          <View style={styles.presetRow}>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                setSparCats(ALL_CATEGORIES);
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>All {ALL_CATEGORIES.length}</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                setSparCats(CORE_MIX_CATEGORIES);
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>Core Mix</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.catGrid}>
+          {ALL_CATEGORIES.map((cat) => {
+            const active = sparCats.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                hitSlop={4}
+                onPress={() => toggleSparCategory(cat)}
+                style={({ pressed }) => [
+                  styles.catPill,
+                  { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
+                  active && styles.catPillActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <Pressable
+        onPress={handleStartSparring}
+        style={({ pressed }) => [
+          styles.sheetLaunchBtn,
+          sparBot === 'loki' && { backgroundColor: COLORS.chalkBg },
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={[styles.sheetLaunchText, sparBot === 'loki' && { color: '#f5d87a' }]}>
+          Start Sparring · {sparBot === 'loki' ? 'vs Loki' : 'vs Valor'}
+        </Text>
+        <ForwardArrowIcon size={17} color={sparBot === 'loki' ? '#f5d87a' : '#fffdf7'} />
       </Pressable>
     </View>
   );
@@ -341,237 +713,359 @@ export default function HomeDeskScreen() {
         <View style={styles.sheetHeader}>
           <View>
             <Text style={styles.sheetTitle}>Desk Settings</Text>
-            <Text style={styles.settingsSub}>Controls, desk style, server, and OTA updates</Text>
+            <Text style={styles.settingsSub}>Controls, audio, Sayonara, server & OTA</Text>
           </View>
-          <Pressable onPress={() => setActiveDrawer('none')}>
+          <Pressable
+            hitSlop={6}
+            onPress={() => setActiveDrawer('none')}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
             <Text style={styles.sheetClose}>Done</Text>
           </Pressable>
         </View>
 
-        {/* Section 1: Play & Controls (2x2 Tactile Toggle Cards) */}
-        <Text style={styles.settingsSectionLabel}>PLAY & CONTROLS</Text>
-        <View style={styles.settingsGrid}>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              void updateSettings({ hapticsEnabled: !settings.hapticsEnabled });
-            }}
-            style={[styles.settingCard, settings.hapticsEnabled && styles.settingCardOn]}
-          >
-            <Text style={styles.settingCardLabel}>Haptics</Text>
-            <Text style={[styles.settingCardVal, settings.hapticsEnabled && styles.settingCardValOn]}>
-              {settings.hapticsEnabled ? 'On' : 'Off'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              void updateSettings({ soundEnabled: !settings.soundEnabled });
-            }}
-            style={[styles.settingCard, settings.soundEnabled && styles.settingCardOn]}
-          >
-            <Text style={styles.settingCardLabel}>Tabletop Sound</Text>
-            <Text style={[styles.settingCardVal, settings.soundEnabled && styles.settingCardValOn]}>
-              {settings.soundEnabled ? 'On' : 'Off'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              void updateSettings({ defaultSystemKeyboard: !settings.defaultSystemKeyboard });
-            }}
-            style={[styles.settingCard, settings.defaultSystemKeyboard && styles.settingCardOn]}
-          >
-            <Text style={styles.settingCardLabel}>Default Keyboard</Text>
-            <Text style={styles.settingCardVal}>
-              {settings.defaultSystemKeyboard ? 'Device OS' : 'Desk Tray'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              void updateSettings({
-                typingAssist:
-                  settings.typingAssist === 'rescue_only' ? 'casual_hints' : 'rescue_only',
-              });
-            }}
-            style={[
-              styles.settingCard,
-              settings.typingAssist === 'casual_hints' && styles.settingCardOn,
-            ]}
-          >
-            <Text style={styles.settingCardLabel}>Typing Assist</Text>
-            <Text style={styles.settingCardVal}>
-              {settings.typingAssist === 'rescue_only' ? 'Rescue Only' : 'Casual Hints'}
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* Section 2: Appearance & Guide */}
-        <Text style={styles.settingsSectionLabel}>DESK & GUIDE</Text>
-        <View style={styles.togglesRow}>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              setActiveDrawer('none');
-              router.push('/locker' as Href);
-            }}
-            style={styles.toggleChip}
-          >
-            <Text style={styles.toggleChipText} numberOfLines={1}>
-              Locker · {activeDeskTheme.wood.name}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              setActiveDrawer('none');
-              router.push('/profile' as Href);
-            }}
-            style={styles.toggleChip}
-          >
-            <Text style={styles.toggleChipText}>Dossier</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              setActiveDrawer('rules');
-            }}
-            style={styles.toggleChip}
-          >
-            <Text style={styles.toggleChipText}>Rules</Text>
-          </Pressable>
-        </View>
-
-        {/* Section 3: Multiplayer Server */}
-        <View style={styles.serverRow}>
-          <Text style={styles.settingsSectionLabel}>MULTIPLAYER SERVER</Text>
-          <Pressable onPress={() => void probeServer(settings.serverHost)}>
-            <Text
-              style={[
-                styles.serverBadge,
-                serverStatus === 'live'
-                  ? styles.serverBadgeLive
-                  : serverStatus === 'offline'
-                    ? styles.serverBadgeOff
-                    : null,
-              ]}
-            >
-              {serverStatus === 'live'
-                ? `Live · ${serverHostLabel}`
-                : serverStatus === 'offline'
-                  ? 'Offline · Retry'
-                  : 'Checking...'}
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.presetRow}>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              void updateSettings({ serverHost: detectLiveLanServerHost() });
-            }}
-            style={styles.presetPill}
-          >
-            <Text style={styles.presetPillText}>Auto LAN</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              hapticSelect();
-              void updateSettings({ serverHost: 'deepcut-server.drawr-edge.workers.dev' });
-            }}
-            style={styles.presetPill}
-          >
-            <Text style={styles.presetPillText}>Edge Cloud</Text>
-          </Pressable>
-        </View>
-        <TextInput
-          value={settings.serverHost}
-          onChangeText={(t) => setSettings((prev) => ({ ...prev, serverHost: t }))}
-          onBlur={() => void updateSettings({ serverHost: settings.serverHost })}
-          onSubmitEditing={() => void updateSettings({ serverHost: settings.serverHost })}
-          style={styles.sheetInput}
-          autoCapitalize="none"
-          autoCorrect={false}
-          placeholder="192.168.1.176:8787"
-          placeholderTextColor={COLORS.inkSoft}
-        />
-
-        {/* Section 4: Over-The-Air (OTA) Updates with Dynamic Progress Bar */}
-        <View style={styles.otaCard}>
-          <View style={styles.otaHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.otaTitle}>App Updates (OTA)</Text>
-              <Text style={styles.otaMeta}>
-                v{otaState.runtimeVersion} · {otaState.channel} channel
-              </Text>
-            </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ gap: 10, paddingBottom: 8 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Section 1: Play & Controls (2x2 Tactile Toggle Cards) */}
+          <Text style={styles.settingsSectionLabel}>PLAY & CONTROLS</Text>
+          <View style={styles.settingsGrid}>
             <Pressable
-              onPress={() => void handleCheckOtaUpdates()}
-              disabled={otaState.status === 'checking' || otaState.status === 'downloading'}
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({ hapticsEnabled: !settings.hapticsEnabled });
+              }}
               style={({ pressed }) => [
-                styles.otaBtn,
-                otaState.status === 'ready' && styles.otaBtnReady,
-                (otaState.status === 'checking' || otaState.status === 'downloading') && {
-                  opacity: 0.7,
-                },
+                styles.settingCard,
+                settings.hapticsEnabled && styles.settingCardOn,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.otaBtnText}>
-                {otaState.status === 'checking'
-                  ? 'Checking...'
-                  : otaState.status === 'downloading'
-                    ? 'Pulling...'
-                    : otaState.status === 'ready'
-                      ? 'Restart & Apply'
-                      : 'Check Updates'}
+              <Text style={styles.settingCardLabel}>Haptics</Text>
+              <Text style={[styles.settingCardVal, settings.hapticsEnabled && styles.settingCardValOn]}>
+                {settings.hapticsEnabled ? 'On' : 'Off'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({ soundEnabled: !settings.soundEnabled });
+              }}
+              style={({ pressed }) => [
+                styles.settingCard,
+                settings.soundEnabled && styles.settingCardOn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.settingCardLabel}>Tabletop Sound</Text>
+              <Text style={[styles.settingCardVal, settings.soundEnabled && styles.settingCardValOn]}>
+                {settings.soundEnabled ? 'On' : 'Off'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({ defaultSystemKeyboard: !settings.defaultSystemKeyboard });
+              }}
+              style={({ pressed }) => [
+                styles.settingCard,
+                settings.defaultSystemKeyboard && styles.settingCardOn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.settingCardLabel}>Default Keyboard</Text>
+              <Text style={styles.settingCardVal}>
+                {settings.defaultSystemKeyboard ? 'Device OS' : 'Desk Tray'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({
+                  typingAssist:
+                    settings.typingAssist === 'rescue_only' ? 'casual_hints' : 'rescue_only',
+                });
+              }}
+              style={({ pressed }) => [
+                styles.settingCard,
+                settings.typingAssist === 'casual_hints' && styles.settingCardOn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.settingCardLabel}>Typing Assist</Text>
+              <Text style={styles.settingCardVal}>
+                {settings.typingAssist === 'rescue_only' ? 'Rescue Only' : 'Casual Hints'}
               </Text>
             </Pressable>
           </View>
 
-          {/* Dynamic Progress Bar */}
-          {otaState.status !== 'idle' && (
-            <View style={styles.otaProgressWrap}>
-              <View style={styles.otaTrack}>
-                <View
-                  style={[
-                    styles.otaFill,
-                    otaState.status === 'error' && styles.otaFillError,
-                    otaState.status === 'ready' && styles.otaFillReady,
-                    { width: `${Math.round(otaState.progress * 100)}%` },
+          {/* Section 2: Desk Audio & Background Music */}
+          <View style={styles.serverRow}>
+            <Text style={styles.settingsSectionLabel}>DESK AUDIO & BACKGROUND MUSIC</Text>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({ bgmEnabled: !settings.bgmEnabled });
+              }}
+              style={({ pressed }) => [
+                styles.bgmTogglePill,
+                settings.bgmEnabled && styles.bgmTogglePillOn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <MusicNoteIcon
+                size={12}
+                color={settings.bgmEnabled ? COLORS.cloverDeep : COLORS.inkSoft}
+              />
+              <Text
+                style={[
+                  styles.bgmToggleText,
+                  settings.bgmEnabled && styles.bgmToggleTextOn,
+                ]}
+              >
+                BGM {settings.bgmEnabled ? 'On' : 'Off'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.bgmDeck}>
+            {BGM_TRACK_OPTIONS.map((track) => {
+              const active = settings.bgmTrack === track.id;
+              return (
+                <Pressable
+                  key={track.id}
+                  onPress={() => {
+                    hapticSelect();
+                    void updateSettings({ bgmTrack: track.id, bgmEnabled: true });
+                  }}
+                  style={({ pressed }) => [
+                    styles.bgmRow,
+                    active && styles.bgmRowActive,
+                    pressed && styles.pressed,
                   ]}
-                />
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.bgmTitle, active && styles.bgmTitleActive]}>
+                      {track.title}
+                    </Text>
+                    <Text style={styles.bgmMeta}>
+                      {track.theme} · {track.meta}
+                    </Text>
+                  </View>
+                  <View style={[styles.bgmBadge, active && styles.bgmBadgeActive]}>
+                    <Text style={[styles.bgmBadgeText, active && styles.bgmBadgeTextActive]}>
+                      {active ? 'ACTIVE' : 'SELECT'}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            <Text style={styles.bgmCredit}>
+              Music by Kevin MacLeod (incompetech.com) · CC BY 4.0
+            </Text>
+          </View>
+
+          {/* Section 3: Custom Sayonara Message */}
+          <Text style={styles.settingsSectionLabel}>CUSTOM SAYONARA MESSAGE</Text>
+          <Text style={styles.sayonaraHint}>
+            Shown when bowing out gracefully on your final clover leaf.
+          </Text>
+          <TextInput
+            value={settings.customSayonaraMessage}
+            onChangeText={(t) =>
+              setSettings((prev) => ({ ...prev, customSayonaraMessage: t }))
+            }
+            onBlur={() =>
+              void updateSettings({
+                customSayonaraMessage: settings.customSayonaraMessage,
+              })
+            }
+            onSubmitEditing={() =>
+              void updateSettings({
+                customSayonaraMessage: settings.customSayonaraMessage,
+              })
+            }
+            style={styles.sheetInput}
+            placeholder={DEFAULT_SAYONARA_MESSAGE}
+            placeholderTextColor={COLORS.inkSoft}
+            maxLength={80}
+          />
+
+          {/* Section 4: Appearance & Guide */}
+          <Text style={styles.settingsSectionLabel}>DESK & GUIDE</Text>
+          <View style={styles.togglesRow}>
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                setActiveDrawer('none');
+                router.push('/locker' as Href);
+              }}
+              style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.toggleChipText} numberOfLines={1}>
+                Locker · {activeDeskTheme.wood.name}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                setActiveDrawer('none');
+                router.push('/profile' as Href);
+              }}
+              style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.toggleChipText}>Dossier</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                setActiveDrawer('rules');
+              }}
+              style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.toggleChipText}>Rules</Text>
+            </Pressable>
+          </View>
+
+          {/* Section 5: Multiplayer Server */}
+          <View style={styles.serverRow}>
+            <Text style={styles.settingsSectionLabel}>MULTIPLAYER SERVER</Text>
+            <Pressable onPress={() => void probeServer(settings.serverHost)}>
+              <Text
+                style={[
+                  styles.serverBadge,
+                  serverStatus === 'live'
+                    ? styles.serverBadgeLive
+                    : serverStatus === 'offline'
+                      ? styles.serverBadgeOff
+                      : null,
+                ]}
+              >
+                {serverStatus === 'live'
+                  ? `Live · ${serverHostLabel}`
+                  : serverStatus === 'offline'
+                    ? 'Offline · Retry'
+                    : 'Checking...'}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.presetRow}>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({ serverHost: detectLiveLanServerHost() });
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>Auto LAN</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                void updateSettings({ serverHost: 'deepcut-server.drawr-edge.workers.dev' });
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>Edge Cloud</Text>
+            </Pressable>
+          </View>
+          <TextInput
+            value={settings.serverHost}
+            onChangeText={(t) => setSettings((prev) => ({ ...prev, serverHost: t }))}
+            onBlur={() => void updateSettings({ serverHost: settings.serverHost })}
+            onSubmitEditing={() => void updateSettings({ serverHost: settings.serverHost })}
+            style={styles.sheetInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="192.168.1.176:8787"
+            placeholderTextColor={COLORS.inkSoft}
+          />
+
+          {/* Section 6: Over-The-Air (OTA) Updates with Dynamic Progress Bar */}
+          <View style={styles.otaCard}>
+            <View style={styles.otaHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.otaTitle}>App Updates (OTA)</Text>
+                <Text style={styles.otaMeta}>
+                  v{otaState.runtimeVersion} · {otaState.channel} channel
+                </Text>
               </View>
-              <Text style={styles.otaPct}>{Math.round(otaState.progress * 100)}%</Text>
+              <Pressable
+                onPress={() => void handleCheckOtaUpdates()}
+                disabled={otaState.status === 'checking' || otaState.status === 'downloading'}
+                style={({ pressed }) => [
+                  styles.otaBtn,
+                  otaState.status === 'ready' && styles.otaBtnReady,
+                  (otaState.status === 'checking' || otaState.status === 'downloading') && {
+                    opacity: 0.7,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.otaBtnText}>
+                  {otaState.status === 'checking'
+                    ? 'Checking...'
+                    : otaState.status === 'downloading'
+                      ? 'Pulling...'
+                      : otaState.status === 'ready'
+                        ? 'Restart & Apply'
+                        : 'Check Updates'}
+                </Text>
+              </Pressable>
             </View>
-          )}
-          <Text style={styles.otaStatusText}>{otaState.message}</Text>
-        </View>
+
+            {/* Dynamic Progress Bar */}
+            {otaState.status !== 'idle' && (
+              <View style={styles.otaProgressWrap}>
+                <View style={styles.otaTrack}>
+                  <View
+                    style={[
+                      styles.otaFill,
+                      otaState.status === 'error' && styles.otaFillError,
+                      otaState.status === 'ready' && styles.otaFillReady,
+                      { width: `${Math.round(otaState.progress * 100)}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.otaPct}>{Math.round(otaState.progress * 100)}%</Text>
+              </View>
+            )}
+            <Text style={styles.otaStatusText}>{otaState.message}</Text>
+          </View>
+        </ScrollView>
       </View>
     ) : (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>Ola Rank Evolution</Text>
-          <Pressable onPress={() => setActiveDrawer('none')}>
+          <Text style={styles.sheetTitle}>Valoran Points Evolution</Text>
+          <Pressable
+            hitSlop={6}
+            onPress={() => setActiveDrawer('none')}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
             <Text style={styles.sheetClose}>Done</Text>
           </Pressable>
         </View>
         <Text style={styles.rankSub}>
-          Floor 900 Ola · Your glyphic character evolves as your rank climbs.
+          Floor 900 VP · Start at 1200 VP · Your glyphic character evolves as your VP climbs.
         </Text>
         <View style={styles.rankGrid}>
-          {OLA_RANKS.map((r) => (
+          {VP_RANKS.map((r) => (
             <View
               key={r.id}
               style={[styles.rankTile, myRank.id === r.id && styles.rankTileActive]}
             >
-              <RankGlyph ola={r.minOla} size={36} />
+              <RankGlyph ola={r.minVp} size={36} />
               <Text style={styles.rankName}>{r.label}</Text>
-              <Text style={styles.rankMin}>{r.minOla}+</Text>
+              <Text style={styles.rankMin}>{r.minVp}+ VP</Text>
             </View>
           ))}
         </View>
@@ -580,12 +1074,20 @@ export default function HomeDeskScreen() {
 
   return (
     <PushBottomDrawer
-      open={activeDrawer === 'create' || activeDrawer === 'rules'}
+      open={activeDrawer === 'create' || activeDrawer === 'spar' || activeDrawer === 'rules'}
       onClose={() => !creatingCircle && setActiveDrawer('none')}
-      drawerHeight={activeDrawer === 'rules' ? 320 : 415}
+      drawerHeight={
+        activeDrawer === 'rules'
+          ? 320
+          : activeDrawer === 'spar'
+            ? Math.min(540, Math.round(height * 0.72))
+            : Math.min(480, Math.round(height * 0.66))
+      }
       drawerContent={
         activeDrawer === 'rules' ? (
           <HowToPlayDrawer onClose={() => setActiveDrawer('none')} />
+        ) : activeDrawer === 'spar' ? (
+          sparDrawerNode
         ) : (
           createDrawerNode
         )
@@ -627,11 +1129,12 @@ export default function HomeDeskScreen() {
           {profile && (
             <View style={styles.nametagBar}>
               <Pressable
+                hitSlop={6}
                 onPress={() => {
                   hapticSelect();
                   setActiveDrawer('ranks');
                 }}
-                style={styles.glyphTap}
+                style={({ pressed }) => [styles.glyphTap, pressed && styles.pressed]}
               >
                 <RankGlyph ola={profile.ola} size={46} />
               </Pressable>
@@ -655,10 +1158,10 @@ export default function HomeDeskScreen() {
                 >
                   <View style={[styles.olaDot, { backgroundColor: myRank.accent }]} />
                   <Text style={styles.olaText}>
-                    {profile.ola} Ola · {myRank.label}
+                    {profile.ola} VP · {myRank.label}
                   </Text>
                   <Text style={styles.olaMore}>
-                    {myOlaProg.nextRank ? `${myOlaProg.pointsToNext} to ${myOlaProg.nextRank.label}` : 'Max Rank'}
+                    {myOlaProg.nextRank ? `${myOlaProg.pointsToNext} VP to ${myOlaProg.nextRank.label}` : 'Max Rank'}
                   </Text>
                 </Pressable>
                 <View style={styles.nametagBarTrack}>
@@ -673,22 +1176,24 @@ export default function HomeDeskScreen() {
 
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <Pressable
+                  hitSlop={6}
                   accessibilityLabel="How Deepcut Works"
                   onPress={() => {
                     hapticSelect();
                     setActiveDrawer('rules');
                   }}
-                  style={styles.settingsChip}
+                  style={({ pressed }) => [styles.settingsChip, pressed && styles.pressed]}
                 >
                   <Text style={styles.rulesGlyph}>?</Text>
                 </Pressable>
                 <Pressable
+                  hitSlop={6}
                   accessibilityLabel="Desk Settings"
                   onPress={() => {
                     hapticSelect();
                     setActiveDrawer('settings');
                   }}
-                  style={styles.settingsChip}
+                  style={({ pressed }) => [styles.settingsChip, pressed && styles.pressed]}
                 >
                   <GearIcon size={18} color={COLORS.ink} />
                 </Pressable>
@@ -696,52 +1201,14 @@ export default function HomeDeskScreen() {
             </View>
           )}
 
-          {/* Hero Tabletop Emblem: Live Brass Clock + Bold Deepcut Wordmark */}
+          {/* Hero Tabletop Emblem: Isolated Live Brass Clock + Bold Deepcut Wordmark */}
           <View style={styles.heroCenter}>
-            <Pressable
+            <HeroBrassClock
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setActiveDrawer('create');
               }}
-              style={({ pressed }) => [styles.heroClockWrap, pressed && styles.pressed]}
-            >
-              <Svg width={92} height={92} viewBox="0 0 92 92">
-                <Circle cx={46} cy={46} r={41} fill="#f8f1e2" stroke={COLORS.brass} strokeWidth={5} />
-                <Circle cx={46} cy={46} r={34} fill="none" stroke="rgba(34,48,62,0.16)" strokeWidth={1.5} strokeDasharray="3 3" />
-                <Line x1={46} y1={12} x2={46} y2={18} stroke={COLORS.rarity.drawn_once} strokeWidth={2.5} strokeLinecap="round" />
-                <Line x1={80} y1={46} x2={74} y2={46} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
-                <Line x1={46} y1={80} x2={46} y2={74} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
-                <Line x1={12} y1={46} x2={18} y2={46} stroke={COLORS.ink} strokeWidth={2} strokeLinecap="round" />
-                {/* Ticking short hand */}
-                <Path
-                  d="M46 46 L46 24"
-                  stroke="#a67218"
-                  strokeWidth={3.5}
-                  strokeLinecap="round"
-                  rotation={clockTickDeg}
-                  origin="46, 46"
-                />
-                {/* Long crimson pointer */}
-                <Polygon
-                  points="46,11 41,24 51,24"
-                  fill={COLORS.rarity.drawn_once}
-                  rotation={-32}
-                  origin="46, 46"
-                />
-                <Path
-                  d="M46 52 L46 21"
-                  stroke={COLORS.ink}
-                  strokeWidth={3.2}
-                  strokeLinecap="round"
-                  rotation={-32}
-                  origin="46, 46"
-                />
-                <Circle cx={46} cy={46} r={5} fill={COLORS.brass} stroke={COLORS.ink} strokeWidth={1.6} />
-              </Svg>
-              <View style={styles.heroClover}>
-                <LivingClover leaves={4} size={34} />
-              </View>
-            </Pressable>
+            />
 
             <View style={{ flex: 1 }}>
               <Text style={styles.heroWordmark}>Deepcut</Text>
@@ -782,17 +1249,21 @@ export default function HomeDeskScreen() {
             </Pressable>
           </View>
 
-          {/* 2x2 Tabletop Desk Grid: Solo, Category Showcase, Progress & Ola, The Ledger */}
+          {/* 2x2 Tabletop Desk Grid: Unified boardPaper cards with crisp left accent stripes */}
           <View style={styles.deskTileGrid}>
             <Pressable
               onPress={() => router.push('/solo')}
-              style={({ pressed }) => [styles.deskTile, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.deskTile,
+                { borderLeftColor: COLORS.clover },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={styles.deskTileHead}>
                 <ClockSmallIcon size={17} color={COLORS.cloverDeep} />
                 <Text style={styles.deskTileTitle}>After Hours</Text>
               </View>
-              <Text style={styles.deskTileSub}>Solo waves · Ghost Seat</Text>
+              <Text style={styles.deskTileSub}>Solo waves · Valor Desk</Text>
             </Pressable>
 
             <Pressable
@@ -802,50 +1273,58 @@ export default function HomeDeskScreen() {
                   params: { target: 'circle', cats: selectedCats.join(',') },
                 })
               }
-              style={({ pressed }) => [styles.deskTile, styles.deskTileKorea, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.deskTile,
+                { borderLeftColor: '#9e2a3b' },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={styles.deskTileHead}>
                 <GridCardsIcon size={17} color="#9e2a3b" />
                 <Text style={styles.deskTileTitle}>Categories</Text>
               </View>
-              <Text style={styles.deskTileSub}>7 boards · Korea added</Text>
+              <Text style={styles.deskTileSub}>{ALL_CATEGORIES.length} boards · 7 new</Text>
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/progress')}
-              style={({ pressed }) => [styles.deskTile, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.deskTile,
+                { borderLeftColor: COLORS.brassDark },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={styles.deskTileHead}>
                 <TrophyIcon size={17} color={COLORS.brassDark} />
                 <Text style={styles.deskTileTitle}>Progress</Text>
               </View>
-              <Text style={styles.deskTileSub}>Ola track · 6 milestones</Text>
+              <Text style={styles.deskTileSub}>VP track · 6 milestones</Text>
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/ledger')}
-              style={({ pressed }) => [styles.deskTile, styles.deskTileLedger, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.deskTile,
+                { borderLeftColor: COLORS.rarity.drawn_once },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={styles.deskTileHead}>
                 <BookIcon size={17} color={COLORS.rarity.drawn_once} />
-                <Text style={[styles.deskTileTitle, { color: COLORS.rarity.drawn_once }]}>
-                  The Ledger
-                </Text>
+                <Text style={styles.deskTileTitle}>The Ledger</Text>
               </View>
               <Text style={styles.deskTileSub}>Drawn Once firsts</Text>
             </Pressable>
           </View>
 
           <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/circle/[code]',
-                params: { code: 'DESK', practice: '1', mode, cats: selectedCats.join(',') },
-              })
-            }
+            onPress={() => {
+              hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+              setActiveDrawer('spar');
+            }}
             style={({ pressed }) => [styles.sandboxLink, pressed && styles.pressed]}
           >
-            <Text style={styles.sandboxText}>Open Practice Desk · Spar with Amina</Text>
+            <Text style={styles.sandboxText}>Open Practice Desk · Spar with Valor or Loki</Text>
           </Pressable>
         </View>
 
@@ -878,7 +1357,7 @@ export default function HomeDeskScreen() {
                 </Text>
                 <Text style={styles.emptyTablesSub}>
                   {serverStatus === 'offline'
-                    ? 'Check Desk Settings or spar with Amina while offline.'
+                    ? 'Check Desk Settings or spar with Valor or Loki while offline.'
                     : 'Host a Circle to open the first live classroom table.'}
                 </Text>
                 <Pressable
@@ -905,8 +1384,12 @@ export default function HomeDeskScreen() {
                     }
                     style={({ pressed }) => [
                       styles.indexSlip,
-                      { transform: [{ rotate: idx % 2 === 0 ? '-0.8deg' : '0.8deg' }] },
-                      pressed && styles.pressed,
+                      {
+                        transform: [
+                          { rotate: idx % 2 === 0 ? '-0.8deg' : '0.8deg' },
+                          { scale: pressed ? 0.97 : 1 },
+                        ],
+                      },
                     ]}
                   >
                     <View style={styles.slipTack} />
@@ -1405,18 +1888,11 @@ const styles = StyleSheet.create({
     width: '48.4%',
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
+    borderLeftWidth: 4.5,
     borderColor: COLORS.ink,
     borderRadius: 15,
     padding: 11,
     gap: 3,
-  },
-  deskTileKorea: {
-    backgroundColor: '#fdf2f4',
-    borderColor: '#9e2a3b',
-  },
-  deskTileLedger: {
-    backgroundColor: '#fff5f2',
-    borderColor: COLORS.rarity.drawn_once,
   },
   deskTileHead: {
     flexDirection: 'row',
@@ -1690,6 +2166,160 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '600',
     lineHeight: 16,
+  },
+  catGridHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  botCardRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  botCard: {
+    flex: 1,
+    backgroundColor: '#fffdf8',
+    borderWidth: 2,
+    borderColor: '#d4c5aa',
+    borderRadius: 14,
+    padding: 10,
+    gap: 4,
+  },
+  botCardValorOn: {
+    borderColor: COLORS.clover,
+    backgroundColor: '#edf7f0',
+  },
+  botCardLokiOn: {
+    borderColor: COLORS.rarity.drawn_once,
+    backgroundColor: '#fdf3f1',
+  },
+  botCardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  botCardTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  botTag: {
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  botTagText: {
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  botCardSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    lineHeight: 15,
+  },
+  toggleChipActive: {
+    backgroundColor: COLORS.chalkBg,
+    borderColor: COLORS.brass,
+  },
+  toggleChipTextActive: {
+    color: '#f5d87a',
+  },
+  bgmTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#efe2c8',
+    borderWidth: 1.5,
+    borderColor: '#c9b799',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  bgmTogglePillOn: {
+    backgroundColor: '#e6f5eb',
+    borderColor: COLORS.clover,
+  },
+  bgmToggleText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+  },
+  bgmToggleTextOn: {
+    color: COLORS.cloverDeep,
+  },
+  bgmDeck: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    padding: 8,
+    gap: 6,
+  },
+  bgmRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 1.5,
+    borderLeftWidth: 3.5,
+    borderColor: '#c9b799',
+    borderLeftColor: '#c9b799',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  bgmRowActive: {
+    backgroundColor: '#f8f1df',
+    borderColor: COLORS.brass,
+    borderLeftColor: COLORS.brass,
+  },
+  bgmTitle: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  bgmTitleActive: {
+    color: '#23170d',
+  },
+  bgmMeta: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
+  bgmBadge: {
+    backgroundColor: '#efe3ce',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  bgmBadgeActive: {
+    backgroundColor: COLORS.chalkBg,
+  },
+  bgmBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+    letterSpacing: 0.4,
+  },
+  bgmBadgeTextActive: {
+    color: '#f5d87a',
+  },
+  bgmCredit: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: COLORS.chalkDim,
+    textAlign: 'center',
+    paddingTop: 2,
+  },
+  sayonaraHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    marginTop: -6,
   },
   pressed: {
     transform: [{ scale: 0.97 }],

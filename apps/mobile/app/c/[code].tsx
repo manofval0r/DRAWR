@@ -74,7 +74,7 @@ export default function InstantWebJoinGateScreen() {
           </View>
 
           <Text style={styles.subtitle}>
-            Take a seat at this live classroom table. No account needed — your Ola rating and nametag stay saved on this device.
+            Take a seat at this live classroom table. No account needed — your Valoran Points (VP) and nametag stay saved on this device.
           </Text>
 
           <View style={styles.fieldGroup}>

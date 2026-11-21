@@ -40,4 +40,11 @@ export const CATEGORY_META = {
   music: { label: 'Music', tint: '#ebf7ee', accent: '#2f7a44' },
   superheroes: { label: 'Heroes', tint: '#fef4d8', accent: '#c53a27' },
   korea: { label: 'Korea', tint: '#faeef0', accent: '#b83244' },
+  nigeria: { label: 'Nigeria', tint: '#e5f5ec', accent: '#127a43' },
+  animals: { label: 'Animals', tint: '#eef6e6', accent: '#4b7b2f' },
+  random: { label: 'Random', tint: '#f4eefc', accent: '#6b4ba3' },
+  computer_hardware: { label: 'Hardware', tint: '#e7f0f7', accent: '#2c5c84' },
+  computer_software: { label: 'Software', tint: '#e8f4f5', accent: '#1d6f7a' },
+  history: { label: 'History', tint: '#f7efe1', accent: '#8c5a2b' },
+  english: { label: 'English', tint: '#f8edf0', accent: '#8e3b52' },
 } as const;

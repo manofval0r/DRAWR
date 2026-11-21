@@ -1,9 +1,12 @@
-import type { MascotId } from '@deepcut/shared';
+import { DEFAULT_STARTING_VP, VP_FLOOR, type MascotId } from '@deepcut/shared';
+
+export { DEFAULT_STARTING_VP };
 
 export interface GuestProfile {
   playerId: string;
   username: string;
   mascot: MascotId;
+  /** Stored under `ola` key for storage compatibility; displayed as Valoran Points (VP) */
   ola: number;
 }
 
@@ -29,7 +32,7 @@ export function createDefaultProfile(seed = Date.now()): GuestProfile {
     playerId: `guest_${seed.toString(36)}_${suffix}`,
     username: `Desk_${suffix}`,
     mascot: 'plane',
-    ola: 1000,
+    ola: DEFAULT_STARTING_VP,
   };
 }
 
@@ -48,7 +51,10 @@ export async function loadGuestProfile(storage: StorageLike): Promise<GuestProfi
           playerId: parsed.playerId,
           username: sanitizeUsername(parsed.username),
           mascot: AVAILABLE_MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
-          ola: typeof parsed.ola === 'number' && parsed.ola >= 900 ? parsed.ola : 1000,
+          ola:
+            typeof parsed.ola === 'number' && parsed.ola >= VP_FLOOR
+              ? parsed.ola
+              : DEFAULT_STARTING_VP,
         };
       }
     }
@@ -67,7 +73,7 @@ export async function saveGuestProfile(
   const safe: GuestProfile = {
     ...profile,
     username: sanitizeUsername(profile.username),
-    ola: Math.max(900, Math.round(profile.ola)),
+    ola: Math.max(VP_FLOOR, Math.round(profile.ola)),
   };
   await storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(safe));
   return safe;

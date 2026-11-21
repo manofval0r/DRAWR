@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getOlaRankProgress } from '@deepcut/shared';
+import { DEFAULT_STARTING_VP, getOlaRankProgress } from '@deepcut/shared';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { hapticSelect } from '../src/haptics';
@@ -40,8 +40,8 @@ export default function StudentDossierScreen() {
     void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
-  const ola = profile?.ola ?? 1000;
-  const olaProg = getOlaRankProgress(ola);
+  const vp = profile?.ola ?? DEFAULT_STARTING_VP;
+  const vpProg = getOlaRankProgress(vp);
   const summary = summarizeMatchHistory(history);
   const activeTheme = resolveActiveDeskTheme(locker);
 
@@ -57,7 +57,7 @@ export default function StudentDossierScreen() {
     await Share.share({
       message: [
         `Deepcut Student Dossier | ${profile?.username ?? 'DeskPlayer'}`,
-        `Rank: ${olaProg.currentRank.label} (${ola} Ola)`,
+        `Rank: ${vpProg.currentRank.label} (${vp} VP)`,
         `Matches: ${summary.totalMatches} | Win Rate: ${summary.winRatePct}% | Double Crowns: ${summary.doubleCrowns}`,
         `Best Score: ${summary.bestScore} pts`,
       ].join('\n'),
@@ -92,7 +92,7 @@ export default function StudentDossierScreen() {
         {/* Student Identity Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroTop}>
-            <RankGlyph ola={ola} size={62} isActive />
+            <RankGlyph ola={vp} size={62} isActive />
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.eyebrow}>STUDENT DOSSIER</Text>
               <TextInput
@@ -105,8 +105,8 @@ export default function StudentDossierScreen() {
                 placeholderTextColor={COLORS.chalkDim}
               />
               <Text style={styles.rankSub}>
-                {ola} Ola · {olaProg.currentRank.label}
-                {olaProg.nextRank ? ` · ${olaProg.pointsToNext} to ${olaProg.nextRank.label}` : ' · Max Rank'}
+                {vp} VP · {vpProg.currentRank.label}
+                {vpProg.nextRank ? ` · ${vpProg.pointsToNext} VP to ${vpProg.nextRank.label}` : ' · Max Rank'}
               </Text>
             </View>
           </View>
@@ -115,7 +115,7 @@ export default function StudentDossierScreen() {
             <View
               style={[
                 styles.olaFill,
-                { width: `${Math.max(8, Math.round(olaProg.ratio * 100))}%` },
+                { width: `${Math.max(8, Math.round(vpProg.ratio * 100))}%` },
               ]}
             />
           </View>
@@ -171,7 +171,7 @@ export default function StudentDossierScreen() {
             <View style={styles.emptyBox}>
               <Text style={styles.emptyTitle}>No matches logged yet</Text>
               <Text style={styles.emptySub}>
-                Finish a Circle or After Hours Solo run and your scores, crowns, and Ola changes will appear here.
+                Finish a Circle or After Hours Solo run and your scores, crowns, and Valoran Points changes will appear here.
               </Text>
             </View>
           ) : (
@@ -208,7 +208,7 @@ export default function StudentDossierScreen() {
                           { color: item.olaDelta >= 0 ? COLORS.cloverDeep : COLORS.rarity.drawn_once },
                         ]}
                       >
-                        {item.olaDelta >= 0 ? `+${item.olaDelta}` : item.olaDelta} Ola
+                        {item.olaDelta >= 0 ? `+${item.olaDelta}` : item.olaDelta} VP
                       </Text>
                     </View>
                   </View>

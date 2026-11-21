@@ -13,13 +13,15 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import Svg, { Circle, Ellipse, Path, Polygon } from 'react-native-svg';
 import {
   ALL_QUESTION_PACKS,
+  BOT_PERSONAS,
   EMPTY_PROGRESS_STATS,
   applyCloverReward,
   canAcceptSoloTier,
   computeBankedMs,
-  computeSoloOlaUpdate,
+  computeSoloVpUpdate,
   evaluateAchievements,
   findCuratedMatch,
   formatDailyShareCard,
@@ -30,14 +32,18 @@ import {
   getOlaRankProgress,
   getQuestionsForCategories,
   getSoloWaveSpec,
+  pickBotQuip,
   scoreAnswer,
   shuffleQuestions,
+  type BotQuipEvent,
   type CategoryId,
   type CuratedQuestion,
   type GhostEvent,
   type PlayerProgressStats,
   type SoloGhostRun,
+  type VisualClue,
 } from '@deepcut/shared';
+import { BotDeskSidePanel } from '../src/components/BotRivalArt';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
@@ -68,12 +74,134 @@ import {
   syncGlobalOlaStanding,
   validateAnswerOnline,
 } from '../src/server-client';
-import { loadSettings, type TypingAssistMode } from '../src/settings';
+import {
+  DEFAULT_SAYONARA_MESSAGE,
+  loadSettings,
+  type TypingAssistMode,
+} from '../src/settings';
 import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
+
+function SkipQuestionIcon({ size = 15, color = '#f4e6b4' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polygon
+        points="4,5 14,12 4,19"
+        fill={color}
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+      <Path d="M18 5v14" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function SayonaraIcon({ size = 15, color = '#ffd9d2' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 19V5h8v3M10 12h10M16 8l4 4-4 4"
+        stroke={color}
+        strokeWidth={2.1}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function AnimalSilhouetteSvg({ iconId, size = 26 }: { iconId: string; size?: number }) {
+  switch (iconId) {
+    case 'big_cat':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M8 14L6 7l6 3.5c2-1 10-1 12 0L30 7l-2 7c2.5 3 2.5 8 0 11.5-2.5 3-6.5 4.5-10 4.5s-7.5-1.5-10-4.5C5.5 22 5.5 17 8 14z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={14} cy={18} r={1.8} fill="#1d3227" />
+          <Circle cx={22} cy={18} r={1.8} fill="#1d3227" />
+          <Polygon points="18,21 15.5,24 20.5,24" fill="#1d3227" />
+        </Svg>
+      );
+    case 'safari_mammal':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M7 27v-7c0-4 3-7 7-7h7l4-5 3 1-2 6c2 1.5 3 4 3 7v5h-3v-5h-3v5h-3v-5h-7v5H7z"
+            fill="#f4e6b4"
+          />
+          <Path d="M25 8l3-3M27 9l4-1" stroke="#f4e6b4" strokeWidth={1.8} strokeLinecap="round" />
+        </Svg>
+      );
+    case 'raptor_wing':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M4 16c5-6 11-6 14-1 3-5 9-5 14 1-4 1-7 4-9 8-2.5-2.5-3.5-3-5-3s-2.5.5-5 3c-2-4-5-7-9-8z"
+            fill="#f4e6b4"
+          />
+          <Polygon points="18,19 16,25 20,25" fill="#d5a342" />
+        </Svg>
+      );
+    case 'ocean_fin':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path d="M6 25c4-7 10-13 18-16-2 6-1 11 4 16H6z" fill="#f4e6b4" />
+          <Path d="M4 28c4-2 8 2 12 0s8 2 16 0" stroke="#9ad6c0" strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+      );
+    case 'reptile_crest':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path d="M7 23c3-6 8-9 15-8l3-4 2 4 3-2-1 5c-2 4-6 7-13 7H7z" fill="#f4e6b4" />
+          <Circle cx={24} cy={18} r={1.6} fill="#1d3227" />
+        </Svg>
+      );
+    case 'nocturnal_owl':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M10 12l-2-5 6 3h8l6-3-2 5c2.5 3.5 2 10-1.5 14-2 2.5-4.5 3.5-6.5 3.5s-4.5-1-6.5-3.5C8 22 7.5 15.5 10 12z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={14.5} cy={17.5} r={2.6} fill="#1d3227" />
+          <Circle cx={21.5} cy={17.5} r={2.6} fill="#1d3227" />
+          <Polygon points="18,19.5 16.3,22.5 19.7,22.5" fill="#d5a342" />
+        </Svg>
+      );
+    default:
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Ellipse cx={18} cy={22} rx={7} ry={6} fill="#f4e6b4" />
+          <Circle cx={11} cy={13} r={2.8} fill="#f4e6b4" />
+          <Circle cx={16} cy={10} r={2.8} fill="#f4e6b4" />
+          <Circle cx={21} cy={10} r={2.8} fill="#f4e6b4" />
+          <Circle cx={26} cy={13} r={2.8} fill="#f4e6b4" />
+        </Svg>
+      );
+  }
+}
+
+function VisualClueBanner({ clue }: { clue: VisualClue }) {
+  return (
+    <View style={styles.visualClueChip}>
+      <View style={styles.visualClueIconWrap}>
+        <AnimalSilhouetteSvg iconId={clue.iconId} size={26} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.visualClueTag}>SILHOUETTE CLUE</Text>
+        <Text style={styles.visualClueHint} numberOfLines={2}>
+          {clue.hint}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 export default function SoloAfterHoursScreen() {
   const router = useRouter();
@@ -152,6 +280,11 @@ export default function SoloAfterHoursScreen() {
   const [draft, setDraft] = useState('');
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
+  const [customSayonaraMessage, setCustomSayonaraMessage] = useState(DEFAULT_SAYONARA_MESSAGE);
+  const [sayonaraBanner, setSayonaraBanner] = useState<string | null>(null);
+  const [valorSpeech, setValorSpeech] = useState<string>(() =>
+    pickBotQuip({ bot: 'valor', event: 'practice_tip' }),
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
@@ -167,6 +300,21 @@ export default function SoloAfterHoursScreen() {
     soloMode === 'daily'
       ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
       : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+
+  const sayAsValor = (
+    event: BotQuipEvent,
+    opts?: { playerLastWord?: string | null; playerMissedWord?: string | null },
+  ) => {
+    setValorSpeech(
+      pickBotQuip({
+        bot: 'valor',
+        event,
+        playerLastWord: opts?.playerLastWord,
+        playerMissedWord: opts?.playerMissedWord,
+        playerLeading: true,
+      }),
+    );
+  };
 
   // Competitive default: Rescue Only (zero spoilers). Casual Hints only in non-boss Endless waves, capped to Common/Clever.
   const suggestions = useMemo(
@@ -188,6 +336,7 @@ export default function SoloAfterHoursScreen() {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
       setUseSystemKeyboard(s.defaultSystemKeyboard);
+      setCustomSayonaraMessage(s.customSayonaraMessage || DEFAULT_SAYONARA_MESSAGE);
     });
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
@@ -231,12 +380,14 @@ export default function SoloAfterHoursScreen() {
     setPhantomCount(0);
     setOlaSummary(null);
     setNotice(null);
+    setSayonaraBanner(null);
     setDrawnHistory([]);
     lastUrgentSecRef.current = -1;
     setDraft('');
     setTotalTurnMs(w1.baseDurationMs);
     setRemainingMs(w1.baseDurationMs);
     setGraceRemainingMs(2_000);
+    sayAsValor('match_start');
     setPhaseState('playing');
   };
 
@@ -268,8 +419,9 @@ export default function SoloAfterHoursScreen() {
 
   const finishSoloRun = async (finalScore: number, clearedWaves: number, dOnce: number) => {
     setPhaseState('ended');
+    sayAsValor(clearedWaves >= 3 || (soloMode === 'daily' && leaves > 0) ? 'player_win' : 'bot_win');
     if (profile) {
-      const update = computeSoloOlaUpdate({
+      const update = computeSoloVpUpdate({
         currentOla: profile.ola,
         wavesCleared: clearedWaves,
         drawnOnceCount: dOnce,
@@ -340,6 +492,7 @@ export default function SoloAfterHoursScreen() {
 
     const nextLeaves = Math.max(0, leaves - 1);
     setLeaves(nextLeaves);
+    sayAsValor('player_timeout');
 
     if (nextLeaves <= 0) {
       setTimeout(() => {
@@ -353,6 +506,43 @@ export default function SoloAfterHoursScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clockPhase, phaseState]);
+
+  const handleSkipQuestion = () => {
+    if (phaseState !== 'playing') return;
+    hapticNotify(Haptics.NotificationFeedbackType.Warning);
+    playSound('wrong');
+    setLossTrigger((n) => n + 1);
+    setDraft('');
+    sayAsValor('player_timeout');
+
+    const nextLeaves = Math.max(0, leaves - 1);
+    setLeaves(nextLeaves);
+    if (nextLeaves <= 0) {
+      setNotice('Skipped last leaf. Bell rang.');
+      setTimeout(() => {
+        void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
+      }, 850);
+    } else {
+      setNotice('Question skipped. -1 clover leaf.');
+      advanceWave(0, nextLeaves);
+    }
+  };
+
+  const handleSayonara = () => {
+    if (phaseState !== 'playing' || leaves !== 1) return;
+    hapticNotify(Haptics.NotificationFeedbackType.Warning);
+    playSound('bell');
+    setDraft('');
+    setNotice(null);
+    setLeaves(0);
+    setSayonaraBanner(customSayonaraMessage);
+    sayAsValor('player_win');
+
+    setTimeout(() => {
+      setSayonaraBanner(null);
+      void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
+    }, 1350);
+  };
 
   const advanceWave = (nextBanked: number, currentLeaves = leaves) => {
     if (soloMode === 'daily' && wave >= 5) {
@@ -421,6 +611,7 @@ export default function SoloAfterHoursScreen() {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
       setDraft('');
+      sayAsValor('player_miss', { playerMissedWord: raw });
       setNotice(
         match
           ? `"${match.answer.canonical}" already drawn.`
@@ -440,6 +631,7 @@ export default function SoloAfterHoursScreen() {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
       setDraft('');
+      sayAsValor('player_miss', { playerMissedWord: match.answer.canonical });
       setNotice('Boss Wave: Common words are locked out. Go rarer.');
       return;
     }
@@ -512,12 +704,25 @@ export default function SoloAfterHoursScreen() {
         fourLeafBloom: rewardedLeaves >= 4 && leaves < 4 ? 1 : 0,
       }).then(setProgressStats);
 
+      sayAsValor(waveSpec.isBossWave ? 'player_phantom' : 'player_win', {
+        playerLastWord: match.answer.canonical,
+      });
       setNotice(
         waveSpec.isBossWave
           ? `Boss cleared. +1 Clover Leaf and +${(banked / 1000).toFixed(1)}s banked.`
           : `Wave ${wave} cleared. +${(banked / 1000).toFixed(1)}s banked.`,
       );
       advanceWave(banked, rewardedLeaves);
+    } else {
+      const quipEvent: BotQuipEvent =
+        scored.tier === 'drawn_once' || scored.tier === 'phantom'
+          ? 'player_phantom'
+          : scored.tier === 'obscure'
+            ? 'player_rare'
+            : scored.tier === 'clever'
+              ? 'player_clever'
+              : 'player_common';
+      sayAsValor(quipEvent, { playerLastWord: match.answer.canonical });
     }
   };
 
@@ -612,12 +817,13 @@ export default function SoloAfterHoursScreen() {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        enabled={useSystemKeyboard}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        enabled={useSystemKeyboard && !isDesktopWeb}
       >
       <View
         style={[
           styles.root,
-          isLandscape && phaseState !== 'playing' && styles.rootLandscape,
+          (isDesktopWeb || (isLandscape && phaseState !== 'playing')) && styles.rootLandscape,
         ]}
       >
         {/* Classroom Tabletop */}
@@ -625,7 +831,7 @@ export default function SoloAfterHoursScreen() {
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={soloMode === 'daily' ? [currentPrompt.category] : selectedCats}
-            showStickers={!isLandscape}
+            showStickers={!isLandscape || isDesktopWeb}
           />
 
           <View style={styles.floatingRow}>
@@ -637,7 +843,7 @@ export default function SoloAfterHoursScreen() {
                 {soloMode === 'daily' ? `Daily ${wave}/5` : `Wave ${wave}`} · {totalPoints} pts
               </Text>
             </View>
-            {isLandscape && phaseState === 'playing' && (
+            {isLandscape && !isDesktopWeb && phaseState === 'playing' && (
               <View style={styles.landscapePromptDock}>
                 <Text style={styles.landscapePromptMeta} numberOfLines={1}>
                   {CATEGORY_META[currentPrompt.category].label.toUpperCase()} ·{' '}
@@ -655,11 +861,25 @@ export default function SoloAfterHoursScreen() {
               style={[styles.floatBtn, styles.floatPill, { marginLeft: 'auto' }]}
             >
               <TrophyIcon size={14} color={COLORS.ink} />
-              <Text style={styles.floatBtnText}>{olaProgress.currentOla} Ola</Text>
+              <Text style={styles.floatBtnText}>{olaProgress.currentOla} VP</Text>
             </Pressable>
           </View>
 
-          <View style={[styles.soloStage, isLandscape && phaseState === 'playing' && styles.soloStageLandscape]}>
+          {/* Valor Mentor sitting across the Solo Desk */}
+          {(!isLandscape || isDesktopWeb) && (
+            <View style={styles.valorDeskSlot}>
+              <BotDeskSidePanel
+                bot="valor"
+                name={BOT_PERSONAS.valor.name}
+                title="Solo Desk Mentor"
+                speechText={valorSpeech}
+                isThinking={phaseState === 'playing' && waveSpec.isBossWave}
+                compact={!isDesktopWeb}
+              />
+            </View>
+          )}
+
+          <View style={[styles.soloStage, isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape]}>
             {/* Past-You Translucent Ghost Seat across the desk */}
             <View style={styles.ghostSeat}>
               <View style={{ opacity: 0.45 }}>
@@ -687,7 +907,7 @@ export default function SoloAfterHoursScreen() {
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
-              size={isLandscape ? 118 : 138}
+              size={isLandscape && !isDesktopWeb ? 114 : 132}
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
@@ -700,17 +920,36 @@ export default function SoloAfterHoursScreen() {
               <Text style={styles.myName}>{profile?.username ?? 'You'}</Text>
             </View>
           </View>
+
+          {/* Dramatic Sayonara Chalk Banner Overlay */}
+          {sayonaraBanner && (
+            <View style={styles.sayonaraOverlay} pointerEvents="none">
+              <Text style={styles.sayonaraBannerTitle}>SAYONARA</Text>
+              <Text style={styles.sayonaraBannerSub}>{sayonaraBanner}</Text>
+            </View>
+          )}
+
+          {/* Floating Notice Pill (never shifts DeskKeyboard!) */}
+          {notice && phaseState === 'playing' && (
+            <View style={styles.floatingNoticeWrap} pointerEvents="none">
+              <View style={styles.noticePill}>
+                <Text style={styles.noticeText}>{notice}</Text>
+              </View>
+            </View>
+          )}
         </View>
 
-        {/* Controls Column (bottom split-thumb tray in landscape play; full rail in portrait/ready) */}
+        {/* Controls Column (bottom split-thumb tray in landscape play; full rail in portrait/ready/desktop) */}
         <View
           style={[
             styles.controlsCol,
-            isLandscape && phaseState !== 'playing' && styles.controlsColLandscape,
+            isDesktopWeb
+              ? styles.controlsColDesktop
+              : isLandscape && phaseState !== 'playing' && styles.controlsColLandscape,
           ]}
         >
-          {/* Live Visual Ola + Next Milestone Strip (hidden during landscape play to keep board huge) */}
-          {!(isLandscape && phaseState === 'playing') && (
+          {/* Live Visual VP + Next Milestone Strip (hidden during mobile landscape play to keep board huge) */}
+          {!(isLandscape && !isDesktopWeb && phaseState === 'playing') && (
           <Pressable
             onPress={() => router.push('/progress')}
             style={styles.liveProgressStrip}
@@ -718,8 +957,8 @@ export default function SoloAfterHoursScreen() {
             <View style={styles.progHalf}>
               <Text style={styles.progLabel}>
                 {olaProgress.nextRank
-                  ? `${olaProgress.pointsToNext} Ola to ${olaProgress.nextRank.label}`
-                  : 'Max Ola Rank'}
+                  ? `${olaProgress.pointsToNext} VP to ${olaProgress.nextRank.label}`
+                  : 'Max VP Rank'}
               </Text>
               <View style={styles.progTrack}>
                 <View
@@ -856,9 +1095,9 @@ export default function SoloAfterHoursScreen() {
               {olaSummary && (
                 <View style={styles.olaBox}>
                   <Text style={styles.olaBoxText}>
-                    {olaSummary.nextOla} Ola (
+                    {olaSummary.nextOla} VP (
                     {olaSummary.delta >= 0 ? `+${olaSummary.delta}` : olaSummary.delta})
-                    {olaSummary.capped ? ' · Solo Cap 1500' : ''}
+                    {olaSummary.capped ? ' · Solo Cap 1500 VP' : ''}
                   </Text>
                 </View>
               )}
@@ -901,6 +1140,7 @@ export default function SoloAfterHoursScreen() {
                     </Text>
                   </View>
                   <Text style={styles.promptText}>{currentPrompt.text}</Text>
+                  {currentPrompt.visualClue && <VisualClueBanner clue={currentPrompt.visualClue} />}
                   <View style={styles.progressTrack}>
                     <View
                       style={[
@@ -914,13 +1154,29 @@ export default function SoloAfterHoursScreen() {
                 </View>
               )}
 
-              {notice && (
-                <View style={styles.noticePill}>
-                  <Text style={styles.noticeText}>{notice}</Text>
+              <View style={styles.actionStripRow}>
+                <View style={{ flex: 1 }}>
+                  <DrawnHistoryStrip entries={drawnHistory} compact={isLandscape && !isDesktopWeb} />
                 </View>
-              )}
-
-              <DrawnHistoryStrip entries={drawnHistory} compact={isLandscape && !isDesktopWeb} />
+                <Pressable
+                  onPress={handleSkipQuestion}
+                  style={({ pressed }) => [styles.skipIconBtn, pressed && styles.pressed]}
+                  accessibilityLabel="Skip Question"
+                >
+                  <SkipQuestionIcon size={14} color="#f4e6b4" />
+                  <Text style={styles.skipIconText}>Skip</Text>
+                </Pressable>
+                {leaves === 1 && (
+                  <Pressable
+                    onPress={handleSayonara}
+                    style={({ pressed }) => [styles.sayonaraIconBtn, pressed && styles.pressed]}
+                    accessibilityLabel="Sayonara"
+                  >
+                    <SayonaraIcon size={14} color="#ffe0da" />
+                    <Text style={styles.sayonaraIconText}>Bye</Text>
+                  </Pressable>
+                )}
+              </View>
 
               <DeskKeyboard
                 value={draft}
@@ -987,7 +1243,127 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingVertical: 38,
+    paddingVertical: 14,
+  },
+  valorDeskSlot: {
+    marginTop: 48,
+    marginHorizontal: 10,
+    zIndex: 12,
+  },
+  sayonaraOverlay: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '36%',
+    left: 20,
+    right: 20,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 3,
+    borderColor: COLORS.brass,
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    alignItems: 'center',
+    gap: 4,
+    zIndex: 45,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  sayonaraBannerTitle: {
+    color: '#f6d57a',
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: 1.6,
+  },
+  sayonaraBannerSub: {
+    color: COLORS.chalkText,
+    fontSize: 14,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  floatingNoticeWrap: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 10,
+    alignItems: 'center',
+    zIndex: 30,
+  },
+  controlsColDesktop: {
+    width: 392,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  visualClueChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(244, 230, 180, 0.11)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(244, 230, 180, 0.36)',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  visualClueIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: 'rgba(18, 34, 25, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(213, 163, 66, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  visualClueTag: {
+    color: '#f4e6b4',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  visualClueHint: {
+    color: COLORS.chalkDim,
+    fontSize: 11,
+    fontWeight: '700',
+    lineHeight: 14,
+  },
+  actionStripRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  skipIconBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  skipIconText: {
+    color: '#f4e6b4',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  sayonaraIconBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#7a1f16',
+    borderWidth: 1.5,
+    borderColor: '#f3a698',
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  sayonaraIconText: {
+    color: '#ffe8e3',
+    fontSize: 11,
+    fontWeight: '900',
   },
   ghostSeat: { alignItems: 'center', gap: 2 },
   ghostLabel: { fontSize: 11, fontWeight: '800', color: COLORS.inkSoft },
