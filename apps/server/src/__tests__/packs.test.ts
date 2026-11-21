@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CategoryId } from '@deepcut/shared';
+import { ALL_CATEGORY_IDS, type CategoryId } from '@deepcut/shared';
 import { ALL_QUESTION_PACKS, getQuestionsForCategories } from '../packs';
 
 const REQUIRED_CATEGORIES: CategoryId[] = [
@@ -10,13 +10,22 @@ const REQUIRED_CATEGORIES: CategoryId[] = [
   'music',
   'superheroes',
   'korea',
+  'nigeria',
+  'animals',
+  'random',
+  'computer_hardware',
+  'computer_software',
+  'history',
+  'english',
 ];
 
-describe('Curated 6-category question packs', () => {
-  it('covers all 6 starter categories with multiple non-trivial prompts each', () => {
+describe('Curated 14-category question packs', () => {
+  it('covers all 14 categories with at least 8 non-trivial prompts each', () => {
+    expect(REQUIRED_CATEGORIES).toHaveLength(14);
+    expect(ALL_CATEGORY_IDS).toHaveLength(14);
     for (const cat of REQUIRED_CATEGORIES) {
       const qs = getQuestionsForCategories([cat]);
-      expect(qs.length).toBeGreaterThanOrEqual(3);
+      expect(qs.length).toBeGreaterThanOrEqual(8);
     }
   });
 
@@ -28,8 +37,19 @@ describe('Curated 6-category question packs', () => {
     expect(texts.some((t) => t.includes('attack on titan'))).toBe(true);
   });
 
-  it('validates every answer entry has a canonical label and 0..1 rarity score', () => {
-    expect(ALL_QUESTION_PACKS.length).toBeGreaterThanOrEqual(18);
+  it('includes SVG animal_silhouette visualClue prompts in Animals and mixes extra packs for Random', () => {
+    const animals = getQuestionsForCategories(['animals']);
+    const withClues = animals.filter((q) => q.visualClue?.kind === 'animal_silhouette');
+    expect(withClues.length).toBeGreaterThanOrEqual(3);
+
+    const randomPool = getQuestionsForCategories(['random']);
+    const uniqueCats = new Set(randomPool.map((q) => q.category));
+    expect(uniqueCats.has('random')).toBe(true);
+    expect(uniqueCats.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('validates all 192+ packs have canonical labels and 0..1 rarity scores', () => {
+    expect(ALL_QUESTION_PACKS.length).toBeGreaterThanOrEqual(192);
     for (const q of ALL_QUESTION_PACKS) {
       expect(q.answers.length).toBeGreaterThanOrEqual(4);
       for (const a of q.answers) {

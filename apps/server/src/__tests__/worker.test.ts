@@ -32,14 +32,14 @@ function createMockEnv(): { env: Env; rooms: Map<string, CircleRoomDO> } {
 }
 
 describe('Cloudflare Worker entry & Durable Objects', () => {
-  it('returns /health with pack count including Korea', async () => {
+  it('returns /health with 192+ pack count across all 14 categories', async () => {
     const { env } = createMockEnv();
     const res = await worker.fetch(new Request('https://deepcut-server.drawr-edge.workers.dev/health'), env);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; runtime: string; packs: number };
     expect(body.ok).toBe(true);
     expect(body.runtime).toBe('cloudflare-workers');
-    expect(body.packs).toBeGreaterThanOrEqual(23);
+    expect(body.packs).toBeGreaterThanOrEqual(192);
   });
 
   it('handles CORS preflight cleanly', async () => {
@@ -187,5 +187,51 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     const body = (await res.json()) as { valid: boolean; canonical?: string };
     expect(body.valid).toBe(true);
     expect(body.canonical).toBe('Andorra');
+  });
+
+  it('defaults Valoran Points to 1200 VP and enforces the 900 VP floor on /ola-leaderboard', async () => {
+    const { env } = createMockEnv();
+
+    const postDefault = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: 'guest_valor_test',
+          username: 'ValorFan',
+        }),
+      }),
+      env,
+    );
+    expect(postDefault.status).toBe(200);
+
+    const postFloor = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: 'guest_floor_test',
+          username: 'FloorTest',
+          vp: 450,
+        }),
+      }),
+      env,
+    );
+    expect(postFloor.status).toBe(200);
+
+    const getRes = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard'),
+      env,
+    );
+    expect(getRes.status).toBe(200);
+    const data = (await getRes.json()) as {
+      entries: Array<{ playerId: string; ola: number; vp?: number }>;
+    };
+    const defEntry = data.entries.find((e) => e.playerId === 'guest_valor_test');
+    const floorEntry = data.entries.find((e) => e.playerId === 'guest_floor_test');
+    expect(defEntry?.ola).toBe(1200);
+    expect(defEntry?.vp).toBe(1200);
+    expect(floorEntry?.ola).toBe(900);
+    expect(floorEntry?.vp).toBe(900);
   });
 });

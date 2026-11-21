@@ -8,3 +8,4 @@ export * from './turn-timer';
 export * from './packs';
 export * from './solo-engine';
 export * from './achievements';
+export * from './bots';

@@ -45,14 +45,19 @@ describe('Korea category pack and visual achievements / Ola progress', () => {
     expect(updated.find((a) => a.id === 'after_hours_regular')?.ratio).toBe(0.5);
   });
 
-  it('computes exact Ola progress ratio toward the next classroom rank', () => {
-    const p1 = getOlaRankProgress(1000);
+  it('computes exact VP / Ola progress ratio toward the next classroom rank', () => {
+    const p1 = getOlaRankProgress(1050);
     expect(p1.currentRank.id).toBe('doodler');
     expect(p1.nextRank?.id).toBe('front_row');
-    expect(p1.pointsToNext).toBe(100);
+    expect(p1.pointsToNext).toBe(150);
     expect(p1.ratio).toBe(0.5);
 
-    const maxRank = getOlaRankProgress(2200);
+    const p2 = getOlaRankProgress(1200);
+    expect(p2.currentRank.id).toBe('front_row');
+    expect(p2.nextRank?.id).toBe('chalkhand');
+    expect(p2.pointsToNext).toBe(250);
+
+    const maxRank = getOlaRankProgress(2500);
     expect(maxRank.nextRank).toBeNull();
     expect(maxRank.ratio).toBe(1);
   });

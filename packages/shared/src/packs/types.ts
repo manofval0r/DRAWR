@@ -7,6 +7,15 @@ export interface CuratedAnswer {
   baseRarityScore: number;
 }
 
+export interface AnimalSilhouetteClue {
+  kind: 'animal_silhouette';
+  iconId: string;
+  hint: string;
+}
+
+export type VisualClue = AnimalSilhouetteClue;
+
 export interface CuratedQuestion extends QuestionPrompt {
   answers: CuratedAnswer[];
+  visualClue?: VisualClue;
 }

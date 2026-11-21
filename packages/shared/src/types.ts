@@ -5,7 +5,31 @@ export type CategoryId =
   | 'famous_people'
   | 'music'
   | 'superheroes'
-  | 'korea';
+  | 'korea'
+  | 'nigeria'
+  | 'animals'
+  | 'random'
+  | 'computer_hardware'
+  | 'computer_software'
+  | 'history'
+  | 'english';
+
+export const ALL_CATEGORY_IDS: readonly CategoryId[] = [
+  'sports',
+  'countries',
+  'movies',
+  'famous_people',
+  'music',
+  'superheroes',
+  'korea',
+  'nigeria',
+  'animals',
+  'random',
+  'computer_hardware',
+  'computer_software',
+  'history',
+  'english',
+] as const;
 
 export type TurnMode = 'sequence' | 'random';
 
@@ -32,6 +56,8 @@ export interface PlayerSeat {
   playerId: string;
   username: string;
   mascot: MascotId;
+  /** Valoran Points (VPs); `ola` is kept as a backward-compatible alias */
+  vp?: number;
   ola?: number;
   joinedAt: number;
   connected: boolean;
@@ -46,6 +72,7 @@ export interface PlayerSeat {
 export interface SpectatorSeat {
   playerId: string;
   username: string;
+  vp?: number;
   ola: number;
   joinedAt: number;
 }
@@ -83,6 +110,7 @@ export interface DailyLeaderboardEntry {
   dateKey: string;
   playerId: string;
   username: string;
+  vp?: number;
   ola: number;
   score: number;
   leavesLeft: number;
@@ -94,12 +122,15 @@ export interface DailyLeaderboardEntry {
 export interface GlobalOlaEntry {
   playerId: string;
   username: string;
+  vp?: number;
   ola: number;
   matchesPlayed: number;
   doubleCrowns: number;
   drawnOnceTotal: number;
   updatedAt: number;
 }
+
+export type GlobalVpEntry = GlobalOlaEntry;
 
 export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId }
