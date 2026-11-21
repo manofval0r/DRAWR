@@ -1,5 +1,14 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import type { AutocompleteSuggestion } from '@deepcut/shared';
@@ -76,6 +85,21 @@ export function DeskKeyboard({
   suggestions = [],
   onSelectSuggestion,
 }: DeskKeyboardProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+
+  // Viewport-adaptive sizing so 0% of the keyboard ever clips off the bottom on compact phones
+  const isCompactHeight = windowHeight < 740;
+  const portraitKeyH = Math.max(36, Math.min(47, Math.round(windowHeight * 0.053)));
+  const portraitNumH = Math.max(27, Math.min(34, Math.round(windowHeight * 0.038)));
+  const portraitInputH = isCompactHeight ? 38 : 42;
+  const portraitRowGap = isCompactHeight ? 4.5 : 5.5;
+  const portraitKeyFont = isCompactHeight ? 15.5 : 16.5;
+  const portraitBottomPad = Math.max(isCompactHeight ? 6 : 8, Math.min(12, Math.round(insets.bottom * 0.4)));
+
+  const splitKeyH = Math.max(30, Math.min(40, Math.round(windowHeight * 0.092)));
+  const splitNumH = Math.max(24, Math.min(30, Math.round(windowHeight * 0.068)));
+
   const handleKey = (ch: string) => {
     if (typingLocked || value.length >= 30) return;
     hapticSelect();
@@ -188,7 +212,7 @@ export function DeskKeyboard({
   // Center channel stays open for the live chalk input bar, SPACE/OS utility, and casual hints.
   if (landscapeSplit && !useSystemKeyboard) {
     return (
-      <View style={[styles.splitTray, canSubmit && styles.trayMyTurn]}>
+      <View style={[styles.splitTray, { paddingBottom: Math.max(5, Math.min(10, Math.round(insets.bottom * 0.4))) }, canSubmit && styles.trayMyTurn]}>
         {/* Left Thumb Wing */}
         <View style={styles.wing}>
           <View style={styles.splitRow}>
@@ -197,7 +221,7 @@ export function DeskKeyboard({
                 key={n}
                 hitSlop={3}
                 onPressIn={() => handleKey(n)}
-                style={({ pressed }) => [styles.splitNumKey, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.splitNumKey, { height: splitNumH }, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitNumKeyText}>{n}</Text>
               </Pressable>
@@ -210,7 +234,7 @@ export function DeskKeyboard({
                   key={k}
                   hitSlop={4}
                   onPressIn={() => handleKey(k)}
-                  style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
+                  style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
                 >
                   <Text style={styles.splitKeyText}>{k}</Text>
                 </Pressable>
@@ -248,7 +272,7 @@ export function DeskKeyboard({
               ))}
             </ScrollView>
           ) : (
-            <View style={styles.splitUtilRow}>
+            <View style={[styles.splitUtilRow, { height: splitKeyH }]}>
               <Pressable
                 hitSlop={4}
                 onPress={handleSpace}
@@ -275,7 +299,7 @@ export function DeskKeyboard({
                 key={n}
                 hitSlop={3}
                 onPressIn={() => handleKey(n)}
-                style={({ pressed }) => [styles.splitNumKey, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.splitNumKey, { height: splitNumH }, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitNumKeyText}>{n}</Text>
               </Pressable>
@@ -287,7 +311,7 @@ export function DeskKeyboard({
                 key={k}
                 hitSlop={4}
                 onPressIn={() => handleKey(k)}
-                style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitKeyText}>{k}</Text>
               </Pressable>
@@ -299,7 +323,7 @@ export function DeskKeyboard({
                 key={k}
                 hitSlop={4}
                 onPressIn={() => handleKey(k)}
-                style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitKeyText}>{k}</Text>
               </Pressable>
@@ -307,7 +331,7 @@ export function DeskKeyboard({
             <Pressable
               hitSlop={4}
               onPressIn={handleBackspace}
-              style={({ pressed }) => [styles.splitKey, styles.wideKey, pressed && styles.keyPressed]}
+              style={({ pressed }) => [styles.splitKey, styles.wideKey, { height: splitKeyH }, pressed && styles.keyPressed]}
             >
               <BackspaceIcon size={16} color={COLORS.ink} />
             </Pressable>
@@ -318,7 +342,7 @@ export function DeskKeyboard({
                 key={k}
                 hitSlop={4}
                 onPressIn={() => handleKey(k)}
-                style={({ pressed }) => [styles.splitKey, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
               >
                 <Text style={styles.splitKeyText}>{k}</Text>
               </Pressable>
@@ -329,6 +353,7 @@ export function DeskKeyboard({
               disabled={!canSubmit || typingLocked}
               style={({ pressed }) => [
                 styles.splitDrawBtn,
+                { height: splitKeyH },
                 (!canSubmit || typingLocked) && styles.drawBtnLocked,
                 pressed && canSubmit && styles.pressed,
               ]}
@@ -341,12 +366,22 @@ export function DeskKeyboard({
     );
   }
 
-  // PORTRAIT (AND OS KEYBOARD) MODE: Tactile 53pt letter keycaps + 38pt mechanical numbers row
+  // PORTRAIT (AND OS KEYBOARD) MODE: Viewport-adaptive keycaps + mechanical numbers row
   return (
-    <View style={[styles.tray, canSubmit && styles.trayMyTurn]}>
+    <View
+      style={[
+        styles.tray,
+        {
+          paddingTop: isCompactHeight ? 6 : 8,
+          paddingBottom: portraitBottomPad,
+          gap: portraitRowGap,
+        },
+        canSubmit && styles.trayMyTurn,
+      ]}
+    >
       <View style={styles.inputRow}>
         {useSystemKeyboard ? (
-          <View style={[styles.systemInputWrap, canSubmit && styles.chalkFieldActive]}>
+          <View style={[styles.systemInputWrap, { height: portraitInputH + 2 }, canSubmit && styles.chalkFieldActive]}>
             <TextInput
               style={styles.systemInput}
               value={value}
@@ -378,7 +413,7 @@ export function DeskKeyboard({
             )}
           </View>
         ) : (
-          <View style={[styles.chalkField, canSubmit && styles.chalkFieldActive]}>
+          <View style={[styles.chalkField, { height: portraitInputH }, canSubmit && styles.chalkFieldActive]}>
             <Text style={styles.chalkValue} numberOfLines={1}>
               {value || (canSubmit ? 'Your turn: type to draw!' : 'Pre-type early while waiting...')}
             </Text>
@@ -390,7 +425,7 @@ export function DeskKeyboard({
           hitSlop={4}
           onPress={onToggleSystemKeyboard}
           accessibilityLabel={useSystemKeyboard ? 'Switch to desk tray keyboard' : 'Switch to system keyboard'}
-          style={({ pressed }) => [styles.modeBtn, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.modeBtn, { height: portraitInputH }, pressed && styles.pressed]}
         >
           <Text style={styles.modeBtnText}>{useSystemKeyboard ? 'Tray' : 'OS'}</Text>
         </Pressable>
@@ -401,6 +436,7 @@ export function DeskKeyboard({
           disabled={!canSubmit || typingLocked}
           style={({ pressed }) => [
             styles.drawBtn,
+            { height: portraitInputH },
             (!canSubmit || typingLocked) && styles.drawBtnLocked,
             pressed && canSubmit && styles.pressed,
           ]}
@@ -432,7 +468,7 @@ export function DeskKeyboard({
       )}
 
       {!useSystemKeyboard && (
-        <View style={styles.keysWrap}>
+        <View style={[styles.keysWrap, { gap: portraitRowGap }]}>
           {/* Crisp Mechanical Numbers Row (1-0) */}
           <View style={styles.row}>
             {PORTRAIT_NUMBER_ROW.map((n) => (
@@ -440,7 +476,7 @@ export function DeskKeyboard({
                 key={n}
                 hitSlop={3}
                 onPressIn={() => handleKey(n)}
-                style={({ pressed }) => [styles.numKey, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.numKey, { height: portraitNumH }, pressed && styles.keyPressed]}
               >
                 <Text style={styles.numKeyText}>{n}</Text>
               </Pressable>
@@ -453,7 +489,7 @@ export function DeskKeyboard({
                 <Pressable
                   hitSlop={4}
                   onPressIn={handleSpace}
-                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.keyPressed]}
+                  style={({ pressed }) => [styles.key, styles.wideKey, { height: portraitKeyH }, pressed && styles.keyPressed]}
                 >
                   <Text style={styles.wideKeyText}>SPACE</Text>
                 </Pressable>
@@ -464,9 +500,9 @@ export function DeskKeyboard({
                   key={k}
                   hitSlop={4}
                   onPressIn={() => handleKey(k)}
-                  style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
+                  style={({ pressed }) => [styles.key, { height: portraitKeyH }, pressed && styles.keyPressed]}
                 >
-                  <Text style={styles.keyText}>{k}</Text>
+                  <Text style={[styles.keyText, { fontSize: portraitKeyFont }]}>{k}</Text>
                 </Pressable>
               ))}
 
@@ -474,9 +510,9 @@ export function DeskKeyboard({
                 <Pressable
                   hitSlop={4}
                   onPressIn={handleBackspace}
-                  style={({ pressed }) => [styles.key, styles.wideKey, pressed && styles.keyPressed]}
+                  style={({ pressed }) => [styles.key, styles.wideKey, { height: portraitKeyH }, pressed && styles.keyPressed]}
                 >
-                  <BackspaceIcon size={19} color={COLORS.ink} />
+                  <BackspaceIcon size={isCompactHeight ? 17 : 19} color={COLORS.ink} />
                 </Pressable>
               )}
             </View>

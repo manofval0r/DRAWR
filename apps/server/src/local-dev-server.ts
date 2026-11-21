@@ -11,13 +11,13 @@ import {
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
-import { createFastLlmFallback } from './llm-fallback';
+import { createTieredFallback } from './llm-fallback';
 import { AnswerValidator, InMemoryDrawnOnceLedger } from './validator';
 
 const PORT = Number(process.env.PORT ?? 8787);
 
 const ledger = new InMemoryDrawnOnceLedger();
-const fallback = createFastLlmFallback({
+const fallback = createTieredFallback({
   groqApiKey: process.env.GROQ_API_KEY,
   geminiApiKey: process.env.GEMINI_API_KEY,
 });

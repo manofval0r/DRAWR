@@ -1,0 +1,550 @@
+import { damerauLevenshtein, normalizeGuess } from '@deepcut/shared';
+import type { FallbackValidator } from './validator';
+
+export interface WikipediaVerifierOptions {
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+interface WikiSearchHit {
+  title?: string;
+  snippet?: string;
+}
+
+interface WikiSearchResponse {
+  query?: {
+    search?: WikiSearchHit[];
+  };
+}
+
+const STOP_WORDS = new Set([
+  'name',
+  'something',
+  'someone',
+  'that',
+  'with',
+  'from',
+  'this',
+  'your',
+  'have',
+  'into',
+  'about',
+  'used',
+  'famous',
+  'known',
+  'world',
+  'ever',
+  'made',
+  'best',
+  'most',
+  'type',
+  'kind',
+  'part',
+  'found',
+  'lives',
+  'live',
+]);
+
+/**
+ * Semantic domain guardrails per category so Wikipedia search confirms the
+ * candidate genuinely belongs to the prompt's domain (rejecting off-topic hits
+ * like "banana" on an ocean creatures prompt).
+ */
+const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
+  animals: [
+    'species',
+    'genus',
+    'family',
+    'animal',
+    'mammal',
+    'bird',
+    'fish',
+    'reptile',
+    'amphibian',
+    'insect',
+    'arachnid',
+    'snake',
+    'lizard',
+    'shark',
+    'whale',
+    'dolphin',
+    'crab',
+    'squid',
+    'octopus',
+    'jellyfish',
+    'coral',
+    'mollusk',
+    'mollusc',
+    'crustacean',
+    'cephalopod',
+    'marine',
+    'ocean',
+    'sea',
+    'wildlife',
+    'fauna',
+    'predator',
+    'venomous',
+    'aquatic',
+    'vertebrate',
+    'invertebrate',
+    'primate',
+    'rodent',
+    'marsupial',
+    'feline',
+    'canine',
+    'beetle',
+    'butterfly',
+    'spider',
+    'frog',
+    'turtle',
+    'tortoise',
+    'eel',
+    'ray',
+    'krait',
+    'seahorse',
+  ],
+  nigeria: [
+    'nigeria',
+    'nigerian',
+    'lagos',
+    'abuja',
+    'yoruba',
+    'igbo',
+    'hausa',
+    'afrobeats',
+    'nollywood',
+    'west africa',
+    'benin',
+    'kano',
+    'ibadan',
+    'enugu',
+    'port harcourt',
+  ],
+  countries: [
+    'country',
+    'sovereign',
+    'nation',
+    'republic',
+    'kingdom',
+    'capital',
+    'island',
+    'continent',
+    'territory',
+    'city',
+    'mountain',
+    'river',
+    'sea',
+  ],
+  sports: [
+    'sport',
+    'athlete',
+    'football',
+    'soccer',
+    'basketball',
+    'tennis',
+    'olympic',
+    'championship',
+    'league',
+    'club',
+    'player',
+    'coach',
+    'boxing',
+    'cricket',
+    'rugby',
+    'golf',
+    'racing',
+    'formula',
+    'mma',
+    'ufc',
+    'nba',
+    'nfl',
+    'fifa',
+  ],
+  movies: [
+    'film',
+    'movie',
+    'directed by',
+    'cinema',
+    'actor',
+    'actress',
+    'screenplay',
+    'animated',
+    'box office',
+    'oscar',
+    'academy award',
+    'series',
+    'television',
+    'documentary',
+    'thriller',
+    'comedy',
+    'drama',
+  ],
+  famous_people: [
+    'born',
+    'biography',
+    'politician',
+    'scientist',
+    'writer',
+    'author',
+    'inventor',
+    'artist',
+    'musician',
+    'actor',
+    'president',
+    'philosopher',
+    'entrepreneur',
+    'leader',
+    'activist',
+    'nobel',
+  ],
+  music: [
+    'song',
+    'album',
+    'band',
+    'singer',
+    'rapper',
+    'musician',
+    'composer',
+    'instrument',
+    'genre',
+    'record',
+    'single',
+    'orchestra',
+    'vocalist',
+    'guitar',
+    'piano',
+    'hip hop',
+    'rock',
+    'jazz',
+    'pop',
+  ],
+  superheroes: [
+    'superhero',
+    'supervillain',
+    'marvel',
+    'dc comics',
+    'comic book',
+    'comics',
+    'fictional character',
+    'avengers',
+    'justice league',
+    'x-men',
+    'mutant',
+    'manga',
+    'anime',
+  ],
+  korea: [
+    'korea',
+    'korean',
+    'seoul',
+    'busan',
+    'k-pop',
+    'kpop',
+    'hangul',
+    'joseon',
+    'drama',
+    'chaebol',
+    'samsung',
+    'hyundai',
+    'kimchi',
+    'bts',
+  ],
+  computer_hardware: [
+    'hardware',
+    'processor',
+    'cpu',
+    'gpu',
+    'graphics',
+    'memory',
+    'ram',
+    'ssd',
+    'motherboard',
+    'chip',
+    'microprocessor',
+    'semiconductor',
+    'intel',
+    'amd',
+    'nvidia',
+    'arm',
+    'circuit',
+    'computer',
+    'peripheral',
+    'storage',
+    'connector',
+    'port',
+    'bus',
+  ],
+  computer_software: [
+    'software',
+    'programming',
+    'language',
+    'framework',
+    'library',
+    'operating system',
+    'database',
+    'compiler',
+    'protocol',
+    'algorithm',
+    'open-source',
+    'open source',
+    'web',
+    'browser',
+    'kernel',
+    'linux',
+    'javascript',
+    'python',
+    'cloud',
+    'api',
+    'developer',
+    'runtime',
+    'data structure',
+  ],
+  history: [
+    'history',
+    'historical',
+    'century',
+    'empire',
+    'dynasty',
+    'war',
+    'battle',
+    'treaty',
+    'revolution',
+    'ancient',
+    'medieval',
+    'civilization',
+    'kingdom',
+    'emperor',
+    'king',
+    'queen',
+    'pharaoh',
+    'independence',
+  ],
+  english: [
+    'word',
+    'noun',
+    'verb',
+    'adjective',
+    'adverb',
+    'synonym',
+    'antonym',
+    'idiom',
+    'figure of speech',
+    'metaphor',
+    'grammar',
+    'linguistics',
+    'literature',
+    'english',
+    'rhetoric',
+    'oxymoron',
+    'palindrome',
+  ],
+  random: [
+    'is a',
+    'was a',
+    'refers to',
+    'species',
+    'brand',
+    'company',
+    'city',
+    'country',
+    'food',
+    'drink',
+    'object',
+    'tool',
+    'invention',
+    'planet',
+    'element',
+    'sport',
+    'game',
+    'film',
+    'book',
+  ],
+};
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&#039;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripParenthetical(title: string): string {
+  return title.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+}
+
+function extractPromptKeywords(promptText: string): string[] {
+  return normalizeGuess(promptText)
+    .split(' ')
+    .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
+}
+
+function isTitleMatch(rawInput: string, candidateTitle: string): boolean {
+  const normInput = normalizeGuess(rawInput);
+  const normTitle = normalizeGuess(stripParenthetical(candidateTitle));
+  if (!normInput || !normTitle) return false;
+  if (normInput === normTitle) return true;
+
+  // Compare space-stripped forms so "banded seacrait" <-> "banded sea krait" has edit distance 1!
+  const compactInput = normInput.replace(/\s+/g, '');
+  const compactTitle = normTitle.replace(/\s+/g, '');
+  if (compactInput === compactTitle) return true;
+
+  const maxLen = Math.max(compactInput.length, compactTitle.length);
+  const maxDist = maxLen >= 11 ? 3 : maxLen >= 6 ? 2 : 1;
+  if (damerauLevenshtein(compactInput, compactTitle) <= maxDist) return true;
+  if (damerauLevenshtein(normInput, normTitle) <= maxDist) return true;
+
+  // Multi-word salient token overlap (e.g. "sea krait" inside "banded sea krait")
+  const inputTokens = normInput.split(' ').filter((t) => t.length >= 3);
+  const titleTokens = normTitle.split(' ').filter((t) => t.length >= 3);
+  if (inputTokens.length >= 2 && titleTokens.length >= 2) {
+    let matched = 0;
+    for (const it of inputTokens) {
+      if (titleTokens.some((tt) => tt === it || damerauLevenshtein(it, tt) <= 1)) {
+        matched += 1;
+      }
+    }
+    if (matched >= 2 && matched / Math.max(inputTokens.length, titleTokens.length) >= 0.65) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function matchesDomain(
+  category: string,
+  promptText: string,
+  title: string,
+  snippet: string,
+): boolean {
+  const haystack = `${title} ${stripHtml(snippet)}`.toLowerCase();
+  if (haystack.includes('may refer to:') && haystack.length < 180) {
+    return false;
+  }
+
+  const domainWords = CATEGORY_DOMAIN_KEYWORDS[category] ?? CATEGORY_DOMAIN_KEYWORDS.random ?? [];
+  const promptWords = extractPromptKeywords(promptText);
+
+  const hasDomainHit = domainWords.some((kw) => haystack.includes(kw));
+  const hasPromptHit = promptWords.some((kw) => haystack.includes(kw));
+
+  // For specific sub-prompts like "ocean or sea" or "reptile", require either
+  // a prompt keyword hit or a domain keyword hit, and reject obvious mismatches.
+  if (category === 'animals') {
+    const lowerPrompt = promptText.toLowerCase();
+    if (lowerPrompt.includes('ocean') || lowerPrompt.includes('sea') || lowerPrompt.includes('marine')) {
+      const marineSignals = [
+        'sea',
+        'ocean',
+        'marine',
+        'aquatic',
+        'reef',
+        'coral',
+        'coastal',
+        'water',
+        'fish',
+        'shark',
+        'whale',
+        'dolphin',
+        'crab',
+        'squid',
+        'octopus',
+        'jellyfish',
+        'mollusk',
+        'mollusc',
+        'crustacean',
+        'cephalopod',
+        'krait',
+        'turtle',
+        'eel',
+        'ray',
+        'pelagic',
+        'pacific',
+        'atlantic',
+        'indian ocean',
+      ];
+      return hasDomainHit && marineSignals.some((sig) => haystack.includes(sig));
+    }
+  }
+
+  return hasDomainHit || hasPromptHit;
+}
+
+/**
+ * Tier 2.5 Zero-Key Open-Knowledge Verifier powered by MediaWiki's public
+ * Wikipedia search API. Used only on open-pool cache misses when Tier 1 (curated)
+ * and Tier 2 (D1 knowledge entities) do not contain an ultra-rare answer
+ * (e.g. "banded seacrait" -> "Banded sea krait").
+ *
+ * Verified hits are automatically write-through cached into D1 by AnswerValidator,
+ * making every subsequent lookup sub-5ms.
+ */
+export function createWikipediaVerifier(
+  options?: WikipediaVerifierOptions,
+): FallbackValidator {
+  const timeoutMs = options?.timeoutMs ?? 1400;
+  const fetchFn = options?.fetchImpl ?? fetch;
+
+  return async ({ question, rawInput }) => {
+    // Only invoke open-knowledge lookup for open/medium pools; tight finite pools
+    // (like exact country lists or 36 Nigerian states) are fully enumerated in Tier 1.
+    if (question.poolSize === 'tight') {
+      return { valid: false };
+    }
+
+    const cleaned = rawInput.trim();
+    const norm = normalizeGuess(cleaned);
+    if (norm.length < 3 || norm.length > 56) {
+      return { valid: false };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const url =
+        'https://en.wikipedia.org/w/api.php' +
+        `?action=query&list=search&srsearch=${encodeURIComponent(cleaned)}` +
+        '&srlimit=3&utf8=1&format=json';
+
+      const res = await fetchFn(url, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'DeepcutTriviaBot/1.0 (https://deepcut.app)',
+        },
+      });
+
+      if (!res.ok) return { valid: false };
+
+      const data = (await res.json()) as WikiSearchResponse;
+      const hits = data.query?.search ?? [];
+
+      for (const hit of hits) {
+        const rawTitle = hit.title?.trim();
+        const snippet = hit.snippet ?? '';
+        if (!rawTitle) continue;
+
+        if (!isTitleMatch(cleaned, rawTitle)) continue;
+        if (!matchesDomain(question.category, question.text, rawTitle, snippet)) continue;
+
+        return {
+          valid: true,
+          canonical: stripParenthetical(rawTitle),
+          baseRarityScore: 0.86,
+        };
+      }
+
+      return { valid: false };
+    } catch {
+      return { valid: false };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
