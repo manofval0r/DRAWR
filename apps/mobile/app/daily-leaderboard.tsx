@@ -3,14 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DailyLeaderboardEntry } from '@deepcut/shared';
+import type { DailyLeaderboardEntry, GlobalOlaEntry } from '@deepcut/shared';
+import { getOlaRank } from '@deepcut/shared';
 import { LivingClover } from '../src/components/LivingClover';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, ForwardArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { hapticSelect } from '../src/haptics';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { loadGuestProfile, type GuestProfile } from '../src/profile';
-import { fetchDailyLeaderboard } from '../src/server-client';
+import { fetchDailyLeaderboard, fetchGlobalOlaLeaderboard } from '../src/server-client';
 import { loadSettings } from '../src/settings';
 import { COLORS } from '../src/theme';
 
@@ -18,18 +19,24 @@ export default function DailyLeaderboardScreen() {
   const router = useRouter();
   const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
+  const [tab, setTab] = useState<'daily' | 'ola'>('daily');
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
   const [entries, setEntries] = useState<DailyLeaderboardEntry[]>([]);
+  const [olaEntries, setOlaEntries] = useState<GlobalOlaEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     const settings = await loadSettings(AsyncStorage);
-    const res = await fetchDailyLeaderboard(dateKey, settings.serverHost);
-    setEntries(res.entries);
-    setLive(res.live);
+    const [dailyRes, olaRes] = await Promise.all([
+      fetchDailyLeaderboard(dateKey, settings.serverHost),
+      fetchGlobalOlaLeaderboard(settings.serverHost),
+    ]);
+    setEntries(dailyRes.entries);
+    setOlaEntries(olaRes.entries);
+    setLive(dailyRes.live || olaRes.live);
     setLoading(false);
   }, [dateKey]);
 
@@ -89,7 +96,32 @@ export default function DailyLeaderboardScreen() {
           </Pressable>
         </View>
 
-        {topThree.length > 0 && (
+        <View style={styles.tabRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setTab('daily');
+            }}
+            style={[styles.tabBtn, tab === 'daily' && styles.tabBtnActive]}
+          >
+            <Text style={[styles.tabText, tab === 'daily' && styles.tabTextActive]}>
+              Daily Chalkboard
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setTab('ola');
+            }}
+            style={[styles.tabBtn, tab === 'ola' && styles.tabBtnActive]}
+          >
+            <Text style={[styles.tabText, tab === 'ola' && styles.tabTextActive]}>
+              Global Ola ({olaEntries.length})
+            </Text>
+          </Pressable>
+        </View>
+
+        {tab === 'daily' && topThree.length > 0 && (
           <View style={styles.podiumRow}>
             {topThree.map((item, idx) => (
               <View
@@ -108,6 +140,7 @@ export default function DailyLeaderboardScreen() {
           </View>
         )}
 
+        {tab === 'daily' ? (
         <View style={styles.listCard}>
           <Text style={styles.sectionTitle}>Full Chalkboard Ledger</Text>
           {entries.length === 0 ? (
@@ -143,6 +176,44 @@ export default function DailyLeaderboardScreen() {
             </View>
           )}
         </View>
+        ) : (
+        <View style={styles.listCard}>
+          <Text style={styles.sectionTitle}>Global Ola Rankings</Text>
+          {olaEntries.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>
+                {loading ? 'Loading global Ola standings...' : 'No Ola ratings synced yet'}
+              </Text>
+              <Text style={styles.emptySub}>
+                Finish a Circle or Solo match to sync your Ola rank onto the global board.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.list}>
+              {olaEntries.map((item, idx) => {
+                const isMe = profile?.playerId === item.playerId;
+                const rankMeta = getOlaRank(item.ola);
+                return (
+                  <View key={item.playerId} style={[styles.row, isMe && styles.rowMe]}>
+                    <Text style={styles.rowRank}>#{idx + 1}</Text>
+                    <RankGlyph ola={item.ola} size={32} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowName} numberOfLines={1}>
+                        {item.username} {isMe ? '(You)' : ''}
+                      </Text>
+                      <Text style={styles.rowMeta}>
+                        {rankMeta.label} · {item.matchesPlayed} matches
+                        {item.doubleCrowns > 0 ? ` · ${item.doubleCrowns} Double Crowns` : ''}
+                      </Text>
+                    </View>
+                    <Text style={styles.rowScore}>{item.ola} Ola</Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -259,5 +330,21 @@ const styles = StyleSheet.create({
   rowName: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
   rowMeta: { fontSize: 11, fontWeight: '700', color: COLORS.inkSoft },
   rowScore: { fontSize: 14, fontWeight: '900', color: COLORS.ink },
+  tabRow: { flexDirection: 'row', gap: 8 },
+  tabBtn: {
+    flex: 1,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 12,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  tabBtnActive: {
+    backgroundColor: COLORS.chalkBg,
+    borderColor: COLORS.brass,
+  },
+  tabText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
+  tabTextActive: { color: '#f4e6b4' },
   pressed: { transform: [{ scale: 0.97 }] },
 });

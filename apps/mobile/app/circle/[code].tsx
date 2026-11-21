@@ -63,9 +63,14 @@ import { computeCrewPositions } from '../../src/crew-layout';
 import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
+import { recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
-import { getServerBaseUrls, validateAnswerOnline } from '../../src/server-client';
+import {
+  getServerBaseUrls,
+  syncGlobalOlaStanding,
+  validateAnswerOnline,
+} from '../../src/server-client';
 import { loadSettings, type TypingAssistMode } from '../../src/settings';
 import { playSound, setSoundEnabled } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
@@ -680,10 +685,44 @@ export default function CircleBoardScreen() {
 
     if (profile) {
       const mine = deltas.find((d) => d.playerId === profile.playerId) ?? null;
+      const mySeat = finalSeats.find((s) => s.playerId === profile.playerId);
       setMyOlaDelta(mine);
+      const nextOla = mine?.nextOla ?? profile.ola;
       if (mine) {
-        void saveGuestProfile(AsyncStorage, { ...profile, ola: mine.nextOla });
+        void saveGuestProfile(AsyncStorage, { ...profile, ola: nextOla });
       }
+      const wonSurv = winners.survivorWinnerId === profile.playerId;
+      const wonRar = winners.rarityWinnerId === profile.playerId;
+      const outcome: MatchOutcomeBadge =
+        wonSurv && wonRar
+          ? 'double_crown'
+          : wonRar
+            ? 'rarity_crown'
+            : wonSurv
+              ? 'last_clover'
+              : 'completed';
+      void recordMatchHistory(AsyncStorage, {
+        mode: 'circle',
+        categories,
+        points: mySeat?.points ?? 0,
+        olaDelta: mine?.delta ?? 0,
+        outcome,
+        topWord: mySeat?.lastWord ?? undefined,
+      }).then((hist) => {
+        void loadSettings(AsyncStorage).then((s) => {
+          void syncGlobalOlaStanding(
+            {
+              playerId: profile.playerId,
+              username: profile.username,
+              ola: nextOla,
+              matchesPlayed: hist.length,
+              doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
+              drawnOnceTotal: myDrawnOnceCountRef.current,
+            },
+            s.serverHost,
+          );
+        });
+      });
     }
     setMatchStatus('finished');
   };

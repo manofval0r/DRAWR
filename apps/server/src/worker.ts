@@ -7,6 +7,7 @@ import {
   type ClientMessage,
   type CuratedQuestion,
   type DailyLeaderboardEntry,
+  type GlobalOlaEntry,
 } from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
 import { createFastLlmFallback } from './llm-fallback';
@@ -149,10 +150,17 @@ const CORS_HEADERS = {
 };
 
 const fallbackDailyBoard = new Map<string, Map<string, DailyLeaderboardEntry>>();
+const fallbackOlaBoard = new Map<string, GlobalOlaEntry>();
 
 function sortDailyEntries(entries: DailyLeaderboardEntry[]): DailyLeaderboardEntry[] {
   return [...entries].sort(
     (a, b) => b.score - a.score || b.leavesLeft - a.leavesLeft || a.submittedAt - b.submittedAt,
+  );
+}
+
+function sortOlaEntries(entries: GlobalOlaEntry[]): GlobalOlaEntry[] {
+  return [...entries].sort(
+    (a, b) => b.ola - a.ola || b.doubleCrowns - a.doubleCrowns || b.updatedAt - a.updatedAt,
   );
 }
 
@@ -344,6 +352,85 @@ export default {
         }
         const entries = sortDailyEntries(Array.from(map.values())).slice(0, 50);
         return Response.json({ ok: true, dateKey: entry.dateKey, entries }, { headers: CORS_HEADERS });
+      }
+    }
+
+    if (url.pathname === '/ola-leaderboard') {
+      if (request.method === 'GET') {
+        if (env.DEEPCUT_DB) {
+          const rows = await env.DEEPCUT_DB.prepare(
+            `SELECT player_id, username, ola, matches_played, double_crowns, drawn_once_total, updated_at
+             FROM ola_rankings
+             ORDER BY ola DESC, double_crowns DESC, updated_at DESC
+             LIMIT 50`,
+          ).all?.<{
+            player_id: string;
+            username: string;
+            ola: number;
+            matches_played: number;
+            double_crowns: number;
+            drawn_once_total: number;
+            updated_at: number;
+          }>();
+          const entries: GlobalOlaEntry[] = (rows?.results ?? []).map((r) => ({
+            playerId: r.player_id,
+            username: r.username,
+            ola: r.ola,
+            matchesPlayed: r.matches_played,
+            doubleCrowns: r.double_crowns,
+            drawnOnceTotal: r.drawn_once_total,
+            updatedAt: r.updated_at,
+          }));
+          return Response.json({ entries }, { headers: CORS_HEADERS });
+        }
+        return Response.json(
+          { entries: sortOlaEntries(Array.from(fallbackOlaBoard.values())).slice(0, 50) },
+          { headers: CORS_HEADERS },
+        );
+      }
+
+      if (request.method === 'POST') {
+        const payload = (await request.json().catch(() => null)) as Partial<GlobalOlaEntry> | null;
+        if (!payload?.playerId) {
+          return Response.json({ error: 'playerId required' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const entry: GlobalOlaEntry = {
+          playerId: String(payload.playerId).trim(),
+          username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
+          ola: Math.max(900, Math.floor(Number(payload.ola ?? 1000))),
+          matchesPlayed: Math.max(0, Math.floor(Number(payload.matchesPlayed ?? 1))),
+          doubleCrowns: Math.max(0, Math.floor(Number(payload.doubleCrowns ?? 0))),
+          drawnOnceTotal: Math.max(0, Math.floor(Number(payload.drawnOnceTotal ?? 0))),
+          updatedAt: Date.now(),
+        };
+
+        if (env.DEEPCUT_DB) {
+          await env.DEEPCUT_DB.prepare(
+            `INSERT INTO ola_rankings (player_id, username, ola, matches_played, double_crowns, drawn_once_total, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(player_id) DO UPDATE SET
+               username = excluded.username,
+               ola = excluded.ola,
+               matches_played = MAX(ola_rankings.matches_played, excluded.matches_played),
+               double_crowns = MAX(ola_rankings.double_crowns, excluded.double_crowns),
+               drawn_once_total = MAX(ola_rankings.drawn_once_total, excluded.drawn_once_total),
+               updated_at = excluded.updated_at`,
+          )
+            .bind(
+              entry.playerId,
+              entry.username,
+              entry.ola,
+              entry.matchesPlayed,
+              entry.doubleCrowns,
+              entry.drawnOnceTotal,
+              entry.updatedAt,
+            )
+            .run();
+          return Response.json({ ok: true }, { headers: CORS_HEADERS });
+        }
+
+        fallbackOlaBoard.set(entry.playerId, entry);
+        return Response.json({ ok: true }, { headers: CORS_HEADERS });
       }
     }
 

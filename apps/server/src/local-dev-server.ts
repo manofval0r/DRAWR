@@ -1,6 +1,11 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { CircleConfig, ClientMessage, DailyLeaderboardEntry } from '@deepcut/shared';
+import type {
+  CircleConfig,
+  ClientMessage,
+  DailyLeaderboardEntry,
+  GlobalOlaEntry,
+} from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
@@ -26,6 +31,7 @@ interface LiveRoom {
 
 const rooms = new Map<string, LiveRoom>();
 const dailyBoard = new Map<string, Map<string, DailyLeaderboardEntry>>();
+const olaBoard = new Map<string, GlobalOlaEntry>();
 
 function sortDailyEntries(entries: DailyLeaderboardEntry[]): DailyLeaderboardEntry[] {
   return [...entries].sort(
@@ -181,6 +187,47 @@ const server = http.createServer((req, res) => {
       } catch {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ valid: false, reason: 'invalid' }));
+      }
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && parsedUrl.pathname === '/ola-leaderboard') {
+    const entries = Array.from(olaBoard.values())
+      .sort((a, b) => b.ola - a.ola || b.doubleCrowns - a.doubleCrowns)
+      .slice(0, 50);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ entries }));
+    return;
+  }
+
+  if (req.method === 'POST' && parsedUrl.pathname === '/ola-leaderboard') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      try {
+        const p = JSON.parse(body) as Partial<GlobalOlaEntry>;
+        if (!p.playerId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'playerId required' }));
+          return;
+        }
+        olaBoard.set(p.playerId, {
+          playerId: String(p.playerId),
+          username: String(p.username || 'DeskPlayer').slice(0, 20),
+          ola: Math.max(900, Math.floor(Number(p.ola ?? 1000))),
+          matchesPlayed: Math.max(0, Math.floor(Number(p.matchesPlayed ?? 1))),
+          doubleCrowns: Math.max(0, Math.floor(Number(p.doubleCrowns ?? 0))),
+          drawnOnceTotal: Math.max(0, Math.floor(Number(p.drawnOnceTotal ?? 0))),
+          updatedAt: Date.now(),
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON payload' }));
       }
     });
     return;

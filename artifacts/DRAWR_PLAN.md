@@ -157,9 +157,9 @@ Drawr uses a skill rating called **Ola** with a hard floor of `900` (ratings can
 - [x] Practice Desk Bot Difficulty (`Casual` / `Sharp` / `Grandmaster`) controlling bot speed and rarity tier selection
 
 ### Round 11: Dedicated `/profile` Student Dossier, Match History & 2-Tab Global Ola Leaderboard
-- [ ] Local Match History store (`match-history.ts`) recording Circle & Solo outcomes
-- [ ] Dedicated `/profile` screen (Rank Glyph hero, win rate, Double Crowns, favorite category, shareable Student Card, Match History ledger)
-- [ ] Global Ola Standings D1 table (`0004_ola_leaderboard.sql`), `GET/POST /ola-leaderboard` API, and 2-tab `/daily-leaderboard` (`Daily Chalkboard` | `Global Ola`)
+- [x] Local Match History store (`match-history.ts`) recording Circle & Solo outcomes
+- [x] Dedicated `/profile` screen (Rank Glyph hero, win rate, Double Crowns, favorite category, shareable Student Card, Match History ledger)
+- [x] Global Ola Standings D1 table (`0004_ola_leaderboard.sql`), `GET/POST /ola-leaderboard` API, and 2-tab `/daily-leaderboard` (`Daily Chalkboard` | `Global Ola`)
 
 ### Round 12: Dedicated `/create-pack` Custom Prompt Deck Builder & Deepcut Web Round W1
 - [ ] Dedicated `/create-pack` screen to author private custom prompt decks (persisted locally + playable in Solo & Practice Desk)
