@@ -7,7 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -281,6 +281,26 @@ export default function CategoryGalleryScreen() {
               })}
             </View>
 
+            {/* CUSTOM PROMPT DECK BUILDER CTA */}
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                router.push('/create-pack' as Href);
+              }}
+              style={({ pressed }) => [styles.customBuilderCard, pressed && styles.pressed]}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.customBuilderKicker}>CREATE YOUR OWN</Text>
+                <Text style={styles.customBuilderTitle}>Custom Prompt Deck Builder</Text>
+                <Text style={styles.customBuilderSub}>
+                  Write custom prompts & answers for friends or class, then play them in Solo or Practice Desk.
+                </Text>
+              </View>
+              <View style={styles.customBuilderArrow}>
+                <ForwardArrowIcon size={16} color="#f5d87a" />
+              </View>
+            </Pressable>
+
             {/* MORE COMING SOON BANNER */}
             <View style={styles.comingSoonBanner}>
               <View style={styles.comingSoonHeader}>
@@ -461,6 +481,35 @@ const styles = StyleSheet.create({
   checkBoxOn: {
     backgroundColor: COLORS.clover,
     borderColor: COLORS.cloverDeep,
+  },
+  customBuilderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.brass,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 4,
+  },
+  customBuilderKicker: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#f5d87a',
+    letterSpacing: 1.2,
+  },
+  customBuilderTitle: { fontSize: 15.5, fontWeight: '900', color: '#fffdf7' },
+  customBuilderSub: { fontSize: 12, fontWeight: '600', color: '#cfe0d4', lineHeight: 16 },
+  customBuilderArrow: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(245, 216, 122, 0.16)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   comingSoonBanner: {
     backgroundColor: '#efe3ce',

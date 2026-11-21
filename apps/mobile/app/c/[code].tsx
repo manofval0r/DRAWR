@@ -1,15 +1,229 @@
-import { useEffect } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { sanitizeRoomCode } from '../../src/server-client';
+import React, { useEffect, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import { LivingClover } from '../../src/components/LivingClover';
+import { BackArrowIcon, ForwardArrowIcon } from '../../src/components/UiIcons';
+import { hapticImpact, hapticSelect } from '../../src/haptics';
+import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
+import { COLORS } from '../../src/theme';
 
-export default function DeepLinkRedirect() {
-  const { code } = useLocalSearchParams<{ code: string }>();
+export default function InstantWebJoinGateScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ code?: string }>();
+  const roomCode = (params.code ?? 'K7M2').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'K7M2';
+
+  const [profile, setProfile] = useState<GuestProfile | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
 
   useEffect(() => {
-    const clean = sanitizeRoomCode(code ?? 'K7M2');
-    router.replace({ pathname: '/circle/[code]', params: { code: clean } });
-  }, [code, router]);
+    void loadGuestProfile(AsyncStorage).then((p) => {
+      setProfile(p);
+      setNameDraft(p.username);
+    });
+  }, []);
 
-  return null;
+  const persistNameIfNeeded = async () => {
+    const trimmed = nameDraft.trim().slice(0, 18);
+    if (profile && trimmed && trimmed !== profile.username) {
+      await saveGuestProfile(AsyncStorage, { ...profile, username: trimmed });
+    }
+  };
+
+  const handleSitDown = async () => {
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    await persistNameIfNeeded();
+    router.replace({
+      pathname: '/circle/[code]',
+      params: { code: roomCode },
+    } as Href);
+  };
+
+  const handleSpectate = async () => {
+    hapticSelect();
+    await persistNameIfNeeded();
+    router.replace({
+      pathname: '/circle/[code]',
+      params: { code: roomCode, spectate: '1' },
+    } as Href);
+  };
+
+  return (
+    <SafeAreaView style={styles.deskBg} edges={['top', 'bottom', 'left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.centerWrap}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.card}>
+          <View style={styles.brandRow}>
+            <LivingClover leaves={4} size={40} />
+            <View>
+              <Text style={styles.brandLabel}>DEEPCUT DESK INVITE</Text>
+              <Text style={styles.roomCode}>CIRCLE #{roomCode}</Text>
+            </View>
+          </View>
+
+          <Text style={styles.subtitle}>
+            Take a seat at this live classroom table. No account needed — your Ola rating and nametag stay saved on this device.
+          </Text>
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>YOUR DESK NAMETAG</Text>
+            <TextInput
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="Enter your name..."
+              placeholderTextColor="#8a7c66"
+              style={styles.input}
+              maxLength={18}
+              autoFocus={Platform.OS === 'web'}
+              returnKeyType="go"
+              onSubmitEditing={handleSitDown}
+            />
+          </View>
+
+          <Pressable
+            onPress={handleSitDown}
+            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.primaryBtnText}>Sit Down at Desk #{roomCode}</Text>
+            <ForwardArrowIcon size={18} color="#f5d87a" />
+          </Pressable>
+
+          <View style={styles.footerRow}>
+            <Pressable
+              onPress={() => {
+                hapticSelect();
+                router.replace('/' as Href);
+              }}
+              style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
+            >
+              <BackArrowIcon size={14} color={COLORS.ink} />
+              <Text style={styles.ghostText}>Lobby</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleSpectate}
+              style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.ghostText}>Watch as Spectator</Text>
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
+
+const styles = StyleSheet.create({
+  deskBg: {
+    flex: 1,
+    backgroundColor: COLORS.woodMid,
+  },
+  centerWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 3,
+    borderColor: COLORS.ink,
+    borderRadius: 22,
+    padding: 22,
+    gap: 16,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  brandLabel: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.clover,
+    letterSpacing: 1.4,
+  },
+  roomCode: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: COLORS.ink,
+    letterSpacing: 1,
+  },
+  subtitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    lineHeight: 19,
+  },
+  fieldGroup: { gap: 6 },
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+    letterSpacing: 1,
+  },
+  input: {
+    backgroundColor: '#fffdf7',
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2.5,
+    borderColor: COLORS.ink,
+    borderRadius: 14,
+    paddingVertical: 15,
+  },
+  primaryBtnText: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#f5d87a',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
+  ghostBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#f3ead5',
+    borderWidth: 1.5,
+    borderColor: COLORS.inkSoft,
+  },
+  ghostText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+});
