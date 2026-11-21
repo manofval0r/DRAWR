@@ -18,6 +18,7 @@ import Svg, { Circle, Ellipse, Path, Polygon } from 'react-native-svg';
 import {
   ALL_QUESTION_PACKS,
   BOT_PERSONAS,
+  DEFAULT_STARTING_VP,
   EMPTY_PROGRESS_STATS,
   applyCloverReward,
   canAcceptSoloTier,
@@ -740,7 +741,7 @@ export default function SoloAfterHoursScreen() {
   const elapsedMs = Math.max(0, totalTurnMs - remainingMs);
   const ghostEvt = getGhostEventAtTime(ghost, wave, elapsedMs);
 
-  const olaProgress = getOlaRankProgress(profile?.ola ?? 1000);
+  const olaProgress = getOlaRankProgress(profile?.ola ?? DEFAULT_STARTING_VP);
   const achievements = evaluateAchievements(progressStats);
   const nextMilestone =
     achievements.find((a) => !a.unlocked) ?? achievements[achievements.length - 1]!;

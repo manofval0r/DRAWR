@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -26,6 +35,8 @@ const OUTCOME_LABELS: Record<MatchOutcomeBadge, { label: string; bg: string; col
 
 export default function StudentDossierScreen() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height && width >= 560;
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [history, setHistory] = useState<MatchHistoryRecord[]>([]);
@@ -66,22 +77,28 @@ export default function StudentDossierScreen() {
 
   return (
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
-      <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+          >
             <BackArrowIcon size={16} color={COLORS.ink} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <Pressable
               onPress={() => router.push('/locker' as Href)}
-              style={styles.pillBtn}
+              style={({ pressed }) => [styles.pillBtn, pressed && styles.pressed]}
             >
               <Text style={styles.pillBtnText}>Locker</Text>
             </Pressable>
             <Pressable
               onPress={() => router.push('/daily-leaderboard' as Href)}
-              style={styles.pillBtn}
+              style={({ pressed }) => [styles.pillBtn, pressed && styles.pressed]}
             >
               <TrophyIcon size={13} color="#f4e6b4" />
               <Text style={styles.pillBtnText}>Global</Text>
@@ -89,82 +106,85 @@ export default function StudentDossierScreen() {
           </View>
         </View>
 
-        {/* Student Identity Card */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroTop}>
-            <RankGlyph ola={vp} size={62} isActive />
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={styles.eyebrow}>STUDENT DOSSIER</Text>
-              <TextInput
-                value={nameInput}
-                onChangeText={setNameInput}
-                onBlur={commitName}
-                onSubmitEditing={commitName}
-                style={styles.nameInput}
-                placeholder="Your desk name"
-                placeholderTextColor={COLORS.chalkDim}
-              />
-              <Text style={styles.rankSub}>
-                {vp} VP · {vpProg.currentRank.label}
-                {vpProg.nextRank ? ` · ${vpProg.pointsToNext} VP to ${vpProg.nextRank.label}` : ' · Max Rank'}
-              </Text>
+        <View style={isLandscape ? styles.landscapeGrid : styles.portraitStack}>
+          <View style={isLandscape ? styles.landscapeColLeft : styles.portraitStack}>
+            {/* Student Identity Card */}
+            <View style={styles.heroCard}>
+              <View style={styles.heroTop}>
+                <RankGlyph ola={vp} size={62} isActive />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <TextInput
+                    value={nameInput}
+                    onChangeText={setNameInput}
+                    onBlur={commitName}
+                    onSubmitEditing={commitName}
+                    style={styles.nameInput}
+                    placeholder="Your desk name"
+                    placeholderTextColor={COLORS.chalkDim}
+                  />
+                  <Text style={styles.rankSub}>
+                    {vp} VP · {vpProg.currentRank.label}
+                    {vpProg.nextRank ? ` · ${vpProg.pointsToNext} VP to ${vpProg.nextRank.label}` : ' · Max Rank'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.olaTrack}>
+                <View
+                  style={[
+                    styles.olaFill,
+                    { width: `${Math.max(8, Math.round(vpProg.ratio * 100))}%` },
+                  ]}
+                />
+              </View>
+
+              <Pressable
+                onPress={() => void shareCard()}
+                style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.shareBtnText}>Share Student Card</Text>
+              </Pressable>
             </View>
-          </View>
 
-          <View style={styles.olaTrack}>
-            <View
-              style={[
-                styles.olaFill,
-                { width: `${Math.max(8, Math.round(vpProg.ratio * 100))}%` },
-              ]}
-            />
-          </View>
-
-          <Pressable
-            onPress={() => void shareCard()}
-            style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.shareBtnText}>Share Student Card</Text>
-          </Pressable>
-        </View>
-
-        {/* 2x2 Stats Grid */}
-        <View style={styles.statGrid}>
-          <View style={styles.statTile}>
-            <Text style={styles.statVal}>{summary.totalMatches}</Text>
-            <Text style={styles.statLabel}>Matches</Text>
-          </View>
-          <View style={styles.statTile}>
-            <Text style={styles.statVal}>{summary.winRatePct}%</Text>
-            <Text style={styles.statLabel}>Crown Rate</Text>
-          </View>
-          <View style={styles.statTile}>
-            <Text style={styles.statVal}>{summary.doubleCrowns}</Text>
-            <Text style={styles.statLabel}>Double Crowns</Text>
-          </View>
-          <View style={styles.statTile}>
-            <Text style={styles.statVal}>{summary.bestScore}</Text>
-            <Text style={styles.statLabel}>Best Score</Text>
-          </View>
-        </View>
-
-        {summary.favoriteCategory && (
-          <View style={styles.favBar}>
-            <Text style={styles.favLabel}>Most Played Desk</Text>
-            <View
-              style={[
-                styles.favBadge,
-                { backgroundColor: CATEGORY_META[summary.favoriteCategory].tint },
-              ]}
-            >
-              <Text style={styles.favBadgeText}>
-                {CATEGORY_META[summary.favoriteCategory].label}
-              </Text>
+            {/* 2x2 Stats Grid */}
+            <View style={styles.statGrid}>
+              <View style={styles.statTile}>
+                <Text style={styles.statVal}>{summary.totalMatches}</Text>
+                <Text style={styles.statLabel}>Matches</Text>
+              </View>
+              <View style={styles.statTile}>
+                <Text style={styles.statVal}>{summary.winRatePct}%</Text>
+                <Text style={styles.statLabel}>Crown Rate</Text>
+              </View>
+              <View style={styles.statTile}>
+                <Text style={styles.statVal}>{summary.doubleCrowns}</Text>
+                <Text style={styles.statLabel}>Double Crowns</Text>
+              </View>
+              <View style={styles.statTile}>
+                <Text style={styles.statVal}>{summary.bestScore}</Text>
+                <Text style={styles.statLabel}>Best Score</Text>
+              </View>
             </View>
-          </View>
-        )}
 
-        {/* Match History Ledger */}
+            {summary.favoriteCategory && (
+              <View style={styles.favBar}>
+                <Text style={styles.favLabel}>Most Played Desk</Text>
+                <View
+                  style={[
+                    styles.favBadge,
+                    { backgroundColor: CATEGORY_META[summary.favoriteCategory].tint },
+                  ]}
+                >
+                  <Text style={styles.favBadgeText}>
+                    {CATEGORY_META[summary.favoriteCategory].label}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
+
+          <View style={isLandscape ? styles.landscapeColRight : styles.portraitStack}>
+            {/* Match History Ledger */}
         <View style={styles.ledgerCard}>
           <Text style={styles.sectionTitle}>Recent Match History</Text>
           {history.length === 0 ? (
@@ -217,6 +237,8 @@ export default function StudentDossierScreen() {
             </View>
           )}
         </View>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -224,7 +246,12 @@ export default function StudentDossierScreen() {
 
 const styles = StyleSheet.create({
   deskBg: { flex: 1 },
-  wrap: { padding: 14, gap: 12 },
+  wrap: { padding: 14, gap: 12, width: '100%', maxWidth: 1020, alignSelf: 'center' },
+  wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
+  portraitStack: { gap: 12 },
+  landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  landscapeColLeft: { flex: 0.95, gap: 12 },
+  landscapeColRight: { flex: 1.05, gap: 12 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
     flexDirection: 'row',
