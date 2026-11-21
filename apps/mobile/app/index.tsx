@@ -720,11 +720,7 @@ export default function HomeDeskScreen() {
           </Pressable>
         </View>
 
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ gap: 10, paddingBottom: 8 }}
-          showsVerticalScrollIndicator={false}
-        >
+        <View style={{ gap: 10, paddingBottom: 8 }}>
           {/* Section 1: Play & Controls (2x2 Tactile Toggle Cards) */}
           <Text style={styles.settingsSectionLabel}>PLAY & CONTROLS</Text>
           <View style={styles.settingsGrid}>
@@ -1036,7 +1032,7 @@ export default function HomeDeskScreen() {
             )}
             <Text style={styles.otaStatusText}>{otaState.message}</Text>
           </View>
-        </ScrollView>
+        </View>
       </View>
     ) : (
       <View style={styles.drawerBody}>
