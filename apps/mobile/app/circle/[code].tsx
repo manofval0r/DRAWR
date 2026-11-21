@@ -190,6 +190,7 @@ export default function CircleBoardScreen() {
     void loadSettings(AsyncStorage).then((s) => {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
+      setUseSystemKeyboard(s.defaultSystemKeyboard);
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadGuestProfile(AsyncStorage).then((p) => {

@@ -158,6 +158,7 @@ export default function SoloAfterHoursScreen() {
     void loadSettings(AsyncStorage).then((s) => {
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
+      setUseSystemKeyboard(s.defaultSystemKeyboard);
     });
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {

@@ -7,6 +7,7 @@ export interface AppSettings {
   soundEnabled: boolean;
   serverHost: string;
   typingAssist: TypingAssistMode;
+  defaultSystemKeyboard: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = 'deepcut.settings.v1';
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
   serverHost: detectLiveLanServerHost(),
   typingAssist: 'rescue_only',
+  defaultSystemKeyboard: false,
 };
 
 export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
@@ -65,6 +67,7 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
         serverHost: host,
         typingAssist:
           parsed.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
+        defaultSystemKeyboard: Boolean(parsed.defaultSystemKeyboard),
       };
     }
   } catch {
@@ -82,6 +85,7 @@ export async function saveSettings(
     soundEnabled: Boolean(next.soundEnabled),
     serverHost: next.serverHost.trim() || detectLiveLanServerHost(),
     typingAssist: next.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
+    defaultSystemKeyboard: Boolean(next.defaultSystemKeyboard),
   };
   await storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(safe));
   return safe;

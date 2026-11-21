@@ -54,10 +54,18 @@ import {
 } from '../src/server-client';
 import {
   DEFAULT_SETTINGS,
+  detectLiveLanServerHost,
   loadSettings,
   saveSettings,
   type AppSettings,
 } from '../src/settings';
+import {
+  INITIAL_OTA_STATE,
+  applyDownloadedUpdate,
+  checkAndFetchOtaUpdate,
+  getOtaMetadata,
+  type OtaUpdateState,
+} from '../src/ota-updates';
 import { playSound, setSoundEnabled } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 
@@ -76,6 +84,14 @@ export default function HomeDeskScreen() {
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'create' | 'rules' | 'ranks' | 'settings'>('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [locker, setLocker] = useState<LockerSelection>(DEFAULT_LOCKER);
+  const [otaState, setOtaState] = useState<OtaUpdateState>(() => {
+    const meta = getOtaMetadata();
+    return {
+      ...INITIAL_OTA_STATE,
+      channel: meta.channel,
+      runtimeVersion: meta.runtimeVersion,
+    };
+  });
   const [clockTickDeg, setClockTickDeg] = useState(0);
   const [creatingCircle, setCreatingCircle] = useState(false);
   const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
@@ -300,67 +316,123 @@ export default function HomeDeskScreen() {
     </View>
   );
 
+  const handleCheckOtaUpdates = async () => {
+    if (otaState.status === 'checking' || otaState.status === 'downloading') return;
+    hapticSelect();
+    if (otaState.status === 'ready') {
+      await applyDownloadedUpdate();
+      return;
+    }
+    const finalState = await checkAndFetchOtaUpdate(setOtaState);
+    if (finalState.status === 'ready' || finalState.status === 'up_to_date') {
+      playSound('accept');
+    }
+  };
+
   const topDrawerNode =
     activeDrawer === 'settings' ? (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>Desk Settings</Text>
+          <View>
+            <Text style={styles.sheetTitle}>Desk Settings</Text>
+            <Text style={styles.settingsSub}>Controls, desk style, server, and OTA updates</Text>
+          </View>
           <Pressable onPress={() => setActiveDrawer('none')}>
             <Text style={styles.sheetClose}>Done</Text>
           </Pressable>
         </View>
 
-        <View style={styles.togglesRow}>
+        {/* Section 1: Play & Controls (2x2 Tactile Toggle Cards) */}
+        <Text style={styles.settingsSectionLabel}>PLAY & CONTROLS</Text>
+        <View style={styles.settingsGrid}>
           <Pressable
-            onPress={() => void updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
-            style={styles.toggleChip}
+            onPress={() => {
+              hapticSelect();
+              void updateSettings({ hapticsEnabled: !settings.hapticsEnabled });
+            }}
+            style={[styles.settingCard, settings.hapticsEnabled && styles.settingCardOn]}
           >
-            <Text style={styles.toggleChipText}>
-              Haptics: {settings.hapticsEnabled ? 'On' : 'Off'}
+            <Text style={styles.settingCardLabel}>Haptics</Text>
+            <Text style={[styles.settingCardVal, settings.hapticsEnabled && styles.settingCardValOn]}>
+              {settings.hapticsEnabled ? 'On' : 'Off'}
             </Text>
           </Pressable>
+
           <Pressable
-            onPress={() => void updateSettings({ soundEnabled: !settings.soundEnabled })}
-            style={styles.toggleChip}
+            onPress={() => {
+              hapticSelect();
+              void updateSettings({ soundEnabled: !settings.soundEnabled });
+            }}
+            style={[styles.settingCard, settings.soundEnabled && styles.settingCardOn]}
           >
-            <Text style={styles.toggleChipText}>
-              Sound: {settings.soundEnabled ? 'On' : 'Off'}
+            <Text style={styles.settingCardLabel}>Tabletop Sound</Text>
+            <Text style={[styles.settingCardVal, settings.soundEnabled && styles.settingCardValOn]}>
+              {settings.soundEnabled ? 'On' : 'Off'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              void updateSettings({ defaultSystemKeyboard: !settings.defaultSystemKeyboard });
+            }}
+            style={[styles.settingCard, settings.defaultSystemKeyboard && styles.settingCardOn]}
+          >
+            <Text style={styles.settingCardLabel}>Default Keyboard</Text>
+            <Text style={styles.settingCardVal}>
+              {settings.defaultSystemKeyboard ? 'Device OS' : 'Desk Tray'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              void updateSettings({
+                typingAssist:
+                  settings.typingAssist === 'rescue_only' ? 'casual_hints' : 'rescue_only',
+              });
+            }}
+            style={[
+              styles.settingCard,
+              settings.typingAssist === 'casual_hints' && styles.settingCardOn,
+            ]}
+          >
+            <Text style={styles.settingCardLabel}>Typing Assist</Text>
+            <Text style={styles.settingCardVal}>
+              {settings.typingAssist === 'rescue_only' ? 'Rescue Only' : 'Casual Hints'}
             </Text>
           </Pressable>
         </View>
 
-        <Pressable
-          onPress={() =>
-            void updateSettings({
-              typingAssist:
-                settings.typingAssist === 'rescue_only' ? 'casual_hints' : 'rescue_only',
-            })
-          }
-          style={styles.toggleChip}
-        >
-          <Text style={styles.toggleChipText}>
-            Typing Assist:{' '}
-            {settings.typingAssist === 'rescue_only'
-              ? 'Post-Submit Rescue Only (Competitive)'
-              : 'Casual Hints (Common/Clever Only)'}
-          </Text>
-        </Pressable>
+        {/* Section 2: Appearance & Guide */}
+        <Text style={styles.settingsSectionLabel}>DESK & GUIDE</Text>
+        <View style={styles.togglesRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setActiveDrawer('none');
+              router.push('/locker' as Href);
+            }}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText} numberOfLines={1}>
+              Locker · {activeDeskTheme.wood.name}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              setActiveDrawer('rules');
+            }}
+            style={styles.toggleChip}
+          >
+            <Text style={styles.toggleChipText}>How to Play</Text>
+          </Pressable>
+        </View>
 
-        <Pressable
-          onPress={() => {
-            hapticSelect();
-            setActiveDrawer('none');
-            router.push('/locker' as Href);
-          }}
-          style={styles.toggleChip}
-        >
-          <Text style={styles.toggleChipText}>
-            Desk Locker: {activeDeskTheme.wood.name} · Customize
-          </Text>
-        </Pressable>
-
+        {/* Section 3: Multiplayer Server */}
         <View style={styles.serverRow}>
-          <Text style={styles.sheetLabel}>Multiplayer Server Host</Text>
+          <Text style={styles.settingsSectionLabel}>MULTIPLAYER SERVER</Text>
           <Pressable onPress={() => void probeServer(settings.serverHost)}>
             <Text
               style={[
@@ -375,9 +447,29 @@ export default function HomeDeskScreen() {
               {serverStatus === 'live'
                 ? `Live · ${serverHostLabel}`
                 : serverStatus === 'offline'
-                  ? 'Offline · Tap to retry'
+                  ? 'Offline · Retry'
                   : 'Checking...'}
             </Text>
+          </Pressable>
+        </View>
+        <View style={styles.presetRow}>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              void updateSettings({ serverHost: detectLiveLanServerHost() });
+            }}
+            style={styles.presetPill}
+          >
+            <Text style={styles.presetPillText}>Auto LAN</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelect();
+              void updateSettings({ serverHost: 'deepcut-server.drawr-edge.workers.dev' });
+            }}
+            style={styles.presetPill}
+          >
+            <Text style={styles.presetPillText}>Edge Cloud</Text>
           </Pressable>
         </View>
         <TextInput
@@ -388,9 +480,61 @@ export default function HomeDeskScreen() {
           style={styles.sheetInput}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder="172.20.10.13:8787"
+          placeholder="192.168.1.176:8787"
           placeholderTextColor={COLORS.inkSoft}
         />
+
+        {/* Section 4: Over-The-Air (OTA) Updates with Dynamic Progress Bar */}
+        <View style={styles.otaCard}>
+          <View style={styles.otaHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.otaTitle}>App Updates (OTA)</Text>
+              <Text style={styles.otaMeta}>
+                v{otaState.runtimeVersion} · {otaState.channel} channel
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => void handleCheckOtaUpdates()}
+              disabled={otaState.status === 'checking' || otaState.status === 'downloading'}
+              style={({ pressed }) => [
+                styles.otaBtn,
+                otaState.status === 'ready' && styles.otaBtnReady,
+                (otaState.status === 'checking' || otaState.status === 'downloading') && {
+                  opacity: 0.7,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.otaBtnText}>
+                {otaState.status === 'checking'
+                  ? 'Checking...'
+                  : otaState.status === 'downloading'
+                    ? 'Pulling...'
+                    : otaState.status === 'ready'
+                      ? 'Restart & Apply'
+                      : 'Check Updates'}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Dynamic Progress Bar */}
+          {otaState.status !== 'idle' && (
+            <View style={styles.otaProgressWrap}>
+              <View style={styles.otaTrack}>
+                <View
+                  style={[
+                    styles.otaFill,
+                    otaState.status === 'error' && styles.otaFillError,
+                    otaState.status === 'ready' && styles.otaFillReady,
+                    { width: `${Math.round(otaState.progress * 100)}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.otaPct}>{Math.round(otaState.progress * 100)}%</Text>
+            </View>
+          )}
+          <Text style={styles.otaStatusText}>{otaState.message}</Text>
+        </View>
       </View>
     ) : (
       <View style={styles.drawerBody}>
@@ -434,7 +578,7 @@ export default function HomeDeskScreen() {
       <PushTopDrawer
         open={activeDrawer === 'ranks' || activeDrawer === 'settings'}
         onClose={() => setActiveDrawer('none')}
-        drawerHeight={activeDrawer === 'settings' ? 416 : 340}
+        drawerHeight={activeDrawer === 'settings' ? Math.min(560, Math.round(height * 0.74)) : 340}
         drawerContent={topDrawerNode}
       >
       <SafeAreaView style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}>
@@ -1393,6 +1537,143 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '900',
     color: '#fffdf7',
+  },
+  settingsSub: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
+  settingsSectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: COLORS.inkSoft,
+    letterSpacing: 0.7,
+    marginTop: 2,
+  },
+  settingsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  settingCard: {
+    width: '48.5%',
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.8,
+    borderColor: '#d4c5aa',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    gap: 2,
+  },
+  settingCardOn: {
+    borderColor: COLORS.clover,
+    backgroundColor: '#edf7f0',
+  },
+  settingCardLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
+  settingCardVal: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  settingCardValOn: {
+    color: COLORS.cloverDeep,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  presetPill: {
+    backgroundColor: '#efe2c8',
+    borderWidth: 1.5,
+    borderColor: '#c9b799',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  presetPillText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  otaCard: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.brass,
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+    marginTop: 2,
+  },
+  otaHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  otaTitle: {
+    color: COLORS.chalkText,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  otaMeta: {
+    color: COLORS.chalkDim,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  otaBtn: {
+    backgroundColor: COLORS.brass,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  otaBtnReady: {
+    backgroundColor: COLORS.clover,
+    borderWidth: 1.5,
+    borderColor: '#f4e6b4',
+  },
+  otaBtnText: {
+    color: COLORS.ink,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  otaProgressWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  otaTrack: {
+    flex: 1,
+    height: 7,
+    borderRadius: 99,
+    backgroundColor: 'rgba(244,241,230,0.2)',
+    overflow: 'hidden',
+  },
+  otaFill: {
+    height: '100%',
+    backgroundColor: COLORS.brass,
+    borderRadius: 99,
+  },
+  otaFillReady: {
+    backgroundColor: '#48c774',
+  },
+  otaFillError: {
+    backgroundColor: COLORS.rarity.drawn_once,
+  },
+  otaPct: {
+    color: '#f4e6b4',
+    fontSize: 11,
+    fontWeight: '900',
+    minWidth: 32,
+    textAlign: 'right',
+  },
+  otaStatusText: {
+    color: COLORS.chalkDim,
+    fontSize: 11.5,
+    fontWeight: '600',
+    lineHeight: 16,
   },
   pressed: {
     transform: [{ scale: 0.97 }],
