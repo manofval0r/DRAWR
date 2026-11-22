@@ -1,4 +1,8 @@
-import { damerauLevenshtein, normalizeGuess } from '@deepcut/shared';
+import {
+  damerauLevenshtein,
+  normalizeGuess,
+  type QuestionVerifyRule,
+} from '@deepcut/shared';
 import type { FallbackValidator } from './validator';
 
 export interface WikipediaVerifierOptions {
@@ -11,9 +15,17 @@ interface WikiSearchHit {
   snippet?: string;
 }
 
+interface WikiTaxonomyPage {
+  index?: number;
+  title?: string;
+  description?: string;
+  categories?: Array<{ title?: string }>;
+}
+
 interface WikiSearchResponse {
   query?: {
     search?: WikiSearchHit[];
+    pages?: WikiTaxonomyPage[] | Record<string, WikiTaxonomyPage>;
   };
 }
 
@@ -697,20 +709,79 @@ function matchesDomain(
   return hasDomainHit || hasPromptHit;
 }
 
+function matchesVerifyRule(
+  rule: QuestionVerifyRule,
+  title: string,
+  description: string,
+  categories: string[],
+): boolean {
+  const haystack = `${title} ${description} ${categories.join(' ')}`.toLowerCase();
+  if (rule.excludeAny && rule.excludeAny.some((kw) => hasWordMatch(haystack, kw))) {
+    return false;
+  }
+  if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(haystack, kw))) {
+    return false;
+  }
+  return rule.requireAny.some((kw) => hasWordMatch(haystack, kw));
+}
+
+function extractCandidates(data: WikiSearchResponse): Array<{
+  title: string;
+  description: string;
+  categories: string[];
+}> {
+  const pagesRaw = data.query?.pages;
+  if (pagesRaw) {
+    const pages = Array.isArray(pagesRaw) ? pagesRaw : Object.values(pagesRaw);
+    return pages
+      .slice()
+      .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
+      .filter((p) => Boolean(p.title?.trim()))
+      .map((p) => ({
+        title: p.title!.trim(),
+        description: p.description?.trim() ?? '',
+        categories: (p.categories ?? [])
+          .map((c) => (c.title ?? '').replace(/^Category:/i, '').trim())
+          .filter(Boolean),
+      }));
+  }
+  // Backward-compatible fallback for legacy list=search responses/mocks
+  const hits = data.query?.search ?? [];
+  return hits
+    .filter((h) => Boolean(h.title?.trim()))
+    .map((h) => ({
+      title: h.title!.trim(),
+      description: h.snippet ?? '',
+      categories: [],
+    }));
+}
+
+interface CfEdgeCache {
+  match(req: Request): Promise<Response | undefined>;
+  put(req: Request, res: Response): Promise<void>;
+}
+
+function getEdgeCache(): CfEdgeCache | null {
+  try {
+    const g = globalThis as unknown as { caches?: { default?: CfEdgeCache } };
+    return g.caches?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Tier 2.5 Zero-Key Open-Knowledge Verifier powered by MediaWiki's public
- * Wikipedia search API. Used only on open-pool cache misses when Tier 1 (curated)
- * and Tier 2 (D1 knowledge entities) do not contain an ultra-rare answer
- * (e.g. "banded seacrait" -> "Banded sea krait").
- *
- * Verified hits are automatically write-through cached into D1 by AnswerValidator,
- * making every subsequent lookup sub-5ms.
+ * Tier 2.5 Non-AI Structured Taxonomy Verifier powered by MediaWiki's single-request
+ * `generator=search` + `prop=categories|description` API (Wikidata short description
+ * + non-hidden Wikipedia Categories), cached at the Cloudflare Edge (24h) and
+ * written through into Cloudflare D1 `cached_fallback_answers` for sub-15ms repeats.
  */
 export function createWikipediaVerifier(
   options?: WikipediaVerifierOptions,
 ): FallbackValidator {
-  const timeoutMs = options?.timeoutMs ?? 1400;
+  const timeoutMs = options?.timeoutMs ?? 1600;
   const fetchFn = options?.fetchImpl ?? fetch;
+  const useCustomFetch = Boolean(options?.fetchImpl);
 
   return async ({ question, rawInput }) => {
     // Only invoke open-knowledge lookup for open/medium pools; tight finite pools
@@ -731,34 +802,66 @@ export function createWikipediaVerifier(
     try {
       const url =
         'https://en.wikipedia.org/w/api.php' +
-        `?action=query&list=search&srsearch=${encodeURIComponent(cleaned)}` +
-        '&srlimit=5&utf8=1&format=json';
+        `?action=query&generator=search&gsrsearch=${encodeURIComponent(cleaned)}` +
+        '&gsrlimit=5&prop=categories|description&cllimit=25&clshow=!hidden' +
+        '&redirects=1&utf8=1&format=json&formatversion=2';
 
-      const res = await fetchFn(url, {
-        method: 'GET',
-        signal: controller.signal,
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'DeepcutTriviaBot/1.0 (https://deepcut.app)',
-        },
-      });
+      const edgeCache = useCustomFetch ? null : getEdgeCache();
+      const cacheKey = edgeCache ? new Request(url, { method: 'GET' }) : null;
+      let data: WikiSearchResponse | null = null;
 
-      if (!res.ok) return { valid: false };
+      if (edgeCache && cacheKey) {
+        const cachedRes = await edgeCache.match(cacheKey).catch(() => undefined);
+        if (cachedRes?.ok) {
+          data = (await cachedRes.json().catch(() => null)) as WikiSearchResponse | null;
+        }
+      }
 
-      const data = (await res.json()) as WikiSearchResponse;
-      const hits = data.query?.search ?? [];
+      if (!data) {
+        const res = await fetchFn(url, {
+          method: 'GET',
+          signal: controller.signal,
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': 'DeepcutTriviaBot/2.0 (https://deepcut.app)',
+          },
+        });
 
-      for (const hit of hits) {
-        const rawTitle = hit.title?.trim();
-        const snippet = hit.snippet ?? '';
-        if (!rawTitle) continue;
+        if (!res.ok) return { valid: false };
 
-        if (!isTitleMatch(cleaned, rawTitle)) continue;
-        if (!matchesDomain(question.category, question.text, rawTitle, snippet)) continue;
+        if (edgeCache && cacheKey) {
+          const toCache = new Response(res.clone().body, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'public, max-age=86400',
+            },
+          });
+          void edgeCache.put(cacheKey, toCache).catch(() => {});
+        }
+
+        data = (await res.json()) as WikiSearchResponse;
+      }
+
+      const candidates = extractCandidates(data);
+
+      for (const cand of candidates) {
+        if (!isTitleMatch(cleaned, cand.title)) continue;
+
+        const domainOk = question.verifyRule
+          ? matchesVerifyRule(question.verifyRule, cand.title, cand.description, cand.categories)
+          : matchesDomain(
+              question.category,
+              question.text,
+              cand.title,
+              `${cand.description} ${cand.categories.join(' ')}`,
+            );
+
+        if (!domainOk) continue;
 
         return {
           valid: true,
-          canonical: stripParenthetical(rawTitle),
+          canonical: stripParenthetical(cand.title),
           baseRarityScore: 0.86,
         };
       }

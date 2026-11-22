@@ -15,7 +15,18 @@ export interface AnimalSilhouetteClue {
 
 export type VisualClue = AnimalSilhouetteClue;
 
+export interface QuestionVerifyRule {
+  /** Whole-word signals (at least one must match page title + Wikidata description + Wikipedia categories) */
+  requireAny: string[];
+  /** Optional whole-word signals that ALL must match */
+  requireAll?: string[];
+  /** Whole-word signals that immediately disqualify a candidate (e.g. 'fictional', 'superhero', 'cat breed') */
+  excludeAny?: string[];
+}
+
 export interface CuratedQuestion extends QuestionPrompt {
   answers: CuratedAnswer[];
   visualClue?: VisualClue;
+  /** Optional structured taxonomy rules for Tier 2.5 non-AI verification */
+  verifyRule?: QuestionVerifyRule;
 }

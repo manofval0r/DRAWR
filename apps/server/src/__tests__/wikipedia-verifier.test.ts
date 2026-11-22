@@ -158,4 +158,113 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(dogRes.valid).toBe(true);
     expect(dogRes.canonical).toBe('Borzoi');
   });
+
+  it('enforces structured Tier 2.5 verifyRule taxonomy (categories + Wikidata description)', async () => {
+    const makeTaxonomyFetch = (
+      pages: Array<{ index: number; title: string; description: string; categories: string[] }>,
+    ) =>
+      (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: pages.map((p) => ({
+                index: p.index,
+                title: p.title,
+                description: p.description,
+                categories: p.categories.map((c) => ({ title: `Category:${c}` })),
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch;
+
+    const wildCatQ: CuratedQuestion = {
+      id: 'animals-big-cats-felines',
+      category: 'animals',
+      text: 'Wild cat species of the world',
+      poolSize: 'medium',
+      estimatedAnswerCount: 34,
+      verifyRule: {
+        requireAny: ['felidae', 'wild cat', 'wild cats', 'feline'],
+        excludeAny: ['cat breed', 'cat breeds', 'domestic cat'],
+      },
+      answers: [],
+    };
+
+    const wildCatOk = await createWikipediaVerifier({
+      fetchImpl: makeTaxonomyFetch([
+        {
+          index: 1,
+          title: 'Caracal',
+          description: 'Medium-sized wild cat',
+          categories: ['Caracal (genus)', 'Fauna of Africa'],
+        },
+      ]),
+    })({ question: wildCatQ, rawInput: 'Caracal' });
+    expect(wildCatOk.valid).toBe(true);
+    expect(wildCatOk.canonical).toBe('Caracal');
+
+    // Domestic cat breed MUST be rejected on Wild cat species
+    const domesticCatRejected = await createWikipediaVerifier({
+      fetchImpl: makeTaxonomyFetch([
+        {
+          index: 1,
+          title: 'Persian cat',
+          description: 'Long-haired breed of domestic cat',
+          categories: ['Cat breeds', 'Cat breeds originating in Iran'],
+        },
+      ]),
+    })({ question: wildCatQ, rawInput: 'Persian cat' });
+    expect(domesticCatRejected.valid).toBe(false);
+
+    // Superhero MUST be rejected on Insects & spiders
+    const insectQ: CuratedQuestion = {
+      id: 'animals-insects-arachnids',
+      category: 'animals',
+      text: 'Insects & spiders',
+      poolSize: 'open',
+      estimatedAnswerCount: 36,
+      verifyRule: {
+        requireAny: ['insect', 'spider', 'arachnid', 'moth'],
+        excludeAny: ['superhero', 'comic', 'fictional'],
+      },
+      answers: [],
+    };
+    const spiderManRejected = await createWikipediaVerifier({
+      fetchImpl: makeTaxonomyFetch([
+        {
+          index: 1,
+          title: 'Spider-Man',
+          description: 'Fictional superhero in Marvel Comics',
+          categories: ['Marvel Comics superheroes', 'Fictional spider-themed characters'],
+        },
+      ]),
+    })({ question: insectQ, rawInput: 'Spider-Man' });
+    expect(spiderManRejected.valid).toBe(false);
+
+    // Amphibian MUST be rejected on Reptiles of the world
+    const reptileQ: CuratedQuestion = {
+      id: 'animals-reptiles-amphibians',
+      category: 'animals',
+      text: 'Reptiles of the world',
+      poolSize: 'open',
+      estimatedAnswerCount: 36,
+      verifyRule: {
+        requireAny: ['reptile', 'snake', 'lizard', 'turtle', 'crocodile'],
+        excludeAny: ['amphibian', 'amphibians', 'salamander', 'frog'],
+      },
+      answers: [],
+    };
+    const axolotlRejected = await createWikipediaVerifier({
+      fetchImpl: makeTaxonomyFetch([
+        {
+          index: 1,
+          title: 'Axolotl',
+          description: 'Species of salamander',
+          categories: ['Amphibians described in 1798'],
+        },
+      ]),
+    })({ question: reptileQ, rawInput: 'Axolotl' });
+    expect(axolotlRejected.valid).toBe(false);
+  });
 });
