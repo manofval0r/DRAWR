@@ -460,4 +460,22 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(decodeCustomPackCode('NOT_A_CODE')).toBeNull();
     expect(decodeCustomPackCode('DCK1:!!!invalid!!!')).toBeNull();
   });
+
+  it('merges partial saveSettings updates without resetting other saved preferences', async () => {
+    const storage = createMemoryStorage();
+    await saveSettings(storage, {
+      hapticsEnabled: false,
+      defaultSystemKeyboard: true,
+      customSayonaraMessage: 'Catch you on the next bell!',
+      bgmTrack: 'clock_sprint',
+    });
+
+    // Partial update to only soundEnabled must keep all prior preferences intact
+    const updated = await saveSettings(storage, { soundEnabled: false });
+    expect(updated.soundEnabled).toBe(false);
+    expect(updated.hapticsEnabled).toBe(false);
+    expect(updated.defaultSystemKeyboard).toBe(true);
+    expect(updated.customSayonaraMessage).toBe('Catch you on the next bell!');
+    expect(updated.bgmTrack).toBe('clock_sprint');
+  });
 });

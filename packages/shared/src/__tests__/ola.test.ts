@@ -28,6 +28,8 @@ describe('Valoran Points (VP / Ola) rating ladder and Elo math', () => {
     expect(getVpRank(1750).id).toBe('clockmaker');
     expect(getVpRank(2050).id).toBe('phantom');
     expect(getVpRank(2400).id).toBe('drawn_once');
+    expect(getVpRank(2400).label).toBe('Deskmaster');
+    expect(getVpRank(900).label).toBe('Freshman');
     expect(getOlaRank(1200).id).toBe('front_row');
   });
 

@@ -34,6 +34,7 @@ import { LivingClover } from '../src/components/LivingClover';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../src/components/PushTopDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import { VpElevationArt } from '../src/components/VpElevationArt';
 import {
   BookIcon,
   ClockSmallIcon,
@@ -272,6 +273,18 @@ export default function HomeDeskScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      void loadGuestProfile(AsyncStorage).then((p) => {
+        setProfile(p);
+        setNameInput(p.username);
+      });
+      void loadSettings(AsyncStorage).then((s) => {
+        settingsRef.current = s;
+        setSettings(s);
+        setHapticsEnabled(s.hapticsEnabled);
+        setSoundEnabled(s.soundEnabled);
+        setBgmEnabled(s.bgmEnabled);
+        setBgmTrack(s.bgmTrack);
+      });
       void loadLockerSelection(AsyncStorage).then(setLocker);
     }, []),
   );
@@ -723,36 +736,70 @@ export default function HomeDeskScreen() {
     <View style={styles.drawerPad}>
       <View style={styles.sheetHeader}>
         <Text style={styles.sheetTitle}>Desk Directory</Text>
-        <Pressable hitSlop={8} onPress={() => setActiveDrawer('none')}>
-          <Text style={styles.sheetClose}>Done</Text>
+        <Pressable
+          hitSlop={8}
+          onPress={() => setActiveDrawer('none')}
+          style={({ pressed }) => [styles.settingsDonePill, pressed && styles.pressed]}
+        >
+          <Text style={styles.settingsDoneText}>Done</Text>
         </Pressable>
       </View>
+
+      {profile && (
+        <Pressable
+          onPress={() => {
+            hapticSelect();
+            setActiveDrawer('none');
+            router.push('/profile' as Href);
+          }}
+          style={({ pressed }) => [styles.directoryProfileCard, pressed && styles.pressed]}
+        >
+          <RankGlyph ola={profile.ola} size={42} isActive />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.directoryProfileName} numberOfLines={1}>
+              {profile.username}
+            </Text>
+            <Text style={styles.directoryProfileMeta}>
+              {profile.ola} VP · {myRank.label}
+            </Text>
+          </View>
+          <View style={styles.directoryEditPill}>
+            <Text style={styles.directoryEditText}>Edit</Text>
+          </View>
+        </Pressable>
+      )}
+
       <View style={{ gap: 8 }}>
         {[
           {
             title: 'Daily Chalkboard Leaderboard',
             sub: "Today's global class standings & VP board",
             route: '/daily-leaderboard' as Href,
+            icon: <TrophyIcon size={17} color={COLORS.brassDark} />,
           },
           {
             title: 'The Ledger',
             sub: 'Every ultra-rare Drawn Once first you discovered',
             route: '/ledger' as Href,
+            icon: <BookIcon size={17} color={COLORS.rarity.drawn_once} />,
           },
           {
             title: 'Progress & Milestones',
-            sub: 'Valoran Points rank ladder & 6 table milestones',
+            sub: 'Valoran Points ascent & 6 table milestones',
             route: '/progress' as Href,
+            icon: <ClockSmallIcon size={17} color={COLORS.cloverDeep} />,
           },
           {
             title: 'Student Dossier',
             sub: 'Edit name, crown rate & recent match history',
             route: '/profile' as Href,
+            icon: <GridCardsIcon size={17} color="#3d7ea6" />,
           },
           {
             title: 'Desk Locker',
-            sub: 'Equip desk wood, clock face & wax seal ink',
+            sub: `Equipped: ${activeDeskTheme.wood.name} · ${activeDeskTheme.clock.name}`,
             route: '/locker' as Href,
+            icon: <GearIcon size={17} color={COLORS.inkSoft} />,
           },
         ].map((item) => (
           <Pressable
@@ -764,9 +811,12 @@ export default function HomeDeskScreen() {
             }}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
+            <View style={styles.menuIconBox}>{item.icon}</View>
             <View style={{ flex: 1 }}>
               <Text style={styles.menuRowTitle}>{item.title}</Text>
-              <Text style={styles.menuRowSub}>{item.sub}</Text>
+              <Text style={styles.menuRowSub} numberOfLines={1}>
+                {item.sub}
+              </Text>
             </View>
             <ForwardArrowIcon size={16} color={COLORS.cloverDeep} />
           </Pressable>
@@ -1268,36 +1318,19 @@ export default function HomeDeskScreen() {
     ) : (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>Valoran Points Evolution</Text>
+          <View>
+            <Text style={styles.sheetTitle}>Valoran Points Elevation</Text>
+            <Text style={styles.settingsSub}>Ascend from Freshman (900) to Deskmaster (2400)</Text>
+          </View>
           <Pressable
             hitSlop={6}
-            onPress={() => {
-              void updateSettings({
-                customSayonaraMessage: settings.customSayonaraMessage,
-                serverHost: settings.serverHost,
-              });
-              setActiveDrawer('none');
-            }}
-            style={({ pressed }) => [pressed && styles.pressed]}
+            onPress={() => setActiveDrawer('none')}
+            style={({ pressed }) => [styles.settingsDonePill, pressed && styles.pressed]}
           >
-            <Text style={styles.sheetClose}>Done</Text>
+            <Text style={styles.settingsDoneText}>Done</Text>
           </Pressable>
         </View>
-        <Text style={styles.rankSub}>
-          Floor 900 VP · Start at 1200 VP · Your glyphic character evolves as your VP climbs.
-        </Text>
-        <View style={styles.rankGrid}>
-          {VP_RANKS.map((r) => (
-            <View
-              key={r.id}
-              style={[styles.rankTile, myRank.id === r.id && styles.rankTileActive]}
-            >
-              <RankGlyph ola={r.minVp} size={36} />
-              <Text style={styles.rankName}>{r.label}</Text>
-              <Text style={styles.rankMin}>{r.minVp}+ VP</Text>
-            </View>
-          ))}
-        </View>
+        <VpElevationArt currentVp={myVp} />
       </View>
     );
 
@@ -1345,8 +1378,8 @@ export default function HomeDeskScreen() {
           activeDrawer === 'settings'
             ? Math.min(560, Math.round(height * 0.74))
             : activeDrawer === 'menu'
-              ? Math.min(440, Math.round(height * 0.62))
-              : 340
+              ? Math.min(500, Math.round(height * 0.68))
+              : Math.min(460, Math.round(height * 0.64))
         }
         drawerContent={topDrawerNode}
       >
@@ -3216,6 +3249,52 @@ const styles = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 4.5,
+  },
+  directoryProfileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 1.8,
+    borderColor: COLORS.brass,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  directoryProfileName: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    color: COLORS.chalkText,
+  },
+  directoryProfileMeta: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#f5d87a',
+    marginTop: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  directoryEditPill: {
+    backgroundColor: 'rgba(245, 216, 122, 0.16)',
+    borderWidth: 1,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+  },
+  directoryEditText: {
+    color: '#f5d87a',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  menuIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#f3ead5',
+    borderWidth: 1,
+    borderColor: '#d9cbb3',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     transform: [{ scale: 0.97 }],
