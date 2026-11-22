@@ -4,6 +4,7 @@ import {
   LOKI_MAX_SHRINK_RATIO,
   LOKI_MAX_VP_MULTIPLIER,
   LOKI_TURN_FLOOR_MS,
+  computeBotTurnTiming,
   computeLokiClockShrinkMs,
   pickBotQuip,
 } from '../bots';
@@ -103,5 +104,24 @@ describe('Two-bot system (Valor & Loki)', () => {
       seed: 1,
     });
     expect(valorTip.length).toBeGreaterThan(15);
+  });
+
+  it('budgets Valor and Loki typing timing inside tight turn clocks even for long multi-word answers', () => {
+    const longAnswerLen = 'Cavalier King Charles Spaniel'.length; // 29 chars
+    const valorTight = computeBotTurnTiming({
+      bot: 'valor',
+      answerLength: longAnswerLen,
+      turnDurationMs: 5500,
+    });
+    const lokiTight = computeBotTurnTiming({
+      bot: 'loki',
+      answerLength: longAnswerLen,
+      turnDurationMs: 5500,
+    });
+
+    // Neither bot may bleed past 80% of the turn clock on a valid answer
+    expect(valorTight.totalEstimatedMs).toBeLessThan(5500 * 0.8);
+    expect(lokiTight.totalEstimatedMs).toBeLessThan(5500 * 0.7);
+    expect(lokiTight.totalEstimatedMs).toBeLessThan(valorTight.totalEstimatedMs);
   });
 });

@@ -148,6 +148,76 @@ export function computeLokiClockShrinkMs(input: LokiClockShrinkInput): LokiClock
   };
 }
 
+export interface BotTurnTimingInput {
+  bot: BotPersonaId | 'other';
+  answerLength: number;
+  turnDurationMs: number;
+  difficulty?: 'casual' | 'sharp' | 'grandmaster';
+}
+
+export interface BotTurnTimingResult {
+  thinkMs: number;
+  keystrokeMs: number;
+  commitMs: number;
+  totalEstimatedMs: number;
+}
+
+/**
+ * Budgets a bot's think delay, per-character keystroke speed, and commit delay
+ * against the active turn clock so bots never accidentally time out mid-word on
+ * long multi-word answers (e.g. "Cavalier King Charles Spaniel") or tight clocks.
+ */
+export function computeBotTurnTiming(input: BotTurnTimingInput): BotTurnTimingResult {
+  const chars = Math.max(1, Math.floor(input.answerLength));
+  const turnMs = Math.max(3000, Math.round(input.turnDurationMs));
+
+  const isLoki = input.bot === 'loki';
+  const isValor = input.bot === 'valor';
+
+  const baseThink = isLoki
+    ? 680
+    : isValor
+      ? 1350
+      : input.difficulty === 'grandmaster'
+        ? 850
+        : input.difficulty === 'casual'
+          ? 1850
+          : 1300;
+  const baseKey = isLoki
+    ? 78
+    : isValor
+      ? 125
+      : input.difficulty === 'grandmaster'
+        ? 95
+        : input.difficulty === 'casual'
+          ? 155
+          : 120;
+  const commitMs = isLoki ? 160 : 240;
+
+  // Hard ceiling: bot must finish well inside the turn clock (never bleed into grace)
+  const maxTotalMs = Math.max(2200, Math.floor(turnMs * (isLoki ? 0.58 : 0.72)));
+  const rawTotal = baseThink + chars * baseKey + commitMs;
+
+  if (rawTotal <= maxTotalMs) {
+    return {
+      thinkMs: baseThink,
+      keystrokeMs: baseKey,
+      commitMs,
+      totalEstimatedMs: rawTotal,
+    };
+  }
+
+  const thinkMs = Math.min(baseThink, Math.floor(maxTotalMs * 0.28));
+  const availableForTyping = Math.max(400, maxTotalMs - thinkMs - commitMs);
+  const keystrokeMs = Math.max(28, Math.floor(availableForTyping / chars));
+  return {
+    thinkMs,
+    keystrokeMs,
+    commitMs,
+    totalEstimatedMs: thinkMs + chars * keystrokeMs + commitMs,
+  };
+}
+
 export type BotQuipEvent =
   | 'match_start'
   | 'player_common'

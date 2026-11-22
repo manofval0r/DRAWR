@@ -20,6 +20,7 @@ import {
   BOT_PERSONAS,
   CachedLeaderboard,
   LOKI_MIN_VP_MULTIPLIER,
+  computeBotTurnTiming,
   computeGraceDurationMs,
   computeLokiClockShrinkMs,
   computeMultiplayerVpDeltas,
@@ -333,6 +334,11 @@ export default function CircleBoardScreen() {
   const [hostId, setHostId] = useState<string | null>(null);
   const [seats, setSeats] = useState<PlayerSeat[]>([]);
   const [activePlayerId, setActivePlayerId] = useState<string>('');
+  const [turnNonce, setTurnNonce] = useState<number>(0);
+  const seatsRef = useRef<PlayerSeat[]>([]);
+  const activePlayerIdRef = useRef<string>('');
+  seatsRef.current = seats;
+  activePlayerIdRef.current = activePlayerId;
   const [promptIdx, setPromptIdx] = useState(0);
   const [lifecycle, setLifecycle] = useState(() =>
     createQuestionLifecycle({
@@ -860,7 +866,9 @@ export default function CircleBoardScreen() {
     setLifecycle(freshLifecycle);
 
     const firstId = seats[0]!.playerId;
+    activePlayerIdRef.current = firstId;
     setActivePlayerId(firstId);
+    setTurnNonce((n) => n + 1);
     armTurnClock(firstId, firstPrompt.poolSize, 0, seats);
     setMatchStatus('playing');
   };
@@ -991,22 +999,23 @@ export default function CircleBoardScreen() {
       updateBotQuip('player_timeout');
     }
 
-    setSeats((prev) =>
-      prev.map((s) =>
-        s.playerId === activePlayerId
-          ? {
-              ...s,
-              leaves: Math.max(0, s.leaves - 1),
-              liveTyping: '',
-              lastWord: s.leaves <= 1 ? 'Out · 0s' : 'Time up',
-            }
-          : s,
-      ),
+    const expiredPlayerId = activePlayerIdRef.current || activePlayerId;
+    const updatedSeats = seatsRef.current.map((s) =>
+      s.playerId === expiredPlayerId
+        ? {
+            ...s,
+            leaves: Math.max(0, s.leaves - 1),
+            liveTyping: '',
+            lastWord: s.leaves <= 1 ? 'Out · 0s' : 'Time up',
+          }
+        : s,
     );
+    seatsRef.current = updatedSeats;
+    setSeats(updatedSeats);
     showStamp('TIME UP', 'Both hands locked on seat', COLORS.rarity.drawn_once);
 
     const timer = setTimeout(() => {
-      advanceTurn(lifecycle);
+      advanceTurn(lifecycle, updatedSeats);
     }, 1250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1147,38 +1156,40 @@ export default function CircleBoardScreen() {
     setMatchStatus('waiting');
   };
 
-  const advanceTurn = (activeLifecycle = lifecycle) => {
-    setSeats((currentSeats) => {
-      const alive = currentSeats.filter((s) => s.leaves > 0);
-      if (alive.length <= 1) {
-        finalizeMatchAndUpdateOla(currentSeats);
-        return currentSeats;
-      }
+  const advanceTurn = (activeLifecycle = lifecycle, seatsOverride?: PlayerSeat[]) => {
+    const currentSeats = seatsOverride ?? seatsRef.current;
+    const alive = currentSeats.filter((s) => s.leaves > 0);
+    if (alive.length <= 1) {
+      finalizeMatchAndUpdateOla(currentSeats);
+      return;
+    }
 
-      const nextId =
-        pickNextTurnPlayer({
-          mode,
-          seats: currentSeats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
-          currentPlayerId: activePlayerId,
-        }) ?? alive[0]!.playerId;
+    const currentActiveId = activePlayerIdRef.current || activePlayerId;
+    const nextId =
+      pickNextTurnPlayer({
+        mode,
+        seats: currentSeats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
+        currentPlayerId: currentActiveId,
+      }) ?? alive[0]!.playerId;
 
-      setActivePlayerId(nextId);
-      armTurnClock(
-        nextId,
-        currentPrompt.poolSize,
-        activeLifecycle.validAnswers,
-        currentSeats,
-      );
-      return currentSeats;
-    });
+    activePlayerIdRef.current = nextId;
+    setActivePlayerId(nextId);
+    setTurnNonce((n) => n + 1);
+    armTurnClock(
+      nextId,
+      currentPrompt.poolSize,
+      activeLifecycle.validAnswers,
+      currentSeats,
+    );
   };
 
   // Bot turn simulation (Loki = razor-sharp & fast; Valor = steady scholar!)
   useEffect(() => {
-    if (matchStatus !== 'playing' || !activePlayerId.startsWith('bot_')) return;
+    if (wsConnected || matchStatus !== 'playing' || !activePlayerId.startsWith('bot_')) return;
 
-    const isLokiTurn = activePlayerId === 'bot_loki';
-    const isValorTurn = activePlayerId === 'bot_valor';
+    const turnBotId = activePlayerId;
+    const isLokiTurn = turnBotId === 'bot_loki';
+    const isValorTurn = turnBotId === 'bot_valor';
     if (isLokiTurn || isValorTurn) {
       updateBotQuip('bot_turn', { bot: isLokiTurn ? 'loki' : 'valor' });
     }
@@ -1197,54 +1208,58 @@ export default function CircleBoardScreen() {
             : pool;
     const effectivePool = tierPool.length > 0 ? tierPool : pool;
     const chosen = effectivePool[Math.floor(Math.random() * effectivePool.length)];
-    const thinkMs = isLokiTurn
-      ? 760
-      : isValorTurn
-        ? 1720
-        : botDifficulty === 'grandmaster'
-          ? 950
-          : botDifficulty === 'casual'
-            ? 2300
-            : 1550;
-    const keystrokeMs = isLokiTurn
-      ? 92
-      : isValorTurn
-        ? 170
-        : botDifficulty === 'grandmaster'
-          ? 115
-          : botDifficulty === 'casual'
-            ? 210
-            : 160;
 
     if (!chosen) {
-      // Let them think and run into grace/timeout naturally
+      // Let them think and run into grace/timeout naturally when all answers are exhausted
       return;
     }
 
+    const { thinkMs, keystrokeMs, commitMs } = computeBotTurnTiming({
+      bot: isLokiTurn ? 'loki' : isValorTurn ? 'valor' : 'other',
+      answerLength: chosen.canonical.length,
+      turnDurationMs: totalTurnMs,
+      difficulty: botDifficulty,
+    });
+
+    let cancelled = false;
     let typeInterval: ReturnType<typeof setInterval> | null = null;
+    let commitDelay: ReturnType<typeof setTimeout> | null = null;
+
     const thinkDelay = setTimeout(() => {
+      if (cancelled || expiredHandledRef.current || activePlayerIdRef.current !== turnBotId) {
+        return;
+      }
       let i = 0;
       typeInterval = setInterval(() => {
+        if (cancelled || expiredHandledRef.current || activePlayerIdRef.current !== turnBotId) {
+          if (typeInterval) clearInterval(typeInterval);
+          return;
+        }
         i += 1;
         const slice = chosen.canonical.slice(0, i);
         setSeats((prev) =>
-          prev.map((s) => (s.playerId === activePlayerId ? { ...s, liveTyping: slice } : s)),
+          prev.map((s) => (s.playerId === turnBotId ? { ...s, liveTyping: slice } : s)),
         );
         if (i >= chosen.canonical.length) {
           if (typeInterval) clearInterval(typeInterval);
-          setTimeout(() => {
-            commitWordForPlayer(activePlayerId, chosen.canonical, chosen.baseRarityScore);
-          }, isLokiTurn ? 180 : 280);
+          commitDelay = setTimeout(() => {
+            if (cancelled || expiredHandledRef.current || activePlayerIdRef.current !== turnBotId) {
+              return;
+            }
+            commitWordForPlayer(turnBotId, chosen.canonical, chosen.baseRarityScore);
+          }, commitMs);
         }
       }, keystrokeMs);
     }, thinkMs);
 
     return () => {
+      cancelled = true;
       clearTimeout(thinkDelay);
       if (typeInterval) clearInterval(typeInterval);
+      if (commitDelay) clearTimeout(commitDelay);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePlayerId, matchStatus, promptIdx]);
+  }, [activePlayerId, matchStatus, promptIdx, turnNonce, wsConnected]);
 
   const commitWordForPlayer = (playerId: string, canonical: string, baseScore: number) => {
     const key = normalizeGuess(canonical);
@@ -1272,19 +1287,19 @@ export default function CircleBoardScreen() {
       },
     ]);
 
-    setSeats((prev) =>
-      prev.map((s) =>
-        s.playerId === playerId
-          ? {
-              ...s,
-              points: s.points + scored.points,
-              lastWord: canonical,
-              lastTier: scored.tier,
-              liveTyping: '',
-            }
-          : s,
-      ),
+    const updatedSeats = seatsRef.current.map((s) =>
+      s.playerId === playerId
+        ? {
+            ...s,
+            points: s.points + scored.points,
+            lastWord: canonical,
+            lastTier: scored.tier,
+            liveTyping: '',
+          }
+        : s,
     );
+    seatsRef.current = updatedSeats;
+    setSeats(updatedSeats);
 
     if (scored.leavesInkMark) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -1380,10 +1395,10 @@ export default function CircleBoardScreen() {
         seed: Date.now(),
       });
       setLifecycle(fresh);
-      advanceTurn(fresh);
+      advanceTurn(fresh, updatedSeats);
     } else {
       setLifecycle(nextLifecycle);
-      advanceTurn(nextLifecycle);
+      advanceTurn(nextLifecycle, updatedSeats);
     }
   };
 
@@ -1531,7 +1546,9 @@ export default function CircleBoardScreen() {
         seats: updatedSeats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
         currentPlayerId: profile.playerId,
       }) ?? alive[0]!.playerId;
+    activePlayerIdRef.current = nextId;
     setActivePlayerId(nextId);
+    setTurnNonce((n) => n + 1);
     armTurnClock(nextId, nextP.poolSize, 0, updatedSeats);
   };
 
