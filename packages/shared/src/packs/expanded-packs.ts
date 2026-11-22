@@ -443,9 +443,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'people-world-leaders-history',
     category: 'famous_people',
-    text: 'Famous historical leaders, monarchs, and revolutionaries',
+    text: 'Famous historical leaders & monarchs',
     poolSize: 'open',
     estimatedAnswerCount: 44,
+    verifyRule: {
+      requireAny: ['monarch', 'emperor', 'king', 'queen', 'president', 'prime minister', 'politician', 'statesman', 'revolutionary', 'pharaoh', 'sultan', 'chancellor'],
+      excludeAny: ['fictional', 'film', 'album', 'band'],
+    },
     answers: [
       a('Nelson Mandela', 0.14, ['Mandela']), a('Abraham Lincoln', 0.15, ['Lincoln']),
       a('Julius Caesar', 0.17, ['Caesar']), a('Napoleon Bonaparte', 0.16, ['Napoleon']),
@@ -472,9 +476,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'people-hollywood-actors',
     category: 'famous_people',
-    text: 'Iconic film actors and actresses (any era)',
+    text: 'Famous film actors & actresses',
     poolSize: 'open',
     estimatedAnswerCount: 48,
+    verifyRule: {
+      requireAny: ['actor', 'actress', 'actors', 'actresses', 'film actor', 'academy award'],
+      excludeAny: ['fictional', 'character', 'album', 'band'],
+    },
     answers: [
       a('Leonardo DiCaprio', 0.13, ['DiCaprio', 'Leo DiCaprio']), a('Will Smith', 0.14),
       a('Tom Cruise', 0.14), a('Denzel Washington', 0.16, ['Denzel']),
@@ -499,9 +507,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'people-philosophers-thinkers',
     category: 'famous_people',
-    text: 'Famous philosophers, economists, and thinkers',
+    text: 'Famous philosophers & economists',
     poolSize: 'open',
     estimatedAnswerCount: 36,
+    verifyRule: {
+      requireAny: ['philosopher', 'philosophers', 'economist', 'economists', 'philosophy', 'political theorist'],
+      excludeAny: ['fictional', 'film', 'album', 'band'],
+    },
     answers: [
       a('Socrates', 0.16), a('Plato', 0.17), a('Aristotle', 0.18),
       a('Confucius', 0.24), a('Karl Marx', 0.25, ['Marx']), a('Friedrich Nietzsche', 0.29, ['Nietzsche']),
@@ -523,9 +535,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'people-explorers-astronauts',
     category: 'famous_people',
-    text: 'Famous explorers, astronauts, and adventurers',
+    text: 'Famous explorers & astronauts',
     poolSize: 'medium',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['explorer', 'explorers', 'astronaut', 'astronauts', 'cosmonaut', 'navigator', 'mountaineer', 'aviator'],
+      excludeAny: ['fictional', 'film', 'album', 'band'],
+    },
     answers: [
       a('Neil Armstrong', 0.13, ['Armstrong']), a('Christopher Columbus', 0.15, ['Columbus']),
       a('Buzz Aldrin', 0.21, ['Aldrin']), a('Yuri Gagarin', 0.25, ['Gagarin']),
@@ -546,9 +562,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'people-film-directors',
     category: 'famous_people',
-    text: 'Acclaimed film directors worldwide',
+    text: 'Acclaimed film directors',
     poolSize: 'open',
     estimatedAnswerCount: 36,
+    verifyRule: {
+      requireAny: ['film director', 'film directors', 'filmmaker', 'director', 'screenwriter'],
+      excludeAny: ['fictional', 'album', 'band'],
+    },
     answers: [
       a('Christopher Nolan', 0.14, ['Nolan']), a('Steven Spielberg', 0.15, ['Spielberg']),
       a('Quentin Tarantino', 0.17, ['Tarantino']), a('Martin Scorsese', 0.18, ['Scorsese']),
@@ -572,9 +592,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'people-athletes-icons',
     category: 'famous_people',
-    text: 'Household-name sports icons across all sports',
+    text: 'Legendary sports icons',
     poolSize: 'open',
     estimatedAnswerCount: 44,
+    verifyRule: {
+      requireAny: ['athlete', 'footballer', 'basketball player', 'tennis player', 'boxer', 'sprinter', 'swimmer', 'golfer', 'cricketer', 'racing driver', 'olympic', 'sportsperson'],
+      excludeAny: ['fictional', 'film', 'album', 'band'],
+    },
     answers: [
       a('Lionel Messi', 0.11, ['Messi']), a('Cristiano Ronaldo', 0.11, ['Ronaldo', 'CR7']),
       a('LeBron James', 0.12, ['LeBron']), a('Michael Jordan', 0.12, ['Jordan', 'MJ']),
