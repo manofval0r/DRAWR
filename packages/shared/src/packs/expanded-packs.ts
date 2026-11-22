@@ -146,7 +146,7 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
     id: 'sports-f1-champions',
     category: 'sports',
     text: "Formula 1 World Drivers' Champions",
-    poolSize: 'medium',
+    poolSize: 'tight',
     estimatedAnswerCount: 34,
     answers: [
       a('Lewis Hamilton', 0.13, ['Hamilton']), a('Max Verstappen', 0.14, ['Verstappen']),
@@ -172,7 +172,7 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
     id: 'sports-nfl-teams',
     category: 'sports',
     text: 'NFL American football franchises (all 32 teams)',
-    poolSize: 'medium',
+    poolSize: 'tight',
     estimatedAnswerCount: 32,
     answers: [
       a('Kansas City Chiefs', 0.14, ['Chiefs']), a('Dallas Cowboys', 0.15, ['Cowboys']),
@@ -196,9 +196,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'sports-boxing-mma-legends',
     category: 'sports',
-    text: 'Famous boxing world champions and UFC / MMA legends',
+    text: 'Boxing champions & UFC / MMA legends',
     poolSize: 'open',
     estimatedAnswerCount: 42,
+    verifyRule: {
+      requireAny: ['boxer', 'boxing', 'mixed martial artist', 'ufc', 'mma', 'heavyweight champion'],
+      excludeAny: ['fictional', 'film', 'video game', 'album'],
+    },
     answers: [
       a('Muhammad Ali', 0.12, ['Ali', 'Cassius Clay']), a('Mike Tyson', 0.13, ['Tyson']),
       a('Floyd Mayweather', 0.16, ['Mayweather']), a('Manny Pacquiao', 0.20, ['Pacquiao']),
@@ -261,9 +265,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'sports-famous-stadiums',
     category: 'sports',
-    text: 'Iconic sports stadiums and arenas worldwide',
+    text: 'Iconic sports stadiums & arenas',
     poolSize: 'open',
     estimatedAnswerCount: 35,
+    verifyRule: {
+      requireAny: ['stadium', 'stadiums', 'arena', 'arenas', 'ballpark', 'sports venue', 'football venue', 'cricket ground'],
+      excludeAny: ['film', 'album', 'song', 'band'],
+    },
     answers: [
       a('Wembley Stadium', 0.16, ['Wembley']), a('Old Trafford', 0.18),
       a('Camp Nou', 0.19, ['Nou Camp']), a('Santiago Bernabeu', 0.21, ['Bernabeu']),
