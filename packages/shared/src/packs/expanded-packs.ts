@@ -653,9 +653,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'music-rnb-soul-icons',
     category: 'music',
-    text: 'Legendary R&B, soul, funk, and neo-soul artists',
+    text: 'R&B, soul & funk artists',
     poolSize: 'open',
     estimatedAnswerCount: 40,
+    verifyRule: {
+      requireAny: ['r&b', 'rhythm and blues', 'soul', 'funk', 'neo soul', 'singer', 'songwriter', 'musician'],
+      excludeAny: ['film', 'city', 'animal', 'novel'],
+    },
     answers: [
       a('Beyonce', 0.12), a('The Weeknd', 0.14, ['Weeknd']), a('SZA', 0.15),
       a('Frank Ocean', 0.18), a('Usher', 0.17), a('Chris Brown', 0.16),
@@ -719,9 +723,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'music-musical-instruments',
     category: 'music',
-    text: 'Musical instruments from around the world',
+    text: 'Musical instruments',
     poolSize: 'open',
     estimatedAnswerCount: 46,
+    verifyRule: {
+      requireAny: ['musical instrument', 'musical instruments', 'string instrument', 'percussion instrument', 'woodwind', 'brass instrument', 'keyboard instrument', 'aerophone', 'chordophone', 'membranophone'],
+      excludeAny: ['band', 'album', 'song', 'film', 'biography'],
+    },
     answers: [
       a('Piano', 0.11), a('Guitar', 0.11), a('Drums', 0.12, ['Drum']), a('Violin', 0.14),
       a('Trumpet', 0.16), a('Saxophone', 0.16, ['Sax']), a('Flute', 0.17),
@@ -741,9 +749,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'music-classical-composers',
     category: 'music',
-    text: 'Famous classical and film-score composers',
+    text: 'Classical music composers',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    verifyRule: {
+      requireAny: ['composer', 'composers', 'classical', 'romantic', 'baroque', 'symphony', 'opera', 'pianist'],
+      excludeAny: ['film', 'album', 'band', 'video game'],
+    },
     answers: [
       a('Ludwig van Beethoven', 0.12, ['Beethoven']), a('Wolfgang Amadeus Mozart', 0.12, ['Mozart']),
       a('Johann Sebastian Bach', 0.15, ['Bach']), a('Hans Zimmer', 0.17, ['Zimmer']),
