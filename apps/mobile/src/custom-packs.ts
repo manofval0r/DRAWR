@@ -104,3 +104,83 @@ export async function deleteCustomPack(id: string): Promise<CustomPromptPack[]> 
   await AsyncStorage.setItem(CUSTOM_PACKS_KEY, JSON.stringify(next));
   return next;
 }
+
+const SHARE_CODE_PREFIX = 'DCK1:';
+
+function toBase64Utf8(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  return typeof btoa === 'function' ? btoa(binary) : Buffer.from(bytes).toString('base64');
+}
+
+function fromBase64Utf8(b64: string): string {
+  if (typeof atob === 'function') {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+/**
+ * Encodes a custom prompt pack into a compact shareable code (`DCK1:...`)
+ * so players can paste or share custom decks with friends.
+ */
+export function encodeCustomPackCode(
+  pack: Pick<CustomPromptPack, 'title' | 'prompt' | 'answers' | 'category'>,
+): string {
+  const payload = {
+    t: pack.title.trim().slice(0, 48),
+    p: pack.prompt.trim().slice(0, 90),
+    c: pack.category,
+    a: pack.answers.slice(0, 60),
+  };
+  return `${SHARE_CODE_PREFIX}${toBase64Utf8(JSON.stringify(payload))}`;
+}
+
+/**
+ * Decodes and validates a `DCK1:...` shareable deck code.
+ * Returns null if malformed or failing pack validation rules.
+ */
+export function decodeCustomPackCode(
+  rawCode: string,
+): Omit<CustomPromptPack, 'id' | 'createdAt'> | null {
+  const trimmed = rawCode.trim();
+  const idx = trimmed.indexOf(SHARE_CODE_PREFIX);
+  if (idx === -1) return null;
+  const token = trimmed.slice(idx + SHARE_CODE_PREFIX.length).split(/\s+/)[0] ?? '';
+  if (!token) return null;
+
+  try {
+    const parsed = JSON.parse(fromBase64Utf8(token)) as {
+      t?: unknown;
+      p?: unknown;
+      c?: unknown;
+      a?: unknown;
+    };
+    if (
+      typeof parsed.t !== 'string' ||
+      typeof parsed.p !== 'string' ||
+      typeof parsed.c !== 'string' ||
+      !Array.isArray(parsed.a)
+    ) {
+      return null;
+    }
+    const answers = parseAnswerList(
+      parsed.a.filter((x): x is string => typeof x === 'string').join('\n'),
+    );
+    if (validateCustomPackInput(parsed.t, parsed.p, answers)) {
+      return null;
+    }
+    return {
+      title: parsed.t.trim().slice(0, 48),
+      prompt: parsed.p.trim().slice(0, 90),
+      category: parsed.c as CategoryId,
+      answers,
+    };
+  } catch {
+    return null;
+  }
+}

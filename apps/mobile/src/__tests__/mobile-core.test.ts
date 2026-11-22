@@ -30,6 +30,8 @@ import {
 import { resolveDeskComposition } from '../desk-composer';
 import {
   customPackToQuestion,
+  decodeCustomPackCode,
+  encodeCustomPackCode,
   parseAnswerList,
   validateCustomPackInput,
 } from '../custom-packs';
@@ -436,5 +438,26 @@ describe('Mobile guest profile & deep-link helpers', () => {
 
     stopBgm();
     expect(isBgmPlaying()).toBe(false);
+  });
+
+  it('encodes and decodes shareable DCK1 custom prompt deck codes safely', () => {
+    const code = encodeCustomPackCode({
+      title: 'Lagos Street Eats',
+      prompt: 'Name a classic Nigerian street snack',
+      category: 'nigeria',
+      answers: ['Suya', 'Akara', 'Puff Puff', 'Boli', 'Kilishi'],
+    });
+    expect(code.startsWith('DCK1:')).toBe(true);
+
+    // Extracts cleanly even when pasted inside a full share message
+    const decoded = decodeCustomPackCode(`Check out my deck!\n${code}\nPlay now!`);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.title).toBe('Lagos Street Eats');
+    expect(decoded?.category).toBe('nigeria');
+    expect(decoded?.answers).toHaveLength(5);
+
+    // Rejects malformed or incomplete codes
+    expect(decodeCustomPackCode('NOT_A_CODE')).toBeNull();
+    expect(decodeCustomPackCode('DCK1:!!!invalid!!!')).toBeNull();
   });
 });
