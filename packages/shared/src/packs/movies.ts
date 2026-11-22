@@ -208,7 +208,7 @@ export const MOVIES_PACK: CuratedQuestion[] = [
     id: 'movies-pixar',
     category: 'movies',
     text: 'Pixar animated feature films',
-    poolSize: 'medium',
+    poolSize: 'tight',
     estimatedAnswerCount: 31,
     answers: [
       { canonical: 'Toy Story', baseRarityScore: 0.1 },
@@ -247,8 +247,8 @@ export const MOVIES_PACK: CuratedQuestion[] = [
   {
     id: 'movies-oscar-best-picture',
     category: 'movies',
-    text: 'Academy Award (Oscar) Best Picture winners',
-    poolSize: 'open',
+    text: 'Oscar Best Picture winners',
+    poolSize: 'tight',
     estimatedAnswerCount: 98,
     answers: [
       { canonical: 'Titanic', baseRarityScore: 0.1 },
@@ -347,9 +347,13 @@ export const MOVIES_PACK: CuratedQuestion[] = [
   {
     id: 'movies-animated-classics',
     category: 'movies',
-    text: 'Beloved animated feature films (any studio)',
+    text: 'Animated feature films',
     poolSize: 'open',
     estimatedAnswerCount: 150,
+    verifyRule: {
+      requireAny: ['animated film', 'animated films', 'computer-animated', 'stop-motion', 'pixar', 'dreamworks', 'studio ghibli'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       { canonical: 'The Lion King', aliases: ['Lion King'], baseRarityScore: 0.1 },
       { canonical: 'Frozen', baseRarityScore: 0.12 },
@@ -423,6 +427,10 @@ export const MOVIES_PACK: CuratedQuestion[] = [
     text: 'Science fiction (Sci-Fi) movies',
     poolSize: 'open',
     estimatedAnswerCount: 160,
+    verifyRule: {
+      requireAny: ['science fiction film', 'science fiction films', 'sci-fi film', 'cyberpunk', 'space opera', 'dystopian film'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       { canonical: 'Star Wars', baseRarityScore: 0.1 },
       { canonical: 'Avatar', baseRarityScore: 0.12 },

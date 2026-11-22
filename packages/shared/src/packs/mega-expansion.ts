@@ -378,9 +378,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-disney-classics',
     category: 'movies',
-    text: 'Classic Disney animated & live-action films',
+    text: 'Disney animated & live-action films',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    verifyRule: {
+      requireAny: ['walt disney', 'disney', 'animated film', 'film'],
+      excludeAny: ['television series', 'video game', 'theme park'],
+    },
     answers: [
       a('The Lion King', 0.10, ['Lion King']), a('Frozen', 0.11),
       a('Aladdin', 0.13), a('Beauty and the Beast', 0.15),
@@ -404,9 +408,14 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-90s-hits',
     category: 'movies',
-    text: 'Iconic movies released in the 1990s',
+    text: '1990s movies',
     poolSize: 'open',
     estimatedAnswerCount: 32,
+    verifyRule: {
+      requireAny: ['1990', '1991', '1992', '1993', '1994', '1995', '1996', '1997', '1998', '1999', '1990s'],
+      requireAll: ['film'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Titanic', 0.10), a('Jurassic Park', 0.12),
       a('The Matrix', 0.14, ['Matrix']), a('The Lion King', 0.15),
@@ -429,9 +438,14 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-2000s-hits',
     category: 'movies',
-    text: 'Iconic movies released in the 2000s (2000–2009)',
+    text: '2000s movies (2000–2009)',
     poolSize: 'open',
     estimatedAnswerCount: 32,
+    verifyRule: {
+      requireAny: ['2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008', '2009', '2000s'],
+      requireAll: ['film'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('The Dark Knight', 0.10), a('Avatar', 0.11),
       a('Shrek', 0.13), a('Gladiator', 0.15),
@@ -454,9 +468,14 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-2010s-hits',
     category: 'movies',
-    text: 'Iconic movies released in the 2010s (2010–2019)',
+    text: '2010s movies (2010–2019)',
     poolSize: 'open',
     estimatedAnswerCount: 32,
+    verifyRule: {
+      requireAny: ['2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019', '2010s'],
+      requireAll: ['film'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Avengers: Endgame', 0.10, ['Endgame']), a('Inception', 0.11),
       a('Black Panther', 0.13), a('Interstellar', 0.15),
@@ -479,9 +498,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-thriller-mystery',
     category: 'movies',
-    text: 'Acclaimed thriller, crime & mystery films',
+    text: 'Thriller, crime & mystery movies',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['thriller film', 'mystery film', 'crime film', 'neo-noir', 'detective film', 'psychological thriller', 'thriller'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Shutter Island', 0.12), a('Gone Girl', 0.15),
       a('The Silence of the Lambs', 0.17), a('Se7en', 0.20, ['Seven']),
@@ -503,9 +526,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-romance-drama',
     category: 'movies',
-    text: 'Beloved romance & romantic drama films',
+    text: 'Romance movies',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['romance film', 'romantic drama', 'romantic comedy', 'melodrama', 'romance'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Titanic', 0.10), a('The Notebook', 0.12),
       a('Pride and Prejudice', 0.16), a('La La Land', 0.19),
@@ -526,9 +553,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-world-african-cinema',
     category: 'movies',
-    text: 'Acclaimed African & international world cinema films',
+    text: 'African & international world cinema',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['film', 'films', 'cinema'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Parasite', 0.11), a('Spirited Away', 0.14),
       a('Lionheart', 0.18), a('King of Boys', 0.21),

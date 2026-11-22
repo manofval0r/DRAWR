@@ -288,9 +288,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-horror-classics',
     category: 'movies',
-    text: 'Famous horror and thriller movies',
+    text: 'Famous horror movies',
     poolSize: 'open',
     estimatedAnswerCount: 44,
+    verifyRule: {
+      requireAny: ['horror film', 'horror films', 'slasher film', 'supernatural horror', 'monster film', 'horror'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Get Out', 0.18), a('The Conjuring', 0.17, ['Conjuring']), a('It', 0.16),
       a('Scream', 0.19), a('Halloween', 0.21), a('The Shining', 0.22, ['Shining']),
@@ -315,9 +319,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-comedy-classics',
     category: 'movies',
-    text: 'Iconic comedy movies (any era)',
+    text: 'Famous comedy movies',
     poolSize: 'open',
     estimatedAnswerCount: 40,
+    verifyRule: {
+      requireAny: ['comedy film', 'comedy films', 'romantic comedy', 'comedy-drama', 'satirical film', 'slapstick'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Home Alone', 0.14), a('The Hangover', 0.16, ['Hangover']), a('Superbad', 0.19),
       a('Mean Girls', 0.18), a('Rush Hour', 0.20), a('White Chicks', 0.21),
@@ -339,9 +347,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-action-franchises',
     category: 'movies',
-    text: 'Famous action movies and franchises',
+    text: 'Famous action movies',
     poolSize: 'open',
     estimatedAnswerCount: 40,
+    verifyRule: {
+      requireAny: ['action film', 'action films', 'martial arts film', 'spy film', 'superhero film', 'action-adventure'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('John Wick', 0.13), a('Fast & Furious', 0.14, ['Fast and Furious']),
       a('Mission: Impossible', 0.16, ['Mission Impossible']), a('James Bond', 0.17, ['007', 'Skyfall', 'Casino Royale']),
@@ -363,9 +375,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-studio-ghibli-anime',
     category: 'movies',
-    text: 'Studio Ghibli and iconic anime feature films',
+    text: 'Studio Ghibli & anime movies',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    verifyRule: {
+      requireAny: ['anime film', 'anime films', 'studio ghibli', 'japanese animated', 'animated film'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Spirited Away', 0.14), a('My Neighbor Totoro', 0.18, ['Totoro']),
       a('Your Name', 0.17, ['Kimi no Na wa']), a('Howl s Moving Castle', 0.20, ['Howls Moving Castle']),
@@ -388,9 +404,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-spielberg-scorsese-tarantino',
     category: 'movies',
-    text: 'Movies directed by Spielberg, Scorsese, or Tarantino',
+    text: 'Movies by Spielberg, Scorsese or Tarantino',
     poolSize: 'open',
     estimatedAnswerCount: 40,
+    verifyRule: {
+      requireAny: ['steven spielberg', 'martin scorsese', 'quentin tarantino'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Jurassic Park', 0.14), a('Jaws', 0.16), a('E.T.', 0.17, ['ET', 'E.T. the Extra-Terrestrial']),
       a('Pulp Fiction', 0.18), a('The Wolf of Wall Street', 0.19, ['Wolf of Wall Street']),
@@ -414,9 +434,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'movies-fantasy-adventure',
     category: 'movies',
-    text: 'Classic fantasy and adventure movies',
+    text: 'Fantasy & adventure movies',
     poolSize: 'open',
     estimatedAnswerCount: 38,
+    verifyRule: {
+      requireAny: ['fantasy film', 'adventure film', 'fantasy films', 'adventure films', 'epic film'],
+      excludeAny: ['television series', 'video game', 'album', 'band'],
+    },
     answers: [
       a('Harry Potter', 0.12, ['Sorcerers Stone', 'Philosophers Stone']),
       a('The Lord of the Rings', 0.14, ['LOTR', 'Fellowship of the Ring', 'Return of the King']),
