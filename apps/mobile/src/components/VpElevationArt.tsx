@@ -103,7 +103,11 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
   return (
     <View style={styles.wrap}>
       <View style={styles.canvasCard}>
-        <Svg width="100%" height={196} viewBox="0 0 360 188">
+        <Svg
+          width="100%"
+          viewBox="0 0 360 194"
+          style={{ width: '100%', aspectRatio: 360 / 194, maxHeight: 240 }}
+        >
           <Defs>
             <LinearGradient id="elevSky" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0%" stopColor="#162820" />
@@ -139,9 +143,9 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
             />
           ))}
 
-          {/* Summit star & crown pennant at Deskmaster peak */}
+          {/* Summit star & crown pennant at Deskmaster peak (above label) */}
           <Polygon
-            points="332,9 334.2,14.5 340,14.8 335.4,18.2 337,23.8 332,20.5 327,23.8 328.6,18.2 324,14.8 329.8,14.5"
+            points="332,2 333.7,6.2 338.2,6.4 334.6,9.1 335.9,13.4 332,10.8 328.1,13.4 329.4,9.1 325.8,6.4 330.3,6.2"
             fill="#f6d57a"
           />
 

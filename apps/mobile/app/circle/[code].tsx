@@ -88,6 +88,7 @@ import {
 } from '../../src/server-client';
 import {
   DEFAULT_SAYONARA_MESSAGE,
+  PRODUCTION_WEB_ORIGIN,
   loadSettings,
   type TypingAssistMode,
 } from '../../src/settings';
@@ -1604,7 +1605,7 @@ export default function CircleBoardScreen() {
     const webUrl =
       Platform.OS === 'web' && typeof window !== 'undefined'
         ? `${window.location.origin}/c/${code}`
-        : `https://deepcut.app/c/${code}`;
+        : `${PRODUCTION_WEB_ORIGIN}/c/${code}`;
     if (
       Platform.OS === 'web' &&
       typeof navigator !== 'undefined' &&
@@ -1739,7 +1740,10 @@ export default function CircleBoardScreen() {
   const podiumOpen = Boolean(matchStatus === 'finished' && matchWinners);
   const bottomDrawerOpen = podiumOpen || showQrDrawer;
   const activeTheme = resolveActiveDeskTheme(locker);
-  const inviteUrl = `https://deepcut.app/c/${code}`;
+  const inviteUrl =
+    Platform.OS === 'web' && typeof window !== 'undefined'
+      ? `${window.location.origin}/c/${code}`
+      : `${PRODUCTION_WEB_ORIGIN}/c/${code}`;
   const allCats = Object.keys(CATEGORY_META) as CategoryId[];
   const mySeatObj = profile ? seats.find((s) => s.playerId === profile.playerId) : undefined;
   const myLeaves = mySeatObj?.leaves ?? 0;
