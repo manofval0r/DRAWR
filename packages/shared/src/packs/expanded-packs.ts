@@ -11,9 +11,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'countries-island-nations',
     category: 'countries',
-    text: 'Island nations (countries made entirely of islands)',
+    text: 'Island nations of the world',
     poolSize: 'open',
     estimatedAnswerCount: 47,
+    verifyRule: {
+      requireAny: ['island country', 'island countries', 'island nation', 'archipelagic', 'sovereign state'],
+      excludeAny: ['landlocked', 'film', 'song', 'fictional'],
+    },
     answers: [
       a('Japan', 0.14), a('United Kingdom', 0.16, ['UK', 'Britain', 'Great Britain']),
       a('Australia', 0.18), a('Indonesia', 0.22), a('Philippines', 0.24),
@@ -61,9 +65,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'countries-world-capitals',
     category: 'countries',
-    text: 'National capital cities of the world',
+    text: 'World capital cities',
     poolSize: 'open',
     estimatedAnswerCount: 55,
+    verifyRule: {
+      requireAny: ['capital city', 'capital of', 'national capital', 'capitals in', 'seat of government'],
+      excludeAny: ['river', 'mountain', 'film', 'song', 'band', 'fictional'],
+    },
     answers: [
       a('London', 0.12), a('Paris', 0.12), a('Tokyo', 0.14), a('Washington D.C.', 0.15, ['Washington', 'DC']),
       a('Rome', 0.17), a('Madrid', 0.19), a('Berlin', 0.18), a('Seoul', 0.20),
@@ -85,8 +93,8 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'countries-border-mediterranean',
     category: 'countries',
-    text: 'Countries with a coastline on the Mediterranean Sea',
-    poolSize: 'medium',
+    text: 'Countries bordering the Mediterranean Sea',
+    poolSize: 'tight',
     estimatedAnswerCount: 21,
     answers: [
       a('Italy', 0.14), a('Greece', 0.15), a('Spain', 0.17), a('France', 0.19),
@@ -100,8 +108,8 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'countries-spanish-speaking',
     category: 'countries',
-    text: 'Countries where Spanish is an official or primary language',
-    poolSize: 'medium',
+    text: 'Spanish-speaking countries',
+    poolSize: 'tight',
     estimatedAnswerCount: 21,
     answers: [
       a('Spain', 0.12), a('Mexico', 0.13), a('Argentina', 0.18), a('Colombia', 0.21),
@@ -115,8 +123,8 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'countries-start-with-s',
     category: 'countries',
-    text: 'Sovereign countries starting with the letter S',
-    poolSize: 'medium',
+    text: 'Countries starting with the letter S',
+    poolSize: 'tight',
     estimatedAnswerCount: 26,
     answers: [
       a('Spain', 0.14), a('South Africa', 0.16), a('South Korea', 0.17, ['Korea']),
