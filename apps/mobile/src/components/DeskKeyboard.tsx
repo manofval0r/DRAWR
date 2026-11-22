@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -87,6 +87,8 @@ export function DeskKeyboard({
 }: DeskKeyboardProps) {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const [showSplitNumbers, setShowSplitNumbers] = useState(windowHeight >= 415);
+  const splitKeyHitSlop = { top: 4, bottom: 4, left: 2, right: 2 } as const;
 
   // Viewport-adaptive sizing so 0% of the keyboard ever clips off the bottom on compact phones
   const isCompactHeight = windowHeight < 740;
@@ -185,6 +187,7 @@ export function DeskKeyboard({
             autoCorrect={false}
             blurOnSubmit={false}
             editable={!typingLocked}
+            disableFullscreenUI
             returnKeyType={canSubmit ? 'send' : 'done'}
           />
           <Pressable
@@ -212,27 +215,39 @@ export function DeskKeyboard({
   // Center channel stays open for the live chalk input bar, SPACE/OS utility, and casual hints.
   if (landscapeSplit && !useSystemKeyboard) {
     return (
-      <View style={[styles.splitTray, { paddingBottom: Math.max(5, Math.min(10, Math.round(insets.bottom * 0.4))) }, canSubmit && styles.trayMyTurn]}>
+      <View
+        style={[
+          styles.splitTray,
+          {
+            paddingLeft: Math.max(insets.left, 8),
+            paddingRight: Math.max(insets.right, 8),
+            paddingBottom: Math.max(5, Math.min(10, Math.round(insets.bottom * 0.4))),
+          },
+          canSubmit && styles.trayMyTurn,
+        ]}
+      >
         {/* Left Thumb Wing */}
         <View style={styles.wing}>
-          <View style={styles.splitRow}>
-            {SPLIT_LEFT_NUMBERS.map((n) => (
-              <Pressable
-                key={n}
-                hitSlop={3}
-                onPressIn={() => handleKey(n)}
-                style={({ pressed }) => [styles.splitNumKey, { height: splitNumH }, pressed && styles.keyPressed]}
-              >
-                <Text style={styles.splitNumKeyText}>{n}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {showSplitNumbers && (
+            <View style={styles.splitRow}>
+              {SPLIT_LEFT_NUMBERS.map((n) => (
+                <Pressable
+                  key={n}
+                  hitSlop={splitKeyHitSlop}
+                  onPressIn={() => handleKey(n)}
+                  style={({ pressed }) => [styles.splitNumKey, { height: splitNumH }, pressed && styles.keyPressed]}
+                >
+                  <Text style={styles.splitNumKeyText}>{n}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           {SPLIT_LEFT_ROWS.map((row, rIdx) => (
             <View key={rIdx} style={styles.splitRow}>
               {row.map((k) => (
                 <Pressable
                   key={k}
-                  hitSlop={4}
+                  hitSlop={splitKeyHitSlop}
                   onPressIn={() => handleKey(k)}
                   style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
                 >
@@ -274,14 +289,28 @@ export function DeskKeyboard({
           ) : (
             <View style={[styles.splitUtilRow, { height: splitKeyH }]}>
               <Pressable
-                hitSlop={4}
+                hitSlop={splitKeyHitSlop}
                 onPress={handleSpace}
                 style={({ pressed }) => [styles.splitSpaceBtn, pressed && styles.pressed]}
               >
                 <Text style={styles.wideKeyText}>SPACE</Text>
               </Pressable>
               <Pressable
-                hitSlop={4}
+                hitSlop={splitKeyHitSlop}
+                onPress={() => {
+                  hapticSelect();
+                  setShowSplitNumbers((v) => !v);
+                }}
+                style={({ pressed }) => [
+                  styles.splitOsBtn,
+                  showSplitNumbers && styles.splitNumToggleOn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.modeBtnText}>123</Text>
+              </Pressable>
+              <Pressable
+                hitSlop={splitKeyHitSlop}
                 onPress={onToggleSystemKeyboard}
                 style={({ pressed }) => [styles.splitOsBtn, pressed && styles.pressed]}
               >
@@ -293,23 +322,25 @@ export function DeskKeyboard({
 
         {/* Right Thumb Wing */}
         <View style={styles.wing}>
-          <View style={styles.splitRow}>
-            {SPLIT_RIGHT_NUMBERS.map((n) => (
-              <Pressable
-                key={n}
-                hitSlop={3}
-                onPressIn={() => handleKey(n)}
-                style={({ pressed }) => [styles.splitNumKey, { height: splitNumH }, pressed && styles.keyPressed]}
-              >
-                <Text style={styles.splitNumKeyText}>{n}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {showSplitNumbers && (
+            <View style={styles.splitRow}>
+              {SPLIT_RIGHT_NUMBERS.map((n) => (
+                <Pressable
+                  key={n}
+                  hitSlop={splitKeyHitSlop}
+                  onPressIn={() => handleKey(n)}
+                  style={({ pressed }) => [styles.splitNumKey, { height: splitNumH }, pressed && styles.keyPressed]}
+                >
+                  <Text style={styles.splitNumKeyText}>{n}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           <View style={styles.splitRow}>
             {SPLIT_RIGHT_ROWS[0]!.map((k) => (
               <Pressable
                 key={k}
-                hitSlop={4}
+                hitSlop={splitKeyHitSlop}
                 onPressIn={() => handleKey(k)}
                 style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
               >
@@ -321,7 +352,7 @@ export function DeskKeyboard({
             {SPLIT_RIGHT_ROWS[1]!.map((k) => (
               <Pressable
                 key={k}
-                hitSlop={4}
+                hitSlop={splitKeyHitSlop}
                 onPressIn={() => handleKey(k)}
                 style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
               >
@@ -329,7 +360,7 @@ export function DeskKeyboard({
               </Pressable>
             ))}
             <Pressable
-              hitSlop={4}
+              hitSlop={splitKeyHitSlop}
               onPressIn={handleBackspace}
               style={({ pressed }) => [styles.splitKey, styles.wideKey, { height: splitKeyH }, pressed && styles.keyPressed]}
             >
@@ -340,7 +371,7 @@ export function DeskKeyboard({
             {SPLIT_RIGHT_ROWS[2]!.map((k) => (
               <Pressable
                 key={k}
-                hitSlop={4}
+                hitSlop={splitKeyHitSlop}
                 onPressIn={() => handleKey(k)}
                 style={({ pressed }) => [styles.splitKey, { height: splitKeyH }, pressed && styles.keyPressed]}
               >
@@ -348,7 +379,7 @@ export function DeskKeyboard({
               </Pressable>
             ))}
             <Pressable
-              hitSlop={4}
+              hitSlop={splitKeyHitSlop}
               onPress={handleSubmit}
               disabled={!canSubmit || typingLocked}
               style={({ pressed }) => [
@@ -396,6 +427,7 @@ export function DeskKeyboard({
               autoCapitalize="words"
               blurOnSubmit={false}
               editable={!typingLocked}
+              disableFullscreenUI
               returnKeyType={canSubmit ? 'send' : 'done'}
             />
             {!typingLocked && value.length > 0 && (
@@ -790,13 +822,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   splitOsBtn: {
-    width: 44,
+    width: 40,
     borderRadius: 8,
     backgroundColor: '#e9dec9',
     borderWidth: 1.2,
     borderColor: '#c7b59a',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  splitNumToggleOn: {
+    backgroundColor: '#d7edd9',
+    borderColor: COLORS.clover,
   },
   splitDrawBtn: {
     flex: 2.3,

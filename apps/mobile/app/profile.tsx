@@ -119,6 +119,7 @@ export default function StudentDossierScreen() {
                     onBlur={commitName}
                     onSubmitEditing={commitName}
                     style={styles.nameInput}
+                    disableFullscreenUI
                     placeholder="Your desk name"
                     placeholderTextColor={COLORS.chalkDim}
                   />

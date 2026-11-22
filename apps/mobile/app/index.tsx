@@ -433,6 +433,7 @@ export default function HomeDeskScreen() {
           onChangeText={setCircleTitle}
           style={styles.sheetInput}
           placeholder="Table name"
+          disableFullscreenUI
           placeholderTextColor={COLORS.inkSoft}
         />
 
@@ -1045,6 +1046,7 @@ export default function HomeDeskScreen() {
             }
             style={styles.sheetInput}
             placeholder={DEFAULT_SAYONARA_MESSAGE}
+            disableFullscreenUI
             placeholderTextColor={COLORS.inkSoft}
             maxLength={80}
           />
@@ -1138,6 +1140,7 @@ export default function HomeDeskScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             placeholder="192.168.1.176:8787"
+            disableFullscreenUI
             placeholderTextColor={COLORS.inkSoft}
           />
 
@@ -1420,6 +1423,7 @@ export default function HomeDeskScreen() {
                     placeholderTextColor="#7a6852"
                     autoCapitalize="characters"
                     maxLength={6}
+                    disableFullscreenUI
                     style={styles.joinInlineInput}
                   />
                   <Pressable

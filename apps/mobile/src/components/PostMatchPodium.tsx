@@ -135,9 +135,10 @@ export function PostMatchPodium({
     subtitle = `${rarityChamp.username} claimed Rarity · ${survivor.username} kept the last clover.`;
   }
 
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const isLandscape = windowWidth > windowHeight && windowWidth >= 560;
   const modalMaxHeight = Math.max(340, Math.min(680, Math.round(windowHeight * 0.9)));
-  const isCompactScreen = windowHeight < 700;
+  const isCompactScreen = windowHeight < 700 || isLandscape;
 
   const myRank = myOlaDelta ? getOlaRank(myOlaDelta.nextOla) : null;
   const myOlaProg = myOlaDelta ? getOlaRankProgress(myOlaDelta.nextOla) : null;
@@ -162,20 +163,22 @@ export function PostMatchPodium({
       ]}
     >
       <Body {...bodyProps}>
-        {/* Bespoke Illustrated Header */}
-        <MatchOverIllustration
-          variant={variant}
-          accentColor={inkAccentColor}
-          compact={isCompactScreen}
-        />
+        <View style={isLandscape ? styles.landscapeGrid : styles.portraitStack}>
+          <View style={isLandscape ? styles.landscapeColLeft : styles.portraitStack}>
+            {/* Bespoke Illustrated Header */}
+            <MatchOverIllustration
+              variant={variant}
+              accentColor={inkAccentColor}
+              compact={isCompactScreen}
+            />
 
-        <View style={styles.titleBlock}>
-          <Text style={styles.heading}>{headline}</Text>
-          <Text style={styles.sub}>{subtitle}</Text>
-        </View>
+            <View style={styles.titleBlock}>
+              <Text style={styles.heading}>{headline}</Text>
+              <Text style={styles.sub}>{subtitle}</Text>
+            </View>
 
-        {/* Grand Unified Sweep Card OR Dual Split-Crown Podium */}
-        {isSweep && survivor ? (
+            {/* Grand Unified Sweep Card OR Dual Split-Crown Podium */}
+            {isSweep && survivor ? (
           <View style={styles.sweepCard}>
             <View style={styles.sweepBadges}>
               <View style={styles.goldPill}>
@@ -284,8 +287,10 @@ export function PostMatchPodium({
             </View>
           </View>
         )}
+          </View>
 
-        {/* Drawn Once / Phantom Ink Highlights */}
+          <View style={isLandscape ? styles.landscapeColRight : styles.portraitStack}>
+            {/* Drawn Once / Phantom Ink Highlights */}
         {inkMarks.length > 0 && (
           <View style={styles.highlightsBox}>
             <Text style={styles.sectionTitle}>Rare Ink Etched on This Desk</Text>
@@ -330,6 +335,8 @@ export function PostMatchPodium({
               <Text style={styles.rowPts}>{s.points} pts</Text>
             </View>
           ))}
+        </View>
+          </View>
         </View>
       </Body>
 
@@ -393,6 +400,22 @@ const styles = StyleSheet.create({
   bodyScrollContent: {
     gap: 9,
     paddingBottom: 10,
+  },
+  portraitStack: {
+    gap: 9,
+  },
+  landscapeGrid: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  landscapeColLeft: {
+    flex: 1.05,
+    gap: 8,
+  },
+  landscapeColRight: {
+    flex: 0.95,
+    gap: 9,
   },
   stickyFooter: {
     borderTopWidth: 1.5,

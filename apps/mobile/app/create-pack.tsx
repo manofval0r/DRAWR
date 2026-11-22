@@ -147,6 +147,7 @@ export default function CreatePackScreen() {
                 placeholder="e.g. Nigerian Jollof & Street Food"
                 placeholderTextColor="#8a7c66"
                 style={styles.input}
+                disableFullscreenUI
                 maxLength={48}
               />
             </View>
@@ -159,6 +160,7 @@ export default function CreatePackScreen() {
                 placeholder="e.g. Name a classic West African dish"
                 placeholderTextColor="#8a7c66"
                 style={styles.input}
+                disableFullscreenUI
                 maxLength={90}
               />
             </View>
@@ -204,6 +206,7 @@ export default function CreatePackScreen() {
                 placeholder="Jollof Rice, Suya, Egusi, Akara, Pounded Yam, Moi Moi, Puff Puff..."
                 placeholderTextColor="#8a7c66"
                 style={[styles.input, styles.textArea]}
+                disableFullscreenUI
                 multiline
                 textAlignVertical="top"
               />
