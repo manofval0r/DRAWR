@@ -100,9 +100,13 @@ export const SUPERHEROES_PACK: CuratedQuestion[] = [
   {
     id: 'heroes-marvel-roster',
     category: 'superheroes',
-    text: 'Marvel superheroes and anti-heroes',
+    text: 'Marvel superheroes & anti-heroes',
     poolSize: 'open',
     estimatedAnswerCount: 140,
+    verifyRule: {
+      requireAny: ['marvel comics', 'marvel', 'avengers', 'x-men', 'spider-man', 'superhero'],
+      excludeAny: ['dc comics', 'justice league', 'animal', 'city'],
+    },
     answers: [
       { canonical: 'Spider-Man', aliases: ['Spiderman', 'Peter Parker', 'Miles Morales'], baseRarityScore: 0.1 },
       { canonical: 'Iron Man', aliases: ['Tony Stark'], baseRarityScore: 0.1 },
@@ -179,9 +183,13 @@ export const SUPERHEROES_PACK: CuratedQuestion[] = [
   {
     id: 'heroes-dc-roster',
     category: 'superheroes',
-    text: 'DC Comics superheroes and allies',
+    text: 'DC Comics superheroes',
     poolSize: 'open',
     estimatedAnswerCount: 110,
+    verifyRule: {
+      requireAny: ['dc comics', 'justice league', 'teen titans', 'batman', 'superman', 'superhero'],
+      excludeAny: ['marvel comics', 'avengers', 'x-men', 'animal', 'city'],
+    },
     answers: [
       { canonical: 'Batman', aliases: ['Bruce Wayne'], baseRarityScore: 0.1 },
       { canonical: 'Superman', aliases: ['Clark Kent'], baseRarityScore: 0.1 },
@@ -241,9 +249,13 @@ export const SUPERHEROES_PACK: CuratedQuestion[] = [
   {
     id: 'heroes-supervillains',
     category: 'superheroes',
-    text: 'Iconic comic book supervillains (Marvel or DC)',
+    text: 'Marvel & DC supervillains',
     poolSize: 'open',
     estimatedAnswerCount: 120,
+    verifyRule: {
+      requireAny: ['supervillain', 'supervillains', 'marvel comics', 'dc comics', 'villain'],
+      excludeAny: ['animal', 'city', 'sport'],
+    },
     answers: [
       { canonical: 'Joker', aliases: ['The Joker'], baseRarityScore: 0.1 },
       { canonical: 'Thanos', baseRarityScore: 0.1 },
