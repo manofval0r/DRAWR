@@ -1003,25 +1003,19 @@ export function BotDeskSidePanel({
           isLoki && siphonActive && styles.landscapeStripSiphon,
         ]}
       >
-        {isLoki ? (
-          <LokiAvatarSvg size={avatarSize} active={isThinking} siphonActive={siphonActive} />
-        ) : (
-          <ValorAvatarSvg size={avatarSize} active={isThinking} />
-        )}
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <DeskMistBackdrop isLoki={isLoki} siphonActive={siphonActive} />
+        <View style={{ flex: 1, minWidth: 0, paddingRight: 40 }}>
           <View style={styles.nameBadgeRow}>
             <Text
-              style={[styles.landscapeName, isLoki ? styles.botNameLoki : styles.botNameValor]}
+              style={[
+                styles.landscapeName,
+                isLoki ? styles.stageNameLoki : styles.stageNameValor,
+              ]}
               numberOfLines={1}
             >
               {displayName}
             </Text>
-            {isLoki && siphonActive && (
-              <View style={styles.siphonBadge}>
-                <ClockSiphonGlyph size={9} color="#d9f99d" />
-                <Text style={[styles.siphonBadgeText, { fontSize: 8.5 }]}>SIPHON</Text>
-              </View>
-            )}
+            {isLoki && siphonActive && <ClockSiphonGlyph size={10} color="#d9f99d" />}
             {typeof score === 'number' && (
               <Text style={[styles.statPill, isLoki ? styles.statPillLoki : styles.statPillValor]}>
                 {score}p
@@ -1029,12 +1023,24 @@ export function BotDeskSidePanel({
             )}
           </View>
           {Boolean(speechText) && (
-            <Text
-              style={[styles.landscapeSpeech, isLoki ? styles.speechTextLoki : styles.speechTextValor]}
-              numberOfLines={1}
+            <Animated.Text
+              key={speechText}
+              entering={FadeInDown.duration(190).easing(Easing.out(Easing.cubic))}
+              style={[
+                styles.landscapeSpeech,
+                isLoki ? styles.stageSpeechLoki : styles.stageSpeechValor,
+              ]}
+              numberOfLines={2}
             >
               {speechText}
-            </Text>
+            </Animated.Text>
+          )}
+        </View>
+        <View pointerEvents="none" style={styles.landscapeAvatarBleed}>
+          {isLoki ? (
+            <LokiAvatarSvg size={44} active={isThinking} siphonActive={siphonActive} />
+          ) : (
+            <ValorAvatarSvg size={44} active={isThinking} />
           )}
         </View>
       </View>
@@ -1281,12 +1287,19 @@ const styles = StyleSheet.create({
   landscapeStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 15,
     borderWidth: 1.5,
-    maxWidth: 270,
+    minWidth: 196,
+    maxWidth: 276,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  landscapeAvatarBleed: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
   },
   landscapeStripValor: {
     backgroundColor: 'rgba(252, 248, 236, 0.92)',

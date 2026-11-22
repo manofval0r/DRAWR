@@ -86,6 +86,7 @@ export default function InstantWebJoinGateScreen() {
               placeholderTextColor="#8a7c66"
               style={styles.input}
               maxLength={18}
+              disableFullscreenUI
               autoFocus={Platform.OS === 'web'}
               returnKeyType="go"
               onSubmitEditing={handleSitDown}
