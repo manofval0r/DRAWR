@@ -958,9 +958,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-marvel-villains',
     category: 'superheroes',
-    text: 'Marvel supervillains & cosmic threats',
+    text: 'Marvel supervillains',
     poolSize: 'open',
     estimatedAnswerCount: 32,
+    verifyRule: {
+      requireAny: ['marvel comics', 'supervillain', 'villain', 'avengers', 'x-men', 'spider-man'],
+      excludeAny: ['dc comics', 'batman', 'superman'],
+    },
     answers: [
       a('Thanos', 0.10), a('Loki', 0.11),
       a('Magneto', 0.13), a('Doctor Doom', 0.15, ['Doom']),
@@ -983,9 +987,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-dc-villains',
     category: 'superheroes',
-    text: 'DC supervillains & Gotham rogues',
+    text: 'DC supervillains',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['dc comics', 'supervillain', 'villain', 'batman', 'superman', 'justice league'],
+      excludeAny: ['marvel comics', 'avengers', 'x-men'],
+    },
     answers: [
       a('Joker', 0.10, ['The Joker']), a('Lex Luthor', 0.12, ['Luthor']),
       a('Harley Quinn', 0.14), a('Darkseid', 0.17),
@@ -1007,9 +1015,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-anime-manga',
     category: 'superheroes',
-    text: 'Iconic anime & manga heroes',
+    text: 'Anime & manga heroes',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    verifyRule: {
+      requireAny: ['manga', 'anime', 'shonen', 'fictional character', 'protagonist'],
+      excludeAny: ['dc comics', 'marvel comics', 'animal', 'city'],
+    },
     answers: [
       a('Goku', 0.10, ['Son Goku']), a('Naruto', 0.11, ['Naruto Uzumaki']),
       a('Luffy', 0.12, ['Monkey D. Luffy']), a('Saitama', 0.15, ['One Punch Man']),
@@ -1033,9 +1045,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-video-game-protagonists',
     category: 'superheroes',
-    text: 'Legendary video game heroes & protagonists',
+    text: 'Video game heroes & protagonists',
     poolSize: 'open',
     estimatedAnswerCount: 32,
+    verifyRule: {
+      requireAny: ['video game character', 'video game', 'nintendo', 'playstation', 'xbox', 'protagonist', 'fictional character'],
+      excludeAny: ['dc comics', 'marvel comics', 'animal', 'city'],
+    },
     answers: [
       a('Mario', 0.10), a('Sonic the Hedgehog', 0.11, ['Sonic']),
       a('Link', 0.13), a('Pikachu', 0.14),
@@ -1058,9 +1074,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-teams-factions',
     category: 'superheroes',
-    text: 'Superhero & supervillain teams, squads and factions',
+    text: 'Superhero & supervillain teams',
     poolSize: 'medium',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['superhero team', 'supervillain team', 'fictional organization', 'marvel comics', 'dc comics', 'comics'],
+      excludeAny: ['football club', 'basketball', 'band', 'city'],
+    },
     answers: [
       a('Avengers', 0.10, ['The Avengers']), a('Justice League', 0.11),
       a('X-Men', 0.13), a('Fantastic Four', 0.15),
@@ -1081,9 +1101,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-secret-identities',
     category: 'superheroes',
-    text: 'Famous superhero secret identities (civilian names)',
+    text: 'Superhero secret identities (civilian names)',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['superhero', 'alter ego', 'marvel comics', 'dc comics', 'fictional character'],
+      excludeAny: ['animal', 'city', 'album'],
+    },
     answers: [
       a('Bruce Wayne', 0.10), a('Peter Parker', 0.11),
       a('Clark Kent', 0.12), a('Tony Stark', 0.13),
@@ -1108,6 +1132,10 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     text: 'Classic superpowers & mutant abilities',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['superpower', 'fictional ability', 'psychic', 'telekinesis', 'telepathy', 'invisibility', 'shapeshifting', 'teleportation', 'comics'],
+      excludeAny: ['film', 'album', 'band', 'city'],
+    },
     answers: [
       a('Flight', 0.10, ['Flying']), a('Super Strength', 0.11),
       a('Invisibility', 0.13), a('Super Speed', 0.14),

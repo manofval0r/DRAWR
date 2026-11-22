@@ -809,9 +809,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-xmen-mutants',
     category: 'superheroes',
-    text: 'X-Men members and famous comic mutants',
+    text: 'X-Men & Marvel mutants',
     poolSize: 'open',
     estimatedAnswerCount: 36,
+    verifyRule: {
+      requireAny: ['x-men', 'mutant', 'mutants', 'marvel comics'],
+      excludeAny: ['dc comics', 'animal', 'city'],
+    },
     answers: [
       a('Wolverine', 0.12, ['Logan']), a('Professor X', 0.15, ['Charles Xavier', 'Xavier']),
       a('Magneto', 0.16, ['Erik Lehnsherr']), a('Storm', 0.17, ['Ororo Munroe']),
@@ -831,9 +835,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-batman-gotham',
     category: 'superheroes',
-    text: 'Batman allies, Bat-Family members, and Gotham villains',
+    text: 'Batman & Gotham characters',
     poolSize: 'open',
     estimatedAnswerCount: 36,
+    verifyRule: {
+      requireAny: ['batman', 'gotham', 'dc comics', 'bat-family'],
+      excludeAny: ['marvel comics', 'animal', 'city'],
+    },
     answers: [
       a('Batman', 0.11, ['Bruce Wayne']), a('Joker', 0.11, ['The Joker']),
       a('Robin', 0.14), a('Catwoman', 0.16, ['Selina Kyle']),
@@ -856,9 +864,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-spiderman-universe',
     category: 'superheroes',
-    text: 'Spider-Man allies, Spider-Verse heroes, and Spider-Man villains',
+    text: 'Spider-Man & Spider-Verse characters',
     poolSize: 'open',
     estimatedAnswerCount: 36,
+    verifyRule: {
+      requireAny: ['spider-man', 'spider-verse', 'marvel comics'],
+      excludeAny: ['dc comics', 'arachnid', 'insect'],
+    },
     answers: [
       a('Spider-Man', 0.11, ['Peter Parker', 'Spiderman']), a('Miles Morales', 0.14),
       a('Venom', 0.14, ['Eddie Brock']), a('Green Goblin', 0.16, ['Norman Osborn']),
@@ -882,9 +894,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-justice-league-titans',
     category: 'superheroes',
-    text: 'Justice League and Teen Titans members',
+    text: 'Justice League & Teen Titans members',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    verifyRule: {
+      requireAny: ['justice league', 'teen titans', 'dc comics', 'superhero'],
+      excludeAny: ['marvel comics', 'avengers', 'x-men'],
+    },
     answers: [
       a('Superman', 0.11, ['Clark Kent']), a('Batman', 0.11), a('Wonder Woman', 0.12, ['Diana Prince']),
       a('The Flash', 0.13, ['Flash', 'Barry Allen', 'Wally West']), a('Aquaman', 0.15),
@@ -904,9 +920,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-fictional-cities-realms',
     category: 'superheroes',
-    text: 'Iconic comic book cities, planets, and realms',
+    text: 'Comic book cities & realms',
     poolSize: 'medium',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['fictional city', 'fictional location', 'fictional planet', 'fictional country', 'marvel comics', 'dc comics', 'comics'],
+      excludeAny: ['capital of', 'real'],
+    },
     answers: [
       a('Gotham City', 0.12, ['Gotham']), a('Metropolis', 0.14), a('Wakanda', 0.13),
       a('Asgard', 0.15), a('Krypton', 0.17), a('Atlantis', 0.20),
@@ -923,9 +943,13 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
   {
     id: 'heroes-iconic-weapons-artifacts',
     category: 'superheroes',
-    text: 'Iconic superhero weapons, suits, and artifacts',
+    text: 'Superhero weapons & artifacts',
     poolSize: 'medium',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['fictional weapon', 'fictional artifact', 'marvel comics', 'dc comics', 'superhero', 'comics'],
+      excludeAny: ['animal', 'sport'],
+    },
     answers: [
       a('Mjolnir', 0.13, ['Thor Hammer']), a('Captain America Shield', 0.14, ['Vibranium Shield', 'Shield']),
       a('Infinity Gauntlet', 0.14), a('Iron Man Armor', 0.16, ['Iron Man Suit']),
