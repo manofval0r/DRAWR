@@ -306,7 +306,7 @@ export const COUNTRIES_PACK: CuratedQuestion[] = [
     id: 'countries-landlocked-africa',
     category: 'countries',
     text: 'Landlocked countries in Africa',
-    poolSize: 'medium',
+    poolSize: 'tight',
     estimatedAnswerCount: 16,
     answers: [
       { canonical: 'Ethiopia', baseRarityScore: 0.25 },
