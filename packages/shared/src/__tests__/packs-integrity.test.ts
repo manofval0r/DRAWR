@@ -5,6 +5,7 @@ import {
 } from '../types';
 import {
   ALL_QUESTION_PACKS,
+  EXPANSION_V2_PACKS,
   MEGA_EXPANSION_PACKS,
   NEW_CATEGORY_PACKS,
   QUESTION_BY_ID,
@@ -77,6 +78,39 @@ describe('14-category curated question packs & answer integrity', () => {
     for (const q of addedPacks) {
       expect(q.answers.length, `${q.id} answer count`).toBeGreaterThanOrEqual(25);
       expect(q.answers.length, `${q.id} answer count`).toBeLessThanOrEqual(45);
+
+      const seen = new Set<string>();
+      for (const ans of q.answers) {
+        const key = ans.canonical.trim().toLowerCase();
+        expect(key.length, `${q.id} non-empty canonical`).toBeGreaterThan(0);
+        expect(seen.has(key), `Duplicate canonical "${ans.canonical}" in ${q.id}`).toBe(false);
+        seen.add(key);
+
+        expect(
+          ans.baseRarityScore,
+          `${q.id} -> ${ans.canonical} rarity lower bound`,
+        ).toBeGreaterThanOrEqual(0.1);
+        expect(
+          ans.baseRarityScore,
+          `${q.id} -> ${ans.canonical} rarity upper bound`,
+        ).toBeLessThanOrEqual(0.95);
+      }
+    }
+  });
+
+  it('verifies expansion-v2 packs have strict answer integrity and mandatory verifyRules on open/medium pools', () => {
+    for (const q of EXPANSION_V2_PACKS) {
+      expect(q.text.trim().length, `${q.id} prompt text`).toBeGreaterThan(5);
+      if (q.poolSize === 'tight') {
+        expect(q.answers.length, `${q.id} tight answer count`).toBeGreaterThanOrEqual(8);
+      } else {
+        expect(q.answers.length, `${q.id} open/medium answer count`).toBeGreaterThanOrEqual(20);
+        expect(q.answers.length, `${q.id} open/medium answer count`).toBeLessThanOrEqual(50);
+        const hasRule =
+          (q.verifyRule?.requireAny?.length ?? 0) > 0 ||
+          (q.verifyRule?.requireAll?.length ?? 0) > 0;
+        expect(hasRule, `${q.id} must define verifyRule (requireAny or requireAll)`).toBe(true);
+      }
 
       const seen = new Set<string>();
       for (const ans of q.answers) {
