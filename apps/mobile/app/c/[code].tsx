@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,8 +21,11 @@ import { COLORS } from '../../src/theme';
 
 export default function InstantWebJoinGateScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ code?: string }>();
-  const roomCode = (params.code ?? 'K7M2').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'K7M2';
+  const params = useLocalSearchParams<{ code?: string; spectate?: string }>();
+  const sanitized = (params.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const isValidCode = sanitized.length >= 3;
+  const roomCode = sanitized || 'DESK';
+  const defaultSpectate = params.spectate === '1';
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [nameDraft, setNameDraft] = useState('');
@@ -61,45 +65,62 @@ export default function InstantWebJoinGateScreen() {
   return (
     <SafeAreaView style={styles.deskBg} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
-        style={styles.centerWrap}
+        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <ScrollView
+          contentContainerStyle={styles.centerWrap}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         <View style={styles.card}>
           <View style={styles.brandRow}>
             <LivingClover leaves={4} size={40} />
             <View>
               <Text style={styles.brandLabel}>DEEPCUT DESK INVITE</Text>
-              <Text style={styles.roomCode}>CIRCLE #{roomCode}</Text>
+              <Text style={styles.roomCode}>
+                {isValidCode ? `CIRCLE #${roomCode}` : 'INVALID INVITE'}
+              </Text>
             </View>
           </View>
 
           <Text style={styles.subtitle}>
-            Take a seat at this live classroom table. No account needed — your Valoran Points (VP) and nametag stay saved on this device.
+            {isValidCode
+              ? 'Take a seat at this live classroom table. No account needed — your Valoran Points (VP) and nametag stay saved on this device.'
+              : 'This invite link is missing a valid room code. Return to the Lobby to join an open table or host a new Circle.'}
           </Text>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>YOUR DESK NAMETAG</Text>
-            <TextInput
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              placeholder="Enter your name..."
-              placeholderTextColor="#8a7c66"
-              style={styles.input}
-              maxLength={18}
-              disableFullscreenUI
-              autoFocus={Platform.OS === 'web'}
-              returnKeyType="go"
-              onSubmitEditing={handleSitDown}
-            />
-          </View>
+          {isValidCode && (
+            <>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>YOUR DESK NAMETAG</Text>
+                <TextInput
+                  value={nameDraft}
+                  onChangeText={setNameDraft}
+                  placeholder="Enter your name..."
+                  placeholderTextColor="#8a7c66"
+                  style={styles.input}
+                  maxLength={18}
+                  disableFullscreenUI
+                  autoFocus={Platform.OS === 'web'}
+                  returnKeyType="go"
+                  onSubmitEditing={defaultSpectate ? handleSpectate : handleSitDown}
+                />
+              </View>
 
-          <Pressable
-            onPress={handleSitDown}
-            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.primaryBtnText}>Sit Down at Desk #{roomCode}</Text>
-            <ForwardArrowIcon size={18} color="#f5d87a" />
-          </Pressable>
+              <Pressable
+                onPress={defaultSpectate ? handleSpectate : handleSitDown}
+                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {defaultSpectate
+                    ? `Watch Desk #${roomCode}`
+                    : `Sit Down at Desk #${roomCode}`}
+                </Text>
+                <ForwardArrowIcon size={18} color="#f5d87a" />
+              </Pressable>
+            </>
+          )}
 
           <View style={styles.footerRow}>
             <Pressable
@@ -113,14 +134,17 @@ export default function InstantWebJoinGateScreen() {
               <Text style={styles.ghostText}>Lobby</Text>
             </Pressable>
 
-            <Pressable
-              onPress={handleSpectate}
-              style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.ghostText}>Watch as Spectator</Text>
-            </Pressable>
+            {isValidCode && !defaultSpectate && (
+              <Pressable
+                onPress={handleSpectate}
+                style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.ghostText}>Watch as Spectator</Text>
+              </Pressable>
+            )}
           </View>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -132,7 +156,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.woodMid,
   },
   centerWrap: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,

@@ -164,6 +164,40 @@ function AnimalSilhouetteSvg({ iconId, size = 26 }: { iconId: string; size?: num
           <Circle cx={24} cy={18} r={1.6} fill="#1d3227" />
         </Svg>
       );
+    case 'dog_hound':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M8 15l-2-5 6 2h10l6-2-2 5c2 2.5 2 7.5 0 11-2 3-5 4-8 4s-6-1-8-4c-2-3.5-2-8.5 0-11z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={14} cy={18} r={1.8} fill="#1d3227" />
+          <Circle cx={22} cy={18} r={1.8} fill="#1d3227" />
+          <Ellipse cx={18} cy={22.5} rx={2.8} ry={2} fill="#1d3227" />
+        </Svg>
+      );
+    case 'insect_butterfly':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M17 18C12 10 5 9 5 16c0 5 6 7 12 4zm2 0c5-8 12-9 12-2 0 5-6 7-12 4zm-2 2c-5 2-9 6-7 10 2 3 6 0 7-6zm2 0c5 2 9 6 7 10-2 3-6 0-7-6z"
+            fill="#f4e6b4"
+          />
+          <Path d="M18 11v15" stroke="#1d3227" strokeWidth={2.2} strokeLinecap="round" />
+        </Svg>
+      );
+    case 'primate_gorilla':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <Path
+            d="M11 13c0-4 3-7 7-7s7 3 7 7c2 1 3 3.5 2 6-1 5-4 10-9 10s-8-5-9-10c-1-2.5 0-5 2-6z"
+            fill="#f4e6b4"
+          />
+          <Circle cx={14.5} cy={16} r={1.8} fill="#1d3227" />
+          <Circle cx={21.5} cy={16} r={1.8} fill="#1d3227" />
+          <Path d="M14.5 22.5h7" stroke="#1d3227" strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+      );
     case 'nocturnal_owl':
       return (
         <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">

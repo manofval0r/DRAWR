@@ -4,6 +4,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -20,7 +21,9 @@ import {
   ForwardArrowIcon,
 } from '../src/components/UiIcons';
 import {
+  decodeCustomPackCode,
   deleteCustomPack,
+  encodeCustomPackCode,
   loadCustomPacks,
   parseAnswerList,
   saveCustomPack,
@@ -43,6 +46,8 @@ export default function CreatePackScreen() {
   const [category, setCategory] = useState<CategoryId>('countries');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [importCode, setImportCode] = useState('');
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void loadCustomPacks().then(setPacks);
@@ -77,6 +82,28 @@ export default function CreatePackScreen() {
     hapticSelect();
     const updated = await deleteCustomPack(id);
     setPacks(updated);
+  };
+
+  const handleSharePack = async (pack: CustomPromptPack) => {
+    hapticSelect();
+    const code = encodeCustomPackCode(pack);
+    await Share.share({
+      message: `Deepcut Custom Deck: "${pack.title}"\nPaste this code in Create Pack -> Import Deck Code:\n${code}`,
+    });
+  };
+
+  const handleImportCode = async () => {
+    const decoded = decodeCustomPackCode(importCode);
+    if (!decoded) {
+      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      setImportNotice('Invalid deck code. Paste a full DCK1:... code.');
+      return;
+    }
+    const updated = await saveCustomPack(decoded);
+    setPacks(updated);
+    setImportCode('');
+    setImportNotice(`Imported "${decoded.title}" (${decoded.answers.length} answers).`);
+    hapticNotify(Haptics.NotificationFeedbackType.Success);
   };
 
   const handlePlaySolo = (pack: CustomPromptPack) => {
@@ -225,6 +252,30 @@ export default function CreatePackScreen() {
           </View>
 
           <View style={isLandscape ? styles.landscapeColRight : styles.portraitStack}>
+            {/* Import Shared Deck Code */}
+            <View style={styles.importCard}>
+              <Text style={styles.label}>IMPORT SHARED DECK CODE</Text>
+              <View style={styles.importRow}>
+                <TextInput
+                  value={importCode}
+                  onChangeText={setImportCode}
+                  placeholder="Paste DCK1:... code"
+                  placeholderTextColor="#8a7c66"
+                  style={[styles.input, { flex: 1 }]}
+                  disableFullscreenUI
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <Pressable
+                  onPress={handleImportCode}
+                  style={({ pressed }) => [styles.importBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.importBtnText}>Import</Text>
+                </Pressable>
+              </View>
+              {importNotice && <Text style={styles.importNotice}>{importNotice}</Text>}
+            </View>
+
             {/* Saved Custom Decks */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>YOUR SAVED DECKS</Text>
@@ -254,9 +305,14 @@ export default function CreatePackScreen() {
                   <Text style={styles.packThemeTag}>
                     {CATEGORY_META[pack.category]?.label ?? pack.category} Desk
                   </Text>
-                  <Pressable onPress={() => handleDelete(pack.id)}>
-                    <Text style={styles.deleteText}>Delete</Text>
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <Pressable onPress={() => void handleSharePack(pack)}>
+                      <Text style={styles.shareCodeText}>Share Code</Text>
+                    </Pressable>
+                    <Pressable onPress={() => handleDelete(pack.id)}>
+                      <Text style={styles.deleteText}>Delete</Text>
+                    </Pressable>
+                  </View>
                 </View>
 
                 <View style={styles.packActions}>
@@ -345,6 +401,40 @@ const styles = StyleSheet.create({
   landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   landscapeColLeft: { flex: 1.05 },
   landscapeColRight: { flex: 0.95, gap: 12 },
+  importCard: {
+    backgroundColor: COLORS.boardPaper,
+    borderWidth: 2,
+    borderColor: COLORS.ink,
+    borderRadius: 16,
+    padding: 12,
+    gap: 7,
+  },
+  importRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  importBtn: {
+    backgroundColor: COLORS.cloverDeep,
+    borderRadius: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  importBtnText: {
+    color: '#fffdf7',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  importNotice: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.cloverDeep,
+  },
+  shareCodeText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.cloverDeep,
+  },
   card: {
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2.5,

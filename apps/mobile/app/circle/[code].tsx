@@ -277,6 +277,10 @@ export default function CircleBoardScreen() {
     initialBot === 'loki' ? 'grandmaster' : 'sharp',
   );
   const [showQrDrawer, setShowQrDrawer] = useState(false);
+  const [wsReconnecting, setWsReconnecting] = useState(false);
+  const [wsReconnectAttempt, setWsReconnectAttempt] = useState(0);
+  const manualDisconnectRef = useRef(false);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [customSayonaraMessage, setCustomSayonaraMessage] = useState(DEFAULT_SAYONARA_MESSAGE);
   const [sayonaraBanner, setSayonaraBanner] = useState<string | null>(null);
@@ -488,13 +492,21 @@ export default function CircleBoardScreen() {
 
       // Connect live WebSocket using configured server host if not in offline practice sandbox
       if (params.practice !== '1') {
-        void loadSettings(AsyncStorage).then((appSettings) => {
+        manualDisconnectRef.current = false;
+        let wasEverConnected = false;
+        let attempt = 0;
+
+        const openSocket = (wsBaseUrl: string) => {
+          if (manualDisconnectRef.current) return;
           try {
-            const { ws } = getServerBaseUrls(appSettings.serverHost);
-            const socket = new WebSocket(`${ws}/?code=${code}`);
+            const socket = new WebSocket(`${wsBaseUrl}/?code=${code}`);
             wsRef.current = socket;
             socket.onopen = () => {
+              wasEverConnected = true;
+              attempt = 0;
               setWsConnected(true);
+              setWsReconnecting(false);
+              setWsReconnectAttempt(0);
               socket.send(
                 JSON.stringify({
                   type: 'join',
@@ -506,6 +518,17 @@ export default function CircleBoardScreen() {
             };
             socket.onclose = () => {
               setWsConnected(false);
+              if (!manualDisconnectRef.current && wasEverConnected && attempt < 5) {
+                attempt += 1;
+                setWsReconnecting(true);
+                setWsReconnectAttempt(attempt);
+                const delayMs = Math.min(12_000, 1200 * Math.pow(2, attempt - 1));
+                reconnectTimerRef.current = setTimeout(() => {
+                  openSocket(wsBaseUrl);
+                }, delayMs);
+              } else {
+                setWsReconnecting(false);
+              }
             };
             socket.onerror = () => {
               setWsConnected(false);
@@ -626,11 +649,21 @@ export default function CircleBoardScreen() {
           } catch {
             // Stay in local waiting room
           }
+        };
+
+        void loadSettings(AsyncStorage).then((appSettings) => {
+          const { ws } = getServerBaseUrls(appSettings.serverHost);
+          openSocket(ws);
         });
       }
     });
 
     return () => {
+      manualDisconnectRef.current = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       wsRef.current?.close();
     };
   }, [code, params.practice, params.spectate]);
@@ -642,8 +675,10 @@ export default function CircleBoardScreen() {
     if (!nextBot) return;
     // Adding local practice bots switches cleanly out of live server room mode
     if (wsRef.current?.readyState === WebSocket.OPEN) {
+      manualDisconnectRef.current = true;
       wsRef.current.close();
       setWsConnected(false);
+      setWsReconnecting(false);
       setServerPrompt(null);
     }
     hapticSelect();
@@ -1813,7 +1848,9 @@ export default function CircleBoardScreen() {
               >
                 {copiedLink
                   ? 'Invite Link Copied!'
-                  : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
+                  : wsReconnecting
+                    ? `#${code} · Reconnecting (${wsReconnectAttempt}/5)...`
+                    : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
               </Text>
             </Pressable>
             {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (

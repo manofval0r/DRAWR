@@ -413,6 +413,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     text: 'Dog breeds from around the world',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    visualClue: {
+      kind: 'animal_silhouette',
+      iconId: 'dog_hound',
+      hint: 'Sighthounds, shepherds, terriers, and companion breeds worldwide',
+    },
     answers: [
       a('Labrador Retriever', 0.11, ['Labrador', 'Lab']), a('German Shepherd', 0.12),
       a('Golden Retriever', 0.14), a('Bulldog', 0.16, ['English Bulldog']),
@@ -439,6 +444,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     text: 'Insects, arachnids & bugs',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    visualClue: {
+      kind: 'animal_silhouette',
+      iconId: 'insect_butterfly',
+      hint: 'Winged pollinators, beetles, mantises, moths, and arachnids',
+    },
     answers: [
       a('Ant', 0.10), a('Butterfly', 0.12),
       a('Bee', 0.13, ['Honeybee']), a('Mosquito', 0.15),
@@ -463,6 +473,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     text: 'Primates, apes & monkeys',
     poolSize: 'medium',
     estimatedAnswerCount: 26,
+    visualClue: {
+      kind: 'animal_silhouette',
+      iconId: 'primate_gorilla',
+      hint: 'Great apes, lemurs, tarsiers, and canopy monkeys',
+    },
     answers: [
       a('Chimpanzee', 0.11, ['Chimp']), a('Gorilla', 0.12),
       a('Orangutan', 0.16), a('Baboon', 0.19),
