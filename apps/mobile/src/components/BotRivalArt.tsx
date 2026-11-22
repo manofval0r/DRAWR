@@ -51,6 +51,8 @@ export interface BotDeskSidePanelProps {
   landscapeStrip?: boolean;
   /** Extra top padding when integrated under the floating controls row */
   topClearance?: number;
+  /** Collapses integrated stage into a 1-line ribbon when vertical space is tight (e.g. Android keyboard open) */
+  ultraCompact?: boolean;
 }
 
 /**
@@ -874,6 +876,7 @@ function IntegratedBotStage({
   isThinking,
   compact,
   topClearance,
+  ultraCompact = false,
 }: {
   isLoki: boolean;
   displayName: string;
@@ -883,56 +886,100 @@ function IntegratedBotStage({
   isThinking: boolean;
   compact: boolean;
   topClearance: number;
+  ultraCompact?: boolean;
 }) {
-  const avatar = compact ? 78 : 92;
+  const avatar = ultraCompact ? 34 : compact ? 78 : 92;
+  const ribbonLine = speechText || (siphonActive ? 'Siphoning your clock' : statusText);
   return (
     <View style={styles.stageOuter}>
       <View
         style={[
           styles.stageClip,
           isLoki ? styles.stageClipLoki : styles.stageClipValor,
-          { paddingTop: topClearance },
+          { paddingTop: ultraCompact ? Math.max(38, topClearance - 4) : topClearance },
+          ultraCompact && { paddingBottom: 6 },
         ]}
       >
         <DeskMistBackdrop isLoki={isLoki} siphonActive={siphonActive} />
-        {!isLoki && <ValorMotes />}
+        {!isLoki && !ultraCompact && <ValorMotes />}
 
-        {/* Avatar well: bleeds into the right edge instead of sitting in a box */}
-        <View style={styles.avatarBleed} pointerEvents="none">
-          {isLoki ? (
-            <LokiAvatarSvg size={avatar} active={isThinking} siphonActive={siphonActive} />
-          ) : (
-            <ValorAvatarSvg size={avatar} active={isThinking} />
-          )}
-        </View>
-
-        <View style={[styles.stageText, { paddingRight: avatar - 6 }]}>
-          <Text
-            style={[styles.stageName, isLoki ? styles.stageNameLoki : styles.stageNameValor]}
-            numberOfLines={1}
-          >
-            {displayName}
-          </Text>
-          <View style={styles.stageStatusRow}>
-            {isLoki && siphonActive && <ClockSiphonGlyph size={11} color="#d9f99d" />}
-            <Text
-              style={[styles.stageStatus, isLoki ? styles.stageStatusLoki : styles.stageStatusValor]}
-              numberOfLines={1}
-            >
-              {siphonActive ? 'Siphoning your clock' : statusText}
-            </Text>
+        {ultraCompact ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text
+                style={[
+                  styles.stageName,
+                  { fontSize: 14.5 },
+                  isLoki ? styles.stageNameLoki : styles.stageNameValor,
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.08}
+              >
+                {displayName}
+              </Text>
+              <Text
+                style={[
+                  styles.stageSpeech,
+                  { flex: 1, marginTop: 0, fontSize: 11.5 },
+                  isLoki ? styles.stageSpeechLoki : styles.stageSpeechValor,
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.08}
+              >
+                · {ribbonLine}
+              </Text>
+            </View>
+            <View pointerEvents="none" style={{ flexShrink: 0 }}>
+              {isLoki ? (
+                <LokiAvatarSvg size={avatar} active={isThinking} siphonActive={siphonActive} />
+              ) : (
+                <ValorAvatarSvg size={avatar} active={isThinking} />
+              )}
+            </View>
           </View>
-          {Boolean(speechText) && (
-            <Animated.Text
-              key={speechText}
-              entering={FadeInDown.duration(220).easing(Easing.out(Easing.cubic))}
-              style={[styles.stageSpeech, isLoki ? styles.stageSpeechLoki : styles.stageSpeechValor]}
-              numberOfLines={compact ? 2 : 3}
-            >
-              {speechText}
-            </Animated.Text>
-          )}
-        </View>
+        ) : (
+          <>
+            {/* Avatar well: bleeds into the right edge instead of sitting in a box */}
+            <View style={styles.avatarBleed} pointerEvents="none">
+              {isLoki ? (
+                <LokiAvatarSvg size={avatar} active={isThinking} siphonActive={siphonActive} />
+              ) : (
+                <ValorAvatarSvg size={avatar} active={isThinking} />
+              )}
+            </View>
+
+            <View style={[styles.stageText, { paddingRight: avatar - 6 }]}>
+              <Text
+                style={[styles.stageName, isLoki ? styles.stageNameLoki : styles.stageNameValor]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.1}
+              >
+                {displayName}
+              </Text>
+              <View style={styles.stageStatusRow}>
+                {isLoki && siphonActive && <ClockSiphonGlyph size={11} color="#d9f99d" />}
+                <Text
+                  style={[styles.stageStatus, isLoki ? styles.stageStatusLoki : styles.stageStatusValor]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.08}
+                >
+                  {siphonActive ? 'Siphoning your clock' : statusText}
+                </Text>
+              </View>
+              {Boolean(speechText) && (
+                <Animated.Text
+                  key={speechText}
+                  entering={FadeInDown.duration(220).easing(Easing.out(Easing.cubic))}
+                  style={[styles.stageSpeech, isLoki ? styles.stageSpeechLoki : styles.stageSpeechValor]}
+                  numberOfLines={compact ? 2 : 3}
+                  maxFontSizeMultiplier={1.1}
+                >
+                  {speechText}
+                </Animated.Text>
+              )}
+            </View>
+          </>
+        )}
       </View>
 
       {/* Hand-cut lower edge that hangs over the board (outside the clipped stage) */}
@@ -967,6 +1014,7 @@ export function BotDeskSidePanel({
   integrated = false,
   landscapeStrip = false,
   topClearance = 44,
+  ultraCompact = false,
 }: BotDeskSidePanelProps) {
   const isLoki = bot === 'loki';
   const displayName = name ?? (isLoki ? 'Loki' : 'Valor');
@@ -990,6 +1038,7 @@ export function BotDeskSidePanel({
         isThinking={isThinking}
         compact={compact}
         topClearance={topClearance}
+        ultraCompact={ultraCompact}
       />
     );
   }

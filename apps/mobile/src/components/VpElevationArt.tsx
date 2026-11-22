@@ -257,7 +257,7 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
         </View>
       </View>
 
-      {/* Compact Milestone Legend */}
+      {/* Compact 2-Column Milestone Legend (never truncates on wide Android fonts) */}
       <View style={styles.legendGrid}>
         {VP_RANKS.map((r) => {
           const reached = currentVp >= r.minVp;
@@ -272,10 +272,16 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
               ]}
             >
               <View style={[styles.legendDot, { backgroundColor: r.accent }]} />
-              <Text style={[styles.legendName, reached && styles.legendNameReached]} numberOfLines={1}>
+              <Text
+                style={[styles.legendName, reached && styles.legendNameReached]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.1}
+              >
                 {r.label}
               </Text>
-              <Text style={styles.legendVp}>{r.minVp} VP</Text>
+              <Text style={styles.legendVp} maxFontSizeMultiplier={1.08}>
+                {r.minVp} VP
+              </Text>
             </View>
           );
         })}
@@ -351,16 +357,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   legendChip: {
-    width: '31.5%',
+    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: '#f5efe1',
     borderWidth: 1.2,
     borderColor: '#dacbb0',
     borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 6.5,
   },
   legendChipReached: {
     backgroundColor: '#fffdf8',

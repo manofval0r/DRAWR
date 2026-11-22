@@ -5,6 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { IllustrativeSplash } from '../src/components/IllustrativeSplash';
+import { applyGlobalFontScaleGuard } from '../src/font-guard';
+
+applyGlobalFontScaleGuard();
 
 function shouldSkipWebSplash(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;

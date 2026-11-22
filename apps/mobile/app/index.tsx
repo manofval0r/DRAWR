@@ -907,9 +907,13 @@ export default function HomeDeskScreen() {
         ? (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
-          <View>
-            <Text style={styles.sheetTitle}>Desk Settings</Text>
-            <Text style={styles.settingsSub}>Turntable, controls, Sayonara &amp; live server</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.sheetTitle} maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit>
+              Desk Settings
+            </Text>
+            <Text style={styles.settingsSub} maxFontSizeMultiplier={1.1} numberOfLines={2}>
+              Turntable, controls, Sayonara &amp; live server
+            </Text>
           </View>
           <Pressable
             hitSlop={8}
@@ -1330,16 +1334,20 @@ export default function HomeDeskScreen() {
     ) : (
       <View style={styles.drawerBody}>
         <View style={styles.sheetHeader}>
-          <View>
-            <Text style={styles.sheetTitle}>Valoran Points Elevation</Text>
-            <Text style={styles.settingsSub}>Ascend from Freshman (900) to Deskmaster (2400)</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.sheetTitle} maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit>
+              Valoran Points Elevation
+            </Text>
+            <Text style={styles.settingsSub} maxFontSizeMultiplier={1.1} numberOfLines={2}>
+              Ascend from Freshman (900) to Deskmaster (2400)
+            </Text>
           </View>
           <Pressable
             hitSlop={6}
             onPress={() => setActiveDrawer('none')}
             style={({ pressed }) => [styles.settingsDonePill, pressed && styles.pressed]}
           >
-            <Text style={styles.settingsDoneText}>Done</Text>
+            <Text style={styles.settingsDoneText} maxFontSizeMultiplier={1.08}>Done</Text>
           </Pressable>
         </View>
         <VpElevationArt currentVp={myVp} />
@@ -1496,13 +1504,23 @@ export default function HomeDeskScreen() {
                       setActiveDrawer('create');
                     }}
                   />
-                  <Text style={styles.heroWordmarkClean}>Deepcut</Text>
+                  <Text
+                    style={styles.heroWordmarkClean}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.72}
+                    maxFontSizeMultiplier={1.08}
+                  >
+                    Deepcut
+                  </Text>
                 </View>
                 <Pressable
                   onPress={() => router.push('/daily-leaderboard' as Href)}
                   style={({ pressed }) => [styles.dailyStampBadge, pressed && styles.pressed]}
                 >
-                  <Text style={styles.dailyStampText}>DAILY OPEN</Text>
+                  <Text style={styles.dailyStampText} maxFontSizeMultiplier={1.05} numberOfLines={1}>
+                    DAILY OPEN
+                  </Text>
                 </Pressable>
               </View>
 
@@ -2134,6 +2152,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
   sheetTitle: {
     fontSize: 20,
@@ -2779,12 +2798,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   heroWordmarkClean: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '900',
-    letterSpacing: -0.9,
+    letterSpacing: -0.7,
     color: '#1f140d',
+    flexShrink: 1,
   },
   dailyStampBadge: {
     borderWidth: 1.6,
@@ -2793,6 +2814,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
+    flexShrink: 0,
     transform: [{ rotate: '3deg' }],
   },
   dailyStampText: {
@@ -3101,6 +3123,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     paddingHorizontal: 14,
     paddingVertical: 6,
+    flexShrink: 0,
   },
   settingsDoneText: {
     color: '#fffdf7',
