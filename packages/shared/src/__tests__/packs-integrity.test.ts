@@ -25,34 +25,16 @@ describe('14-category curated question packs & answer integrity', () => {
     expect(ids.size).toBe(ALL_QUESTION_PACKS.length);
   });
 
-  it('gives every new category at least 8 prompts and every existing category deep coverage', () => {
-    const newCategories: CategoryId[] = [
-      'nigeria',
-      'animals',
-      'random',
-      'computer_hardware',
-      'computer_software',
-      'history',
-      'english',
-    ];
-    for (const cat of newCategories) {
+  it('gives every domain category at least 50 curated prompts and mixes all packs in random', () => {
+    const domainCategories = ALL_CATEGORY_IDS.filter((c) => c !== 'random');
+    for (const cat of domainCategories) {
       const direct = ALL_QUESTION_PACKS.filter((q) => q.category === cat);
-      expect(direct.length, `Expected >= 8 prompts for ${cat}`).toBeGreaterThanOrEqual(8);
+      expect(direct.length, `Expected >= 50 prompts for ${cat}`).toBeGreaterThanOrEqual(50);
     }
 
-    const existingCategories: CategoryId[] = [
-      'countries',
-      'sports',
-      'movies',
-      'famous_people',
-      'music',
-      'superheroes',
-      'korea',
-    ];
-    for (const cat of existingCategories) {
-      const direct = ALL_QUESTION_PACKS.filter((q) => q.category === cat);
-      expect(direct.length, `Expected >= 13 prompts for ${cat}`).toBeGreaterThanOrEqual(13);
-    }
+    const randomDirect = ALL_QUESTION_PACKS.filter((q) => q.category === 'random');
+    expect(randomDirect.length).toBeGreaterThanOrEqual(25);
+    expect(getQuestionsForCategories(['random']).length).toBe(ALL_QUESTION_PACKS.length);
   });
 
   it('includes animal_silhouette visual clues on animal prompts', () => {
