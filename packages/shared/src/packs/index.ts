@@ -11,11 +11,13 @@ import { EXPANDED_QUESTION_PACKS } from './expanded-packs';
 import { NEW_CATEGORY_PACKS } from './new-categories';
 import { applyPackEnrichments } from './new-categories-enrichment';
 import { MEGA_EXPANSION_PACKS } from './mega-expansion';
+import { EXPANSION_V2_PACKS } from './expansion-v2';
 
 export * from './types';
 export * from './matcher';
 export { NEW_CATEGORY_PACKS } from './new-categories';
 export { MEGA_EXPANSION_PACKS } from './mega-expansion';
+export { EXPANSION_V2_PACKS } from './expansion-v2';
 
 const ENRICHED_NEW_CATEGORY_PACKS = applyPackEnrichments(NEW_CATEGORY_PACKS);
 
@@ -30,6 +32,7 @@ export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...EXPANDED_QUESTION_PACKS,
   ...ENRICHED_NEW_CATEGORY_PACKS,
   ...MEGA_EXPANSION_PACKS,
+  ...EXPANSION_V2_PACKS,
 ];
 
 /** O(1) lookup map by question ID for ultra-low-latency validation */
