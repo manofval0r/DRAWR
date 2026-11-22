@@ -7,12 +7,12 @@ function a(canonical: string, baseRarityScore: number, aliases?: string[]): Cura
 }
 
 export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
-  // ================= NIGERIA (9 prompts) =================
+  // ================= NIGERIA (9 focused prompts — tight finite sets + Tier 2.5 verifyRules) =================
   {
     id: 'nigeria-states',
     category: 'nigeria',
     text: 'States of Nigeria (plus FCT Abuja)',
-    poolSize: 'open',
+    poolSize: 'tight',
     estimatedAnswerCount: 37,
     answers: [
       a('Lagos', 0.11), a('Abuja', 0.12, ['FCT', 'Federal Capital Territory']),
@@ -34,7 +34,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     id: 'nigeria-state-capitals',
     category: 'nigeria',
     text: 'State capitals of Nigeria',
-    poolSize: 'open',
+    poolSize: 'tight',
     estimatedAnswerCount: 36,
     answers: [
       a('Ikeja', 0.14), a('Ibadan', 0.16), a('Port Harcourt', 0.17, ['PH']),
@@ -54,9 +54,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-dishes-street-food',
     category: 'nigeria',
-    text: 'Nigerian dishes, soups, snacks & street foods',
+    text: 'Nigerian dishes & street foods',
     poolSize: 'open',
     estimatedAnswerCount: 34,
+    verifyRule: {
+      requireAny: ['nigerian cuisine', 'west african cuisine', 'nigeria', 'nigerian', 'soup', 'stew', 'rice dish', 'snack', 'food'],
+      excludeAny: ['city', 'state', 'actor', 'singer', 'film'],
+    },
     answers: [
       a('Jollof Rice', 0.10, ['Jollof']), a('Suya', 0.12),
       a('Egusi Soup', 0.14, ['Egusi']), a('Pounded Yam', 0.16, ['Iyan']),
@@ -80,9 +84,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-music-artists',
     category: 'nigeria',
-    text: 'Nigerian music artists (Afrobeats, Fuji, Highlife, Juju & Alte)',
+    text: 'Nigerian musicians & Afrobeats artists',
     poolSize: 'open',
     estimatedAnswerCount: 36,
+    verifyRule: {
+      requireAny: ['nigerian singer', 'nigerian musician', 'nigerian rapper', 'afrobeats', 'afrobeat', 'fuji', 'highlife', 'juju', 'nigerian'],
+      excludeAny: ['film', 'city', 'state', 'food'],
+    },
     answers: [
       a('Burna Boy', 0.10, ['Burna']), a('Wizkid', 0.11, ['Big Wiz']),
       a('Davido', 0.12, ['OBO']), a('Fela Kuti', 0.14, ['Fela', 'Fela Anikulapo Kuti']),
@@ -107,9 +115,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-nollywood-actors-filmmakers',
     category: 'nigeria',
-    text: 'Nollywood actors, actresses & filmmakers',
+    text: 'Nollywood actors & filmmakers',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['nigerian actor', 'nigerian actress', 'nollywood', 'nigerian film', 'filmmaker', 'nigeria'],
+      excludeAny: ['city', 'state', 'food', 'album'],
+    },
     answers: [
       a('Genevieve Nnaji', 0.12, ['Genevieve']), a('Funke Akindele', 0.14, ['Jenifa']),
       a('Pete Edochie', 0.16), a('Richard Mofe-Damijo', 0.19, ['RMD']),
@@ -131,9 +143,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-footballers-athletes',
     category: 'nigeria',
-    text: 'Nigerian footballers & sports icons',
+    text: 'Nigerian footballers & athletes',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['nigerian footballer', 'nigeria national football team', 'nigerian athlete', 'nigerian boxer', 'nigerian basketball', 'mixed martial artist', 'nigerian'],
+      excludeAny: ['city', 'state', 'food', 'album'],
+    },
     answers: [
       a('Jay-Jay Okocha', 0.11, ['Okocha', 'Austin Okocha']), a('Victor Osimhen', 0.13, ['Osimhen']),
       a('Kanu Nwankwo', 0.15, ['Nwankwo Kanu', 'Kanu']), a('John Obi Mikel', 0.18, ['Mikel Obi', 'Mikel']),
@@ -155,9 +171,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-cities-towns-landmarks',
     category: 'nigeria',
-    text: 'Nigerian cities, towns & famous landmarks',
+    text: 'Nigerian cities & landmarks',
     poolSize: 'open',
     estimatedAnswerCount: 32,
+    verifyRule: {
+      requireAny: ['nigeria', 'nigerian', 'city in nigeria', 'town in nigeria', 'landmark', 'rock', 'waterfall', 'national park', 'reserve'],
+      excludeAny: ['actor', 'singer', 'footballer', 'film'],
+    },
     answers: [
       a('Lagos', 0.10), a('Abuja', 0.11),
       a('Ibadan', 0.14), a('Kano', 0.16),
@@ -180,9 +200,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-historical-figures-leaders',
     category: 'nigeria',
-    text: 'Nigerian historical figures, leaders, activists & literary icons',
+    text: 'Nigerian leaders, activists & authors',
     poolSize: 'open',
     estimatedAnswerCount: 30,
+    verifyRule: {
+      requireAny: ['nigerian politician', 'president of nigeria', 'nigerian writer', 'nigerian novelist', 'nigerian activist', 'nigerian', 'nigeria'],
+      excludeAny: ['film', 'album', 'city', 'food'],
+    },
     answers: [
       a('Wole Soyinka', 0.12, ['Soyinka']), a('Chinua Achebe', 0.13, ['Achebe']),
       a('Chimamanda Ngozi Adichie', 0.16, ['Chimamanda', 'Adichie']), a('Nnamdi Azikiwe', 0.18, ['Zik']),
@@ -204,9 +228,13 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   {
     id: 'nigeria-ethnic-groups-languages',
     category: 'nigeria',
-    text: 'Nigerian ethnic groups & indigenous languages',
+    text: 'Nigerian ethnic groups & languages',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['ethnic group', 'ethnic groups in nigeria', 'languages of nigeria', 'people of nigeria', 'nigerian', 'nigeria'],
+      excludeAny: ['film', 'album', 'actor', 'singer'],
+    },
     answers: [
       a('Yoruba', 0.10), a('Igbo', 0.11),
       a('Hausa', 0.12), a('Fulani', 0.16, ['Fulfulde']),
