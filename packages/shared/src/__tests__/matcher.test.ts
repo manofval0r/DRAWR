@@ -15,7 +15,7 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
   const europeQ = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-in-europe')!;
   const countriesA = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-ending-a')!;
   const koreaDramas = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-kdramas')!;
-  const koreaCulture = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-culture-food')!;
+  const koreaLandmarks = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-landmarks-palaces')!;
 
   it('treats adjacent thumb-swaps as distance 1 via Damerau-Levenshtein', () => {
     expect(damerauLevenshtein('iwzard', 'wizard')).toBe(1);
@@ -39,7 +39,7 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(nextKore?.answer.canonical).toBe('North Korea');
 
     expect(findCuratedMatch(europeQ, 'phrans')?.answer.canonical).toBe('France');
-    expect(findCuratedMatch(koreaCulture, 'gyongbokgung')?.answer.canonical).toBe('Gyeongbokgung');
+    expect(findCuratedMatch(koreaLandmarks, 'gyongbokgung')?.answer.canonical).toBe('Gyeongbokgung');
   });
 
   it('handles shorthand partial answers ("wizard"/"wisard" -> The Wizard of Oz, acronyms, multi-token subsets) while guarding generic words', () => {

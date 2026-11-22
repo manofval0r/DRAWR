@@ -1079,9 +1079,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'korea-cities-provinces',
     category: 'korea',
-    text: 'South Korean cities, islands & provinces',
+    text: 'South Korean cities & provinces',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['south korea', 'city in south korea', 'province of south korea', 'island of south korea', 'korean'],
+      excludeAny: ['film', 'song', 'band', 'singer'],
+    },
     answers: [
       a('Seoul', 0.10), a('Busan', 0.12),
       a('Incheon', 0.16), a('Jeju', 0.18, ['Jeju Island']),
@@ -1126,9 +1130,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'korea-brands-tech',
     category: 'korea',
-    text: 'Famous South Korean brands, chaebols & tech companies',
+    text: 'South Korean brands & companies',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['south korean', 'south korea', 'chaebol', 'company', 'conglomerate', 'brand', 'electronics', 'automotive', 'cosmetics'],
+      excludeAny: ['film', 'song', 'city', 'palace'],
+    },
     answers: [
       a('Samsung', 0.10), a('LG', 0.12),
       a('Hyundai', 0.14), a('Kia', 0.16),
@@ -1149,9 +1157,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'korea-landmarks-palaces',
     category: 'korea',
-    text: 'South Korean landmarks, palaces & famous districts',
+    text: 'South Korean landmarks & palaces',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['south korea', 'seoul', 'palace', 'temple', 'landmark', 'district', 'fortress', 'tower', 'island', 'korean'],
+      excludeAny: ['film', 'song', 'band', 'singer'],
+    },
     answers: [
       a('Gangnam', 0.11), a('N Seoul Tower', 0.15, ['Namsan Tower']),
       a('Gyeongbokgung', 0.19, ['Gyeongbokgung Palace']), a('Myeongdong', 0.23),
@@ -1216,9 +1228,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
   {
     id: 'korea-traditions-terms',
     category: 'korea',
-    text: 'Korean cultural terms, traditions, holidays & arts',
+    text: 'Korean cultural traditions & holidays',
     poolSize: 'open',
     estimatedAnswerCount: 28,
+    verifyRule: {
+      requireAny: ['korean culture', 'korea', 'korean', 'tradition', 'holiday', 'martial art', 'clothing', 'music', 'festival'],
+      excludeAny: ['film', 'band', 'company'],
+    },
     answers: [
       a('Hangul', 0.11, ['Hangeul']), a('Hanbok', 0.14),
       a('Taekwondo', 0.16), a('Hallyu', 0.22, ['Korean Wave']),
