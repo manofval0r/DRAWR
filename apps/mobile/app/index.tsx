@@ -88,6 +88,7 @@ import {
 import { CATEGORY_META, COLORS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
+const HOME_SCHOLAR_DESK_BG = require('../assets/desks/home_scholar_desk.jpg');
 const FAN_DESK_ART = [
   require('../assets/desks/countries.jpg'),
   require('../assets/desks/korea.jpg'),
@@ -846,10 +847,10 @@ export default function HomeDeskScreen() {
         <View style={styles.sheetHeader}>
           <View>
             <Text style={styles.sheetTitle}>Desk Settings</Text>
-            <Text style={styles.settingsSub}>Controls, audio, Sayonara, server & OTA</Text>
+            <Text style={styles.settingsSub}>Turntable, controls, Sayonara &amp; live server</Text>
           </View>
           <Pressable
-            hitSlop={6}
+            hitSlop={8}
             onPress={() => {
               void updateSettings({
                 customSayonaraMessage: settings.customSayonaraMessage,
@@ -857,294 +858,362 @@ export default function HomeDeskScreen() {
               });
               setActiveDrawer('none');
             }}
-            style={({ pressed }) => [pressed && styles.pressed]}
+            style={({ pressed }) => [styles.settingsDonePill, pressed && styles.pressed]}
           >
-            <Text style={styles.sheetClose}>Done</Text>
+            <Text style={styles.settingsDoneText}>Done</Text>
           </Pressable>
         </View>
 
-        <View style={{ gap: 10, paddingBottom: 8 }}>
-          {/* Section 1: Play & Controls (2x2 Tactile Toggle Cards) */}
-          <Text style={styles.settingsSectionLabel}>PLAY & CONTROLS</Text>
-          <View style={styles.settingsGrid}>
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({ hapticsEnabled: !settings.hapticsEnabled });
-              }}
-              style={({ pressed }) => [
-                styles.settingCard,
-                settings.hapticsEnabled && styles.settingCardOn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.settingCardLabel}>Haptics</Text>
-              <Text style={[styles.settingCardVal, settings.hapticsEnabled && styles.settingCardValOn]}>
-                {settings.hapticsEnabled ? 'On' : 'Off'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({ soundEnabled: !settings.soundEnabled });
-              }}
-              style={({ pressed }) => [
-                styles.settingCard,
-                settings.soundEnabled && styles.settingCardOn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.settingCardLabel}>Tabletop Sound</Text>
-              <Text style={[styles.settingCardVal, settings.soundEnabled && styles.settingCardValOn]}>
-                {settings.soundEnabled ? 'On' : 'Off'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({ defaultSystemKeyboard: !settings.defaultSystemKeyboard });
-              }}
-              style={({ pressed }) => [
-                styles.settingCard,
-                settings.defaultSystemKeyboard && styles.settingCardOn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.settingCardLabel}>Default Keyboard</Text>
-              <Text style={styles.settingCardVal}>
-                {settings.defaultSystemKeyboard ? 'Device OS' : 'Desk Tray'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({
-                  typingAssist:
-                    settings.typingAssist === 'rescue_only' ? 'casual_hints' : 'rescue_only',
-                });
-              }}
-              style={({ pressed }) => [
-                styles.settingCard,
-                settings.typingAssist === 'casual_hints' && styles.settingCardOn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.settingCardLabel}>Typing Assist</Text>
-              <Text style={styles.settingCardVal}>
-                {settings.typingAssist === 'rescue_only' ? 'Rescue Only' : 'Casual Hints'}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Section 2: Desk Audio & Background Music */}
-          <View style={styles.serverRow}>
-            <Text style={styles.settingsSectionLabel}>DESK AUDIO & BACKGROUND MUSIC</Text>
-            <Pressable
-              hitSlop={6}
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({ bgmEnabled: !settings.bgmEnabled });
-              }}
-              style={({ pressed }) => [
-                styles.bgmTogglePill,
-                settings.bgmEnabled && styles.bgmTogglePillOn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <MusicNoteIcon
-                size={12}
-                color={settings.bgmEnabled ? COLORS.cloverDeep : COLORS.inkSoft}
-              />
-              <Text
-                style={[
-                  styles.bgmToggleText,
-                  settings.bgmEnabled && styles.bgmToggleTextOn,
-                ]}
-              >
-                BGM {settings.bgmEnabled ? 'On' : 'Off'}
-              </Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.bgmDeck}>
-            <View style={styles.vinylStage}>
+        <View style={{ gap: 12, paddingBottom: 8 }}>
+          {/* Hero 1: Hi-Fi Desk Turntable & Background Music */}
+          <View style={styles.turntableHero}>
+            <View style={styles.turntableTopRow}>
               <VinylRecordGlyph
-                size={54}
+                size={58}
                 playing={settings.bgmEnabled && settings.soundEnabled}
                 track={settings.bgmTrack}
               />
               <View style={{ flex: 1 }}>
                 <Text style={styles.vinylTitle}>Desk Turntable</Text>
-                <Text style={styles.vinylSub}>
+                <Text style={styles.vinylSub} numberOfLines={1}>
                   {settings.bgmEnabled && settings.soundEnabled
                     ? `Spinning · ${
                         BGM_TRACK_OPTIONS.find((t) => t.id === settings.bgmTrack)?.title ??
                         'Ambient Loop'
                       }`
-                    : 'Paused · Tap any record below to spin'}
+                    : 'Paused · Tap a record or switch on'}
                 </Text>
               </View>
-            </View>
-            {BGM_TRACK_OPTIONS.map((track) => {
-              const active = settings.bgmTrack === track.id;
-              return (
-                <Pressable
-                  key={track.id}
-                  onPress={() => {
-                    hapticSelect();
-                    void updateSettings({ bgmTrack: track.id, bgmEnabled: true });
-                  }}
-                  style={({ pressed }) => [
-                    styles.bgmRow,
-                    active && styles.bgmRowActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.bgmTitle, active && styles.bgmTitleActive]}>
-                      {track.title}
-                    </Text>
-                    <Text style={styles.bgmMeta}>
-                      {track.theme} · {track.meta}
-                    </Text>
-                  </View>
-                  <View style={[styles.bgmBadge, active && styles.bgmBadgeActive]}>
-                    <Text style={[styles.bgmBadgeText, active && styles.bgmBadgeTextActive]}>
-                      {active ? 'ACTIVE' : 'SELECT'}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-            <Text style={styles.bgmCredit}>
-              Music by Kevin MacLeod (incompetech.com) · CC BY 4.0
-            </Text>
-          </View>
-
-          {/* Section 3: Custom Sayonara Message */}
-          <Text style={styles.settingsSectionLabel}>CUSTOM SAYONARA MESSAGE</Text>
-          <Text style={styles.sayonaraHint}>
-            Shown when bowing out gracefully on your final clover leaf.
-          </Text>
-          <TextInput
-            value={settings.customSayonaraMessage}
-            onChangeText={(t) =>
-              setSettings((prev) => ({ ...prev, customSayonaraMessage: t }))
-            }
-            onBlur={() =>
-              void updateSettings({
-                customSayonaraMessage: settings.customSayonaraMessage,
-              })
-            }
-            onSubmitEditing={() =>
-              void updateSettings({
-                customSayonaraMessage: settings.customSayonaraMessage,
-              })
-            }
-            style={styles.sheetInput}
-            placeholder={DEFAULT_SAYONARA_MESSAGE}
-            disableFullscreenUI
-            placeholderTextColor={COLORS.inkSoft}
-            maxLength={80}
-          />
-
-          {/* Section 4: Appearance & Guide */}
-          <Text style={styles.settingsSectionLabel}>DESK & GUIDE</Text>
-          <View style={styles.togglesRow}>
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                setActiveDrawer('none');
-                router.push('/locker' as Href);
-              }}
-              style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.toggleChipText} numberOfLines={1}>
-                Locker · {activeDeskTheme.wood.name}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                setActiveDrawer('none');
-                router.push('/profile' as Href);
-              }}
-              style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.toggleChipText}>Dossier</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                hapticSelect();
-                setActiveDrawer('rules');
-              }}
-              style={({ pressed }) => [styles.toggleChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.toggleChipText}>Rules</Text>
-            </Pressable>
-          </View>
-
-          {/* Section 5: Multiplayer Server */}
-          <View style={styles.serverRow}>
-            <Text style={styles.settingsSectionLabel}>MULTIPLAYER SERVER</Text>
-            <Pressable onPress={() => void probeServer(settings.serverHost)}>
-              <Text
-                style={[
-                  styles.serverBadge,
-                  serverStatus === 'live'
-                    ? styles.serverBadgeLive
-                    : serverStatus === 'offline'
-                      ? styles.serverBadgeOff
-                      : null,
+              <Pressable
+                hitSlop={6}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: settings.bgmEnabled }}
+                onPress={() => {
+                  hapticSelect();
+                  void updateSettings({ bgmEnabled: !settings.bgmEnabled });
+                }}
+                style={({ pressed }) => [
+                  styles.pillSwitch,
+                  settings.bgmEnabled && styles.pillSwitchOnGold,
+                  pressed && styles.pressed,
                 ]}
               >
-                {serverStatus === 'live'
-                  ? `Live · ${serverHostLabel}`
-                  : serverStatus === 'offline'
-                    ? 'Offline · Retry'
-                    : 'Checking...'}
-              </Text>
-            </Pressable>
-          </View>
-          <View style={styles.presetRow}>
-            <Pressable
-              hitSlop={6}
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({ serverHost: detectLiveLanServerHost() });
-              }}
-              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
-            >
-              <Text style={styles.presetPillText}>Auto LAN</Text>
-            </Pressable>
-            <Pressable
-              hitSlop={6}
-              onPress={() => {
-                hapticSelect();
-                void updateSettings({ serverHost: 'deepcut-server.drawr-edge.workers.dev' });
-              }}
-              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
-            >
-              <Text style={styles.presetPillText}>Edge Cloud</Text>
-            </Pressable>
-          </View>
-          <TextInput
-            value={settings.serverHost}
-            onChangeText={(t) => setSettings((prev) => ({ ...prev, serverHost: t }))}
-            onBlur={() => void updateSettings({ serverHost: settings.serverHost })}
-            onSubmitEditing={() => void updateSettings({ serverHost: settings.serverHost })}
-            style={styles.sheetInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder="192.168.1.176:8787"
-            disableFullscreenUI
-            placeholderTextColor={COLORS.inkSoft}
-          />
+                <View
+                  style={[
+                    styles.pillThumb,
+                    settings.bgmEnabled && styles.pillThumbOn,
+                  ]}
+                />
+              </Pressable>
+            </View>
 
-          {/* Section 6: Over-The-Air (OTA) Updates with Dynamic Progress Bar */}
+            <View style={styles.recordSleeveRow}>
+              {BGM_TRACK_OPTIONS.map((track) => {
+                const active = settings.bgmTrack === track.id;
+                return (
+                  <Pressable
+                    key={track.id}
+                    onPress={() => {
+                      hapticSelect();
+                      void updateSettings({ bgmTrack: track.id, bgmEnabled: true });
+                    }}
+                    style={({ pressed }) => [
+                      styles.recordSleevePill,
+                      active && styles.recordSleevePillActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.recordSleeveTitle,
+                        active && styles.recordSleeveTitleActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {track.title}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.recordSleeveSub,
+                        active && styles.recordSleeveSubActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {track.theme}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Group 2: Tactile Controls Card */}
+          <View style={styles.settingsGroupCard}>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchRowTitle}>Desk Sound Effects</Text>
+                <Text style={styles.switchRowSub}>Clock ticks, clovers &amp; rare stamps</Text>
+              </View>
+              <Pressable
+                hitSlop={6}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: settings.soundEnabled }}
+                onPress={() => {
+                  hapticSelect();
+                  void updateSettings({ soundEnabled: !settings.soundEnabled });
+                }}
+                style={({ pressed }) => [
+                  styles.pillSwitch,
+                  settings.soundEnabled && styles.pillSwitchOn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.pillThumb,
+                    settings.soundEnabled && styles.pillThumbOn,
+                  ]}
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.switchDivider} />
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchRowTitle}>Haptic Feedback</Text>
+                <Text style={styles.switchRowSub}>Tactile key taps &amp; leaf alerts</Text>
+              </View>
+              <Pressable
+                hitSlop={6}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: settings.hapticsEnabled }}
+                onPress={() => {
+                  hapticSelect();
+                  void updateSettings({ hapticsEnabled: !settings.hapticsEnabled });
+                }}
+                style={({ pressed }) => [
+                  styles.pillSwitch,
+                  settings.hapticsEnabled && styles.pillSwitchOn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.pillThumb,
+                    settings.hapticsEnabled && styles.pillThumbOn,
+                  ]}
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.switchDivider} />
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchRowTitle}>Keyboard</Text>
+                <Text style={styles.switchRowSub}>Custom Desk Tray or native OS</Text>
+              </View>
+              <View style={styles.segmentWrap}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    void updateSettings({ defaultSystemKeyboard: false });
+                  }}
+                  style={[
+                    styles.segmentBtn,
+                    !settings.defaultSystemKeyboard && styles.segmentBtnOn,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      !settings.defaultSystemKeyboard && styles.segmentTextOn,
+                    ]}
+                  >
+                    Desk
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    void updateSettings({ defaultSystemKeyboard: true });
+                  }}
+                  style={[
+                    styles.segmentBtn,
+                    settings.defaultSystemKeyboard && styles.segmentBtnOn,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      settings.defaultSystemKeyboard && styles.segmentTextOn,
+                    ]}
+                  >
+                    OS
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.switchDivider} />
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchRowTitle}>Typing Assist</Text>
+                <Text style={styles.switchRowSub}>Rescue typos or show casual hints</Text>
+              </View>
+              <View style={styles.segmentWrap}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    void updateSettings({ typingAssist: 'rescue_only' });
+                  }}
+                  style={[
+                    styles.segmentBtn,
+                    settings.typingAssist === 'rescue_only' && styles.segmentBtnOn,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      settings.typingAssist === 'rescue_only' && styles.segmentTextOn,
+                    ]}
+                  >
+                    Rescue
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    void updateSettings({ typingAssist: 'casual_hints' });
+                  }}
+                  style={[
+                    styles.segmentBtn,
+                    settings.typingAssist === 'casual_hints' && styles.segmentBtnOn,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      settings.typingAssist === 'casual_hints' && styles.segmentTextOn,
+                    ]}
+                  >
+                    Hints
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          {/* Group 3: Chalkboard Sayonara Card */}
+          <View style={styles.settingsGroupCard}>
+            <View style={styles.sayonaraPreview}>
+              <Text style={styles.sayonaraPreviewTag}>FINAL LEAF BOW-OUT</Text>
+              <Text style={styles.sayonaraPreviewQuote} numberOfLines={1}>
+                &ldquo;{settings.customSayonaraMessage.trim() || DEFAULT_SAYONARA_MESSAGE}&rdquo;
+              </Text>
+            </View>
+            <TextInput
+              value={settings.customSayonaraMessage}
+              onChangeText={(t) =>
+                setSettings((prev) => ({ ...prev, customSayonaraMessage: t }))
+              }
+              onBlur={() =>
+                void updateSettings({
+                  customSayonaraMessage: settings.customSayonaraMessage,
+                })
+              }
+              onSubmitEditing={() =>
+                void updateSettings({
+                  customSayonaraMessage: settings.customSayonaraMessage,
+                })
+              }
+              style={styles.sheetInput}
+              placeholder={DEFAULT_SAYONARA_MESSAGE}
+              disableFullscreenUI
+              placeholderTextColor={COLORS.inkSoft}
+              maxLength={80}
+            />
+          </View>
+
+          {/* Group 4: Live Multiplayer Server */}
+          <View style={styles.settingsGroupCard}>
+            <View style={styles.serverRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <View
+                  style={[
+                    styles.statusPulseDot,
+                    {
+                      backgroundColor:
+                        serverStatus === 'live'
+                          ? '#2ea85a'
+                          : serverStatus === 'offline'
+                            ? '#c74234'
+                            : '#d99a26',
+                    },
+                  ]}
+                />
+                <Text style={styles.switchRowTitle}>Multiplayer Server</Text>
+              </View>
+              <Pressable onPress={() => void probeServer(settings.serverHost)}>
+                <Text
+                  style={[
+                    styles.serverBadge,
+                    serverStatus === 'live'
+                      ? styles.serverBadgeLive
+                      : serverStatus === 'offline'
+                        ? styles.serverBadgeOff
+                        : null,
+                  ]}
+                >
+                  {serverStatus === 'live'
+                    ? 'Online · Ping'
+                    : serverStatus === 'offline'
+                      ? 'Offline · Retry'
+                      : 'Checking...'}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.presetRow}>
+              <Pressable
+                hitSlop={6}
+                onPress={() => {
+                  hapticSelect();
+                  void updateSettings({ serverHost: 'deepcut-server.drawr-edge.workers.dev' });
+                }}
+                style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+              >
+                <Text style={styles.presetPillText}>Edge Cloud</Text>
+              </Pressable>
+              <Pressable
+                hitSlop={6}
+                onPress={() => {
+                  hapticSelect();
+                  void updateSettings({ serverHost: detectLiveLanServerHost() });
+                }}
+                style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+              >
+                <Text style={styles.presetPillText}>Auto LAN</Text>
+              </Pressable>
+            </View>
+
+            <TextInput
+              value={settings.serverHost}
+              onChangeText={(t) => setSettings((prev) => ({ ...prev, serverHost: t }))}
+              onBlur={() => void updateSettings({ serverHost: settings.serverHost })}
+              onSubmitEditing={() => void updateSettings({ serverHost: settings.serverHost })}
+              style={styles.sheetInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="deepcut-server.drawr-edge.workers.dev"
+              disableFullscreenUI
+              placeholderTextColor={COLORS.inkSoft}
+            />
+          </View>
+
+          {/* Group 5: Over-The-Air (OTA) Updates */}
           <View style={styles.otaCard}>
             <View style={styles.otaHeader}>
               <View style={{ flex: 1 }}>
@@ -1177,7 +1246,6 @@ export default function HomeDeskScreen() {
               </Pressable>
             </View>
 
-            {/* Dynamic Progress Bar */}
             {otaState.status !== 'idle' && (
               <View style={styles.otaProgressWrap}>
                 <View style={styles.otaTrack}>
@@ -1283,20 +1351,14 @@ export default function HomeDeskScreen() {
         drawerContent={topDrawerNode}
       >
       <SafeAreaView style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}>
-      {/* Subtle classroom desk wood grain & pencil doodle background */}
+      {/* Full-bleed illustrated scholar desk background (matches v6 mockup) */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" viewBox="0 0 420 840" preserveAspectRatio="none">
-          <Line x1={0} y1={140} x2={420} y2={140} stroke={activeDeskTheme.wood.grainColor} strokeOpacity={0.12} strokeWidth={2} />
-          <Line x1={0} y1={390} x2={420} y2={390} stroke={activeDeskTheme.wood.grainColor} strokeOpacity={0.12} strokeWidth={2} />
-          <Line x1={0} y1={650} x2={420} y2={650} stroke={activeDeskTheme.wood.grainColor} strokeOpacity={0.12} strokeWidth={2} />
-          <Path
-            d="M350 70 L354 80 L365 81 L356 88 L359 98 L350 92 L341 98 L344 88 L335 81 L346 80 Z"
-            stroke="#5a3619"
-            strokeOpacity={0.18}
-            strokeWidth={1.6}
-            fill="none"
-          />
-        </Svg>
+        <Image
+          source={HOME_SCHOLAR_DESK_BG}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.homeBgScrim} />
       </View>
 
       <ScrollView
@@ -2978,6 +3040,182 @@ const styles = StyleSheet.create({
   },
   drawerPad: {
     gap: 10,
+  },
+  homeBgScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(24, 15, 9, 0.24)',
+  },
+  settingsDonePill: {
+    backgroundColor: COLORS.cloverDeep,
+    borderRadius: 99,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  settingsDoneText: {
+    color: '#fffdf7',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  turntableHero: {
+    backgroundColor: '#17120e',
+    borderRadius: 18,
+    padding: 13,
+    gap: 12,
+    borderWidth: 1.5,
+    borderColor: 'rgba(201, 154, 59, 0.42)',
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  turntableTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  recordSleeveRow: {
+    flexDirection: 'row',
+    gap: 7,
+  },
+  recordSleevePill: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 248, 232, 0.07)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 245, 224, 0.16)',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    gap: 1,
+  },
+  recordSleevePillActive: {
+    backgroundColor: COLORS.brass,
+    borderColor: '#f5d87a',
+  },
+  recordSleeveTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#f3ead8',
+  },
+  recordSleeveTitleActive: {
+    color: '#1c130b',
+  },
+  recordSleeveSub: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#b7a68d',
+  },
+  recordSleeveSubActive: {
+    color: '#3f2c14',
+  },
+  settingsGroupCard: {
+    backgroundColor: '#fffdf8',
+    borderWidth: 1.5,
+    borderColor: '#d9cbb3',
+    borderRadius: 16,
+    padding: 12,
+    gap: 9,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  switchRowTitle: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  switchRowSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+    marginTop: 1,
+  },
+  switchDivider: {
+    height: 1,
+    backgroundColor: '#ebe0cc',
+  },
+  pillSwitch: {
+    width: 44,
+    height: 25,
+    borderRadius: 99,
+    backgroundColor: '#c9bda7',
+    padding: 3,
+    justifyContent: 'center',
+  },
+  pillSwitchOn: {
+    backgroundColor: COLORS.cloverDeep,
+  },
+  pillSwitchOnGold: {
+    backgroundColor: COLORS.brass,
+  },
+  pillThumb: {
+    width: 19,
+    height: 19,
+    borderRadius: 9.5,
+    backgroundColor: '#fffdf7',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  pillThumbOn: {
+    transform: [{ translateX: 19 }],
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    backgroundColor: '#efe6d5',
+    borderRadius: 10,
+    padding: 2.5,
+    gap: 2,
+  },
+  segmentBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  segmentBtnOn: {
+    backgroundColor: COLORS.chalkBg,
+  },
+  segmentText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.inkSoft,
+  },
+  segmentTextOn: {
+    color: '#f5d87a',
+  },
+  sayonaraPreview: {
+    backgroundColor: COLORS.chalkBg,
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    gap: 2,
+    borderWidth: 1,
+    borderColor: COLORS.brass,
+  },
+  sayonaraPreviewTag: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+    color: '#f5d87a',
+  },
+  sayonaraPreviewQuote: {
+    fontSize: 13,
+    fontWeight: '800',
+    fontStyle: 'italic',
+    color: COLORS.chalkText,
+  },
+  statusPulseDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
   },
   pressed: {
     transform: [{ scale: 0.97 }],
