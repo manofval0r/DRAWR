@@ -110,8 +110,8 @@ export const MUSIC_PACK: CuratedQuestion[] = [
   {
     id: 'music-30m-albums',
     category: 'music',
-    text: 'Albums that sold over 30 million copies worldwide',
-    poolSize: 'medium',
+    text: 'Albums that sold 30M+ copies worldwide',
+    poolSize: 'tight',
     estimatedAnswerCount: 32,
     answers: [
       { canonical: 'Thriller', baseRarityScore: 0.1 },
@@ -151,9 +151,13 @@ export const MUSIC_PACK: CuratedQuestion[] = [
   {
     id: 'music-hiphop-legends',
     category: 'music',
-    text: 'Famous hip-hop artists, rappers, and rap groups',
+    text: 'Hip-hop artists & rap groups',
     poolSize: 'open',
     estimatedAnswerCount: 140,
+    verifyRule: {
+      requireAny: ['rapper', 'rappers', 'hip hop', 'hip-hop', 'rap group', 'mc', 'record producer'],
+      excludeAny: ['film', 'city', 'animal', 'book'],
+    },
     answers: [
       { canonical: 'Drake', baseRarityScore: 0.1 },
       { canonical: 'Eminem', baseRarityScore: 0.1 },
@@ -230,9 +234,13 @@ export const MUSIC_PACK: CuratedQuestion[] = [
   {
     id: 'music-rock-pop-bands',
     category: 'music',
-    text: 'Iconic rock, pop, and alternative bands',
+    text: 'Rock, pop & alternative bands',
     poolSize: 'open',
     estimatedAnswerCount: 150,
+    verifyRule: {
+      requireAny: ['rock band', 'pop band', 'band', 'musical group', 'metal band', 'punk band', 'indie rock', 'alternative rock'],
+      excludeAny: ['film', 'city', 'animal', 'novel'],
+    },
     answers: [
       { canonical: 'The Beatles', aliases: ['Beatles'], baseRarityScore: 0.1 },
       { canonical: 'Queen', baseRarityScore: 0.12 },
