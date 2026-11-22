@@ -89,7 +89,7 @@ export default function ProgressAndAchievementsScreen() {
           <View style={[styles.card, isLandscape && styles.landscapeColLeft]}>
           <Text style={styles.heading}>Valoran Points Track</Text>
           <Text style={styles.sub}>
-            Floor 900 VP · Start at 1200 VP · Solo climbs up to 1500, Circles climb all the way to Drawn Once.
+            Floor 900 VP · Start at 1200 VP · Solo climbs up to 1500, Circles climb all the way to Deskmaster.
           </Text>
 
           <View style={styles.trackHero}>

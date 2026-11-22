@@ -33,12 +33,12 @@ export interface VpRankMeta {
 export type OlaRankMeta = VpRankMeta;
 
 export const VP_RANKS: readonly VpRankMeta[] = [
-  { id: 'doodler', label: 'Doodler', minVp: 900, minOla: 900, accent: '#d5a342', pinLabel: 'Pencil Stub' },
+  { id: 'doodler', label: 'Freshman', minVp: 900, minOla: 900, accent: '#d5a342', pinLabel: 'Pencil Stub' },
   { id: 'front_row', label: 'Front Row', minVp: 1200, minOla: 1200, accent: '#3d7ea6', pinLabel: 'Brass Clip' },
-  { id: 'chalkhand', label: 'Chalkhand', minVp: 1450, minOla: 1450, accent: '#2f7a44', pinLabel: 'Chalk Slate' },
-  { id: 'clockmaker', label: 'Clockmaker', minVp: 1750, minOla: 1750, accent: '#b97510', pinLabel: 'Watch Gear' },
-  { id: 'phantom', label: 'Phantom', minVp: 2050, minOla: 2050, accent: '#793ea2', pinLabel: 'Gold Seal' },
-  { id: 'drawn_once', label: 'Drawn Once', minVp: 2400, minOla: 2400, accent: '#c53a27', pinLabel: '4-Leaf Seal' },
+  { id: 'chalkhand', label: 'Honor Roll', minVp: 1450, minOla: 1450, accent: '#2f7a44', pinLabel: 'Chalk Slate' },
+  { id: 'clockmaker', label: "Dean's List", minVp: 1750, minOla: 1750, accent: '#b97510', pinLabel: 'Watch Gear' },
+  { id: 'phantom', label: 'Valedictorian', minVp: 2050, minOla: 2050, accent: '#793ea2', pinLabel: 'Gold Seal' },
+  { id: 'drawn_once', label: 'Deskmaster', minVp: 2400, minOla: 2400, accent: '#c53a27', pinLabel: '4-Leaf Seal' },
 ] as const;
 
 export const OLA_RANKS: readonly OlaRankMeta[] = VP_RANKS;

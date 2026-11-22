@@ -115,24 +115,18 @@ export async function saveSettings(
   storage: StorageLike,
   next: Partial<AppSettings>,
 ): Promise<AppSettings> {
+  // Always merge with existing persisted settings so partial updates never reset other preferences
+  const existing = await loadSettings(storage);
+  const merged = { ...existing, ...next };
   const safe: AppSettings = {
-    hapticsEnabled:
-      next.hapticsEnabled !== undefined
-        ? Boolean(next.hapticsEnabled)
-        : DEFAULT_SETTINGS.hapticsEnabled,
-    soundEnabled:
-      next.soundEnabled !== undefined
-        ? Boolean(next.soundEnabled)
-        : DEFAULT_SETTINGS.soundEnabled,
-    serverHost: next.serverHost?.trim() || detectLiveLanServerHost(),
-    typingAssist: next.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
-    defaultSystemKeyboard: Boolean(next.defaultSystemKeyboard),
-    customSayonaraMessage: sanitizeSayonaraMessage(next.customSayonaraMessage),
-    bgmEnabled:
-      next.bgmEnabled !== undefined
-        ? Boolean(next.bgmEnabled)
-        : DEFAULT_SETTINGS.bgmEnabled,
-    bgmTrack: sanitizeBgmTrack(next.bgmTrack),
+    hapticsEnabled: Boolean(merged.hapticsEnabled),
+    soundEnabled: Boolean(merged.soundEnabled),
+    serverHost: merged.serverHost?.trim() || existing.serverHost || detectLiveLanServerHost(),
+    typingAssist: merged.typingAssist === 'casual_hints' ? 'casual_hints' : 'rescue_only',
+    defaultSystemKeyboard: Boolean(merged.defaultSystemKeyboard),
+    customSayonaraMessage: sanitizeSayonaraMessage(merged.customSayonaraMessage),
+    bgmEnabled: Boolean(merged.bgmEnabled),
+    bgmTrack: sanitizeBgmTrack(merged.bgmTrack),
   };
   await storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(safe));
   return safe;

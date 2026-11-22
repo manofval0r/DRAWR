@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -39,6 +39,12 @@ export default function StudentDossierScreen() {
   const isLandscape = width > height && width >= 560;
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [nameInput, setNameInput] = useState('');
+  const [nameSavedBadge, setNameSavedBadge] = useState(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const profileRef = useRef<GuestProfile | null>(null);
+  const nameInputRef = useRef('');
+  profileRef.current = profile;
+  nameInputRef.current = nameInput;
   const [history, setHistory] = useState<MatchHistoryRecord[]>([]);
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
 
@@ -49,6 +55,9 @@ export default function StudentDossierScreen() {
     });
     void loadMatchHistory(AsyncStorage).then(setHistory);
     void loadLockerSelection(AsyncStorage).then(setLocker);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
   }, []);
 
   const vp = profile?.ola ?? DEFAULT_STARTING_VP;
@@ -56,11 +65,29 @@ export default function StudentDossierScreen() {
   const summary = summarizeMatchHistory(history);
   const activeTheme = resolveActiveDeskTheme(locker);
 
-  const commitName = async () => {
-    if (!profile) return;
-    const saved = await saveGuestProfile(AsyncStorage, { ...profile, username: nameInput });
+  const commitName = async (overrideName?: string) => {
+    const current = profileRef.current;
+    if (!current) return;
+    const raw = overrideName ?? nameInputRef.current;
+    const saved = await saveGuestProfile(AsyncStorage, { ...current, username: raw });
+    profileRef.current = saved;
     setProfile(saved);
-    setNameInput(saved.username);
+    if (overrideName === undefined) {
+      setNameInput(saved.username);
+    }
+    setNameSavedBadge(true);
+    setTimeout(() => setNameSavedBadge(false), 1600);
+  };
+
+  const handleNameChange = (text: string) => {
+    setNameInput(text);
+    nameInputRef.current = text;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      if (text.trim().length > 0) {
+        void commitName(text);
+      }
+    }, 260);
   };
 
   const shareCard = async () => {
@@ -83,7 +110,10 @@ export default function StudentDossierScreen() {
       >
         <View style={styles.topRow}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => {
+              if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+              void commitName().finally(() => router.back());
+            }}
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
           >
             <BackArrowIcon size={16} color={COLORS.ink} />
@@ -113,16 +143,23 @@ export default function StudentDossierScreen() {
               <View style={styles.heroTop}>
                 <RankGlyph ola={vp} size={62} isActive />
                 <View style={{ flex: 1, gap: 3 }}>
-                  <TextInput
-                    value={nameInput}
-                    onChangeText={setNameInput}
-                    onBlur={commitName}
-                    onSubmitEditing={commitName}
-                    style={styles.nameInput}
-                    disableFullscreenUI
-                    placeholder="Your desk name"
-                    placeholderTextColor={COLORS.chalkDim}
-                  />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <TextInput
+                      value={nameInput}
+                      onChangeText={handleNameChange}
+                      onBlur={() => void commitName()}
+                      onSubmitEditing={() => void commitName()}
+                      style={[styles.nameInput, { flex: 1 }]}
+                      disableFullscreenUI
+                      placeholder="Your desk name"
+                      placeholderTextColor={COLORS.chalkDim}
+                    />
+                    {nameSavedBadge && (
+                      <View style={styles.savedPill}>
+                        <Text style={styles.savedPillText}>Saved</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={styles.rankSub}>
                     {vp} VP · {vpProg.currentRank.label}
                     {vpProg.nextRank ? ` · ${vpProg.pointsToNext} VP to ${vpProg.nextRank.label}` : ' · Max Rank'}
@@ -379,4 +416,15 @@ const styles = StyleSheet.create({
   histPts: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   histDelta: { fontSize: 11, fontWeight: '800' },
   pressed: { transform: [{ scale: 0.97 }] },
+  savedPill: {
+    backgroundColor: COLORS.clover,
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  savedPillText: {
+    color: '#fffdf7',
+    fontSize: 10.5,
+    fontWeight: '900',
+  },
 });
