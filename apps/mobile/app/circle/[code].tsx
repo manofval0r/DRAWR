@@ -94,6 +94,7 @@ import {
 } from '../../src/settings';
 import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
+import { useKeyboardInset } from '../../src/useKeyboardInset';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
   { id: 'bot_valor', name: 'Valor', ola: 1580 },
@@ -259,8 +260,10 @@ export default function CircleBoardScreen() {
     customPackId?: string;
   }>();
   const { width, height } = useWindowDimensions();
+  const keyboardInset = useKeyboardInset();
   const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
+  const isTightVertical = !isLandscape && !isDesktopWeb && (height < 640 || keyboardInset > 80);
 
   const code = (params.code ?? 'K7M2').toUpperCase();
   const initialBot: BotPersonaId = params.bot === 'loki' ? 'loki' : 'valor';
@@ -1584,10 +1587,10 @@ export default function CircleBoardScreen() {
         seats.length,
         arenaSize.width,
         arenaSize.height,
-        seats.length >= 7 ? 42 : 48,
-        seats.length >= 7 ? 42 : 48,
+        isTightVertical ? 32 : seats.length >= 7 ? 42 : 48,
+        isTightVertical ? 24 : seats.length >= 7 ? 42 : 48,
       ),
-    [seats.length, arenaSize.width, arenaSize.height],
+    [seats.length, arenaSize.width, arenaSize.height, isTightVertical],
   );
 
   const activeIdx = Math.max(
@@ -1596,10 +1599,12 @@ export default function CircleBoardScreen() {
   );
   const pointerAngle = crewPoints[activeIdx]?.pointerAngleDeg ?? 0;
   const standings = lbRef.current.getStandings();
-  const compactAvatars = seats.length >= 7 || isLandscape;
+  const compactAvatars = seats.length >= 7 || isLandscape || isTightVertical;
   const clockDiameter = isLandscape
-    ? Math.max(92, Math.min(118, arenaSize.height * 0.56))
-    : Math.max(112, Math.min(156, Math.min(arenaSize.width, arenaSize.height) * 0.42));
+    ? Math.max(88, Math.min(118, arenaSize.height * 0.56))
+    : isTightVertical
+      ? Math.max(72, Math.min(112, Math.min(arenaSize.width * 0.36, arenaSize.height * 0.68)))
+      : Math.max(96, Math.min(156, Math.min(arenaSize.width * 0.42, arenaSize.height * 0.64)));
 
   const handleShareInvite = async () => {
     const webUrl =
@@ -1950,6 +1955,7 @@ export default function CircleBoardScreen() {
                 leaves={primaryBotSeat.leaves}
                 compact={!isDesktopWeb}
                 integrated
+                ultraCompact={isTightVertical}
                 topClearance={46}
               />
             </View>
@@ -1989,7 +1995,11 @@ export default function CircleBoardScreen() {
 
           {/* Full-screen Crew Perimeter Arena + Oversized Mechanical Clock */}
           <View
-            style={[styles.arena, primaryBotSeat && (!isLandscape || isDesktopWeb) && styles.arenaWithBot]}
+            style={[
+              styles.arena,
+              primaryBotSeat && (!isLandscape || isDesktopWeb) && styles.arenaWithBot,
+              isTightVertical && { marginTop: 2, marginBottom: 4 },
+            ]}
             onLayout={(e) => {
               const { width: w, height: h } = e.nativeEvent.layout;
               if (w > 0 && h > 0) setArenaSize({ width: w, height: h });

@@ -83,6 +83,7 @@ import {
 } from '../src/settings';
 import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
+import { useKeyboardInset } from '../src/useKeyboardInset';
 
 const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -243,8 +244,10 @@ export default function SoloAfterHoursScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ cats?: string; customPackId?: string }>();
   const { width, height } = useWindowDimensions();
+  const keyboardInset = useKeyboardInset();
   const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
+  const isTightVertical = !isLandscape && !isDesktopWeb && (height < 640 || keyboardInset > 80);
 
   const initialCats = useMemo<CategoryId[]>(() => {
     if (!params.cats) return ['countries', 'korea', 'movies', 'sports'];
@@ -950,6 +953,7 @@ export default function SoloAfterHoursScreen() {
                 siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
                 compact={!isDesktopWeb}
                 integrated
+                ultraCompact={isTightVertical}
                 topClearance={48}
               />
             </View>
@@ -966,18 +970,24 @@ export default function SoloAfterHoursScreen() {
             </View>
           )}
 
-          <View style={[styles.soloStage, isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape]}>
+          <View
+            style={[
+              styles.soloStage,
+              isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape,
+              isTightVertical && { gap: 4, paddingVertical: 2 },
+            ]}
+          >
             {/* Past-You Translucent Ghost Seat across the desk */}
             <View style={styles.ghostSeat}>
               <View style={{ opacity: 0.45 }}>
-                <RankGlyph ola={profile?.ola ?? 1000} size={42} />
+                <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 32 : 42} />
               </View>
-              <Text style={styles.ghostLabel}>
+              <Text style={styles.ghostLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
                 {ghost ? `Past You (Best ${ghost.bestScore})` : 'Past You (First Run)'}
               </Text>
-              {ghostEvt && (
+              {ghostEvt && !isTightVertical && (
                 <View style={styles.ghostSlip}>
-                  <Text style={styles.ghostSlipText}>
+                  <Text style={styles.ghostSlipText} maxFontSizeMultiplier={1.08}>
                     {ghostEvt.word} · +{ghostEvt.points}
                   </Text>
                 </View>
@@ -994,7 +1004,7 @@ export default function SoloAfterHoursScreen() {
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
-              size={isLandscape && !isDesktopWeb ? 114 : 132}
+              size={isTightVertical ? 88 : isLandscape && !isDesktopWeb ? 114 : 132}
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
@@ -1002,9 +1012,11 @@ export default function SoloAfterHoursScreen() {
 
             {/* Your Seat + Living Clover */}
             <View style={styles.mySeat}>
-              <LivingClover leaves={leaves} size={28} />
-              <RankGlyph ola={profile?.ola ?? 1000} size={44} isActive={phaseState === 'playing'} />
-              <Text style={styles.myName}>{profile?.username ?? 'You'}</Text>
+              <LivingClover leaves={leaves} size={isTightVertical ? 22 : 28} />
+              <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 34 : 44} isActive={phaseState === 'playing'} />
+              <Text style={styles.myName} maxFontSizeMultiplier={1.08} numberOfLines={1}>
+                {profile?.username ?? 'You'}
+              </Text>
             </View>
           </View>
 
