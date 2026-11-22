@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -809,6 +810,147 @@ function ScholarQuillGlyph({ size = 12, color = '#f6e3a8' }: { size?: number; co
   );
 }
 
+/** Ink-drip lower edge for Loki's stage: the symbiote ink hangs over the board below. */
+const LOKI_DRIP_PATH =
+  'M0 0 H360 V3 C350 3 348 12 338 12 C328 12 328 3 308 3 C290 3 288 8 278 8 C268 8 266 3 242 3 C222 3 220 14 208 14 C196 14 194 3 170 3 C152 3 150 9 140 9 C130 9 128 3 102 3 C86 3 84 12 72 12 C60 12 58 3 38 3 C22 3 20 7 10 7 C5 7 2 4 0 4 Z';
+
+/** Gentle scalloped paper edge for Valor's sunlit stage. */
+const VALOR_SCALLOP_PATH = (() => {
+  const step = 15;
+  let d = 'M0 0 H360 V3';
+  for (let x = 360; x > 0; x -= step) {
+    d += ` Q${x - step / 2} 11 ${x - step} 3`;
+  }
+  return `${d} Z`;
+})();
+
+/** Three drifting chalk-dust motes over Valor's desk (decorative, reduced-motion safe). */
+function ValorMotes() {
+  const reducedMotion = useReducedMotion();
+  const t = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    t.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 3600, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 3600, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+  }, [reducedMotion, t]);
+
+  const a = useAnimatedStyle(() => ({
+    transform: [{ translateY: -t.value * 9 }, { translateX: t.value * 4 }],
+    opacity: 0.35 + t.value * 0.4,
+  }));
+  const b = useAnimatedStyle(() => ({
+    transform: [{ translateY: -(1 - t.value) * 11 }, { translateX: -t.value * 5 }],
+    opacity: 0.7 - t.value * 0.4,
+  }));
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[styles.mote, { left: '46%', top: '58%' }, a]} />
+      <Animated.View style={[styles.mote, styles.moteGreen, { left: '62%', top: '36%' }, b]} />
+      <Animated.View style={[styles.mote, { left: '30%', top: '74%', width: 4, height: 4 }, b]} />
+    </View>
+  );
+}
+
+/**
+ * Integrated solo-deck stage: the bot's side of the desk is one illustrated surface.
+ * No badges, no bubbles. Loki is ink creeping across the desk edge and dripping over the
+ * board; Valor is a sunlit paper stage with drifting chalk dust. Speech is written
+ * directly into the art and glides in on change.
+ */
+function IntegratedBotStage({
+  isLoki,
+  displayName,
+  statusText,
+  speechText,
+  siphonActive,
+  isThinking,
+  compact,
+  topClearance,
+}: {
+  isLoki: boolean;
+  displayName: string;
+  statusText: string;
+  speechText?: string | null;
+  siphonActive: boolean;
+  isThinking: boolean;
+  compact: boolean;
+  topClearance: number;
+}) {
+  const avatar = compact ? 78 : 92;
+  return (
+    <View style={styles.stageOuter}>
+      <View
+        style={[
+          styles.stageClip,
+          isLoki ? styles.stageClipLoki : styles.stageClipValor,
+          { paddingTop: topClearance },
+        ]}
+      >
+        <DeskMistBackdrop isLoki={isLoki} siphonActive={siphonActive} />
+        {!isLoki && <ValorMotes />}
+
+        {/* Avatar well: bleeds into the right edge instead of sitting in a box */}
+        <View style={styles.avatarBleed} pointerEvents="none">
+          {isLoki ? (
+            <LokiAvatarSvg size={avatar} active={isThinking} siphonActive={siphonActive} />
+          ) : (
+            <ValorAvatarSvg size={avatar} active={isThinking} />
+          )}
+        </View>
+
+        <View style={[styles.stageText, { paddingRight: avatar - 6 }]}>
+          <Text
+            style={[styles.stageName, isLoki ? styles.stageNameLoki : styles.stageNameValor]}
+            numberOfLines={1}
+          >
+            {displayName}
+          </Text>
+          <View style={styles.stageStatusRow}>
+            {isLoki && siphonActive && <ClockSiphonGlyph size={11} color="#d9f99d" />}
+            <Text
+              style={[styles.stageStatus, isLoki ? styles.stageStatusLoki : styles.stageStatusValor]}
+              numberOfLines={1}
+            >
+              {siphonActive ? 'Siphoning your clock' : statusText}
+            </Text>
+          </View>
+          {Boolean(speechText) && (
+            <Animated.Text
+              key={speechText}
+              entering={FadeInDown.duration(220).easing(Easing.out(Easing.cubic))}
+              style={[styles.stageSpeech, isLoki ? styles.stageSpeechLoki : styles.stageSpeechValor]}
+              numberOfLines={compact ? 2 : 3}
+            >
+              {speechText}
+            </Animated.Text>
+          )}
+        </View>
+      </View>
+
+      {/* Hand-cut lower edge that hangs over the board (outside the clipped stage) */}
+      <View pointerEvents="none" style={styles.edgeWrap}>
+        <Svg width="100%" height={16} viewBox="0 0 360 16" preserveAspectRatio="none">
+          <Path
+            d={isLoki ? LOKI_DRIP_PATH : VALOR_SCALLOP_PATH}
+            fill={isLoki ? '#05110b' : '#faf6e8'}
+            stroke={isLoki ? '#22c55e' : '#b58a3c'}
+            strokeOpacity={isLoki ? (siphonActive ? 0.9 : 0.5) : 0.55}
+            strokeWidth={1.4}
+          />
+        </Svg>
+      </View>
+    </View>
+  );
+}
+
 /**
  * Desk-side Rival Banner / Integrated Playing Desk Surface for Valor and Loki.
  */
@@ -830,6 +972,27 @@ export function BotDeskSidePanel({
   const displayName = name ?? (isLoki ? 'Loki' : 'Valor');
   const displayTitle = title ?? (isLoki ? 'Mist Trickster' : 'Desk Spirit');
   const avatarSize = landscapeStrip ? 32 : integrated ? 44 : compact ? 46 : 56;
+
+  if (integrated && !landscapeStrip) {
+    return (
+      <IntegratedBotStage
+        isLoki={isLoki}
+        displayName={displayName}
+        statusText={
+          isThinking
+            ? isLoki
+              ? 'Whispering a sharp draw...'
+              : 'Weighing a rare word...'
+            : displayTitle
+        }
+        speechText={speechText}
+        siphonActive={siphonActive}
+        isThinking={isThinking}
+        compact={compact}
+        topClearance={topClearance}
+      />
+    );
+  }
 
   if (landscapeStrip) {
     return (
@@ -995,6 +1158,82 @@ export function BotDeskSidePanel({
 }
 
 const styles = StyleSheet.create({
+  stageOuter: {
+    position: 'relative',
+    zIndex: 12,
+  },
+  stageClip: {
+    overflow: 'hidden',
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    minHeight: 120,
+    justifyContent: 'flex-end',
+    position: 'relative',
+  },
+  stageClipLoki: { backgroundColor: '#05110b' },
+  stageClipValor: { backgroundColor: '#faf6e8' },
+  avatarBleed: {
+    position: 'absolute',
+    right: -8,
+    bottom: -6,
+  },
+  stageText: {
+    gap: 2,
+  },
+  stageName: {
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+    lineHeight: 28,
+  },
+  stageNameLoki: {
+    color: '#ecfdf5',
+    textShadowColor: 'rgba(34, 197, 94, 0.55)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
+  },
+  stageNameValor: { color: '#1b3a29' },
+  stageStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  stageStatus: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  stageStatusLoki: { color: '#86efac' },
+  stageStatusValor: { color: '#5a6f60' },
+  stageSpeech: {
+    marginTop: 5,
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
+  stageSpeechLoki: {
+    color: '#bbf7d0',
+    fontStyle: 'italic',
+    textShadowColor: 'rgba(34, 197, 94, 0.5)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
+  },
+  stageSpeechValor: { color: '#2b3f31' },
+  edgeWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -13,
+    height: 16,
+  },
+  mote: {
+    position: 'absolute',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#e8c362',
+  },
+  moteGreen: { backgroundColor: '#6bbd8c' },
   panel: {
     borderRadius: 16,
     borderWidth: 2,

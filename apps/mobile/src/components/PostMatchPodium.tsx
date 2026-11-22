@@ -43,6 +43,43 @@ function MiniCrownIcon({ size = 14, color = COLORS.brassDark }: { size?: number;
 }
 
 /**
+ * Pinned Home Desk / Play Next Round action row. Rendered in the PushBottomDrawer's
+ * footer slot so both buttons stay 100% visible on every phone height and orientation.
+ */
+export function PostMatchActions({
+  isHost,
+  onNextRound,
+  onLeaveDesk,
+}: {
+  isHost: boolean;
+  onNextRound: () => void;
+  onLeaveDesk: () => void;
+}) {
+  return (
+    <View style={styles.actionsRow}>
+      <Pressable
+        onPress={onLeaveDesk}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+      >
+        <Text style={styles.secondaryText}>Home Desk</Text>
+      </Pressable>
+
+      <Pressable
+        onPress={onNextRound}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+      >
+        <Text style={styles.primaryText} numberOfLines={1}>
+          {isHost ? 'Play Next Round' : 'Ready for Next'}
+        </Text>
+        <ForwardArrowIcon size={16} color="#fffdf7" />
+      </Pressable>
+    </View>
+  );
+}
+
+/**
  * Illustrated tabletop Match Over report celebrating BOTH Last Clover Standing
  * and Master of Rarity, unified Double Crown Sweep card, visual 60/40 Ola
  * progress track, rare ink stamps, and final desk standings.
@@ -99,29 +136,32 @@ export function PostMatchPodium({
   }
 
   const { height: windowHeight } = useWindowDimensions();
-  const embeddedHeight = Math.max(300, Math.min(660, Math.round(windowHeight * 0.86)) - 60);
   const modalMaxHeight = Math.max(340, Math.min(680, Math.round(windowHeight * 0.9)));
   const isCompactScreen = windowHeight < 700;
 
   const myRank = myOlaDelta ? getOlaRank(myOlaDelta.nextOla) : null;
   const myOlaProg = myOlaDelta ? getOlaRankProgress(myOlaDelta.nextOla) : null;
 
+  // Embedded in PushBottomDrawer: the drawer owns scrolling + the pinned footer
+  // (PostMatchActions), so the body simply flows at natural height.
+  const Body: React.ElementType = embedded ? View : ScrollView;
+  const bodyProps = embedded
+    ? { style: styles.bodyScrollContent }
+    : {
+        style: styles.bodyScroll,
+        contentContainerStyle: styles.bodyScrollContent,
+        showsVerticalScrollIndicator: false,
+        nestedScrollEnabled: true,
+      };
+
   const content = (
     <View
       style={[
         styles.card,
-        embedded
-          ? [styles.cardEmbedded, { height: embeddedHeight }]
-          : { maxHeight: modalMaxHeight },
+        embedded ? styles.cardEmbedded : { maxHeight: modalMaxHeight },
       ]}
     >
-      {/* Scrollable Top Body: Illustration, Crowns, Valoran Points (VP), Ink Marks, Final Desk Ledger */}
-      <ScrollView
-        style={styles.bodyScroll}
-        contentContainerStyle={styles.bodyScrollContent}
-        showsVerticalScrollIndicator={false}
-        nestedScrollEnabled
-      >
+      <Body {...bodyProps}>
         {/* Bespoke Illustrated Header */}
         <MatchOverIllustration
           variant={variant}
@@ -291,29 +331,14 @@ export function PostMatchPodium({
             </View>
           ))}
         </View>
-      </ScrollView>
+      </Body>
 
-      {/* Pinned Sticky Footer: Home Desk & Play Next Round are always 100% visible */}
-      <View style={[styles.stickyFooter, embedded && styles.stickyFooterEmbedded]}>
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={onLeaveDesk}
-            style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.secondaryText}>Home Desk</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={onNextRound}
-            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.primaryText}>
-              {isHost ? 'Play Next Round' : 'Ready for Next'}
-            </Text>
-            <ForwardArrowIcon size={16} color="#fffdf7" />
-          </Pressable>
+      {/* Standalone modal keeps its own pinned footer; embedded uses the drawer's footer slot */}
+      {!embedded && (
+        <View style={styles.stickyFooter}>
+          <PostMatchActions isHost={isHost} onNextRound={onNextRound} onLeaveDesk={onLeaveDesk} />
         </View>
-      </View>
+      )}
     </View>
   );
 
@@ -615,7 +640,6 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 4,
   },
   secondaryBtn: {
     flex: 1,

@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardInset } from '../useKeyboardInset';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -16,9 +24,14 @@ import * as Haptics from 'expo-haptics';
 import { hapticImpact, hapticSelect } from '../haptics';
 import { COLORS } from '../theme';
 
+/** Comfortable max sheet width on tablets, desktop web, and wide landscape phones. */
+const SHEET_MAX_WIDTH = 640;
+
 interface PushBottomDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** When false, scrim taps and handle drags do nothing (e.g. match-over sheet with explicit buttons) */
+  dismissable?: boolean;
   /** Optional hint for max height; drawer auto-sizes to content up to viewport cap */
   drawerHeight?: number;
   drawerContent: React.ReactNode;
@@ -37,23 +50,36 @@ interface PushBottomDrawerProps {
 export function PushBottomDrawer({
   open,
   onClose,
+  dismissable = true,
   drawerHeight,
   drawerContent,
   drawerFooter,
   children,
 }: PushBottomDrawerProps) {
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const viewportCap = Math.max(280, Math.floor((windowHeight - insets.top - 32) * 0.88));
+  const keyboardInset = useKeyboardInset();
+  const usableHeight = windowHeight - keyboardInset;
+  const isLandscape = windowWidth > windowHeight;
+  // Short landscape phones: let the sheet use more of the height (content scrolls inside).
+  const capRatio = isLandscape ? 0.94 : 0.88;
+  const viewportCap = Math.max(
+    isLandscape ? 220 : 280,
+    Math.floor((usableHeight - insets.top - (isLandscape ? 10 : 32)) * capRatio),
+  );
   const maxDrawerHeight = drawerHeight
     ? Math.min(Math.max(drawerHeight, viewportCap * 0.72), viewportCap)
     : viewportCap;
+  // Tablets / landscape / desktop web: keep the sheet a comfortable reading width.
+  const sideInset = Math.max(0, Math.round((windowWidth - SHEET_MAX_WIDTH) / 2));
 
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(open);
   const progress = useSharedValue(open ? 1 : 0);
   const dragOffsetY = useSharedValue(0);
-  const measuredHeight = useSharedValue(Math.min(maxDrawerHeight, Math.round(windowHeight * 0.56)));
+  // Real drawer height (measured on layout) drives BOTH the sheet travel and the screen push,
+  // so the screen's edge and the sheet's edge move in lockstep at any device size.
+  const measuredHeight = useSharedValue(maxDrawerHeight);
 
   useEffect(() => {
     dragOffsetY.value = 0;
@@ -94,7 +120,7 @@ export function PushBottomDrawer({
 
   // Drag down on the brass handle lip to dismiss (never steals ScrollView touches)
   const panGesture = Gesture.Pan()
-    .enabled(open)
+    .enabled(open && dismissable)
     .runOnJS(true)
     .onUpdate((e) => {
       if (e.translationY < 0) {
@@ -122,7 +148,7 @@ export function PushBottomDrawer({
     const baseY = interpolate(
       progress.value,
       [0, 1],
-      [maxDrawerHeight + 32, 0],
+      [measuredHeight.value + 36, 0],
       Extrapolation.CLAMP,
     );
     return {
@@ -133,10 +159,15 @@ export function PushBottomDrawer({
 
   // Signature Push-Up effect: shifts the active screen cleanly upward as the bottom drawer rises
   const screenPushStyle = useAnimatedStyle(() => {
-    const pushCap = Math.min(measuredHeight.value, Math.round(windowHeight * 0.52));
-    const effective = Math.max(0, progress.value * pushCap - Math.max(0, dragOffsetY.value) * 0.6);
+    // Push the screen by the sheet height, but never more than ~half the viewport
+    // (the sheet overlays whatever remains), so the context above stays visible.
+    const pushCap = Math.min(measuredHeight.value, Math.round(windowHeight * 0.5));
+    const pushed = progress.value * pushCap;
+    // While dragging the sheet down, the screen eases back in proportion (edges stay attached).
+    const ratio = pushCap / Math.max(1, measuredHeight.value);
+    const dragRelief = Math.min(pushed, Math.max(0, dragOffsetY.value) * ratio);
     return {
-      transform: [{ translateY: -effective }],
+      transform: [{ translateY: -Math.max(0, pushed - dragRelief) }],
     };
   });
 
@@ -155,25 +186,43 @@ export function PushBottomDrawer({
         <Pressable
           pointerEvents={open ? 'auto' : 'none'}
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          onPress={dismissable ? onClose : undefined}
         >
           <Animated.View style={[styles.scrim, scrimAnimatedStyle]} />
         </Pressable>
       )}
 
-      {/* Push Bottom Sheet — auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
+      {/* Push Bottom Sheet â€” auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
       {rendered && (
         <Animated.View
           pointerEvents={open ? 'auto' : 'none'}
           onLayout={(e) => {
-            const h = e.nativeEvent.layout.height;
-            if (h > 0) measuredHeight.value = Math.min(h, maxDrawerHeight);
+            const h = Math.min(e.nativeEvent.layout.height, maxDrawerHeight);
+            if (h <= 0) return;
+            // Content changes (tabs, expanded sections) glide the push instead of snapping it.
+            measuredHeight.value = open && !reducedMotion
+              ? withTiming(h, { duration: 160, easing: Easing.out(Easing.cubic) })
+              : h;
           }}
-          style={[styles.drawer, { maxHeight: maxDrawerHeight }, drawerAnimatedStyle]}
+          style={[
+            styles.drawer,
+            {
+              maxHeight: maxDrawerHeight,
+              left: Math.max(sideInset, insets.left),
+              right: Math.max(sideInset, insets.right),
+              bottom: keyboardInset,
+            },
+            sideInset > 0 && styles.drawerFloating,
+            drawerAnimatedStyle,
+          ]}
         >
           {/* GestureDetector scoped strictly to the brass pull-handle lip */}
           <GestureDetector gesture={panGesture}>
-            <Pressable onPress={onClose} style={styles.handleZone}>
+            <Pressable
+              onPress={dismissable ? onClose : undefined}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={styles.handleZone}
+            >
               <View style={styles.handleBar} />
             </Pressable>
           </GestureDetector>
@@ -182,12 +231,19 @@ export function PushBottomDrawer({
             style={styles.drawerScroll}
             contentContainerStyle={[
               styles.drawerInner,
-              { paddingBottom: drawerFooter ? 12 : Math.max(24, insets.bottom + 14) },
+              {
+                paddingBottom: drawerFooter
+                  ? 12
+                  : keyboardInset > 0
+                    ? 16
+                    : Math.max(24, insets.bottom + 14),
+              },
             ]}
             showsVerticalScrollIndicator={false}
             nestedScrollEnabled
             bounces
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           >
             {drawerContent}
           </ScrollView>
@@ -196,7 +252,7 @@ export function PushBottomDrawer({
             <View
               style={[
                 styles.drawerFooter,
-                { paddingBottom: Math.max(14, insets.bottom + 8) },
+                { paddingBottom: keyboardInset > 0 ? 10 : Math.max(14, insets.bottom + 8) },
               ]}
             >
               {drawerFooter}
@@ -262,6 +318,10 @@ const styles = StyleSheet.create({
   },
   drawerScroll: {
     flexShrink: 1,
+  },
+  drawerFloating: {
+    borderLeftWidth: 3.5,
+    borderRightWidth: 3.5,
   },
   drawerInner: {
     paddingHorizontal: 16,

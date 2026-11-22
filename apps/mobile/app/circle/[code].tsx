@@ -58,7 +58,7 @@ import {
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
 import { MechanicalClock } from '../../src/components/MechanicalClock';
-import { PostMatchPodium } from '../../src/components/PostMatchPodium';
+import { PostMatchActions, PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
 import { QrCodeSvg } from '../../src/components/QrCodeSvg';
@@ -1700,11 +1700,21 @@ export default function CircleBoardScreen() {
   return (
     <PushBottomDrawer
       open={bottomDrawerOpen}
+      dismissable={showQrDrawer || !matchWinners}
       onClose={() => {
+        // Match-over sheet is dismissed only via its explicit buttons (never by a stray scrim tap)
         if (showQrDrawer) setShowQrDrawer(false);
-        else handleNextRound();
       }}
       drawerHeight={showQrDrawer ? 390 : Math.min(660, Math.round(height * 0.86))}
+      drawerFooter={
+        !showQrDrawer && matchWinners ? (
+          <PostMatchActions
+            isHost={isHost}
+            onNextRound={handleNextRound}
+            onLeaveDesk={() => router.back()}
+          />
+        ) : undefined
+      }
       drawerContent={
         showQrDrawer ? (
           <View style={styles.qrDrawer}>
