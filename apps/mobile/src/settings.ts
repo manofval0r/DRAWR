@@ -41,6 +41,7 @@ export const SETTINGS_STORAGE_KEY = 'deepcut.settings.v1';
 const PRIVATE_IP_RE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/i;
 
 export const PRODUCTION_EDGE_HOST = 'deepcut-server.drawr-edge.workers.dev';
+export const PRODUCTION_WEB_ORIGIN = 'https://deepcut-web.drawr-edge.workers.dev';
 
 /**
  * Auto-detects the live LAN multiplayer server host from Expo Go's active
@@ -92,6 +93,13 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
       let host = parsed.serverHost?.trim() || liveDefault;
       if (PRIVATE_IP_RE.test(host) && PRIVATE_IP_RE.test(liveDefault) && host !== liveDefault) {
         host = liveDefault;
+      }
+      if (
+        typeof window !== 'undefined' &&
+        window.location?.protocol === 'https:' &&
+        PRIVATE_IP_RE.test(host)
+      ) {
+        host = PRODUCTION_EDGE_HOST;
       }
       return {
         hapticsEnabled: parsed.hapticsEnabled ?? DEFAULT_SETTINGS.hapticsEnabled,

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -269,6 +270,17 @@ export default function HomeDeskScreen() {
         setTimeout(() => setActiveDrawer('rules'), 1900);
       }
     });
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveDrawer((cur) => (cur !== 'none' ? 'none' : cur));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useFocusEffect(
@@ -1389,7 +1401,7 @@ export default function HomeDeskScreen() {
         <Image
           source={HOME_SCHOLAR_DESK_BG}
           resizeMode="cover"
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
         />
         <View style={styles.homeBgScrim} />
       </View>
@@ -1519,6 +1531,8 @@ export default function HomeDeskScreen() {
                     autoCapitalize="characters"
                     maxLength={6}
                     disableFullscreenUI
+                    returnKeyType="go"
+                    onSubmitEditing={handleJoinCode}
                     style={styles.joinInlineInput}
                   />
                   <Pressable
