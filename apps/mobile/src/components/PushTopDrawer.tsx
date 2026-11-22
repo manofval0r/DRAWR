@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardInset } from '../useKeyboardInset';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -15,6 +16,9 @@ import Animated, {
 import * as Haptics from 'expo-haptics';
 import { hapticImpact, hapticSelect } from '../haptics';
 import { COLORS } from '../theme';
+
+/** Comfortable max sheet width on tablets, desktop web, and wide landscape phones. */
+const SHEET_MAX_WIDTH = 640;
 
 interface PushTopDrawerProps {
   open: boolean;
@@ -39,19 +43,27 @@ export function PushTopDrawer({
   drawerContent,
   children,
 }: PushTopDrawerProps) {
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const viewportCap = Math.max(240, Math.floor((windowHeight - insets.bottom - 40) * 0.86));
+  const keyboardInset = useKeyboardInset();
+  const isLandscape = windowWidth > windowHeight;
+  // Keyboard (iOS) can rise into a tall top sheet that hosts text fields (Settings): cap above it.
+  const usableHeight = windowHeight - keyboardInset;
+  const viewportCap = Math.max(
+    isLandscape ? 200 : 240,
+    Math.floor((usableHeight - insets.bottom - (isLandscape ? 12 : 40)) * (isLandscape ? 0.94 : 0.86)),
+  );
   const maxDrawerHeight = drawerHeight
     ? Math.min(Math.max(drawerHeight, viewportCap * 0.72), viewportCap)
     : viewportCap;
+  const sideInset = Math.max(0, Math.round((windowWidth - SHEET_MAX_WIDTH) / 2));
 
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(open);
   const progress = useSharedValue(open ? 1 : 0);
   const dragOffsetY = useSharedValue(0);
-  const measuredHeight = useSharedValue(Math.min(maxDrawerHeight, Math.round(windowHeight * 0.56)));
-
+  // Real drawer height drives both sheet travel and screen push (lockstep edges).
+  const measuredHeight = useSharedValue(maxDrawerHeight);
   useEffect(() => {
     dragOffsetY.value = 0;
     if (open) setRendered(true);
@@ -117,7 +129,7 @@ export function PushTopDrawer({
     const baseY = interpolate(
       progress.value,
       [0, 1],
-      [-maxDrawerHeight - 32, 0],
+      [-(measuredHeight.value + 36), 0],
       Extrapolation.CLAMP,
     );
     return {
@@ -128,8 +140,12 @@ export function PushTopDrawer({
 
   // Signature Push-Down effect: shifts the active screen cleanly downward as the top drawer descends
   const screenPushStyle = useAnimatedStyle(() => {
-    const pushCap = Math.min(measuredHeight.value, Math.round(windowHeight * 0.52));
-    const effective = Math.max(0, progress.value * pushCap + Math.min(0, dragOffsetY.value) * 0.6);
+    const pushCap = Math.min(measuredHeight.value, Math.round(windowHeight * 0.5));
+    const pushed = progress.value * pushCap;
+    // Dragging the sheet up eases the screen back in proportion (edges stay attached).
+    const ratio = pushCap / Math.max(1, measuredHeight.value);
+    const dragRelief = Math.min(pushed, Math.max(0, -dragOffsetY.value) * ratio);
+    const effective = Math.max(0, pushed - dragRelief);
     return {
       transform: [{ translateY: effective }],
     };
@@ -156,15 +172,27 @@ export function PushTopDrawer({
         </Pressable>
       )}
 
-      {/* Push Top Sheet — auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
+      {/* Push Top Sheet â€” auto-sizes to content up to maxDrawerHeight, auto-scrolls on overflow */}
       {rendered && (
         <Animated.View
           pointerEvents={open ? 'auto' : 'none'}
           onLayout={(e) => {
-            const h = e.nativeEvent.layout.height;
-            if (h > 0) measuredHeight.value = Math.min(h, maxDrawerHeight);
+            const h = Math.min(e.nativeEvent.layout.height, maxDrawerHeight);
+            if (h <= 0) return;
+            measuredHeight.value = open && !reducedMotion
+              ? withTiming(h, { duration: 160, easing: Easing.out(Easing.cubic) })
+              : h;
           }}
-          style={[styles.drawer, { maxHeight: maxDrawerHeight }, drawerAnimatedStyle]}
+          style={[
+            styles.drawer,
+            {
+              maxHeight: maxDrawerHeight,
+              left: Math.max(sideInset, insets.left),
+              right: Math.max(sideInset, insets.right),
+            },
+            sideInset > 0 && styles.drawerFloating,
+            drawerAnimatedStyle,
+          ]}
         >
           <ScrollView
             style={styles.drawerScroll}
@@ -176,13 +204,18 @@ export function PushTopDrawer({
             nestedScrollEnabled
             bounces
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           >
             {drawerContent}
           </ScrollView>
 
           {/* GestureDetector scoped strictly to the bottom brass pull-handle lip */}
           <GestureDetector gesture={panGesture}>
-            <Pressable onPress={onClose} style={styles.handleZone}>
+            <Pressable
+              onPress={onClose}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={styles.handleZone}
+            >
               <View style={styles.handleBar} />
             </Pressable>
           </GestureDetector>
@@ -233,6 +266,10 @@ const styles = StyleSheet.create({
   },
   drawerScroll: {
     flexShrink: 1,
+  },
+  drawerFloating: {
+    borderLeftWidth: 3.5,
+    borderRightWidth: 3.5,
   },
   drawerInner: {
     paddingTop: 44,
