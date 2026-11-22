@@ -89,7 +89,7 @@ export const SPORTS_PACK: CuratedQuestion[] = [
     id: 'sports-nba-teams',
     category: 'sports',
     text: 'NBA basketball franchises (all 30 teams)',
-    poolSize: 'medium',
+    poolSize: 'tight',
     estimatedAnswerCount: 30,
     answers: [
       { canonical: 'Los Angeles Lakers', aliases: ['Lakers', 'LA Lakers'], baseRarityScore: 0.1 },
@@ -130,6 +130,10 @@ export const SPORTS_PACK: CuratedQuestion[] = [
     text: 'Famous football (soccer) clubs worldwide',
     poolSize: 'open',
     estimatedAnswerCount: 90,
+    verifyRule: {
+      requireAny: ['football club', 'association football club', 'soccer club', 'premier league', 'la liga', 'serie a', 'bundesliga', 'ligue 1', 'uefa'],
+      excludeAny: ['stadium', 'player', 'film', 'song'],
+    },
     answers: [
       { canonical: 'Real Madrid', baseRarityScore: 0.1 },
       { canonical: 'Barcelona', aliases: ['FC Barcelona', 'Barca'], baseRarityScore: 0.1 },
