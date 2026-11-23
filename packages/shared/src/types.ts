@@ -136,6 +136,7 @@ export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
+  | { type: 'sync_clock' }
   | { type: 'typing'; text: string }
   | { type: 'submit_answer'; text: string }
   | { type: 'reaction'; reactionId: ReactionId }

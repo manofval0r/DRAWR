@@ -34,6 +34,7 @@ import {
   getOlaRankProgress,
   getQuestionsForCategories,
   getSoloWaveSpec,
+  normalizeGuess,
   pickBotQuip,
   scoreAnswer,
   shuffleQuestions,
@@ -42,6 +43,7 @@ import {
   type CuratedQuestion,
   type GhostEvent,
   type PlayerProgressStats,
+  type RarityTier,
   type SoloGhostRun,
   type VisualClue,
 } from '@deepcut/shared';
@@ -51,7 +53,7 @@ import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
 import { LivingClover } from '../src/components/LivingClover';
 import { MatchOverIllustration } from '../src/components/MatchOverIllustration';
-import { MechanicalClock } from '../src/components/MechanicalClock';
+import { MechanicalClock, type ClockRarityStamp } from '../src/components/MechanicalClock';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
@@ -83,7 +85,7 @@ import {
 } from '../src/settings';
 import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
-import { useKeyboardInset } from '../src/useKeyboardInset';
+import { useAdaptiveKeyboardLift, useKeyboardInset } from '../src/useKeyboardInset';
 
 const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -319,6 +321,7 @@ export default function SoloAfterHoursScreen() {
 
   const [draft, setDraft] = useState('');
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
+  const keyboardLift = useAdaptiveKeyboardLift(keyboardInset, useSystemKeyboard && !isDesktopWeb);
   const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
   const [customSayonaraMessage, setCustomSayonaraMessage] = useState(DEFAULT_SAYONARA_MESSAGE);
   const [sayonaraBanner, setSayonaraBanner] = useState<string | null>(null);
@@ -326,9 +329,53 @@ export default function SoloAfterHoursScreen() {
     pickBotQuip({ bot: 'valor', event: 'practice_tip' }),
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const [clockRarityStamp, setClockRarityStamp] = useState<ClockRarityStamp | null>(null);
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
   const lastUrgentSecRef = useRef<number>(-1);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rarityStampTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      if (rarityStampTimerRef.current) clearTimeout(rarityStampTimerRef.current);
+    };
+  }, []);
+
+  const showTimedNotice = (msg: string | null, durationMs = 2400) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setNotice(msg);
+    if (msg) {
+      noticeTimerRef.current = setTimeout(() => {
+        setNotice(null);
+        noticeTimerRef.current = null;
+      }, durationMs);
+    }
+  };
+
+  const triggerClockRarityStamp = (
+    tier: RarityTier,
+    word: string,
+    points: number,
+    subtitle?: string,
+  ) => {
+    if (tier === 'common') return;
+    if (rarityStampTimerRef.current) {
+      clearTimeout(rarityStampTimerRef.current);
+      rarityStampTimerRef.current = null;
+    }
+    const id = `${tier}-${normalizeGuess(word)}-${Date.now()}`;
+    setClockRarityStamp({ id, tier, word, points, subtitle });
+    const durationMs = tier === 'drawn_once' || tier === 'phantom' ? 2100 : 1650;
+    rarityStampTimerRef.current = setTimeout(() => {
+      setClockRarityStamp((cur) => (cur?.id === id ? null : cur));
+      rarityStampTimerRef.current = null;
+    }, durationMs);
+  };
 
   const usedKeysRef = useRef<Set<string>>(new Set());
   const globalDrawsRef = useRef<Map<string, number>>(new Map());
@@ -428,7 +475,8 @@ export default function SoloAfterHoursScreen() {
     setDrawnOnceCount(0);
     setPhantomCount(0);
     setOlaSummary(null);
-    setNotice(null);
+    showTimedNotice(null);
+    setClockRarityStamp(null);
     setSayonaraBanner(null);
     setDrawnHistory([]);
     lastUrgentSecRef.current = -1;
@@ -548,7 +596,7 @@ export default function SoloAfterHoursScreen() {
         void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
       }, 950);
     } else {
-      setNotice('Bell rang. Lost a clover leaf, fresh wave.');
+      showTimedNotice('Bell rang. Lost a clover leaf, fresh wave.', 2200);
       setTimeout(() => {
         advanceWave(0, nextLeaves);
       }, 1050);
@@ -567,12 +615,12 @@ export default function SoloAfterHoursScreen() {
     const nextLeaves = Math.max(0, leaves - 1);
     setLeaves(nextLeaves);
     if (nextLeaves <= 0) {
-      setNotice('Skipped last leaf. Bell rang.');
+      showTimedNotice('Skipped last leaf. Bell rang.', 2200);
       setTimeout(() => {
         void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
       }, 850);
     } else {
-      setNotice('Question skipped. -1 clover leaf.');
+      showTimedNotice('Question skipped. -1 clover leaf.', 2200);
       advanceWave(0, nextLeaves);
     }
   };
@@ -582,7 +630,8 @@ export default function SoloAfterHoursScreen() {
     hapticNotify(Haptics.NotificationFeedbackType.Warning);
     playSound('bell');
     setDraft('');
-    setNotice(null);
+    showTimedNotice(null);
+    setClockRarityStamp(null);
     setLeaves(0);
     setSayonaraBanner(customSayonaraMessage);
     sayAsValor('player_win');
@@ -642,9 +691,10 @@ export default function SoloAfterHoursScreen() {
         appSettings.serverHost,
       );
       if (remote?.valid && remote.canonical) {
-        const isExact = remote.canonical.toLowerCase() === raw.toLowerCase();
+        const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
+        const isExact = canonicalKey === normalizeGuess(raw);
         match = {
-          canonicalKey: remote.canonical.toLowerCase(),
+          canonicalKey,
           answer: {
             canonical: remote.canonical,
             baseRarityScore: remote.baseRarityScore ?? 0.72,
@@ -661,7 +711,7 @@ export default function SoloAfterHoursScreen() {
       playSound('wrong');
       setDraft('');
       sayAsValor('player_miss', { playerMissedWord: raw });
-      setNotice(
+      showTimedNotice(
         match
           ? `"${match.answer.canonical}" already drawn.`
           : `"${raw}" did not match. Keep trying.`,
@@ -681,13 +731,14 @@ export default function SoloAfterHoursScreen() {
       playSound('wrong');
       setDraft('');
       sayAsValor('player_miss', { playerMissedWord: match.answer.canonical });
-      setNotice('Boss Wave: Common words are locked out. Go rarer.');
+      showTimedNotice('Boss Wave: Common words are locked out. Go rarer.');
       return;
     }
 
     usedKeysRef.current.add(match.canonicalKey);
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
     playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
+    triggerClockRarityStamp(scored.tier, match.answer.canonical, scored.points);
     setDrawnHistory((prev) => [
       ...prev,
       {
@@ -699,10 +750,11 @@ export default function SoloAfterHoursScreen() {
       },
     ]);
     setDraft('');
-    setNotice(
+    showTimedNotice(
       match.rescued
-        ? `Rescued "${raw}" -> ${match.answer.canonical} · ${scored.label} (+${scored.points} pts)`
-        : `${match.answer.canonical} · ${scored.label} (+${scored.points} pts)`,
+        ? `Rescued "${raw}" -> ${match.answer.canonical}`
+        : null,
+      2000,
     );
 
     runEventsRef.current.push({
@@ -756,10 +808,11 @@ export default function SoloAfterHoursScreen() {
       sayAsValor(waveSpec.isBossWave ? 'player_phantom' : 'player_win', {
         playerLastWord: match.answer.canonical,
       });
-      setNotice(
+      showTimedNotice(
         waveSpec.isBossWave
           ? `Boss cleared. +1 Clover Leaf and +${(banked / 1000).toFixed(1)}s banked.`
           : `Wave ${wave} cleared. +${(banked / 1000).toFixed(1)}s banked.`,
+        2600,
       );
       advanceWave(banked, rewardedLeaves);
     } else {
@@ -865,7 +918,10 @@ export default function SoloAfterHoursScreen() {
       drawerContent={catDrawerContent}
       drawerFooter={catDrawerFooter}
     >
-    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+    <SafeAreaView
+      onLayout={keyboardLift.onContainerLayout}
+      style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -876,6 +932,7 @@ export default function SoloAfterHoursScreen() {
         style={[
           styles.root,
           (isDesktopWeb || (isLandscape && phaseState !== 'playing')) && styles.rootLandscape,
+          keyboardLift.paddingBottom > 0 && { paddingBottom: keyboardLift.paddingBottom },
         ]}
       >
         {/* Classroom Tabletop */}
@@ -1008,6 +1065,7 @@ export default function SoloAfterHoursScreen() {
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
+              rarityStamp={clockRarityStamp}
             />
 
             {/* Your Seat + Living Clover */}

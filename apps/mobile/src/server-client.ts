@@ -3,6 +3,7 @@ import type {
   CircleSummary,
   DailyLeaderboardEntry,
   GlobalOlaEntry,
+  RarityTier,
 } from '@deepcut/shared';
 import { detectLiveLanServerHost } from './settings';
 
@@ -160,7 +161,15 @@ export async function validateAnswerOnline(
     remainingMs: number;
   },
   hostOverride?: string,
-): Promise<{ valid: boolean; canonical?: string; baseRarityScore?: number; reason?: string } | null> {
+): Promise<{
+  valid: boolean;
+  canonical?: string;
+  canonicalKey?: string;
+  baseRarityScore?: number;
+  tier?: RarityTier;
+  points?: number;
+  reason?: string;
+} | null> {
   const EDGE_CLOUD_HTTP = 'https://deepcut-server.drawr-edge.workers.dev';
   const { http } = getServerBaseUrls(hostOverride);
   const candidates = http === EDGE_CLOUD_HTTP ? [http] : [http, EDGE_CLOUD_HTTP];
@@ -174,13 +183,16 @@ export async function validateAnswerOnline(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(input),
         },
-        2400,
+        3600,
       );
       if (!res.ok) continue;
       return (await res.json()) as {
         valid: boolean;
         canonical?: string;
+        canonicalKey?: string;
         baseRarityScore?: number;
+        tier?: RarityTier;
+        points?: number;
         reason?: string;
       };
     } catch {

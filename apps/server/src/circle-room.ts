@@ -41,6 +41,11 @@ export interface RoomSnapshot {
   seats: PlayerSeat[];
   spectators: SpectatorSeat[];
   activePlayerId: string | null;
+  turnId: number;
+  turnStartedAt: number | null;
+  turnEndsAt: number | null;
+  graceEndsAt: number | null;
+  serverNow: number;
   turnDurationMs: number;
   graceDurationMs: number;
   currentQuestion: {
@@ -68,6 +73,10 @@ export class CircleRoomEngine {
   private hostId: string | null = null;
   private status: 'waiting' | 'playing' | 'finished' = 'waiting';
   private activePlayerId: string | null = null;
+  private turnId = 0;
+  private turnStartedAt: number | null = null;
+  private turnEndsAt: number | null = null;
+  private graceEndsAt: number | null = null;
   private turnDurationMs: number;
   private graceDurationMs = 2_200;
   private leaderboard: CachedLeaderboard;
@@ -217,6 +226,7 @@ export class CircleRoomEngine {
   startMatch(
     requesterId: string,
     seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0,
+    now = Date.now(),
   ): { ok: boolean; reason?: string } {
     if (requesterId !== this.hostId) {
       return { ok: false, reason: 'Only the Circle host can start the match.' };
@@ -234,6 +244,7 @@ export class CircleRoomEngine {
     this.status = 'playing';
     this.winners = null;
     this.inkMarks = [];
+    this.turnId = 0;
 
     // Reset seats and cached leaderboard
     for (const s of this.seats) {
@@ -259,11 +270,12 @@ export class CircleRoomEngine {
       seed: this.nextSeed(),
     });
     this.refreshTurnDuration();
+    this.armTurnClockTimestamps(now);
 
     return { ok: true };
   }
 
-  forceQuestionForTest(questionId: string): void {
+  forceQuestionForTest(questionId: string, now = Date.now()): void {
     const found = this.allPacks.find((q) => q.id === questionId);
     if (!found) return;
     this.currentQuestion = found;
@@ -276,6 +288,11 @@ export class CircleRoomEngine {
       seed: this.nextSeed(),
     });
     this.refreshTurnDuration();
+    if (this.status === 'playing' && this.activePlayerId) {
+      this.turnStartedAt = now;
+      this.turnEndsAt = now + this.turnDurationMs;
+      this.graceEndsAt = this.turnEndsAt + this.graceDurationMs;
+    }
   }
 
   setLiveTyping(playerId: string, text: string): ServerMessage | null {
@@ -293,6 +310,7 @@ export class CircleRoomEngine {
     playerId: string,
     rawInput: string,
     remainingMs: number,
+    now = Date.now(),
   ): Promise<
     ValidateAnswerResult & {
       retryAllowed?: boolean;
@@ -339,11 +357,14 @@ export class CircleRoomEngine {
     }
 
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid');
-    const { questionExpired, matchFinished } = this.advanceAfterTurn();
+    const { questionExpired, matchFinished } = this.advanceAfterTurn(now);
     return { ...result, retryAllowed: false, questionExpired, matchFinished };
   }
 
-  handleTimeout(playerId: string): {
+  handleTimeout(
+    playerId: string,
+    now = Date.now(),
+  ): {
     eliminated: boolean;
     remainingLeaves: number;
     questionExpired: boolean;
@@ -362,7 +383,7 @@ export class CircleRoomEngine {
     }
 
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
-    const { questionExpired, matchFinished } = this.advanceAfterTurn();
+    const { questionExpired, matchFinished } = this.advanceAfterTurn(now);
 
     return {
       eliminated,
@@ -372,7 +393,14 @@ export class CircleRoomEngine {
     };
   }
 
-  getSnapshot(): RoomSnapshot {
+  getRemainingTurnMs(now = Date.now()): number {
+    if (this.status !== 'playing' || this.turnEndsAt === null) {
+      return this.turnDurationMs;
+    }
+    return Math.max(0, this.turnEndsAt - now);
+  }
+
+  getSnapshot(now = Date.now()): RoomSnapshot {
     return {
       config: { ...this.config },
       hostId: this.hostId,
@@ -380,6 +408,11 @@ export class CircleRoomEngine {
       seats: this.seats.map((s) => ({ ...s })),
       spectators: this.spectators.map((sp) => ({ ...sp })),
       activePlayerId: this.activePlayerId,
+      turnId: this.turnId,
+      turnStartedAt: this.turnStartedAt,
+      turnEndsAt: this.turnEndsAt,
+      graceEndsAt: this.graceEndsAt,
+      serverNow: now,
       turnDurationMs: this.turnDurationMs,
       graceDurationMs: this.graceDurationMs,
       currentQuestion:
@@ -402,11 +435,25 @@ export class CircleRoomEngine {
     };
   }
 
-  private advanceAfterTurn(): { questionExpired: boolean; matchFinished: boolean } {
+  private armTurnClockTimestamps(now = Date.now()): void {
+    this.turnId += 1;
+    this.turnStartedAt = now;
+    this.turnEndsAt = now + this.turnDurationMs;
+    this.graceEndsAt = this.turnEndsAt + this.graceDurationMs;
+  }
+
+  private clearTurnClockTimestamps(): void {
+    this.turnStartedAt = null;
+    this.turnEndsAt = null;
+    this.graceEndsAt = null;
+  }
+
+  private advanceAfterTurn(now = Date.now()): { questionExpired: boolean; matchFinished: boolean } {
     const alive = this.seats.filter((s) => s.leaves > 0);
     if (alive.length <= 1) {
       this.status = 'finished';
       this.activePlayerId = null;
+      this.clearTurnClockTimestamps();
       this.winners = resolveMatchWinners(
         this.seats.map((s) => ({
           playerId: s.playerId,
@@ -437,6 +484,7 @@ export class CircleRoomEngine {
       seed: this.nextSeed(),
     });
     this.refreshTurnDuration();
+    this.armTurnClockTimestamps(now);
 
     return { questionExpired, matchFinished: false };
   }

@@ -198,6 +198,23 @@ const HeroBrassClock = React.memo(function HeroBrassClock({
   );
 });
 
+const PARTY_MIX_CATEGORIES: CategoryId[] = [
+  'movies',
+  'music',
+  'famous_people',
+  'sports',
+  'animals',
+  'random',
+];
+const WORLD_TECH_CATEGORIES: CategoryId[] = [
+  'countries',
+  'history',
+  'computer_hardware',
+  'computer_software',
+  'english',
+];
+const HOST_COACH_KEY = 'deepcut.has_hosted_circle.v1';
+
 export default function HomeDeskScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
@@ -222,6 +239,7 @@ export default function HomeDeskScreen() {
     };
   });
   const [creatingCircle, setCreatingCircle] = useState(false);
+  const [hasHostedCircle, setHasHostedCircle] = useState(true);
   const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
   const [serverHostLabel, setServerHostLabel] = useState('');
 
@@ -270,6 +288,9 @@ export default function HomeDeskScreen() {
         void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
         setTimeout(() => setActiveDrawer('rules'), 1900);
       }
+    });
+    void AsyncStorage.getItem(HOST_COACH_KEY).then((hosted) => {
+      setHasHostedCircle(Boolean(hosted));
     });
   }, []);
 
@@ -390,6 +411,8 @@ export default function HomeDeskScreen() {
     if (creatingCircle) return;
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     setCreatingCircle(true);
+    setHasHostedCircle(true);
+    void AsyncStorage.setItem(HOST_COACH_KEY, '1');
     try {
       const created = await createCircleOnServer(
         {
@@ -468,7 +491,7 @@ export default function HomeDeskScreen() {
           <Text style={styles.settingsSectionLabel}>
             CATEGORIES ({selectedCats.length}/{ALL_CATEGORIES.length})
           </Text>
-          <View style={styles.presetRow}>
+          <View style={styles.presetRowWrap}>
             <Pressable
               hitSlop={6}
               onPress={() => {
@@ -488,6 +511,26 @@ export default function HomeDeskScreen() {
               style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
             >
               <Text style={styles.presetPillText}>Core Mix</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                setSelectedCats(PARTY_MIX_CATEGORIES);
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>Party Mix</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              onPress={() => {
+                hapticSelect();
+                setSelectedCats(WORLD_TECH_CATEGORIES);
+              }}
+              style={({ pressed }) => [styles.presetPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.presetPillText}>World &amp; Tech</Text>
             </Pressable>
           </View>
         </View>
@@ -543,6 +586,20 @@ export default function HomeDeskScreen() {
           >
             <Text style={styles.toggleChipText}>{isPublic ? 'Public' : 'Private'}</Text>
           </Pressable>
+        </View>
+
+        {/* Live Table Pass Preview */}
+        <View style={styles.tablePassCard}>
+          <View style={styles.tablePassTop}>
+            <Text style={styles.tablePassBadge}>#CODE ON OPEN</Text>
+            <Text style={styles.tablePassTitle} numberOfLines={1}>
+              {circleTitle.trim() || 'Classroom Table'}
+            </Text>
+          </View>
+          <Text style={styles.tablePassMeta} numberOfLines={2}>
+            {selectedCats.length} {selectedCats.length === 1 ? 'board' : 'boards'} · Max {maxPlayers} seats ·{' '}
+            {isPublic ? 'Public directory + link & QR' : 'Private link & QR only'} · Host controls Start
+          </Text>
         </View>
       </View>
     </View>
@@ -1371,7 +1428,7 @@ export default function HomeDeskScreen() {
             ? Math.min(500, Math.round(height * 0.68))
             : activeDrawer === 'spar'
               ? Math.min(540, Math.round(height * 0.72))
-              : Math.min(480, Math.round(height * 0.66))
+              : Math.min(560, Math.round(height * 0.75))
       }
       drawerContent={
         activeDrawer === 'rules' ? (
@@ -1529,6 +1586,15 @@ export default function HomeDeskScreen() {
                 Draw rarer answers before the brass hand stops. Hold your clovers and climb Valoran Points.
               </Text>
 
+              {!hasHostedCircle && (
+                <View style={styles.hostCoachBadge}>
+                  <View style={styles.hostCoachDot} />
+                  <Text style={styles.hostCoachText} maxFontSizeMultiplier={1.05} numberOfLines={1}>
+                    LIVE TABLE · 2-10 FRIENDS · TAP TO OPEN
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.heroActionRow}>
                 <Pressable
                   onPress={() => {
@@ -1562,6 +1628,44 @@ export default function HomeDeskScreen() {
                   </Pressable>
                 </View>
               </View>
+
+              {/* Tappable 3-Step Tabletop Pass: makes hosting self-evident right on the desk */}
+              <Pressable
+                onPress={() => {
+                  hapticSelect();
+                  setActiveDrawer('create');
+                }}
+                accessibilityLabel="How to host a Circle: Pick Boards, Share Code, Beat the Clock"
+                style={({ pressed }) => [styles.hostPassStrip, pressed && styles.hostPassStripPressed]}
+              >
+                <View style={styles.hostPassStep}>
+                  <View style={styles.hostPassBadge}>
+                    <Text style={styles.hostPassNum}>1</Text>
+                  </View>
+                  <Text style={styles.hostPassLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
+                    Pick Boards
+                  </Text>
+                </View>
+                <View style={styles.hostPassLine} />
+                <View style={styles.hostPassStep}>
+                  <View style={styles.hostPassBadge}>
+                    <Text style={styles.hostPassNum}>2</Text>
+                  </View>
+                  <Text style={styles.hostPassLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
+                    Share #CODE
+                  </Text>
+                </View>
+                <View style={styles.hostPassLine} />
+                <View style={styles.hostPassStep}>
+                  <View style={styles.hostPassBadge}>
+                    <Text style={styles.hostPassNum}>3</Text>
+                  </View>
+                  <Text style={styles.hostPassLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
+                    Beat Clock
+                  </Text>
+                </View>
+                <ForwardArrowIcon size={12} color="#7d532d" />
+              </Pressable>
             </View>
 
             {/* SOLO & SPAR */}
@@ -2430,6 +2534,51 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
+  presetRowWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 6,
+    flex: 1,
+  },
+  tablePassCard: {
+    backgroundColor: '#f6edd9',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#b79c6d',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    gap: 3,
+  },
+  tablePassTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  tablePassBadge: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    color: '#fffdf7',
+    backgroundColor: '#8f221b',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  tablePassTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  tablePassMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+    lineHeight: 15,
+  },
   presetPill: {
     backgroundColor: '#efe2c8',
     borderWidth: 1.5,
@@ -2883,6 +3032,84 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '900',
     color: '#f8f4ea',
+  },
+  hostCoachBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: '#f3e5c3',
+    borderWidth: 1.2,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    marginBottom: -2,
+  },
+  hostCoachDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#8f221b',
+  },
+  hostCoachText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    color: '#5a3a18',
+  },
+  hostPassStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(232, 219, 193, 0.56)',
+    borderWidth: 1.2,
+    borderStyle: 'dashed',
+    borderColor: '#bfa57a',
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  },
+  hostPassStripPressed: {
+    transform: [{ scale: 0.98 }],
+    backgroundColor: 'rgba(232, 219, 193, 0.85)',
+  },
+  hostPassStep: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  hostPassBadge: {
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: COLORS.ink,
+    borderWidth: 1,
+    borderColor: COLORS.brass,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  hostPassNum: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#f8e6b8',
+  },
+  hostPassLabel: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#3a2410',
+    flexShrink: 1,
+  },
+  hostPassLine: {
+    flex: 1,
+    minWidth: 6,
+    height: 0,
+    borderTopWidth: 1.2,
+    borderStyle: 'dashed',
+    borderColor: '#b5996b',
   },
   sectionHeaderRow: {
     flexDirection: 'row',

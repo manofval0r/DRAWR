@@ -193,4 +193,39 @@ describe('CircleRoomEngine authoritative multiplayer loop', () => {
     expect(good.valid).toBe(true);
     expect(room.getSnapshot().activePlayerId).not.toBe(activeId);
   });
+
+  it('tracks authoritative turn timestamps (turnId, turnEndsAt, graceEndsAt) without resetting on wrong answers', async () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+    room.startMatch('p1', 15, 10_000);
+    room.forceQuestionForTest('countries-ending-a', 10_000);
+
+    const startSnap = room.getSnapshot(10_000);
+    expect(startSnap.turnId).toBe(1);
+    expect(startSnap.turnStartedAt).toBe(10_000);
+    expect(startSnap.turnEndsAt).toBe(10_000 + startSnap.turnDurationMs);
+    expect(startSnap.graceEndsAt).toBe(startSnap.turnEndsAt! + startSnap.graceDurationMs);
+    expect(startSnap.serverNow).toBe(10_000);
+
+    const activeId = startSnap.activePlayerId!;
+    const bad = await room.submitAnswer(activeId, 'NotARealPlaceXYZ', 6000, 12_500);
+    expect(bad.valid).toBe(false);
+
+    // Invalid attempt or join/disconnect must NOT extend or reset turn timestamps
+    const afterBadSnap = room.getSnapshot(12_500);
+    expect(afterBadSnap.turnId).toBe(1);
+    expect(afterBadSnap.turnStartedAt).toBe(10_000);
+    expect(afterBadSnap.turnEndsAt).toBe(startSnap.turnEndsAt);
+    expect(afterBadSnap.graceEndsAt).toBe(startSnap.graceEndsAt);
+    expect(afterBadSnap.serverNow).toBe(12_500);
+
+    // Valid answer advances turnId cleanly and mints fresh server deadlines
+    const good = await room.submitAnswer(activeId, 'Ghana', 6000, 13_000);
+    expect(good.valid).toBe(true);
+    const nextSnap = room.getSnapshot(13_000);
+    expect(nextSnap.turnId).toBe(2);
+    expect(nextSnap.turnStartedAt).toBe(13_000);
+    expect(nextSnap.turnEndsAt).toBe(13_000 + nextSnap.turnDurationMs);
+  });
 });

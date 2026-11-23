@@ -126,22 +126,39 @@ class D1KnowledgeTierStore implements KnowledgeTierStore {
   async save(input: {
     questionId: string;
     category: string;
+    normalizedInput?: string;
     canonicalKey: string;
     canonicalLabel: string;
     baseRarityScore: number;
   }): Promise<void> {
+    const now = Date.now();
     await this.db
       .prepare(
-        'INSERT OR IGNORE INTO cached_fallback_answers (question_id, normalized_input, canonical_label, base_rarity_score, created_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT OR REPLACE INTO cached_fallback_answers (question_id, normalized_input, canonical_label, base_rarity_score, created_at) VALUES (?, ?, ?, ?, ?)',
       )
       .bind(
         input.questionId,
         input.canonicalKey,
         input.canonicalLabel,
         input.baseRarityScore,
-        Date.now(),
+        now,
       )
       .run();
+
+    if (input.normalizedInput && input.normalizedInput !== input.canonicalKey) {
+      await this.db
+        .prepare(
+          'INSERT OR REPLACE INTO cached_fallback_answers (question_id, normalized_input, canonical_label, base_rarity_score, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .bind(
+          input.questionId,
+          input.normalizedInput,
+          input.canonicalLabel,
+          input.baseRarityScore,
+          now,
+        )
+        .run();
+    }
   }
 }
 
@@ -537,10 +554,11 @@ export class LobbyDirectoryDO {
   }
 }
 
+const TURN_ALARM_LENIENCY_MS = 350;
+
 export class CircleRoomDO {
   private engine: CircleRoomEngine | null = null;
   private sockets = new Map<WebSocket, string>();
-  private turnStartedAt = Date.now();
   private pendingConfig: CircleConfig | null = null;
 
   constructor(
@@ -613,22 +631,26 @@ export class CircleRoomDO {
   private async scheduleTurnAlarm(): Promise<void> {
     if (!this.engine) return;
     const snap = this.engine.getSnapshot();
-    if (snap.status !== 'playing' || !snap.activePlayerId) {
+    if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) {
       await this.state.storage?.deleteAlarm?.();
       return;
     }
-    this.turnStartedAt = Date.now();
-    await this.state.storage?.setAlarm?.(
-      this.turnStartedAt + snap.turnDurationMs + snap.graceDurationMs,
-    );
+    await this.state.storage?.setAlarm?.(snap.graceEndsAt + TURN_ALARM_LENIENCY_MS);
   }
 
   async alarm(): Promise<void> {
     if (!this.engine) return;
-    const snap = this.engine.getSnapshot();
-    if (snap.status !== 'playing' || !snap.activePlayerId) return;
+    const now = Date.now();
+    const snap = this.engine.getSnapshot(now);
+    if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) return;
+    // Guard against stale DO alarms firing before the current turn's authoritative grace deadline
+    if (now < snap.graceEndsAt - 50) {
+      await this.scheduleTurnAlarm();
+      return;
+    }
     const activeId = snap.activePlayerId;
-    const res = this.engine.handleTimeout(activeId);
+    const res = this.engine.handleTimeout(activeId, now);
+    await this.scheduleTurnAlarm();
     this.broadcast({
       type: 'turn_timeout',
       playerId: activeId,
@@ -636,8 +658,7 @@ export class CircleRoomDO {
       remainingLeaves: res.remainingLeaves,
     });
     this.broadcast({ type: 'room_state', snapshot: this.engine.getSnapshot() });
-    await this.syncLobby();
-    await this.scheduleTurnAlarm();
+    void this.syncLobby();
   }
 
   private broadcast(payload: unknown): void {
@@ -696,10 +717,12 @@ export class CircleRoomDO {
               server.send(JSON.stringify({ type: 'error', message: res.reason }));
               return;
             }
-            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
-            await this.syncLobby();
             await this.scheduleTurnAlarm();
+            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+            void this.syncLobby();
           }
+        } else if (msg.type === 'sync_clock') {
+          server.send(JSON.stringify({ type: 'room_state', snapshot: engine.getSnapshot() }));
         } else if (msg.type === 'typing') {
           const playerId = this.sockets.get(server);
           if (playerId) {
@@ -725,12 +748,12 @@ export class CircleRoomDO {
         } else if (msg.type === 'submit_answer') {
           const playerId = this.sockets.get(server);
           if (playerId) {
-            const snap = engine.getSnapshot();
-            const remainingMs = Math.max(
-              0,
-              snap.turnDurationMs - (Date.now() - this.turnStartedAt),
-            );
+            const now = Date.now();
+            const remainingMs = engine.getRemainingTurnMs(now);
             const result = await engine.submitAnswer(playerId, msg.text, remainingMs);
+            if (result.valid) {
+              await this.scheduleTurnAlarm();
+            }
             this.broadcast({
               type: 'answer_result',
               playerId,
@@ -745,10 +768,7 @@ export class CircleRoomDO {
               firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
             });
             this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
-            await this.syncLobby();
-            if (result.valid) {
-              await this.scheduleTurnAlarm();
-            }
+            void this.syncLobby();
           }
         } else if (msg.type === 'kick_player') {
           const playerId = this.sockets.get(server);

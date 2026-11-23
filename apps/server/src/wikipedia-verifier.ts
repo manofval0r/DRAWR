@@ -1,6 +1,8 @@
 import {
   damerauLevenshtein,
+  hasConflictingInstallmentNumber,
   normalizeGuess,
+  normalizeInstallmentTokens,
   type QuestionVerifyRule,
 } from '@deepcut/shared';
 import type { FallbackValidator } from './validator';
@@ -20,13 +22,90 @@ interface WikiTaxonomyPage {
   title?: string;
   description?: string;
   categories?: Array<{ title?: string }>;
+  pageviews?: Record<string, number | null>;
+  length?: number;
 }
 
 interface WikiSearchResponse {
   query?: {
     search?: WikiSearchHit[];
     pages?: WikiTaxonomyPage[] | Record<string, WikiTaxonomyPage>;
+    redirects?: Array<{ from?: string; to?: string }>;
+    normalized?: Array<{ from?: string; to?: string }>;
   };
+}
+
+const CATEGORY_DISAMBIGUATION_HINT: Partial<Record<string, string>> = {
+  movies: 'film',
+  animals: 'animal',
+  sports: 'sport',
+  music: 'song album',
+  superheroes: 'comics',
+  computer_hardware: 'computer hardware',
+  computer_software: 'software',
+  countries: 'country',
+  korea: 'Korea',
+  nigeria: 'Nigeria',
+  history: 'history',
+  famous_people: 'biography',
+};
+
+function clampScore(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function interpLog(val: number, lowV: number, highV: number, lowScore: number, highScore: number): number {
+  const ratio =
+    (Math.log10(Math.max(1, val)) - Math.log10(lowV)) /
+    (Math.log10(highV) - Math.log10(lowV));
+  return clampScore(lowScore + (highScore - lowScore) * ratio, Math.min(lowScore, highScore), Math.max(lowScore, highScore));
+}
+
+/**
+ * Maps real 14-day Wikipedia daily pageview readership (with article byte-length
+ * fallback) to Deepcut's calibrated 0..1 base rarity scale so mainstream hits score
+ * Common/Clever and true deep cuts earn Obscure, Phantom, or Drawn Once.
+ */
+export function computeWikipediaRarityScore(
+  pageviews?: Record<string, number | null>,
+  articleLength?: number,
+): number {
+  if (pageviews) {
+    let total = 0;
+    let days = 0;
+    for (const val of Object.values(pageviews)) {
+      if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+        total += val;
+        days += 1;
+      }
+    }
+    if (days > 0) {
+      const avg = total / days;
+      let score: number;
+      if (avg >= 3000) {
+        score = clampScore(0.34 - Math.log10(avg / 3000) * 0.08, 0.22, 0.34);
+      } else if (avg >= 700) {
+        score = interpLog(avg, 700, 3000, 0.61, 0.42);
+      } else if (avg >= 150) {
+        score = interpLog(avg, 150, 700, 0.82, 0.66);
+      } else if (avg >= 35) {
+        score = interpLog(avg, 35, 150, 0.89, 0.85);
+      } else {
+        score = interpLog(Math.max(1, avg), 1, 35, 0.94, 0.91);
+      }
+      return Number(score.toFixed(2));
+    }
+  }
+
+  if (typeof articleLength === 'number' && Number.isFinite(articleLength) && articleLength > 0) {
+    if (articleLength >= 90_000) return 0.34;
+    if (articleLength >= 35_000) return 0.54;
+    if (articleLength >= 12_000) return 0.74;
+    if (articleLength >= 4_000) return 0.86;
+    return 0.92;
+  }
+
+  return 0.86;
 }
 
 const STOP_WORDS = new Set([
@@ -568,25 +647,34 @@ function extractPromptKeywords(promptText: string): string[] {
     .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
 }
 
-function isTitleMatch(rawInput: string, candidateTitle: string): boolean {
-  const normInput = normalizeGuess(rawInput);
-  const normTitle = normalizeGuess(stripParenthetical(candidateTitle));
-  if (!normInput || !normTitle) return false;
-  if (normInput === normTitle) return true;
+function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
+  const normTarget = normalizeGuess(stripParenthetical(rawTarget));
+  if (!normInput || !normTarget) return false;
+  if (normInput === normTarget) return true;
+
+  // Normalize sequel numerals/words ("oceans 12" <-> "oceans twelve", "rocky 2" <-> "rocky ii")
+  const instInput = normalizeInstallmentTokens(normInput);
+  const instTarget = normalizeInstallmentTokens(normTarget);
+  if (instInput && instInput === instTarget) return true;
+
+  // Never allow conflicting sequel/installment numbers ("Shrek 2" must NOT match "Shrek" or "Shrek 3")
+  if (hasConflictingInstallmentNumber(normInput, normTarget)) {
+    return false;
+  }
 
   // Compare space-stripped forms so "banded seacrait" <-> "banded sea krait" has edit distance 1!
-  const compactInput = normInput.replace(/\s+/g, '');
-  const compactTitle = normTitle.replace(/\s+/g, '');
+  const compactInput = instInput.replace(/\s+/g, '');
+  const compactTitle = instTarget.replace(/\s+/g, '');
   if (compactInput === compactTitle) return true;
 
   const maxLen = Math.max(compactInput.length, compactTitle.length);
   const maxDist = maxLen >= 11 ? 3 : maxLen >= 6 ? 2 : 1;
   if (damerauLevenshtein(compactInput, compactTitle) <= maxDist) return true;
-  if (damerauLevenshtein(normInput, normTitle) <= maxDist) return true;
+  if (damerauLevenshtein(instInput, instTarget) <= maxDist) return true;
 
   // Multi-word salient token overlap (e.g. "sea krait" inside "banded sea krait")
-  const inputTokens = normInput.split(' ').filter((t) => t.length >= 3);
-  const titleTokens = normTitle.split(' ').filter((t) => t.length >= 3);
+  const inputTokens = instInput.split(' ').filter((t) => t.length >= 3);
+  const titleTokens = instTarget.split(' ').filter((t) => t.length >= 3);
   if (inputTokens.length >= 2 && titleTokens.length >= 2) {
     let matched = 0;
     for (const it of inputTokens) {
@@ -599,6 +687,31 @@ function isTitleMatch(rawInput: string, candidateTitle: string): boolean {
     }
   }
 
+  return false;
+}
+
+function isTitleMatch(
+  rawInput: string,
+  candidateTitle: string,
+  redirectFromList: string[] = [],
+): boolean {
+  const normInput = normalizeGuess(rawInput);
+  if (!normInput) return false;
+  if (isSingleTitleMatch(normInput, candidateTitle)) return true;
+
+  for (const rFrom of redirectFromList) {
+    // When matching via a redirect (e.g. "Ocean's 12" -> "Ocean's Twelve"), still block if
+    // the resolved canonical page itself carries a different sequel number!
+    if (
+      !hasConflictingInstallmentNumber(
+        normInput,
+        normalizeGuess(stripParenthetical(candidateTitle)),
+      ) &&
+      isSingleTitleMatch(normInput, rFrom)
+    ) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -709,27 +822,52 @@ function matchesDomain(
   return hasDomainHit || hasPromptHit;
 }
 
-function matchesVerifyRule(
+function checkVerifyRule(
   rule: QuestionVerifyRule,
   title: string,
   description: string,
   categories: string[],
-): boolean {
+): { ok: boolean; explicitExcluded: boolean } {
   const haystack = `${title} ${description} ${categories.join(' ')}`.toLowerCase();
   if (rule.excludeAny && rule.excludeAny.some((kw) => hasWordMatch(haystack, kw))) {
-    return false;
+    return { ok: false, explicitExcluded: true };
   }
   if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(haystack, kw))) {
-    return false;
+    return { ok: false, explicitExcluded: false };
   }
-  return rule.requireAny.some((kw) => hasWordMatch(haystack, kw));
+  return { ok: rule.requireAny.some((kw) => hasWordMatch(haystack, kw)), explicitExcluded: false };
 }
 
-function extractCandidates(data: WikiSearchResponse): Array<{
+interface ExtractedCandidate {
   title: string;
   description: string;
   categories: string[];
-}> {
+  redirectFrom: string[];
+  pageviews?: Record<string, number | null>;
+  length?: number;
+}
+
+function extractCandidates(data: WikiSearchResponse): ExtractedCandidate[] {
+  const redirectMap = new Map<string, string[]>();
+  const normalizedMap = new Map<string, string[]>();
+  for (const n of data.query?.normalized ?? []) {
+    if (n.from && n.to) {
+      const list = normalizedMap.get(n.to) ?? [];
+      list.push(n.from);
+      normalizedMap.set(n.to, list);
+    }
+  }
+  for (const r of data.query?.redirects ?? []) {
+    if (r.from && r.to) {
+      const list = redirectMap.get(r.to) ?? [];
+      list.push(r.from);
+      for (const orig of normalizedMap.get(r.from) ?? []) {
+        list.push(orig);
+      }
+      redirectMap.set(r.to, list);
+    }
+  }
+
   const pagesRaw = data.query?.pages;
   if (pagesRaw) {
     const pages = Array.isArray(pagesRaw) ? pagesRaw : Object.values(pagesRaw);
@@ -737,13 +875,19 @@ function extractCandidates(data: WikiSearchResponse): Array<{
       .slice()
       .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
       .filter((p) => Boolean(p.title?.trim()))
-      .map((p) => ({
-        title: p.title!.trim(),
-        description: p.description?.trim() ?? '',
-        categories: (p.categories ?? [])
-          .map((c) => (c.title ?? '').replace(/^Category:/i, '').trim())
-          .filter(Boolean),
-      }));
+      .map((p) => {
+        const title = p.title!.trim();
+        return {
+          title,
+          description: p.description?.trim() ?? '',
+          categories: (p.categories ?? [])
+            .map((c) => (c.title ?? '').replace(/^Category:/i, '').trim())
+            .filter(Boolean),
+          redirectFrom: [...(redirectMap.get(title) ?? []), ...(normalizedMap.get(title) ?? [])],
+          pageviews: p.pageviews,
+          length: p.length,
+        };
+      });
   }
   // Backward-compatible fallback for legacy list=search responses/mocks
   const hits = data.query?.search ?? [];
@@ -753,6 +897,7 @@ function extractCandidates(data: WikiSearchResponse): Array<{
       title: h.title!.trim(),
       description: h.snippet ?? '',
       categories: [],
+      redirectFrom: [],
     }));
 }
 
@@ -770,16 +915,68 @@ function getEdgeCache(): CfEdgeCache | null {
   }
 }
 
+async function fetchWikiSearch(
+  searchQuery: string,
+  fetchFn: typeof fetch,
+  signal: AbortSignal,
+  useCustomFetch: boolean,
+): Promise<WikiSearchResponse | null> {
+  const url =
+    'https://en.wikipedia.org/w/api.php' +
+    `?action=query&generator=search&gsrsearch=${encodeURIComponent(searchQuery)}` +
+    '&gsrlimit=6&prop=categories|description|pageviews|info&cllimit=25&clshow=!hidden' +
+    '&pvipdays=14&redirects=1&utf8=1&format=json&formatversion=2';
+
+  const edgeCache = useCustomFetch ? null : getEdgeCache();
+  const cacheKey = edgeCache ? new Request(url, { method: 'GET' }) : null;
+  let data: WikiSearchResponse | null = null;
+
+  if (edgeCache && cacheKey) {
+    const cachedRes = await edgeCache.match(cacheKey).catch(() => undefined);
+    if (cachedRes?.ok) {
+      data = (await cachedRes.json().catch(() => null)) as WikiSearchResponse | null;
+    }
+  }
+
+  if (!data) {
+    const res = await fetchFn(url, {
+      method: 'GET',
+      signal,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'DeepcutTriviaBot/2.1 (https://deepcut.app)',
+      },
+    });
+
+    if (!res.ok) return null;
+
+    if (edgeCache && cacheKey) {
+      const toCache = new Response(res.clone().body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      });
+      void edgeCache.put(cacheKey, toCache).catch(() => {});
+    }
+
+    data = (await res.json()) as WikiSearchResponse;
+  }
+
+  return data;
+}
+
 /**
  * Tier 2.5 Non-AI Structured Taxonomy Verifier powered by MediaWiki's single-request
- * `generator=search` + `prop=categories|description` API (Wikidata short description
- * + non-hidden Wikipedia Categories), cached at the Cloudflare Edge (24h) and
- * written through into Cloudflare D1 `cached_fallback_answers` for sub-15ms repeats.
+ * `generator=search` + `prop=categories|description|pageviews|info` API (Wikidata short
+ * description, non-hidden Wikipedia Categories, official redirects, and 14-day readership
+ * rarity scoring), cached at the Cloudflare Edge (24h) and written through into Cloudflare D1.
  */
 export function createWikipediaVerifier(
   options?: WikipediaVerifierOptions,
 ): FallbackValidator {
-  const timeoutMs = options?.timeoutMs ?? 1600;
+  const timeoutMs = options?.timeoutMs ?? 2400;
   const fetchFn = options?.fetchImpl ?? fetch;
   const useCustomFetch = Boolean(options?.fetchImpl);
 
@@ -796,74 +993,75 @@ export function createWikipediaVerifier(
       return { valid: false };
     }
 
+    const startedAt = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    try {
-      const url =
-        'https://en.wikipedia.org/w/api.php' +
-        `?action=query&generator=search&gsrsearch=${encodeURIComponent(cleaned)}` +
-        '&gsrlimit=5&prop=categories|description&cllimit=25&clshow=!hidden' +
-        '&redirects=1&utf8=1&format=json&formatversion=2';
-
-      const edgeCache = useCustomFetch ? null : getEdgeCache();
-      const cacheKey = edgeCache ? new Request(url, { method: 'GET' }) : null;
-      let data: WikiSearchResponse | null = null;
-
-      if (edgeCache && cacheKey) {
-        const cachedRes = await edgeCache.match(cacheKey).catch(() => undefined);
-        if (cachedRes?.ok) {
-          data = (await cachedRes.json().catch(() => null)) as WikiSearchResponse | null;
-        }
-      }
-
-      if (!data) {
-        const res = await fetchFn(url, {
-          method: 'GET',
-          signal: controller.signal,
-          headers: {
-            Accept: 'application/json',
-            'User-Agent': 'DeepcutTriviaBot/2.0 (https://deepcut.app)',
-          },
-        });
-
-        if (!res.ok) return { valid: false };
-
-        if (edgeCache && cacheKey) {
-          const toCache = new Response(res.clone().body, {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json',
-              'Cache-Control': 'public, max-age=86400',
-            },
-          });
-          void edgeCache.put(cacheKey, toCache).catch(() => {});
-        }
-
-        data = (await res.json()) as WikiSearchResponse;
-      }
-
-      const candidates = extractCandidates(data);
-
+    const evaluateCandidates = (candidates: ExtractedCandidate[]) => {
+      let hitExplicitExclude = false;
       for (const cand of candidates) {
-        if (!isTitleMatch(cleaned, cand.title)) continue;
+        if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom)) continue;
 
-        const domainOk = question.verifyRule
-          ? matchesVerifyRule(question.verifyRule, cand.title, cand.description, cand.categories)
-          : matchesDomain(
-              question.category,
-              question.text,
-              cand.title,
-              `${cand.description} ${cand.categories.join(' ')}`,
-            );
-
-        if (!domainOk) continue;
+        if (question.verifyRule) {
+          const check = checkVerifyRule(
+            question.verifyRule,
+            cand.title,
+            cand.description,
+            cand.categories,
+          );
+          if (check.explicitExcluded) {
+            hitExplicitExclude = true;
+            continue;
+          }
+          if (!check.ok) continue;
+        } else {
+          const domainOk = matchesDomain(
+            question.category,
+            question.text,
+            cand.title,
+            `${cand.description} ${cand.categories.join(' ')}`,
+          );
+          if (!domainOk) continue;
+        }
 
         return {
-          valid: true,
-          canonical: stripParenthetical(cand.title),
-          baseRarityScore: 0.86,
+          match: {
+            valid: true as const,
+            canonical: stripParenthetical(cand.title),
+            baseRarityScore: computeWikipediaRarityScore(cand.pageviews, cand.length),
+          },
+          hitExplicitExclude,
         };
+      }
+      return { match: null, hitExplicitExclude };
+    };
+
+    try {
+      const data1 = await fetchWikiSearch(cleaned, fetchFn, controller.signal, useCustomFetch);
+      if (!data1) return { valid: false };
+
+      const res1 = evaluateCandidates(extractCandidates(data1));
+      if (res1.match) return res1.match;
+
+      // Smart disambiguated retry (max 1 extra call) when pass 1 didn't hit an explicit excludeAny
+      const hint = CATEGORY_DISAMBIGUATION_HINT[question.category];
+      const elapsed = Date.now() - startedAt;
+      if (
+        !res1.hitExplicitExclude &&
+        hint &&
+        !norm.includes(hint.toLowerCase()) &&
+        timeoutMs - elapsed > 700
+      ) {
+        const data2 = await fetchWikiSearch(
+          `${cleaned} ${hint}`,
+          fetchFn,
+          controller.signal,
+          useCustomFetch,
+        );
+        if (data2) {
+          const res2 = evaluateCandidates(extractCandidates(data2));
+          if (res2.match) return res2.match;
+        }
       }
 
       return { valid: false };

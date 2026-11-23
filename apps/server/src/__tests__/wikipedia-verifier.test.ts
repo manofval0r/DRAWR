@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CuratedQuestion } from '../packs/types';
 import { createTieredFallback } from '../llm-fallback';
-import { createWikipediaVerifier } from '../wikipedia-verifier';
+import {
+  computeWikipediaRarityScore,
+  createWikipediaVerifier,
+} from '../wikipedia-verifier';
 
 const MARINE_QUESTION: CuratedQuestion = {
   id: 'animals-ocean-marine',
@@ -266,5 +269,190 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
       ]),
     })({ question: reptileQ, rawInput: 'Axolotl' });
     expect(axolotlRejected.valid).toBe(false);
+  });
+
+  it('scores Tier 2.5 rarity dynamically from Wikipedia pageviews & article length', () => {
+    const makePv = (daily: number) =>
+      Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, daily]));
+
+    expect(computeWikipediaRarityScore(makePv(5000))).toBeLessThan(0.35); // Common
+    const clever = computeWikipediaRarityScore(makePv(1390));
+    expect(clever).toBeGreaterThanOrEqual(0.35);
+    expect(clever).toBeLessThan(0.65); // Clever
+    const obscure = computeWikipediaRarityScore(makePv(383));
+    expect(obscure).toBeGreaterThanOrEqual(0.65);
+    expect(obscure).toBeLessThan(0.85); // Obscure
+    const phantom = computeWikipediaRarityScore(makePv(60));
+    expect(phantom).toBeGreaterThanOrEqual(0.85);
+    expect(phantom).toBeLessThan(0.9); // Phantom
+    expect(computeWikipediaRarityScore(makePv(10))).toBeGreaterThanOrEqual(0.9); // Drawn Once
+
+    // Length fallback and legacy undefined fallback
+    expect(computeWikipediaRarityScore(undefined, 110_000)).toBeLessThan(0.35);
+    expect(computeWikipediaRarityScore(undefined, 20_000)).toBeGreaterThanOrEqual(0.65);
+    expect(computeWikipediaRarityScore(undefined, undefined)).toBe(0.86);
+  });
+
+  it('accepts official Wikipedia redirects and blocks sequel installment mismatches', async () => {
+    const moviesQ: CuratedQuestion = {
+      id: 'movies-action',
+      category: 'movies',
+      text: 'Name an action or heist movie',
+      poolSize: 'open',
+      estimatedAnswerCount: 400,
+      verifyRule: {
+        requireAny: ['film', 'films', 'movie'],
+        excludeAny: ['video game', 'soundtrack'],
+      },
+      answers: [],
+    };
+
+    const makePv = (daily: number) => ({ '2026-11-10': daily, '2026-11-11': daily });
+
+    // Official Wikipedia redirect: "Ocean's 12" -> "Ocean's Twelve"
+    const oceansVerifier = createWikipediaVerifier({
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              redirects: [{ from: "Ocean's 12", to: "Ocean's Twelve" }],
+              pages: [
+                {
+                  index: 1,
+                  title: "Ocean's Twelve",
+                  description: '2004 film by Steven Soderbergh',
+                  categories: ['2004 films', 'Heist films'],
+                  pageviews: makePv(1390),
+                  length: 19799,
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch,
+    });
+    const oceansHit = await oceansVerifier({ question: moviesQ, rawInput: "Ocean's 12" });
+    expect(oceansHit.valid).toBe(true);
+    expect(oceansHit.canonical).toBe("Ocean's Twelve");
+    expect(oceansHit.baseRarityScore).toBeLessThan(0.65);
+
+    // Sequel guard: "Shrek 2" MUST NOT match "Shrek" or "Shrek the Third"
+    const shrekVerifier = createWikipediaVerifier({
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: [
+                {
+                  index: 1,
+                  title: 'Shrek',
+                  description: '2001 animated film',
+                  categories: ['2001 films', 'Animated films'],
+                  pageviews: makePv(4500),
+                },
+                {
+                  index: 2,
+                  title: 'Shrek 2',
+                  description: '2004 DreamWorks Animation film',
+                  categories: ['2004 films', 'Animated films'],
+                  pageviews: makePv(1390),
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch,
+    });
+    const shrek2Hit = await shrekVerifier({ question: moviesQ, rawInput: 'Shrek 2' });
+    expect(shrek2Hit.valid).toBe(true);
+    expect(shrek2Hit.canonical).toBe('Shrek 2');
+    expect(shrek2Hit.baseRarityScore).toBeLessThan(0.65);
+
+    // If ONLY "Shrek" comes back when player typed "Shrek 2", reject rather than returning "Shrek"!
+    const onlyShrek1 = createWikipediaVerifier({
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: [
+                {
+                  index: 1,
+                  title: 'Shrek',
+                  description: '2001 animated film',
+                  categories: ['2001 films'],
+                  pageviews: makePv(4500),
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch,
+    });
+    const badMatch = await onlyShrek1({ question: moviesQ, rawInput: 'Shrek 2' });
+    expect(badMatch.valid).toBe(false);
+  });
+
+  it('retries ambiguous single-word answers with a category disambiguation hint', async () => {
+    const moviesQ: CuratedQuestion = {
+      id: 'movies-indie',
+      category: 'movies',
+      text: 'Name any feature film',
+      poolSize: 'open',
+      estimatedAnswerCount: 500,
+      verifyRule: {
+        requireAny: ['film', 'films', 'movie'],
+        excludeAny: ['video game', 'soundtrack'],
+      },
+      answers: [],
+    };
+
+    let callCount = 0;
+    const disambigVerifier = createWikipediaVerifier({
+      fetchImpl: (async (url: string | URL | Request) => {
+        callCount += 1;
+        const u = String(url);
+        if (u.includes('gsrsearch=Rubber&')) {
+          return new Response(
+            JSON.stringify({
+              query: {
+                pages: [
+                  {
+                    index: 1,
+                    title: 'Natural rubber',
+                    description: 'Elastomer material from latex',
+                    categories: ['Polymers', 'Elastomers'],
+                    pageviews: { '2026-11-10': 1500 },
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: [
+                {
+                  index: 1,
+                  title: 'Rubber (2010 film)',
+                  description: '2010 French-American comedy-horror film',
+                  categories: ['2010 films', 'Independent films'],
+                  pageviews: { '2026-11-10': 220 },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as unknown as typeof fetch,
+    });
+
+    const hit = await disambigVerifier({ question: moviesQ, rawInput: 'Rubber' });
+    expect(callCount).toBe(2);
+    expect(hit.valid).toBe(true);
+    expect(hit.canonical).toBe('Rubber');
+    expect(hit.baseRarityScore).toBeGreaterThanOrEqual(0.65);
+    expect(hit.baseRarityScore).toBeLessThan(0.85);
   });
 });
