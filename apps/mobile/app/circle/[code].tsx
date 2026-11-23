@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -58,7 +59,7 @@ import {
 } from '../../src/components/ChalkReactions';
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
-import { MechanicalClock } from '../../src/components/MechanicalClock';
+import { MechanicalClock, type ClockRarityStamp } from '../../src/components/MechanicalClock';
 import { PostMatchActions, PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
@@ -94,7 +95,7 @@ import {
 } from '../../src/settings';
 import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
-import { useKeyboardInset } from '../../src/useKeyboardInset';
+import { useAdaptiveKeyboardLift, useKeyboardInset } from '../../src/useKeyboardInset';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
   { id: 'bot_valor', name: 'Valor', ola: 1580 },
@@ -357,6 +358,7 @@ export default function CircleBoardScreen() {
   const [draft, setDraft] = useState('');
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
+  const keyboardLift = useAdaptiveKeyboardLift(keyboardInset, useSystemKeyboard && !isDesktopWeb);
   const [typingAssist, setTypingAssist] = useState<TypingAssistMode>('rescue_only');
   const [showStandingsDrawer, setShowStandingsDrawer] = useState(false);
   const [topDrawerTab, setTopDrawerTab] = useState<'standings' | 'history'>('standings');
@@ -366,12 +368,17 @@ export default function CircleBoardScreen() {
   const lastUrgentSecRef = useRef<number>(-1);
   const lastPromptIdRef = useRef<string | null>(null);
 
-  // Exact full-circle clock + grace period state
+  // Exact full-circle clock + grace period state (authoritative server wall-clock synced)
   const [totalTurnMs, setTotalTurnMs] = useState(30_000);
   const [remainingMs, setRemainingMs] = useState(30_000);
   const [totalGraceMs, setTotalGraceMs] = useState(2_200);
   const [graceRemainingMs, setGraceRemainingMs] = useState(2_200);
   const [lossTrigger, setLossTrigger] = useState(0);
+  const clockOffsetMsRef = useRef(0);
+  const serverTurnIdRef = useRef<number | null>(null);
+  const localTurnEndsAtRef = useRef<number | null>(null);
+  const localGraceEndsAtRef = useRef<number | null>(null);
+  const totalGraceMsRef = useRef(2_200);
 
   const [arenaSize, setArenaSize] = useState({ width: 320, height: 320 });
   const [stampBanner, setStampBanner] = useState<{
@@ -379,6 +386,52 @@ export default function CircleBoardScreen() {
     sub: string;
     color: string;
   } | null>(null);
+  const [clockRarityStamp, setClockRarityStamp] = useState<ClockRarityStamp | null>(null);
+  const rarityStampTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stampBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rarityStampTimerRef.current) clearTimeout(rarityStampTimerRef.current);
+      if (stampBannerTimerRef.current) clearTimeout(stampBannerTimerRef.current);
+      if (retryNoticeTimerRef.current) clearTimeout(retryNoticeTimerRef.current);
+    };
+  }, []);
+
+  const showTimedRetryNotice = (msg: string | null, durationMs = 2500) => {
+    if (retryNoticeTimerRef.current) {
+      clearTimeout(retryNoticeTimerRef.current);
+      retryNoticeTimerRef.current = null;
+    }
+    setRetryNotice(msg);
+    if (msg) {
+      retryNoticeTimerRef.current = setTimeout(() => {
+        setRetryNotice(null);
+        retryNoticeTimerRef.current = null;
+      }, durationMs);
+    }
+  };
+
+  const triggerClockRarityStamp = (
+    tier: RarityTier,
+    word: string,
+    points: number,
+    subtitle?: string,
+  ) => {
+    if (tier === 'common') return;
+    if (rarityStampTimerRef.current) {
+      clearTimeout(rarityStampTimerRef.current);
+      rarityStampTimerRef.current = null;
+    }
+    const id = `${tier}-${normalizeGuess(word)}-${Date.now()}`;
+    setClockRarityStamp({ id, tier, word, points, subtitle });
+    const durationMs = tier === 'drawn_once' || tier === 'phantom' ? 2100 : 1650;
+    rarityStampTimerRef.current = setTimeout(() => {
+      setClockRarityStamp((cur) => (cur?.id === id ? null : cur));
+      rarityStampTimerRef.current = null;
+    }, durationMs);
+  };
   const [inkMarks, setInkMarks] = useState<Array<{ id: string; text: string; color: string }>>([]);
   const [matchWinners, setMatchWinners] = useState<MatchWinners | null>(null);
   const [myOlaDelta, setMyOlaDelta] = useState<OlaDeltaResult | null>(null);
@@ -548,6 +601,7 @@ export default function CircleBoardScreen() {
                 const data = JSON.parse(String(evt.data));
                 if (data.type === 'room_state' && data.snapshot) {
                   const snap = data.snapshot;
+                  const prevActiveId = activePlayerIdRef.current;
                   setSeats(snap.seats);
                   setHostId(snap.hostId);
                   setMatchStatus(snap.status);
@@ -557,17 +611,63 @@ export default function CircleBoardScreen() {
                   if (snap.config?.mode === 'sequence' || snap.config?.mode === 'random') {
                     setMode(snap.config.mode);
                   }
-                  if (snap.activePlayerId) setActivePlayerId(snap.activePlayerId);
-                  if (snap.turnDurationMs) {
-                    setTotalTurnMs(snap.turnDurationMs);
-                    setRemainingMs(snap.turnDurationMs);
+                  if (snap.activePlayerId) {
+                    activePlayerIdRef.current = snap.activePlayerId;
+                    setActivePlayerId(snap.activePlayerId);
                   }
+
+                  const now = Date.now();
+                  if (snap.turnDurationMs) setTotalTurnMs(snap.turnDurationMs);
                   if (snap.graceDurationMs) {
+                    totalGraceMsRef.current = snap.graceDurationMs;
                     setTotalGraceMs(snap.graceDurationMs);
-                    setGraceRemainingMs(snap.graceDurationMs);
                   }
+
+                  if (
+                    snap.status === 'playing' &&
+                    typeof snap.turnEndsAt === 'number' &&
+                    typeof snap.graceEndsAt === 'number'
+                  ) {
+                    if (typeof snap.serverNow === 'number') {
+                      const sample = snap.serverNow - now;
+                      if (
+                        serverTurnIdRef.current === null ||
+                        Math.abs(sample - clockOffsetMsRef.current) > 1500
+                      ) {
+                        clockOffsetMsRef.current = sample;
+                      } else {
+                        clockOffsetMsRef.current = Math.round(
+                          clockOffsetMsRef.current * 0.7 + sample * 0.3,
+                        );
+                      }
+                    }
+                    serverTurnIdRef.current = typeof snap.turnId === 'number' ? snap.turnId : null;
+                    const localTurnEnd = snap.turnEndsAt - clockOffsetMsRef.current;
+                    const localGraceEnd = snap.graceEndsAt - clockOffsetMsRef.current;
+                    localTurnEndsAtRef.current = localTurnEnd;
+                    localGraceEndsAtRef.current = localGraceEnd;
+                    const rem = Math.max(0, localTurnEnd - now);
+                    const gBase = snap.graceDurationMs ?? totalGraceMsRef.current;
+                    const graceRem = rem > 0 ? gBase : Math.max(0, localGraceEnd - now);
+                    setRemainingMs(rem);
+                    setGraceRemainingMs(graceRem);
+                  } else if (snap.status !== 'playing') {
+                    serverTurnIdRef.current = null;
+                    localTurnEndsAtRef.current = null;
+                    localGraceEndsAtRef.current = null;
+                  } else if (snap.activePlayerId && snap.activePlayerId !== prevActiveId) {
+                    // Backward-compatible fallback for snapshots without server deadlines
+                    const dur = snap.turnDurationMs ?? totalTurnMs;
+                    const gDur = snap.graceDurationMs ?? totalGraceMsRef.current;
+                    localTurnEndsAtRef.current = now + dur;
+                    localGraceEndsAtRef.current = now + dur + gDur;
+                    setRemainingMs(dur);
+                    setGraceRemainingMs(gDur);
+                  }
+
                   if (snap.currentQuestion?.id) {
                     if (lastPromptIdRef.current && lastPromptIdRef.current !== snap.currentQuestion.id) {
+                      usedKeysRef.current.clear();
                       setDrawnHistory([]);
                     }
                     lastPromptIdRef.current = snap.currentQuestion.id;
@@ -615,7 +715,7 @@ export default function CircleBoardScreen() {
                     hapticNotify(Haptics.NotificationFeedbackType.Warning);
                     playSound('wrong');
                     setDraft('');
-                    setRetryNotice(
+                    showTimedRetryNotice(
                       data.reason === 'duplicate'
                         ? `"${data.word}" already drawn. Try another.`
                         : `"${data.word}" did not match. Keep trying.`,
@@ -623,27 +723,34 @@ export default function CircleBoardScreen() {
                   } else if (data.valid) {
                     usedKeysRef.current.add(normalizeGuess(String(data.word ?? '')));
                     playSound(data.leavesInkMark ? 'rareStamp' : 'accept');
+                    const tier = (data.tier as RarityTier) ?? 'common';
+                    const pts = Number(data.points ?? 1);
+                    const wordStr = String(data.word ?? '');
                     setDrawnHistory((prev) => [
                       ...prev,
                       {
-                        id: `${normalizeGuess(String(data.word ?? ''))}-${Date.now()}`,
-                        word: String(data.word ?? ''),
-                        tier: (data.tier as RarityTier) ?? 'common',
-                        points: Number(data.points ?? 1),
+                        id: `${normalizeGuess(wordStr)}-${Date.now()}`,
+                        word: wordStr,
+                        tier,
+                        points: pts,
                         playerName: String(data.username ?? data.playerId ?? 'Player'),
                       },
                     ]);
                     if (data.playerId === p.playerId) {
                       setDraft('');
-                      setRetryNotice(null);
+                      showTimedRetryNotice(null);
                     }
-                    if (data.leavesInkMark && data.tier) {
-                      hapticNotify(Haptics.NotificationFeedbackType.Success);
-                      const col = COLORS.rarity[data.tier as keyof typeof COLORS.rarity] ?? COLORS.rarity.phantom;
-                      showStamp(
-                        String(data.tier).replace('_', ' ').toUpperCase(),
-                        `${data.word} · +${data.points} pts`,
-                        col,
+                    if (tier !== 'common') {
+                      if (data.leavesInkMark) {
+                        hapticNotify(Haptics.NotificationFeedbackType.Success);
+                      }
+                      triggerClockRarityStamp(
+                        tier,
+                        wordStr,
+                        pts,
+                        tier === 'drawn_once' && data.firstDrawnBy
+                          ? `First by ${String(data.firstDrawnBy)}`
+                          : undefined,
                       );
                     }
                   }
@@ -940,7 +1047,11 @@ export default function CircleBoardScreen() {
       setClockSiphonShrinkMs(0);
     }
 
+    const now = Date.now();
     expiredHandledRef.current = false;
+    totalGraceMsRef.current = graceMs;
+    localTurnEndsAtRef.current = now + effectiveTurnMs;
+    localGraceEndsAtRef.current = now + effectiveTurnMs + graceMs;
     setTotalTurnMs(effectiveTurnMs);
     setRemainingMs(effectiveTurnMs);
     setTotalGraceMs(graceMs);
@@ -959,19 +1070,40 @@ export default function CircleBoardScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isYourTurn]);
 
-  // Smooth 100ms ticker for full-circle short hand + grace period countdown
+  // Smooth wall-clock synced 100ms ticker for full-circle short hand + grace period countdown
   useEffect(() => {
     if (matchStatus !== 'playing') return;
-    const interval = setInterval(() => {
+    const syncTick = () => {
+      const turnEnd = localTurnEndsAtRef.current;
+      const graceEnd = localGraceEndsAtRef.current;
+      if (turnEnd !== null && graceEnd !== null) {
+        const now = Date.now();
+        const rem = Math.max(0, turnEnd - now);
+        const graceRem = rem > 0 ? totalGraceMsRef.current : Math.max(0, graceEnd - now);
+        setRemainingMs(rem);
+        setGraceRemainingMs(graceRem);
+        return;
+      }
       setRemainingMs((prev) => {
         if (prev > 100) return prev - 100;
         if (prev > 0) return 0;
-        // Main 360° circle finished -> drain explicit GRACE window!
         setGraceRemainingMs((g) => (g > 100 ? g - 100 : 0));
         return 0;
       });
-    }, 100);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(syncTick, 100);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncTick();
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({ type: 'sync_clock' }));
+        }
+      }
+    });
+    return () => {
+      clearInterval(interval);
+      appStateSub.remove();
+    };
   }, [matchStatus]);
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
@@ -1045,8 +1177,15 @@ export default function CircleBoardScreen() {
   };
 
   const showStamp = (title: string, sub: string, color: string) => {
+    if (stampBannerTimerRef.current) {
+      clearTimeout(stampBannerTimerRef.current);
+      stampBannerTimerRef.current = null;
+    }
     setStampBanner({ title, sub, color });
-    setTimeout(() => setStampBanner(null), 1600);
+    stampBannerTimerRef.current = setTimeout(() => {
+      setStampBanner(null);
+      stampBannerTimerRef.current = null;
+    }, 1600);
   };
 
   const finalizeMatchAndUpdateOla = (finalSeats: PlayerSeat[]) => {
@@ -1142,7 +1281,8 @@ export default function CircleBoardScreen() {
     setMatchWinners(null);
     setMyOlaDelta(null);
     setDraft('');
-    setRetryNotice(null);
+    showTimedRetryNotice(null);
+    setClockRarityStamp(null);
     const resetSeats = seats.map((s) => ({
       ...s,
       leaves: 3,
@@ -1305,14 +1445,20 @@ export default function CircleBoardScreen() {
     seatsRef.current = updatedSeats;
     setSeats(updatedSeats);
 
-    if (scored.leavesInkMark) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const color = COLORS.rarity[scored.tier];
-      showStamp(
-        scored.label.toUpperCase(),
-        `${canonical} · +${scored.points} pts${scored.tier === 'drawn_once' ? ` · First by ${player?.username ?? 'You'}` : ''}`,
-        color,
+    if (scored.tier !== 'common') {
+      if (scored.leavesInkMark) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      triggerClockRarityStamp(
+        scored.tier,
+        canonical,
+        scored.points,
+        scored.tier === 'drawn_once' ? `First by ${player?.username ?? 'You'}` : undefined,
       );
+    }
+
+    if (scored.leavesInkMark) {
+      const color = COLORS.rarity[scored.tier];
       setInkMarks((prev) => [
         ...prev.slice(-3),
         { id: `${key}-${Date.now()}`, text: `${scored.label} · ${canonical}`, color },
@@ -1409,7 +1555,7 @@ export default function CircleBoardScreen() {
   // Players can ALWAYS pre-type; only broadcast live keystrokes when it's YOUR turn!
   const handleTypingChange = (next: string) => {
     setDraft(next);
-    if (retryNotice) setRetryNotice(null);
+    if (retryNotice) showTimedRetryNotice(null);
     if (!isYourTurn || !profile) return;
     setSeats((prev) =>
       prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: next } : s)),
@@ -1446,9 +1592,10 @@ export default function CircleBoardScreen() {
         appSettings.serverHost,
       );
       if (remote?.valid && remote.canonical) {
-        const isExact = normalizeGuess(remote.canonical) === normalizeGuess(raw);
+        const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
+        const isExact = canonicalKey === normalizeGuess(raw);
         match = {
-          canonicalKey: normalizeGuess(remote.canonical),
+          canonicalKey,
           answer: {
             canonical: remote.canonical,
             baseRarityScore: remote.baseRarityScore ?? 0.72,
@@ -1473,7 +1620,7 @@ export default function CircleBoardScreen() {
       setSeats((prev) =>
         prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
       );
-      setRetryNotice(
+      showTimedRetryNotice(
         match
           ? `"${match.answer.canonical}" already drawn. Try another.`
           : `"${raw}" did not match. Keep trying.`,
@@ -1482,7 +1629,7 @@ export default function CircleBoardScreen() {
     }
 
     setDraft('');
-    setRetryNotice(
+    showTimedRetryNotice(
       match.rescued ? `Rescued "${raw}" -> ${match.answer.canonical}` : null,
     );
     commitWordForPlayer(profile.playerId, match.answer.canonical, match.answer.baseRarityScore);
@@ -1496,7 +1643,7 @@ export default function CircleBoardScreen() {
     setLossTrigger((n) => n + 1);
     playerStreakRef.current = 0;
     setDraft('');
-    setRetryNotice(null);
+    showTimedRetryNotice(null);
 
     if (seats.some((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor')) {
       updateBotQuip('player_timeout');
@@ -1565,7 +1712,7 @@ export default function CircleBoardScreen() {
     hapticNotify(Haptics.NotificationFeedbackType.Warning);
     playSound('bell');
     setDraft('');
-    setRetryNotice(null);
+    showTimedRetryNotice(null);
     setSayonaraBanner(customSayonaraMessage);
 
     const updatedSeats = seats.map((s) =>
@@ -1820,6 +1967,7 @@ export default function CircleBoardScreen() {
       drawerContent={standingsDrawerNode}
     >
       <SafeAreaView
+        onLayout={keyboardLift.onContainerLayout}
         style={[
           styles.deskBg,
           { backgroundColor: isYourTurn ? activeTheme.wood.deskActiveBg : activeTheme.wood.deskBg },
@@ -1837,6 +1985,7 @@ export default function CircleBoardScreen() {
           isDesktopWeb || (isLandscape && matchStatus !== 'playing')
             ? styles.rootLandscape
             : styles.rootPortrait,
+          keyboardLift.paddingBottom > 0 && { paddingBottom: keyboardLift.paddingBottom },
         ]}
       >
         {/* FULL-SCREEN CLASSROOM BOARD */}
@@ -2019,6 +2168,7 @@ export default function CircleBoardScreen() {
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
+              rarityStamp={clockRarityStamp}
             />
 
             {seats.map((seat, idx) => {

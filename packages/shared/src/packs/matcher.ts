@@ -3,6 +3,185 @@ import { doubleMetaphoneToken, normalizeGuess, phoneticNormalize } from './phone
 
 export { normalizeGuess, phoneticNormalize, doubleMetaphoneToken, phoneticPhraseSignature } from './phonetic';
 
+const ROMAN_INSTALLMENT_MAP: Record<string, string> = {
+  ii: '2',
+  iii: '3',
+  iv: '4',
+  v: '5',
+  vi: '6',
+  vii: '7',
+  viii: '8',
+  ix: '9',
+  x: '10',
+  xi: '11',
+  xii: '12',
+  xiii: '13',
+  xiv: '14',
+  xv: '15',
+  xvi: '16',
+  xvii: '17',
+  xviii: '18',
+  xix: '19',
+  xx: '20',
+};
+
+const WORD_INSTALLMENT_MAP: Record<string, string> = {
+  zero: '0',
+  one: '1',
+  two: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+  eight: '8',
+  nine: '9',
+  ten: '10',
+  eleven: '11',
+  twelve: '12',
+  thirteen: '13',
+  fourteen: '14',
+  fifteen: '15',
+  sixteen: '16',
+  seventeen: '17',
+  eighteen: '18',
+  nineteen: '19',
+  twenty: '20',
+  thirty: '30',
+  forty: '40',
+  fifty: '50',
+  hundred: '100',
+  first: '1',
+  second: '2',
+  third: '3',
+  fourth: '4',
+  fifth: '5',
+  sixth: '6',
+  seventh: '7',
+  eighth: '8',
+  ninth: '9',
+  tenth: '10',
+};
+
+const PART_PREFIX_TOKENS = new Set(['part', 'chapter', 'vol', 'volume', 'episode', 'act', 'phase', 'book', 'season']);
+const PART_ONE_STRIP_TOKENS = new Set(['1', 'one', 'first', 'i', 'part', 'pt']);
+
+/**
+ * Extracts canonical installment/sequel numbers from a `normalizeGuess`-formatted string.
+ * Maps Arabic digits ("12"), trailing attached digits ("shrek2" -> "2"), Roman numerals
+ * ("iv" -> "4", "xii" -> "12", while ignoring pronoun "I" unless preceded by "part"/"chapter"),
+ * and English number words ("twelve" -> "12", "second" -> "2").
+ */
+export function extractInstallmentNumbers(normalized: string): string[] {
+  if (!normalized) return [];
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  const nums: string[] = [];
+
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx]!;
+    if (/^\d+$/.test(tok)) {
+      nums.push(String(Number(tok)));
+      continue;
+    }
+    const attached = tok.match(/^[a-z]{3,}(\d+)$/);
+    if (attached?.[1]) {
+      nums.push(String(Number(attached[1])));
+      continue;
+    }
+    if (tok in ROMAN_INSTALLMENT_MAP) {
+      nums.push(ROMAN_INSTALLMENT_MAP[tok]!);
+      continue;
+    }
+    if (tok === 'i' && idx === tokens.length - 1 && idx > 0 && PART_PREFIX_TOKENS.has(tokens[idx - 1]!)) {
+      nums.push('1');
+      continue;
+    }
+    if (tok in WORD_INSTALLMENT_MAP) {
+      nums.push(WORD_INSTALLMENT_MAP[tok]!);
+    }
+  }
+  return nums;
+}
+
+/**
+ * Normalizes number words, Roman numerals, and attached sequel digits in a normalized
+ * phrase into canonical Arabic numbers so "Ocean's 12" and "Ocean's Twelve" share a key.
+ */
+export function normalizeInstallmentTokens(normalized: string): string {
+  if (!normalized) return '';
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx]!;
+    if (/^\d+$/.test(tok)) {
+      out.push(String(Number(tok)));
+      continue;
+    }
+    const attached = tok.match(/^([a-z]{3,})(\d+)$/);
+    if (attached?.[1] && attached[2]) {
+      out.push(attached[1], String(Number(attached[2])));
+      continue;
+    }
+    if (tok in ROMAN_INSTALLMENT_MAP) {
+      out.push(ROMAN_INSTALLMENT_MAP[tok]!);
+      continue;
+    }
+    if (tok === 'i' && idx === tokens.length - 1 && idx > 0 && PART_PREFIX_TOKENS.has(tokens[idx - 1]!)) {
+      out.push('1');
+      continue;
+    }
+    if (tok in WORD_INSTALLMENT_MAP) {
+      out.push(WORD_INSTALLMENT_MAP[tok]!);
+      continue;
+    }
+    out.push(tok);
+  }
+  return out.join(' ');
+}
+
+function stripPartOneQualifiers(normalized: string): string {
+  return normalized
+    .split(/\s+/)
+    .filter((t) => Boolean(t) && !PART_ONE_STRIP_TOKENS.has(t))
+    .join(' ');
+}
+
+function stripTrailingPartOne(normalized: string): string | null {
+  const stripped = normalized.replace(/\s+(?:part\s+)?(?:1|one|first|i)$/, '').trim();
+  if (!stripped || stripped === normalized || stripped.length < 2) return null;
+  return stripped;
+}
+
+/**
+ * Returns `true` when two titles carry incompatible sequel/installment numbers
+ * (e.g. "Shrek 2" vs "Shrek", "Ocean's 12" vs "Ocean's 8", "Rocky IV" vs "Rocky II").
+ * Allows explicit Part 1 equivalents ("Shrek 1" <-> "Shrek") and number-form
+ * equivalents ("Ocean's 12" <-> "Ocean's Twelve", "Rocky II" <-> "Rocky 2").
+ */
+export function hasConflictingInstallmentNumber(normA: string, normB: string): boolean {
+  const numsA = extractInstallmentNumbers(normA);
+  const numsB = extractInstallmentNumbers(normB);
+
+  if (numsA.length === 0 && numsB.length === 0) return false;
+  if (numsA.length === numsB.length && numsA.every((n, i) => n === numsB[i])) {
+    return false;
+  }
+
+  const oneVsEmpty =
+    (numsA.length === 1 && numsA[0] === '1' && numsB.length === 0) ||
+    (numsB.length === 1 && numsB[0] === '1' && numsA.length === 0);
+  if (oneVsEmpty) {
+    const baseA = stripPartOneQualifiers(normA);
+    const baseB = stripPartOneQualifiers(normB);
+    if (baseA && baseB && damerauLevenshtein(baseA, baseB) <= 1) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 const STOPWORDS = new Set([
   'the',
   'a',
@@ -91,6 +270,8 @@ interface IndexedAnswer {
 interface QuestionSearchIndex {
   items: IndexedAnswer[];
   exactMap: Map<string, IndexedAnswer>;
+  /** Exact lookup normalized for installment numerals ("oceans 12" <-> "oceans twelve", "rocky 2" <-> "rocky ii") */
+  installmentMap: Map<string, IndexedAnswer>;
   shorthandAliasMap: Map<string, IndexedAnswer>;
   /** SymSpell 1-delete dictionary for O(1) sub-millisecond typo rescue */
   deleteMap: Map<string, IndexedAnswer[]>;
@@ -122,6 +303,7 @@ function generateDeletes(word: string): string[] {
 
 function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
   const exactMap = new Map<string, IndexedAnswer>();
+  const installmentMap = new Map<string, IndexedAnswer>();
   const shorthandAliasMap = new Map<string, IndexedAnswer>();
   const deleteMap = new Map<string, IndexedAnswer[]>();
   const invertedTokens = new Map<string, Set<IndexedAnswer>>();
@@ -181,6 +363,8 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
 
     for (const k of keys) {
       if (!exactMap.has(k)) exactMap.set(k, entry);
+      const ik = normalizeInstallmentTokens(k);
+      if (ik && !installmentMap.has(ik)) installmentMap.set(ik, entry);
       registerDelete(k, entry);
     }
 
@@ -255,6 +439,7 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
   return {
     items,
     exactMap,
+    installmentMap,
     shorthandAliasMap,
     deleteMap,
     invertedTokens,
@@ -322,7 +507,7 @@ export function findCuratedMatch(
 
   const index = getIndex(question);
 
-  // 1. Exact canonical / alias lookup (O(1))
+  // 1. Exact canonical / alias lookup (O(1)), plus installment-numeral & trailing Part-1 equivalence
   const exactHit = index.exactMap.get(norm);
   if (exactHit) {
     const isCanon = exactHit.canonicalKey === norm;
@@ -335,9 +520,37 @@ export function findCuratedMatch(
     };
   }
 
+  const normInst = normalizeInstallmentTokens(norm);
+  if (normInst) {
+    const instHit = index.installmentMap.get(normInst);
+    if (instHit) {
+      return {
+        answer: instHit.answer,
+        canonicalKey: instHit.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'alias',
+      };
+    }
+  }
+
+  const partOneBase = stripTrailingPartOne(norm);
+  if (partOneBase) {
+    const partOneHit = index.exactMap.get(partOneBase) ?? index.installmentMap.get(partOneBase);
+    if (partOneHit) {
+      return {
+        answer: partOneHit.answer,
+        canonicalKey: partOneHit.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'alias',
+      };
+    }
+  }
+
   // 2. Pre-computed shorthand alias (unique surname / acronym like "lotr", "cloy", "sejong")
   const shorthandHit = index.shorthandAliasMap.get(norm);
-  if (shorthandHit) {
+  if (shorthandHit && !hasConflictingInstallmentNumber(norm, shorthandHit.canonicalKey)) {
     return {
       answer: shorthandHit.answer,
       canonicalKey: shorthandHit.canonicalKey,
@@ -351,7 +564,11 @@ export function findCuratedMatch(
 
   // 3. Exact phonetic match on full key ("kongo" == "congo", "phrans" == "france")
   if (norm.length >= 3) {
-    const phoneticHits = index.items.filter((it) => it.phoneticKeys.includes(pNorm));
+    const phoneticHits = index.items.filter(
+      (it) =>
+        !hasConflictingInstallmentNumber(norm, it.canonicalKey) &&
+        it.phoneticKeys.includes(pNorm),
+    );
     const chosen = pickPreferred(phoneticHits, usedKeys);
     if (chosen) {
       return {
@@ -388,8 +605,10 @@ export function findCuratedMatch(
     let bestUsed: { item: IndexedAnswer; dist: number } | null = null;
 
     for (const item of candidatePool) {
+      if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
       let minDist = 999;
       for (const k of item.keys) {
+        if (hasConflictingInstallmentNumber(norm, k)) continue;
         if (Math.abs(k.length - norm.length) > maxDist) continue;
         const d = damerauLevenshtein(norm, k);
         if (d < minDist) minDist = d;
@@ -413,8 +632,15 @@ export function findCuratedMatch(
         matchMethod: 'typo',
       };
     }
-    // Defer `bestUsed` until prefix/shorthand steps check for an unused match!
-    if (bestUsed) {
+    // Defer `bestUsed` only on tight pools or exact token-count matches so open-pool
+    // franchise variations/subtitles pass through cleanly to Tier 2.5 verification.
+    if (
+      bestUsed &&
+      !hasConflictingInstallmentNumber(norm, bestUsed.item.canonicalKey) &&
+      (question.poolSize === 'tight' ||
+        norm.split(' ').filter(Boolean).length ===
+          bestUsed.item.canonicalKey.split(' ').filter(Boolean).length)
+    ) {
       deferredUsedTypo = bestUsed.item;
     }
   }
@@ -425,8 +651,9 @@ export function findCuratedMatch(
     const phoneticPrefixHits: IndexedAnswer[] = [];
 
     for (const item of index.items) {
+      if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
       const directMatch =
-        item.keys.some((k) => k.startsWith(norm)) ||
+        item.keys.some((k) => !hasConflictingInstallmentNumber(norm, k) && k.startsWith(norm)) ||
         item.salientTokens.some(
           (t) => !index.genericTokens.has(t) && t.length >= norm.length && t.startsWith(norm),
         );
@@ -508,7 +735,11 @@ export function findCuratedMatch(
       for (const mt of matchedTokens) {
         const entries = index.invertedTokens.get(mt);
         if (entries) {
-          for (const e of entries) candidateSet.add(e);
+          for (const e of entries) {
+            if (!hasConflictingInstallmentNumber(norm, e.canonicalKey)) {
+              candidateSet.add(e);
+            }
+          }
         }
       }
 
@@ -541,6 +772,7 @@ export function findCuratedMatch(
     // Multi-token subset match (100% of player's salient tokens match candidate tokens with dist <= 1 or metaphone)
     const subsetMatches: IndexedAnswer[] = [];
     for (const item of index.items) {
+      if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
       const allTokensMatched = inputTokens.every((itok) => {
         const [imp] = doubleMetaphoneToken(itok);
         return item.salientTokens.some((ctok, idx) => {
@@ -574,6 +806,7 @@ export function findCuratedMatch(
     const pMax = pNorm.length >= 9 ? 2 : 1;
     let bestPhon: { item: IndexedAnswer; dist: number } | null = null;
     for (const item of index.items) {
+      if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
       for (const pk of item.phoneticKeys) {
         if (Math.abs(pk.length - pNorm.length) > pMax) continue;
         const d = damerauLevenshtein(pNorm, pk);

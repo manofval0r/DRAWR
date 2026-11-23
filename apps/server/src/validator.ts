@@ -62,6 +62,7 @@ export interface KnowledgeTierStore {
   save?(input: {
     questionId: string;
     category: string;
+    normalizedInput?: string;
     canonicalKey: string;
     canonicalLabel: string;
     baseRarityScore: number;
@@ -81,6 +82,7 @@ export type ValidateAnswerResult =
       valid: true;
       canonical: string;
       canonicalKey: string;
+      baseRarityScore: number;
       tier: RarityTier;
       label: string;
       points: number;
@@ -239,6 +241,7 @@ export class AnswerValidator {
             .save({
               questionId: qIndex.question.id,
               category: qIndex.question.category,
+              normalizedInput: normalized,
               canonicalKey: matched.canonicalKey,
               canonicalLabel: matched.canonical,
               baseRarityScore: rarity,
@@ -272,6 +275,7 @@ export class AnswerValidator {
       valid: true,
       canonical: matched.canonical,
       canonicalKey: matched.canonicalKey,
+      baseRarityScore: matched.baseRarityScore,
       tier: scored.tier,
       label: scored.label,
       points: scored.points,

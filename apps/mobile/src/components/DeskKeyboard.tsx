@@ -97,7 +97,9 @@ export function DeskKeyboard({
   const portraitInputH = isCompactHeight ? 38 : 42;
   const portraitRowGap = isCompactHeight ? 4.5 : 5.5;
   const portraitKeyFont = isCompactHeight ? 15.5 : 16.5;
-  const portraitBottomPad = Math.max(isCompactHeight ? 6 : 8, Math.min(12, Math.round(insets.bottom * 0.4)));
+  const portraitBottomPad = useSystemKeyboard
+    ? 4
+    : Math.max(isCompactHeight ? 6 : 8, Math.min(12, Math.round(insets.bottom * 0.4)));
 
   const splitKeyH = Math.max(30, Math.min(40, Math.round(windowHeight * 0.092)));
   const splitNumH = Math.max(24, Math.min(30, Math.round(windowHeight * 0.068)));
@@ -604,6 +606,8 @@ const styles = StyleSheet.create({
   systemInput: {
     flex: 1,
     height: '100%',
+    paddingVertical: 0,
+    textAlignVertical: 'center',
     color: COLORS.chalkText,
     fontSize: 15,
     fontWeight: '700',

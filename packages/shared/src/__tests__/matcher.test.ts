@@ -4,6 +4,7 @@ import {
   damerauLevenshtein,
   findCuratedMatch,
   getAutocompleteSuggestions,
+  normalizeGuess,
   shuffleQuestions,
   type CuratedQuestion,
 } from '../packs';
@@ -102,5 +103,52 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(shuffled.length).toBe(ALL_QUESTION_PACKS.length);
     expect(shuffled[0]?.id).not.toBe(first.id);
     expect(new Set(shuffled.map((q) => q.id)).size).toBe(ALL_QUESTION_PACKS.length);
+  });
+
+  it('keeps franchise installments and numbered sequels independent', () => {
+    const franchiseQ: CuratedQuestion = {
+      id: 'test-franchise-sequels',
+      category: 'movies',
+      text: 'Name an animated or heist franchise film',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      answers: [
+        { canonical: 'Shrek', baseRarityScore: 0.15 },
+        { canonical: "Ocean's 8", baseRarityScore: 0.35 },
+        { canonical: "Ocean's Eleven", baseRarityScore: 0.25 },
+        { canonical: "Ocean's Twelve", baseRarityScore: 0.45 },
+        { canonical: 'Toy Story', baseRarityScore: 0.12 },
+        { canonical: 'Toy Story 2', baseRarityScore: 0.25 },
+        { canonical: 'Rocky', baseRarityScore: 0.18 },
+        { canonical: 'Rocky II', baseRarityScore: 0.45 },
+        { canonical: 'Spider-Man', baseRarityScore: 0.15 },
+      ],
+    };
+
+    // "Shrek 1" is allowed to match unnumbered "Shrek", whereas "Shrek 2" MUST NOT collide!
+    expect(findCuratedMatch(franchiseQ, 'Shrek 1')?.answer.canonical).toBe('Shrek');
+    expect(findCuratedMatch(franchiseQ, 'Shrek 2', new Set(['shrek']))).toBeNull();
+    expect(findCuratedMatch(franchiseQ, 'Shrek 2')).toBeNull();
+
+    // "Ocean's 12" matches "Ocean's Twelve" and NEVER collides with "Ocean's 8" or "Ocean's Eleven"
+    const oceansOnly8: CuratedQuestion = {
+      ...franchiseQ,
+      id: 'test-oceans-8-only',
+      answers: [{ canonical: "Ocean's 8", baseRarityScore: 0.35 }],
+    };
+    const ocean8Key = normalizeGuess("Ocean's 8");
+    const ocean11Key = normalizeGuess("Ocean's Eleven");
+    expect(findCuratedMatch(oceansOnly8, "Ocean's 12", new Set([ocean8Key]))).toBeNull();
+    expect(findCuratedMatch(oceansOnly8, "Ocean's 12")).toBeNull();
+
+    const oceansTwelveHit = findCuratedMatch(franchiseQ, "Ocean's 12", new Set([ocean8Key, ocean11Key]));
+    expect(oceansTwelveHit?.answer.canonical).toBe("Ocean's Twelve");
+
+    // "Toy Story 3" and "Rocky IV" must remain independent so Tier 2.5 can verify them
+    expect(findCuratedMatch(franchiseQ, 'Toy Story 3', new Set(['toy story', 'toy story 2']))).toBeNull();
+    expect(findCuratedMatch(franchiseQ, 'Rocky IV', new Set(['rocky', 'rocky ii']))).toBeNull();
+
+    // "Spider-Man: Homecoming" on open pool must NOT collapse into used "Spider-Man"
+    expect(findCuratedMatch(franchiseQ, 'Spider-Man: Homecoming', new Set([normalizeGuess('Spider-Man')]))).toBeNull();
   });
 });
