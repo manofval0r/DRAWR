@@ -244,7 +244,7 @@ export default function SoloAfterHoursScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ cats?: string; customPackId?: string }>();
   const { width, height } = useWindowDimensions();
-  const keyboardInset = useKeyboardInset();
+  const keyboardInset = useKeyboardInset({ includeAndroid: true });
   const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
   const isTightVertical = !isLandscape && !isDesktopWeb && (height < 640 || keyboardInset > 80);
@@ -870,7 +870,7 @@ export default function SoloAfterHoursScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
-        enabled={useSystemKeyboard && !isDesktopWeb}
+        enabled={Platform.OS === 'ios' && useSystemKeyboard && !isDesktopWeb}
       >
       <View
         style={[
@@ -1047,8 +1047,9 @@ export default function SoloAfterHoursScreen() {
               : isLandscape && phaseState !== 'playing' && styles.controlsColLandscape,
           ]}
         >
-          {/* Live Visual VP + Next Milestone Strip (hidden during mobile landscape play to keep board huge) */}
-          {!(isLandscape && !isDesktopWeb && phaseState === 'playing') && (
+          {/* Live Visual VP + Next Milestone Strip (hidden during tight/landscape play to keep board legible) */}
+          {!(isLandscape && !isDesktopWeb && phaseState === 'playing') &&
+            !(isTightVertical && phaseState === 'playing') && (
           <Pressable
             onPress={() => router.push('/progress')}
             style={styles.liveProgressStrip}
@@ -1093,7 +1094,7 @@ export default function SoloAfterHoursScreen() {
                 <Text style={styles.title}>
                   {customPack ? customPack.title : 'After Hours (Solo)'}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   <Pressable
                     onPress={() => {
                       hapticSelect();
@@ -1540,6 +1541,7 @@ const styles = StyleSheet.create({
   },
   readyHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -1556,7 +1558,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   galleryBtnText: { color: '#f4e6b4', fontSize: 11, fontWeight: '800' },
-  title: { color: COLORS.chalkText, fontSize: 19, fontWeight: '900' },
+  title: { color: COLORS.chalkText, fontSize: 19, fontWeight: '900', flexShrink: 1 },
   sub: { color: COLORS.chalkDim, fontSize: 12, lineHeight: 17, fontWeight: '600' },
   catChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   catChip: {

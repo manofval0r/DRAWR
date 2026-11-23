@@ -260,7 +260,7 @@ export default function CircleBoardScreen() {
     customPackId?: string;
   }>();
   const { width, height } = useWindowDimensions();
-  const keyboardInset = useKeyboardInset();
+  const keyboardInset = useKeyboardInset({ includeAndroid: true });
   const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
   const isTightVertical = !isLandscape && !isDesktopWeb && (height < 640 || keyboardInset > 80);
@@ -1829,7 +1829,7 @@ export default function CircleBoardScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
-        enabled={useSystemKeyboard && !isDesktopWeb}
+        enabled={Platform.OS === 'ios' && useSystemKeyboard && !isDesktopWeb}
       >
       <View
         style={[

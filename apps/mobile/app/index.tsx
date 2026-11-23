@@ -16,6 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import {
+  ALL_QUESTION_PACKS,
   DEFAULT_STARTING_VP,
   getOlaRank,
   getOlaRankProgress,
@@ -1730,7 +1731,7 @@ export default function HomeDeskScreen() {
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.whiteSectionHeading}>Category Desks</Text>
                 <Text style={styles.whiteSectionMeta}>
-                  {ALL_CATEGORIES.length} boards · 192 packs
+                  {ALL_CATEGORIES.length} boards · {ALL_QUESTION_PACKS.length} packs
                 </Text>
               </View>
 
