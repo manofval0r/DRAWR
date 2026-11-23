@@ -36,7 +36,7 @@ const RIDGE_POINTS: ReadonlyArray<{ x: number; y: number }> = [
   { x: 148, y: 108 }, // Honor Roll (1450)
   { x: 210, y: 84 },  // Dean's List (1750)
   { x: 272, y: 58 },  // Valedictorian (2050)
-  { x: 332, y: 28 },  // Deskmaster (2400)
+  { x: 326, y: 34 },  // Deskmaster (2400)
 ];
 
 function interpolateElevation(vp: number): { x: number; y: number } {
@@ -106,7 +106,7 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
         <Svg
           width="100%"
           viewBox="0 0 360 194"
-          style={{ width: '100%', aspectRatio: 360 / 194, maxHeight: 240 }}
+          style={{ width: '100%', aspectRatio: 360 / 194 }}
         >
           <Defs>
             <LinearGradient id="elevSky" x1="0" y1="0" x2="0" y2="1">
@@ -143,9 +143,9 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
             />
           ))}
 
-          {/* Summit star & crown pennant at Deskmaster peak (above label) */}
+            {/* Summit star & crown pennant at Deskmaster peak (above label) */}
           <Polygon
-            points="332,2 333.7,6.2 338.2,6.4 334.6,9.1 335.9,13.4 332,10.8 328.1,13.4 329.4,9.1 325.8,6.4 330.3,6.2"
+            points="326,2 327.7,6.2 332.2,6.4 328.6,9.1 329.9,13.4 326,10.8 322.1,13.4 323.4,9.1 319.8,6.4 324.3,6.2"
             fill="#f6d57a"
           />
 
@@ -231,7 +231,7 @@ export function VpElevationArt({ currentVp }: VpElevationArtProps) {
             styles.pulseHalo,
             {
               left: `${(marker.x / 360) * 100}%`,
-              top: `${(marker.y / 188) * 100}%`,
+              top: `${(marker.y / 194) * 100}%`,
             },
             beaconStyle,
           ]}
