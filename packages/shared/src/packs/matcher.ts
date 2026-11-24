@@ -435,8 +435,12 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
     }
   }
 
-  // IDF Generic-Word Guard: tokens appearing in > 15% of answers (min 3 answers) cannot win solo
+  // IDF Generic-Word Guard: tokens appearing in > 15% of answers (min 3 answers)
+  // OR echoed directly from the question prompt cannot win via 1-word shorthand/prefix.
   const genericTokens = new Set<string>();
+  for (const pt of extractSalientTokens(normalizeGuess(question.text))) {
+    genericTokens.add(pt);
+  }
   const total = items.length;
   for (const [tok, set] of invertedTokens.entries()) {
     if (total >= 10 && set.size >= 3 && set.size / total > 0.15) {
@@ -678,7 +682,7 @@ export function findCuratedMatch(
           (k) =>
             !hasConflictingInstallmentNumber(norm, k) &&
             k.startsWith(norm) &&
-            (k.length === norm.length || k[norm.length] !== ' ' || norm.includes(' ')),
+            (k.length === norm.length || k[norm.length] !== ' '),
         ) ||
         item.salientTokens.some(
           (t) => !index.genericTokens.has(t) && t.length >= norm.length && t.startsWith(norm),
@@ -692,7 +696,7 @@ export function findCuratedMatch(
           item.phoneticKeys.some(
             (pk) =>
               pk.startsWith(pNorm) &&
-              (pk.length === pNorm.length || pk[pNorm.length] !== ' ' || pNorm.includes(' ')),
+              (pk.length === pNorm.length || pk[pNorm.length] !== ' '),
           ) ||
           item.salientTokens.some((t) => {
             if (index.genericTokens.has(t)) return false;

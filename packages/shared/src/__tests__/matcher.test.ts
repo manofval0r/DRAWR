@@ -175,4 +175,45 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     // Single-word "Peacock" must NOT prefix-match multi-word alias "Peacock Flounder"
     expect(findCuratedMatch(animalsQ, 'Peacock')).toBeNull();
   });
+
+  it('blocks prompt-echo single words ("Power" -> "Power Supply Unit") and multi-word prefix accessories ("Nintendo Switch" -> Pro Controller)', () => {
+    const psuQ: CuratedQuestion = {
+      id: 'test-psu-prompt-echo',
+      category: 'computer_hardware',
+      text: 'PC power supply (PSU) & electrical hardware terms',
+      poolSize: 'medium',
+      estimatedAnswerCount: 40,
+      answers: [
+        { canonical: 'Power Supply Unit', aliases: ['PSU'], baseRarityScore: 0.11 },
+        { canonical: 'Voltage Regulator', baseRarityScore: 0.35 },
+      ],
+    };
+    expect(findCuratedMatch(psuQ, 'Power')).toBeNull();
+    expect(findCuratedMatch(psuQ, 'Power Supply Unit')?.answer.canonical).toBe('Power Supply Unit');
+    expect(findCuratedMatch(psuQ, 'PSU')?.answer.canonical).toBe('Power Supply Unit');
+
+    const ctrlQ: CuratedQuestion = {
+      id: 'test-controller-prefix',
+      category: 'computer_hardware',
+      text: 'Gaming mouse, controller & esports peripheral brands',
+      poolSize: 'open',
+      estimatedAnswerCount: 55,
+      answers: [
+        {
+          canonical: 'Switch Pro Controller',
+          aliases: ['Pro Controller', 'Nintendo Switch Pro Controller'],
+          baseRarityScore: 0.38,
+        },
+        { canonical: 'DualSense', baseRarityScore: 0.25 },
+      ],
+    };
+    expect(findCuratedMatch(ctrlQ, 'Nintendo Switch')).toBeNull();
+    expect(findCuratedMatch(ctrlQ, 'Nintendo Switch Pro Controller')?.answer.canonical).toBe(
+      'Switch Pro Controller',
+    );
+    expect(findCuratedMatch(ctrlQ, 'Pro Controller')?.answer.canonical).toBe('Switch Pro Controller');
+
+    // Incomplete multi-word prefix still rescues ("south kor" -> "South Korea")
+    expect(findCuratedMatch(asiaQ, 'south kor')?.answer.canonical).toBe('South Korea');
+  });
 });

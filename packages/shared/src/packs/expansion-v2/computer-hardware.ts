@@ -7,10 +7,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Iconic laptop lines & notebook series',
     poolSize: 'open',
-    estimatedAnswerCount: 60,
+    estimatedAnswerCount: 90,
     verifyRule: {
       requireAny: ['laptop', 'notebook', 'ultrabook', 'portable computer', 'gaming laptop', 'thinkpad', 'macbook', 'chromebook'],
-      excludeAny: ['smartphone', 'tablet', 'video game', 'film', 'song', 'band'],
+      excludeAny: ['living people', 'births', 'smartphone', 'tablet', 'video game', 'film', 'song'],
     },
     answers: [
       a('MacBook', 0.11, ['MacBook Pro', 'MacBook Air']),
@@ -45,10 +45,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Smartphone hardware brands & manufacturers',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['smartphone', 'mobile phone', 'handset', 'telecommunications', 'electronics', 'phone manufacturer'],
-      excludeAny: ['software', 'app', 'carrier', 'network operator', 'video game'],
+      requireAny: ['smartphone', 'mobile phone', 'handset', 'phone manufacturer', 'smartphone manufacturer', 'mobile device'],
+      excludeAny: ['living people', 'births', 'software', 'app', 'carrier', 'wireless carrier', 'mobile network operator', 'telecommunications company', 'network operator', 'video game'],
     },
     answers: [
       a('Apple', 0.11, ['iPhone']),
@@ -83,10 +83,11 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Apple hardware products & device lines',
     poolSize: 'medium',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 65,
     verifyRule: {
-      requireAny: ['apple', 'macintosh', 'iphone', 'ipad', 'ipod', 'mac', 'apple inc', 'hardware'],
-      excludeAny: ['software', 'operating system', 'fruit', 'streaming service', 'song'],
+      requireAny: ['hardware', 'computer', 'personal computer', 'desktop', 'laptop', 'notebook', 'smartphone', 'tablet', 'smartwatch', 'headphones', 'earbuds', 'display', 'monitor', 'smart speaker', 'mixed reality', 'mouse', 'keyboard', 'router', 'media player'],
+      requireAlsoAny: ['apple', 'apple inc', 'apple silicon', 'macintosh', 'iphone', 'ipad', 'ipod', 'macbook', 'imac', 'airpods'],
+      excludeAny: ['living people', 'births', 'executive', 'ceo', 'radio station', 'internet radio', 'apple music', 'radio', 'software', 'operating system', 'fruit', 'streaming service', 'music service', 'song'],
     },
     answers: [
       a('iPhone', 0.11),
@@ -121,10 +122,11 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Nintendo video game consoles & handhelds',
     poolSize: 'tight',
-    estimatedAnswerCount: 14,
+    estimatedAnswerCount: 15,
     answers: [
       a('Nintendo Switch', 0.11, ['Switch', 'Switch OLED', 'Switch Lite']),
       a('Wii', 0.14, ['Nintendo Wii']),
+      a('Nintendo Switch 2', 0.16, ['Switch 2']),
       a('Game Boy', 0.18, ['GB']),
       a('Nintendo 64', 0.22, ['N64']),
       a('NES', 0.26, ['Nintendo Entertainment System', 'Famicom']),
@@ -166,10 +168,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Retro home computers of the 1970s to 1990s',
     poolSize: 'open',
-    estimatedAnswerCount: 65,
+    estimatedAnswerCount: 80,
     verifyRule: {
       requireAny: ['home computer', 'personal computer', 'microcomputer', '8-bit', '16-bit', 'retro computer', 'commodore', 'atari'],
-      excludeAny: ['video game console', 'smartphone', 'software', 'operating system', 'game'],
+      excludeAny: ['living people', 'births', 'video game console', 'video games', 'smartphone', 'software', 'operating system'],
     },
     answers: [
       a('Commodore 64', 0.12, ['C64']),
@@ -204,10 +206,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'PC cooling components & liquid cooling parts',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['cooling', 'thermal', 'heatsink', 'radiator', 'fan', 'liquid cooling', 'water cooling', 'heat'],
-      excludeAny: ['air conditioner', 'refrigerator', 'car', 'engine', 'hvac'],
+      requireAny: ['cooling', 'thermal', 'heatsink', 'heat sink', 'heat pipe', 'vapor chamber', 'radiator', 'cooling fan', 'liquid cooling', 'water cooling', 'thermoelectric'],
+      excludeAny: ['living people', 'births', 'air conditioning', 'air conditioner', 'basketball', 'nba', 'sports team', 'refrigerator', 'car', 'engine', 'hvac'],
     },
     answers: [
       a('Case Fan', 0.11, ['Fan', 'PWM Fan']),
@@ -241,10 +243,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'PC power supply (PSU) & electrical hardware terms',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['power supply', 'psu', 'voltage', 'watt', 'electrical', 'power', 'atx', 'connector'],
-      excludeAny: ['utility company', 'power plant', 'nuclear', 'battery'],
+      requireAny: ['power supply', 'psu', 'voltage', 'watt', 'wattage', 'rectifier', 'transformer', 'surge protector', 'uninterruptible', 'power factor', 'atx', 'inrush current'],
+      excludeAny: ['living people', 'births', 'solar panel', 'spacecraft', 'photovoltaic', 'utility company', 'power plant', 'nuclear', 'battery'],
     },
     answers: [
       a('Power Supply Unit', 0.11, ['PSU']),
@@ -278,10 +280,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Display & monitor panel technologies',
     poolSize: 'medium',
-    estimatedAnswerCount: 35,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['display', 'panel', 'monitor', 'screen', 'oled', 'lcd', 'led', 'cathode', 'television'],
-      excludeAny: ['software', 'resolution', 'aspect ratio', 'cable', 'port'],
+      requireAny: ['display technology', 'flat-panel', 'panel technology', 'oled', 'amoled', 'lcd', 'liquid crystal display', 'microled', 'led display', 'cathode-ray tube', 'cathode ray', 'plasma display', 'quantum dot', 'electronic paper', 'thin-film transistor'],
+      excludeAny: ['living people', 'births', 'video format', 'display resolution', 'video mode', 'audiovisual', 'connector', 'connectors', 'software', 'resolution', 'aspect ratio', 'cable', 'port'],
     },
     answers: [
       a('OLED', 0.11, ['Organic LED']),
@@ -315,10 +317,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Mechanical keyboard switch types & brands',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['keyboard', 'switch', 'mechanical', 'cherry mx', 'tactile', 'linear', 'keycap', 'actuation'],
-      excludeAny: ['network switch', 'nintendo switch', 'light switch', 'software'],
+      requireAny: ['keyboard switch', 'key switch', 'mechanical keyboard', 'computer keyboard', 'cherry mx', 'tactile', 'keycap', 'actuation', 'buckling spring', 'topre'],
+      excludeAny: ['living people', 'births', 'network switch', 'nintendo switch', 'light switch', 'software'],
     },
     answers: [
       a('Cherry MX Red', 0.12, ['MX Red']),
@@ -343,7 +345,7 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
       a('Alps', 0.82, ['Alps SKCM']),
       a('Zealios', 0.86),
       a('Boba U4T', 0.89, ['Gazzew Boba U4T']),
-      a('Wooting Lekker', 0.91, ['Lekker']),
+      a('Wooting', 0.91, ['Wooting Lekker', 'Wooting 60HE', 'Lekker']),
       a('Kailh Box Jade', 0.94, ['Box Jade']),
     ],
   },
@@ -352,10 +354,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Gaming mouse, controller & esports peripheral brands',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['gaming', 'mouse', 'controller', 'gamepad', 'peripheral', 'joystick', 'esports', 'racing wheel'],
-      excludeAny: ['video game', 'publisher', 'developer', 'console'],
+      requireAny: ['computer mouse', 'gaming mouse', 'game controller', 'gamepad', 'peripheral', 'joystick', 'racing wheel', 'keyboard'],
+      excludeAny: ['living people', 'births', 'video game console', 'handheld game console', 'hybrid video game console', 'battle royale', 'platform game', 'video game franchise', 'publisher', 'developer', 'console'],
     },
     answers: [
       a('Logitech G', 0.11, ['Logitech']),
@@ -366,7 +368,7 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
       a('DualSense', 0.27, ['DualShock']),
       a('Xbox Wireless Controller', 0.30, ['Xbox Controller', 'Xbox Elite Controller']),
       a('Joy-Con', 0.34),
-      a('Nintendo Switch Pro Controller', 0.38, ['Pro Controller']),
+      a('Switch Pro Controller', 0.38, ['Pro Controller', 'Nintendo Switch Pro Controller', 'Nintendo Pro Controller']),
       a('SCUF', 0.42, ['Scuf Gaming']),
       a('Thrustmaster', 0.46),
       a('8BitDo', 0.50),
@@ -389,10 +391,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Audio hardware, headphone & studio microphone brands',
     poolSize: 'open',
-    estimatedAnswerCount: 70,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['audio', 'headphone', 'microphone', 'speaker', 'amplifier', 'sound', 'acoustic', 'studio'],
-      excludeAny: ['record label', 'musician', 'singer', 'song', 'streaming'],
+      requireAny: ['audio equipment', 'headphone', 'headphones', 'microphone', 'loudspeaker', 'studio monitor', 'audio interface', 'turntable', 'amplifier', 'electronics company', 'consumer electronics'],
+      excludeAny: ['living people', 'births', 'songwriter', 'musician', 'singer', 'studio album', 'album', 'song', 'single', 'record label', 'streaming'],
     },
     answers: [
       a('Sony', 0.11),
@@ -426,10 +428,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Networking hardware devices & equipment',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 60,
     verifyRule: {
-      requireAny: ['network', 'networking', 'router', 'modem', 'ethernet', 'switch', 'wireless', 'lan', 'telecommunications'],
-      excludeAny: ['protocol', 'software', 'ip address', 'website', 'social network'],
+      requireAny: ['networking hardware', 'network hardware', 'computer network', 'networking device', 'router', 'modem', 'ethernet', 'network switch', 'wireless access point', 'lan'],
+      excludeAny: ['living people', 'births', 'network protocol', 'protocol', 'software', 'ip address', 'website', 'social network'],
     },
     answers: [
       a('Router', 0.11, ['Wi-Fi Router']),
@@ -463,10 +465,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Wireless hardware & radio communication standards',
     poolSize: 'medium',
-    estimatedAnswerCount: 35,
+    estimatedAnswerCount: 50,
     verifyRule: {
       requireAny: ['wireless', 'radio', 'bluetooth', 'wi-fi', 'cellular', 'ieee', 'frequency', 'communication standard'],
-      excludeAny: ['cable', 'wired', 'ethernet', 'programming language'],
+      excludeAny: ['living people', 'births', 'cable', 'wired', 'ethernet', 'programming language'],
     },
     answers: [
       a('Bluetooth', 0.11),
@@ -500,10 +502,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Storage form factors & drive interfaces',
     poolSize: 'medium',
-    estimatedAnswerCount: 35,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['storage', 'drive', 'interface', 'form factor', 'ssd', 'memory card', 'sata', 'nvme', 'scsi'],
-      excludeAny: ['cloud storage', 'file system', 'ram', 'cpu'],
+      requireAny: ['form factor', 'drive interface', 'storage interface', 'solid-state drive', 'hard disk drive', 'memory card', 'sata', 'nvme', 'scsi', 'flash memory'],
+      excludeAny: ['living people', 'births', 'cloud computing', 'google cloud', 'web service', 'cloud storage', 'file system', 'random-access memory', 'cpu'],
     },
     answers: [
       a('SD Card', 0.11, ['SD']),
@@ -537,10 +539,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Optical & legacy physical storage media',
     poolSize: 'medium',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 50,
     verifyRule: {
       requireAny: ['optical disc', 'storage medium', 'magnetic tape', 'floppy', 'disc', 'cassette', 'cartridge', 'data storage'],
-      excludeAny: ['ssd', 'usb', 'cloud', 'streaming', 'software'],
+      excludeAny: ['living people', 'births', 'ssd', 'usb', 'cloud', 'streaming', 'software'],
     },
     answers: [
       a('CD-ROM', 0.11, ['CD', 'Compact Disc']),
@@ -574,10 +576,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Semiconductor fabrication & chipmaking terms',
     poolSize: 'medium',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 65,
     verifyRule: {
       requireAny: ['semiconductor', 'lithography', 'wafer', 'transistor', 'chip', 'fabrication', 'microelectronics', 'integrated circuit'],
-      excludeAny: ['software', 'programming', 'operating system', 'game'],
+      excludeAny: ['living people', 'births', 'software', 'programming', 'operating system', 'game'],
     },
     answers: [
       a('Silicon Wafer', 0.12, ['Wafer']),
@@ -612,10 +614,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Discrete electronic circuit components',
     poolSize: 'medium',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 65,
     verifyRule: {
-      requireAny: ['electronic component', 'circuit', 'electronics', 'semiconductor', 'electrical', 'passive component', 'active component'],
-      excludeAny: ['software', 'algorithm', 'computer brand', 'video game'],
+      requireAny: ['electronic component', 'electronic circuit', 'electronics', 'semiconductor device', 'passive component', 'active component', 'resistor', 'capacitor', 'transistor', 'inductor', 'diode'],
+      excludeAny: ['living people', 'births', 'computer company', 'computer hardware company', 'multinational', 'laptop', 'personal computer', 'software', 'algorithm', 'computer brand', 'video game'],
     },
     answers: [
       a('Resistor', 0.11),
@@ -650,10 +652,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Logic gates & digital circuit building blocks',
     poolSize: 'medium',
-    estimatedAnswerCount: 35,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['logic gate', 'digital', 'boolean', 'circuit', 'flip-flop', 'multiplexer', 'adder', 'combinational'],
-      excludeAny: ['programming language', 'database', 'website', 'network'],
+      requireAny: ['logic gate', 'digital circuit', 'digital electronics', 'boolean', 'flip-flop', 'multiplexer', 'adder', 'combinational', 'schmitt trigger', 'shift register'],
+      excludeAny: ['living people', 'births', 'programming language', 'database', 'website', 'network'],
     },
     answers: [
       a('AND Gate', 0.11, ['AND']),
@@ -687,10 +689,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Microcontrollers & single-board computers',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['single-board computer', 'microcontroller', 'embedded', 'development board', 'raspberry pi', 'arduino', 'soc'],
-      excludeAny: ['laptop', 'smartphone', 'video game console', 'software'],
+      requireAny: ['single-board computer', 'microcontroller', 'microcontrollers', 'development board', 'raspberry pi', 'arduino', 'embedded system'],
+      excludeAny: ['living people', 'births', 'x86', 'x86-64', 'desktop processor', 'intel core', 'amd ryzen', 'laptop', 'smartphone', 'video game console', 'software'],
     },
     answers: [
       a('Raspberry Pi', 0.11, ['RPi', 'Raspberry Pi 5', 'Raspberry Pi 4']),
@@ -724,10 +726,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'IoT, smartphone & robotics hardware sensors',
     poolSize: 'medium',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 65,
     verifyRule: {
-      requireAny: ['sensor', 'detector', 'transducer', 'robotics', 'measurement', 'gyroscope', 'accelerometer', 'lidar'],
-      excludeAny: ['software', 'app', 'algorithm', 'animal'],
+      requireAny: ['sensor', 'detector', 'transducer', 'robotics', 'gyroscope', 'accelerometer', 'lidar', 'magnetometer', 'thermistor'],
+      excludeAny: ['living people', 'births', 'software', 'app', 'algorithm', 'animal'],
     },
     answers: [
       a('Accelerometer', 0.12),
@@ -761,10 +763,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'VR, AR & mixed-reality headsets & smart glasses',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['virtual reality', 'augmented reality', 'mixed reality', 'headset', 'head-mounted', 'smartglasses', 'vr', 'ar'],
-      excludeAny: ['video game', 'film', 'software', 'app'],
+      requireAny: ['virtual reality', 'augmented reality', 'mixed reality', 'vr headset', 'head-mounted display', 'smartglasses', 'mixed-reality'],
+      excludeAny: ['living people', 'births', 'video game', 'film', 'software', 'app'],
     },
     answers: [
       a('Apple Vision Pro', 0.11, ['Vision Pro']),
@@ -798,10 +800,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Wearable tech devices & smartwatch brands',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['wearable', 'smartwatch', 'fitness tracker', 'smart ring', 'smartglasses', 'watch', 'activity tracker'],
-      excludeAny: ['clothing', 'fashion brand', 'shoe', 'software'],
+      requireAny: ['wearable', 'wearable computer', 'smartwatch', 'smartwatches', 'fitness tracker', 'activity tracker', 'smart ring', 'smartglasses'],
+      excludeAny: ['living people', 'births', 'mechanical watch', 'swiss watch', 'luxury goods', 'rolex', 'clothing', 'fashion brand', 'shoe', 'software'],
     },
     answers: [
       a('Apple Watch', 0.11),
@@ -835,10 +837,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Server & datacenter hardware components',
     poolSize: 'medium',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 65,
     verifyRule: {
-      requireAny: ['server', 'data center', 'datacenter', 'rack', 'enterprise', 'storage', 'power', 'hardware'],
-      excludeAny: ['software', 'cloud provider', 'operating system', 'programming'],
+      requireAny: ['server hardware', 'blade server', 'server rack', 'data center', 'datacenter', 'rack unit', 'hot swap', 'raid controller', 'network-attached storage', 'storage area network', 'uninterruptible power supply', 'kvm switch', 'server chassis'],
+      excludeAny: ['living people', 'births', 'software', 'cloud provider', 'operating system', 'programming'],
     },
     answers: [
       a('Server Rack', 0.12, ['19-Inch Rack']),
@@ -872,10 +874,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Famous supercomputers in computing history',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
       requireAny: ['supercomputer', 'mainframe', 'high-performance computing', 'top500', 'exascale', 'petaflop', 'cray'],
-      excludeAny: ['fictional', 'film', 'novel', 'video game', 'personal computer'],
+      excludeAny: ['living people', 'births', 'fictional', 'film', 'novel', 'video game', 'personal computer'],
     },
     answers: [
       a('ENIAC', 0.12),
@@ -909,10 +911,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'CPU instruction set architectures (ISAs)',
     poolSize: 'medium',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['instruction set', 'architecture', 'isa', 'microprocessor', 'risc', 'cisc', 'processor', 'cpu'],
-      excludeAny: ['programming language', 'operating system', 'building', 'software'],
+      requireAny: ['instruction set', 'instruction set architecture', 'isa', 'computer architecture', 'microarchitecture', 'microprocessor', 'risc', 'cisc', 'processor architecture'],
+      excludeAny: ['living people', 'births', 'architectural style', 'architecture of', 'gothic', 'programming language', 'operating system', 'building', 'software'],
     },
     answers: [
       a('x86', 0.11, ['IA-32']),
@@ -946,10 +948,11 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Intel processor families & microarchitecture codenames',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['intel', 'processor', 'microarchitecture', 'cpu', 'core', 'xeon', 'pentium', 'codename'],
-      excludeAny: ['amd', 'nvidia', 'software', 'lake', 'bridge'],
+      requireAny: ['processor', 'processors', 'microprocessor', 'microarchitecture', 'microarchitectures', 'cpu', 'x86'],
+      requireAlsoAny: ['intel', 'pentium', 'celeron', 'xeon', 'intel core', 'itanium', 'atom', 'lga'],
+      excludeAny: ['living people', 'births', 'amd', 'nvidia', 'apple', 'arm', 'qualcomm', 'software'],
     },
     answers: [
       a('Pentium', 0.11, ['Pentium 4', 'Pentium II', 'Pentium III']),
@@ -983,10 +986,11 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'AMD processor & GPU families & architectures',
     poolSize: 'open',
-    estimatedAnswerCount: 50,
+    estimatedAnswerCount: 65,
     verifyRule: {
-      requireAny: ['amd', 'advanced micro devices', 'ryzen', 'radeon', 'epyc', 'athlon', 'microarchitecture', 'gpu'],
-      excludeAny: ['intel', 'nvidia', 'software', 'video game'],
+      requireAny: ['processor', 'processors', 'microprocessor', 'microarchitecture', 'microarchitectures', 'cpu', 'gpu', 'graphics'],
+      requireAlsoAny: ['amd', 'advanced micro devices', 'ryzen', 'radeon', 'epyc', 'athlon', 'opteron', 'phenom', 'bulldozer', 'zen', 'rdna', 'cdna'],
+      excludeAny: ['living people', 'births', 'intel', 'nvidia', 'apple', 'software', 'video game'],
     },
     answers: [
       a('Ryzen', 0.11, ['Ryzen 5', 'Ryzen 7', 'Ryzen 9']),
@@ -1020,10 +1024,11 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'NVIDIA GPU architectures & product lines',
     poolSize: 'open',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['nvidia', 'geforce', 'gpu', 'graphics', 'microarchitecture', 'cuda', 'rtx', 'quadro'],
-      excludeAny: ['amd', 'intel', 'scientist', 'mathematician', 'software'],
+      requireAny: ['gpu', 'gpus', 'graphics', 'graphics processing unit', 'microarchitecture', 'microarchitectures', 'geforce', 'quadro', 'rtx', 'cuda', 'system on a chip', 'datacenter'],
+      requireAlsoAny: ['nvidia', 'geforce', 'cuda', 'quadro', 'tegra', 'nforce'],
+      excludeAny: ['living people', 'amd', 'intel', 'software'],
     },
     answers: [
       a('GeForce', 0.11),
@@ -1057,10 +1062,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Computer bus & hardware expansion standards',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['bus', 'expansion', 'interconnect', 'interface', 'serial', 'parallel', 'pcie', 'protocol'],
-      excludeAny: ['public transport', 'vehicle', 'software', 'network protocol'],
+      requireAny: ['computer bus', 'expansion bus', 'system bus', 'local bus', 'expansion card', 'expansion slot', 'interconnect', 'pcie', 'pci express', 'accelerated graphics port', 'industry standard architecture', 'compute express link'],
+      excludeAny: ['living people', 'births', 'public transport', 'double-decker', 'bus transport', 'buses', 'vehicle', 'application layer', 'network protocol', 'hypertext', 'software'],
     },
     answers: [
       a('PCIe', 0.11, ['PCI Express']),
@@ -1094,10 +1099,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Printer & 3D printing hardware components',
     poolSize: 'medium',
-    estimatedAnswerCount: 42,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['printer', 'printing', '3d printing', 'extruder', 'toner', 'inkjet', 'laser', 'filament'],
-      excludeAny: ['software', 'slicer', 'font', 'paper size'],
+      requireAny: ['printer', 'printers', '3d printing', '3d printer', 'extruder', 'toner', 'inkjet', 'laser printing', 'filament', 'fused filament fabrication'],
+      excludeAny: ['living people', 'births', 'typeface', 'font', 'typography', 'sans-serif', 'serif', 'software', 'slicer', 'paper size'],
     },
     answers: [
       a('Inkjet', 0.11, ['Inkjet Printer']),
@@ -1131,10 +1136,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Camera, lens & image sensor hardware terms',
     poolSize: 'medium',
-    estimatedAnswerCount: 45,
+    estimatedAnswerCount: 60,
     verifyRule: {
       requireAny: ['camera', 'photography', 'image sensor', 'lens', 'optical', 'shutter', 'aperture', 'cmos'],
-      excludeAny: ['software', 'filter app', 'film genre', 'movie'],
+      excludeAny: ['living people', 'births', 'software', 'filter app', 'film genre', 'movie'],
     },
     answers: [
       a('Aperture', 0.11),
@@ -1168,10 +1173,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Battery chemistries & hardware charging standards',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['battery', 'charging', 'charger', 'lithium', 'electrochemical', 'power', 'cell', 'wireless charging'],
-      excludeAny: ['assault', 'artillery', 'baseball', 'software'],
+      requireAny: ['battery', 'batteries', 'rechargeable', 'charging', 'charger', 'lithium', 'electrochemical', 'wireless charging', 'inductive charging', 'usb power delivery'],
+      excludeAny: ['living people', 'births', 'blood cell', 'white blood', 'red blood', 'immune', 'cell biology', 'assault', 'artillery', 'baseball', 'software'],
     },
     answers: [
       a('Lithium-Ion', 0.11, ['Li-Ion']),
@@ -1205,10 +1210,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'BIOS, UEFI & PC boot hardware concepts',
     poolSize: 'medium',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['bios', 'uefi', 'firmware', 'boot', 'motherboard', 'cmos', 'partition', 'pc'],
-      excludeAny: ['footwear', 'shoe', 'trunk', 'web browser'],
+      requireAny: ['bios', 'uefi', 'firmware', 'bootloader', 'boot loader', 'booting', 'motherboard', 'cmos', 'master boot record', 'guid partition table', 'power-on self-test'],
+      excludeAny: ['living people', 'births', 'footwear', 'shoe', 'boots', 'ankle-high', 'leather', 'trunk', 'web browser'],
     },
     answers: [
       a('BIOS', 0.11, ['Basic Input/Output System']),
@@ -1242,10 +1247,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'PC overclocking, tuning & benchmarking terms',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['overclocking', 'benchmark', 'clock', 'voltage', 'cpu', 'gpu', 'hardware', 'performance'],
-      excludeAny: ['finance', 'stock market', 'sports', 'software engineering'],
+      requireAny: ['overclocking', 'benchmark', 'benchmarking', 'clock rate', 'core voltage', 'cpu', 'gpu', 'hardware tuning'],
+      excludeAny: ['living people', 'births', 'finance', 'stock market', 'sports', 'software engineering'],
     },
     answers: [
       a('Overclocking', 0.11, ['OC']),
@@ -1260,13 +1265,14 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
       a('Stability Test', 0.46, ['Stress Test']),
       a('Base Clock', 0.50, ['BCLK']),
       a('Multiplier', 0.54, ['CPU Multiplier', 'Clock Ratio']),
+      a('Liquid Nitrogen', 0.56, ['LN2', 'Sub-Zero Cooling']),
       a('Power Limit', 0.58),
       a('Frame Time', 0.62),
       a('PassMark', 0.66),
       a('Prime95', 0.70),
       a('FurMark', 0.74),
       a('Silicon Lottery', 0.78),
-      a('Vcore', 0.81, ['Core Voltage']),
+      a('Vcore', 0.81, ['Core Voltage', 'Voltage', 'CPU Voltage']),
       a('1% Lows', 0.84, ['One Percent Lows']),
       a('MemTest86', 0.87, ['MemTest']),
       a('Delidding', 0.90, ['Delid']),
@@ -1279,10 +1285,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'PC case form factors & chassis hardware terms',
     poolSize: 'medium',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['computer case', 'form factor', 'atx', 'chassis', 'tower', 'motherboard', 'enclosure', 'pc'],
-      excludeAny: ['legal case', 'suitcase', 'phone case', 'software'],
+      requireAny: ['computer case', 'form factor', 'atx', 'chassis', 'tower', 'motherboard', 'enclosure'],
+      excludeAny: ['living people', 'births', 'legal case', 'suitcase', 'phone case', 'software'],
     },
     answers: [
       a('ATX', 0.11),
@@ -1316,10 +1322,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Hardware security chips, tokens & mechanisms',
     poolSize: 'medium',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['security', 'cryptographic', 'hardware', 'token', 'chip', 'enclave', 'authentication', 'smart card'],
-      excludeAny: ['antivirus', 'password manager', 'software', 'vpn'],
+      requireAny: ['hardware security', 'security token', 'security key', 'trusted platform module', 'cryptographic', 'secure enclave', 'smart card', 'hardware wallet', 'fido2', 'webauthn'],
+      excludeAny: ['living people', 'births', 'antivirus', 'password manager', 'software', 'vpn'],
     },
     answers: [
       a('YubiKey', 0.12),
@@ -1353,13 +1359,13 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Smart home hardware devices & connected appliances',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['smart home', 'home automation', 'iot', 'connected', 'device', 'thermostat', 'doorbell', 'speaker'],
-      excludeAny: ['app', 'protocol', 'software', 'furniture'],
+      requireAny: ['smart home', 'home automation', 'smart thermostat', 'thermostat', 'doorbell', 'smart speaker', 'smart speakers', 'smart bulb', 'smart lock', 'robotic vacuum', 'robot vacuum', 'smart display'],
+      excludeAny: ['living people', 'births', 'wireless protocol', 'communication protocol', 'mesh networking', 'ieee 802.15', 'app', 'protocol', 'software', 'furniture'],
     },
     answers: [
-      a('Smart Speaker', 0.11, ['Amazon Echo', 'Google Nest Audio']),
+      a('Smart Speaker', 0.11, ['Amazon Echo', 'Google Nest Audio', 'HomePod', 'Apple HomePod', 'HomePod Mini']),
       a('Smart Thermostat', 0.14, ['Nest Thermostat', 'Ecobee']),
       a('Video Doorbell', 0.17, ['Ring Doorbell', 'Smart Doorbell']),
       a('Smart Bulb', 0.20, ['Philips Hue', 'Smart Light']),
@@ -1390,16 +1396,16 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Vintage sound cards, arcade & retro graphics chips',
     poolSize: 'open',
-    estimatedAnswerCount: 55,
+    estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['sound card', 'sound chip', 'graphics chip', 'video card', 'synthesizer', 'arcade', 'retro', 'chip'],
-      excludeAny: ['modern', 'software', 'band', 'album'],
+      requireAny: ['sound card', 'sound chip', 'sound chips', 'graphics chip', 'video card', 'audio synthesizer', 'programmable sound generator', 'arcade system', '3dfx'],
+      excludeAny: ['living people', 'births', 'modern', 'software', 'band', 'album'],
     },
     answers: [
       a('Sound Blaster', 0.12, ['Creative Sound Blaster', 'Sound Blaster 16']),
       a('3dfx Voodoo', 0.16, ['Voodoo', 'Voodoo2', 'Voodoo3']),
       a('AdLib', 0.22, ['AdLib Music Synthesizer']),
-      a('SID 6581', 0.27, ['MOS 6581', 'SID Chip']),
+      a('SID 6581', 0.27, ['MOS 6581', 'MOS Technology 6581', 'Commodore SID', 'SID Chip']),
       a('ATI Rage', 0.32, ['Rage 128']),
       a('Matrox Millennium', 0.37, ['Matrox']),
       a('Roland MT-32', 0.42, ['MT-32']),
@@ -1427,16 +1433,17 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Biometric & body-sensing hardware technologies',
     poolSize: 'medium',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['biometric', 'scanner', 'sensor', 'fingerprint', 'iris', 'facial recognition', 'heart rate', 'authentication'],
-      excludeAny: ['password', 'pin', 'software', 'disease'],
+      requireAny: ['biometric', 'biometrics', 'fingerprint', 'iris recognition', 'retina scan', 'facial recognition', 'face recognition', 'pulse oximeter', 'vein matching', 'electrocardiogram', 'heart rate monitor'],
+      excludeAny: ['living people', 'births', 'authorization', 'access token', 'oauth', 'openid', 'password', 'pin', 'software', 'disease'],
     },
     answers: [
       a('Fingerprint Scanner', 0.11, ['Fingerprint Sensor', 'Fingerprint Reader']),
       a('Face ID', 0.14),
       a('Touch ID', 0.18),
       a('Heart Rate Monitor', 0.22, ['Heart Rate Sensor']),
+      a('Windows Hello', 0.24),
       a('Iris Scanner', 0.26, ['Iris Recognition']),
       a('Retinal Scanner', 0.31, ['Retina Scanner']),
       a('ECG Sensor', 0.35, ['EKG Sensor', 'Electrocardiogram']),
@@ -1464,10 +1471,10 @@ export const EXPANSION_V2_COMPUTER_HARDWARE: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Network, AV & fiber optic cable types',
     poolSize: 'medium',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 55,
     verifyRule: {
       requireAny: ['cable', 'fiber', 'optic', 'ethernet', 'coaxial', 'wiring', 'audio cable', 'video cable'],
-      excludeAny: ['television channel', 'software', 'wireless', 'wifi'],
+      excludeAny: ['living people', 'births', 'television channel', 'software', 'wireless', 'wifi'],
     },
     answers: [
       a('HDMI Cable', 0.11, ['HDMI']),
