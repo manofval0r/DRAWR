@@ -760,9 +760,12 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
   const compactTitle = instTarget.replace(/\s+/g, '');
   if (compactInput === compactTitle) return true;
 
-  // Guard single-word inputs from fuzzy-matching distinct multi-word titles by deleting
-  // trailing nouns (e.g. "Kangaroo" matching "Kangaroo rat" or "Giraffe" matching "Giraffe radar").
-  if (!instInput.includes(' ') && instTarget.includes(' ')) {
+  // Guard single-word inputs from fuzzy-matching distinct multi-word or CamelCase titles by deleting
+  // trailing nouns (e.g. "Kangaroo" matching "Kangaroo rat" or "Chrome" matching "ChromeOS").
+  const normSplitTarget = normalizeGuess(
+    stripParenthetical(rawTarget).replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
+  );
+  if (!instInput.includes(' ') && (instTarget.includes(' ') || normSplitTarget.includes(' '))) {
     return false;
   }
 
@@ -1175,12 +1178,35 @@ export function createWikipediaVerifier(
         if (isDisambig) continue;
 
         const normCandTitle = normalizeGuess(stripParenthetical(cand.title));
+        const normSplitTitle = normalizeGuess(
+          stripParenthetical(cand.title).replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
+        );
         const introSlice = cand.extract.slice(0, 260);
         const normTokens = norm.split(' ').filter(Boolean);
+        const escCleaned = cleaned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const termPattern =
+          normTokens.length >= 2
+            ? normTokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')
+            : escCleaned;
+
+        const isAttributionMatch = new RegExp(
+          `(?:written|created|developed|designed|founded|invented|authored|built|directed|composed|maintained|owned|published)\\s+by\\s+[^.;]{0,30}\\b${termPattern}\\b|\\bnamed\\s+after\\s+[^.;]{0,30}\\b${termPattern}\\b`,
+          'i',
+        ).test(introSlice);
+
+        const copulaIdx = introSlice.search(/\s+(?:is|was|are|were)\s+(?:a|an|the|one\s+of)\b|\s+refers\s+to\b/i);
+        const leadClause =
+          copulaIdx !== -1 ? introSlice.slice(0, copulaIdx) : introSlice.slice(0, 140);
+
         const introSpaceOptionalHit =
           normTokens.length >= 2 &&
+          new RegExp(`\\b${termPattern}(?:e?s)?\\b`, 'i').test(leadClause);
+        const leadSubjectMatch = Boolean(leadClause) && (hasWordMatch(leadClause, cleaned) || introSpaceOptionalHit);
+
+        const explicitAliasMatch =
+          Boolean(introSlice) &&
           new RegExp(
-            `\\b${normTokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')}(?:e?s)?\\b`,
+            `(?:(?:also|commonly|often|formerly|colloquially|known\\s+professionally|usually|typically)\\s+)?(?:(?:known|called|styled|referred\\s+to)(?:\\s+simply)?\\s+as|abbreviated(?:\\s+as)?|short\\s+for)\\s+["']?${termPattern}(?:e?s)?(?=[),.;:"']|\\s+(?:is|was|are|were|in|on|at|for|with|from|to|by|and|or)\\b|$)`,
             'i',
           ).test(introSlice);
 
@@ -1188,11 +1214,15 @@ export function createWikipediaVerifier(
           cand.index <= 2 &&
           norm.length >= 4 &&
           !INTRO_ALIAS_GENERIC_TERMS.has(norm) &&
-          !normCandTitle.startsWith(`${norm} `) &&
-          !(normTokens.length === 1 && hasWordMatch(normCandTitle, norm)) &&
+          !isAttributionMatch &&
           !hasConflictingInstallmentNumber(norm, normCandTitle) &&
-          Boolean(introSlice) &&
-          (hasWordMatch(introSlice, cleaned) || introSpaceOptionalHit);
+          (explicitAliasMatch ||
+            (leadSubjectMatch &&
+              !normCandTitle.startsWith(`${norm} `) &&
+              !(
+                normTokens.length === 1 &&
+                (hasWordMatch(normCandTitle, norm) || hasWordMatch(normSplitTitle, norm))
+              )));
 
         if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom) && !introAliasHit) {
           continue;

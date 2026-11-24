@@ -9,12 +9,16 @@ export function normalizeGuess(raw: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/([a-z0-9])\+\+(?=$|[^a-z0-9+])/g, '$1 plus plus')
+    .replace(/(^|[^a-z0-9])([a-z])#(?=$|[^a-z0-9])/g, '$1$2 sharp')
+    .replace(/(^|[^a-z0-9*])([a-z])\*(?=$|[^a-z0-9*])/g, '$1$2star')
+    .replace(/(^|[^a-z0-9])a-star(?=$|[^a-z0-9])/g, '$1astar')
     .replace(/\([^)]*\)/g, ' ') // strip parenthetical disambiguations like "Washington (state)"
     .replace(/[-_'’.,:!&/]/g, ' ')
     .replace(/[^a-z0-9\s]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^(the|a|an)\s+/, '');
+    .replace(/^(the|a|an)\s+(?!sharp\b)/, '');
 }
 
 export function phoneticNormalize(raw: string): string {

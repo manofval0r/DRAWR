@@ -25,6 +25,19 @@ const ROMAN_INSTALLMENT_MAP: Record<string, string> = {
   xx: '20',
 };
 
+const ORDINAL_INSTALLMENT_MAP: Record<string, string> = {
+  first: '1',
+  second: '2',
+  third: '3',
+  fourth: '4',
+  fifth: '5',
+  sixth: '6',
+  seventh: '7',
+  eighth: '8',
+  ninth: '9',
+  tenth: '10',
+};
+
 const WORD_INSTALLMENT_MAP: Record<string, string> = {
   zero: '0',
   one: '1',
@@ -51,26 +64,22 @@ const WORD_INSTALLMENT_MAP: Record<string, string> = {
   forty: '40',
   fifty: '50',
   hundred: '100',
-  first: '1',
-  second: '2',
-  third: '3',
-  fourth: '4',
-  fifth: '5',
-  sixth: '6',
-  seventh: '7',
-  eighth: '8',
-  ninth: '9',
-  tenth: '10',
 };
 
 const PART_PREFIX_TOKENS = new Set(['part', 'chapter', 'vol', 'volume', 'episode', 'act', 'phase', 'book', 'season']);
 const PART_ONE_STRIP_TOKENS = new Set(['1', 'one', 'first', 'i', 'part', 'pt']);
 
+function isOrdinalInstallmentAt(tokens: string[], idx: number): boolean {
+  const tok = tokens[idx]!;
+  if (!(tok in ORDINAL_INSTALLMENT_MAP)) return false;
+  return idx > 0 && PART_PREFIX_TOKENS.has(tokens[idx - 1]!);
+}
+
 /**
  * Extracts canonical installment/sequel numbers from a `normalizeGuess`-formatted string.
  * Maps Arabic digits ("12"), trailing attached digits ("shrek2" -> "2"), Roman numerals
  * ("iv" -> "4", "xii" -> "12", while ignoring pronoun "I" unless preceded by "part"/"chapter"),
- * and English number words ("twelve" -> "12", "second" -> "2").
+ * English cardinals ("twelve" -> "12"), and trailing/part-prefixed ordinals ("Part Second" -> "2").
  */
 export function extractInstallmentNumbers(normalized: string): string[] {
   if (!normalized) return [];
@@ -98,6 +107,10 @@ export function extractInstallmentNumbers(normalized: string): string[] {
     }
     if (tok in WORD_INSTALLMENT_MAP) {
       nums.push(WORD_INSTALLMENT_MAP[tok]!);
+      continue;
+    }
+    if (isOrdinalInstallmentAt(tokens, idx)) {
+      nums.push(ORDINAL_INSTALLMENT_MAP[tok]!);
     }
   }
   return nums;
@@ -133,6 +146,10 @@ export function normalizeInstallmentTokens(normalized: string): string {
     }
     if (tok in WORD_INSTALLMENT_MAP) {
       out.push(WORD_INSTALLMENT_MAP[tok]!);
+      continue;
+    }
+    if (isOrdinalInstallmentAt(tokens, idx)) {
+      out.push(ORDINAL_INSTALLMENT_MAP[tok]!);
       continue;
     }
     out.push(tok);
@@ -287,6 +304,10 @@ interface IndexedAnswer {
   answer: CuratedAnswer;
   canonicalKey: string;
   keys: string[];
+  /** Keys excluding space-stripped compact forms, for safe Step 5 prefix matching */
+  prefixKeys: string[];
+  /** CamelCase-split forms ("ChromeOS" -> "chrome os") so compound heads don't false-match */
+  camelSplitKeys: string[];
   phoneticKeys: string[];
   salientTokens: string[];
   tokenMetaphones: Array<[string, string]>;
@@ -365,6 +386,14 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       }
     }
 
+    const prefixKeys = Array.from(keySet);
+    const camelSplitSet = new Set<string>();
+    for (const rawForm of [ans.canonical, ...(ans.aliases ?? [])]) {
+      const splitForm = normalizeGuess(rawForm.replace(/([a-z0-9])([A-Z])/g, '$1 $2'));
+      if (splitForm) camelSplitSet.add(splitForm);
+    }
+    const camelSplitKeys = Array.from(camelSplitSet);
+
     // Compact space-stripped form for hyphenated / compound names ("spiderman", "kimbokjoo")
     const compact = canonicalKey.replace(/\s+/g, '');
     if (compact !== canonicalKey && compact.length >= 4) {
@@ -380,6 +409,8 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       answer: ans,
       canonicalKey,
       keys,
+      prefixKeys,
+      camelSplitKeys,
       phoneticKeys,
       salientTokens,
       tokenMetaphones,
@@ -443,7 +474,10 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
   }
   const total = items.length;
   for (const [tok, set] of invertedTokens.entries()) {
-    if (total >= 10 && set.size >= 3 && set.size / total > 0.15) {
+    if (
+      (total >= 10 && set.size >= 3 && set.size / total > 0.15) ||
+      (total >= 2 && set.size >= 2 && set.size / total >= 0.5)
+    ) {
       genericTokens.add(tok);
     }
   }
@@ -607,7 +641,7 @@ export function findCuratedMatch(
 
   // 4. SymSpell O(1) neighborhood + Damerau-Levenshtein transposition/typo rescue on full keys
   let deferredUsedTypo: IndexedAnswer | null = null;
-  const maxDist = getMaxTypoDistance(norm.length);
+  const maxDist = norm.length <= 4 && !norm.includes(' ') ? 0 : getMaxTypoDistance(norm.length);
   if (maxDist > 0) {
     const candidatePool = new Set<IndexedAnswer>();
     for (const del of [norm, ...generateDeletes(norm)]) {
@@ -677,8 +711,14 @@ export function findCuratedMatch(
 
     for (const item of index.items) {
       if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
+      // Block guesses stopping cleanly at a CamelCase word boundary ("Chrome" -> "ChromeOS", "Java" -> "JavaScript")
+      const stopsAtCamelBoundary = item.camelSplitKeys.some(
+        (ck) => ck.startsWith(`${norm} `) || ck.split(' ').includes(norm),
+      );
+      if (stopsAtCamelBoundary && !item.prefixKeys.includes(norm)) continue;
+
       const directMatch =
-        item.keys.some(
+        item.prefixKeys.some(
           (k) =>
             !hasConflictingInstallmentNumber(norm, k) &&
             k.startsWith(norm) &&
@@ -692,8 +732,9 @@ export function findCuratedMatch(
         continue;
       }
       if (pNorm.length >= 4) {
+        const prefixPhonetics = item.prefixKeys.map(phoneticNormalize);
         const pMatch =
-          item.phoneticKeys.some(
+          prefixPhonetics.some(
             (pk) =>
               pk.startsWith(pNorm) &&
               (pk.length === pNorm.length || pk[pNorm.length] !== ' '),
@@ -765,11 +806,13 @@ export function findCuratedMatch(
         }
       }
 
+      const rawCandidateSet = new Set<IndexedAnswer>();
       const candidateSet = new Set<IndexedAnswer>();
       for (const mt of matchedTokens) {
         const entries = index.invertedTokens.get(mt);
         if (entries) {
           for (const e of entries) {
+            rawCandidateSet.add(e);
             if (!hasConflictingInstallmentNumber(norm, e.canonicalKey)) {
               candidateSet.add(e);
             }
@@ -777,29 +820,31 @@ export function findCuratedMatch(
         }
       }
 
-      const unusedCands = Array.from(candidateSet).filter(
-        (c) => !usedKeys?.has(c.canonicalKey),
-      );
-      // Collision Guard: accept immediately when 1 unused candidate matches, or <= 2 when exact salient token
-      if (unusedCands.length === 1) {
-        const only = unusedCands[0]!;
-        return {
-          answer: only.answer,
-          canonicalKey: only.canonicalKey,
-          exact: false,
-          rescued: true,
-          matchMethod: 'shorthand',
-        };
-      }
-      if (unusedCands.length === 2 && index.invertedTokens.has(tok)) {
-        const best = pickPreferred(unusedCands, usedKeys)!;
-        return {
-          answer: best.answer,
-          canonicalKey: best.canonicalKey,
-          exact: false,
-          rescued: true,
-          matchMethod: 'shorthand',
-        };
+      if (rawCandidateSet.size < 3) {
+        const unusedCands = Array.from(candidateSet).filter(
+          (c) => !usedKeys?.has(c.canonicalKey),
+        );
+        // Collision Guard: accept immediately when 1 unused candidate matches, or <= 2 when exact salient token
+        if (unusedCands.length === 1) {
+          const only = unusedCands[0]!;
+          return {
+            answer: only.answer,
+            canonicalKey: only.canonicalKey,
+            exact: false,
+            rescued: true,
+            matchMethod: 'shorthand',
+          };
+        }
+        if (unusedCands.length === 2 && candidateSet.size === 2 && index.invertedTokens.has(tok)) {
+          const best = pickPreferred(unusedCands, usedKeys)!;
+          return {
+            answer: best.answer,
+            canonicalKey: best.canonicalKey,
+            exact: false,
+            rescued: true,
+            matchMethod: 'shorthand',
+          };
+        }
       }
     }
   } else if (inputTokens.length >= 2) {

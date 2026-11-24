@@ -837,4 +837,158 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     })({ question: cityQ, rawInput: 'Accra' });
     expect(accraBlocked.valid).toBe(false);
   });
+
+  it('blocks author/eponym attribution mentions and CamelCase compound splits while keeping genuine intro aliases', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    const dpQ: CuratedQuestion = {
+      id: 'sw-v2-design-patterns',
+      category: 'computer_software',
+      text: 'Software design patterns',
+      poolSize: 'medium',
+      estimatedAnswerCount: 35,
+      verifyRule: {
+        requireAny: ['design pattern', 'software design'],
+        excludeAny: ['living people', 'births'],
+      },
+      answers: [],
+    };
+    const gammaBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Design Patterns',
+          description: 'Software engineering book',
+          categories: ['Software engineering books'],
+          extract:
+            'Design Patterns: Elements of Reusable Object-Oriented Software (1994) is a software engineering book describing software design patterns. The book was written by Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides.',
+        },
+      ]),
+    })({ question: dpQ, rawInput: 'Erich Gamma' });
+    expect(gammaBlocked.valid).toBe(false);
+
+    const cryptoQ: CuratedQuestion = {
+      id: 'sw-v2-cryptography-algorithms',
+      category: 'computer_software',
+      text: 'Cryptography algorithms & protocols',
+      poolSize: 'medium',
+      estimatedAnswerCount: 45,
+      verifyRule: {
+        requireAny: ['cryptography', 'cryptographic', 'key exchange'],
+        excludeAny: ['living people', 'births'],
+      },
+      answers: [],
+    };
+    const diffieBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Diffie–Hellman key exchange',
+          description: 'Cryptographic key-exchange method',
+          categories: ['Key-agreement protocols'],
+          extract:
+            'Diffie–Hellman (DH) key exchange is a mathematical method of securely generating a symmetric cryptographic key over a public channel. It is named after Whitfield Diffie and Martin Hellman.',
+        },
+      ]),
+    })({ question: cryptoQ, rawInput: 'Whitfield Diffie' });
+    expect(diffieBlocked.valid).toBe(false);
+
+    const osQ: CuratedQuestion = {
+      id: 'sw-operating-systems-distros',
+      category: 'computer_software',
+      text: 'Operating systems & Linux distros',
+      poolSize: 'open',
+      estimatedAnswerCount: 160,
+      verifyRule: {
+        requireAny: ['operating system', 'operating system kernel'],
+        excludeAny: ['living people', 'births'],
+      },
+      answers: [],
+    };
+    const chromeBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'ChromeOS',
+          description: 'Operating system developed by Google',
+          categories: ['ChromeOS', 'Linux-based operating systems'],
+          extract:
+            'ChromeOS (sometimes styled as chromeOS and formerly styled as Chrome OS) is a proprietary operating system designed and developed by Google.',
+        },
+      ]),
+    })({ question: osQ, rawInput: 'Chrome' });
+    expect(chromeBlocked.valid).toBe(false);
+
+    const linusBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Linux kernel version history',
+          description: 'History of Linux kernel releases',
+          categories: ['Linux kernel'],
+          extract:
+            'The Linux kernel is an open-source Unix-like operating system kernel. It was created by Linus Torvalds in 1991.',
+        },
+      ]),
+    })({ question: osQ, rawInput: 'Linus Torvalds' });
+    expect(linusBlocked.valid).toBe(false);
+
+    const searchQ: CuratedQuestion = {
+      id: 'sw-v2-search-engines-indexing',
+      category: 'computer_software',
+      text: 'Search engines & full-text indexing software',
+      poolSize: 'medium',
+      estimatedAnswerCount: 40,
+      verifyRule: {
+        requireAny: ['search engine'],
+        excludeAny: ['web browser'],
+      },
+      answers: [],
+    };
+    const bingAllowed = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Microsoft Bing',
+          description: 'Web search engine developed by Microsoft',
+          categories: ['Internet search engines'],
+          extract:
+            'Microsoft Bing (also known simply as Bing) is a search engine owned and operated by Microsoft.',
+        },
+      ]),
+    })({ question: searchQ, rawInput: 'Bing' });
+    expect(bingAllowed.valid).toBe(true);
+
+    const netQ: CuratedQuestion = {
+      id: 'sw-network-protocols',
+      category: 'computer_software',
+      text: 'Networking & internet protocols',
+      poolSize: 'open',
+      estimatedAnswerCount: 140,
+      verifyRule: {
+        requireAny: ['routing protocol', 'network protocol'],
+        excludeAny: ['film', 'song'],
+      },
+      answers: [],
+    };
+    const ospfAllowed = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Open Shortest Path First',
+          description: 'Routing protocol for IP networks',
+          categories: ['Routing protocols'],
+          extract:
+            'Open Shortest Path First (OSPF) is a routing protocol for Internet Protocol (IP) networks.',
+        },
+      ]),
+    })({ question: netQ, rawInput: 'OSPF' });
+    expect(ospfAllowed.valid).toBe(true);
+    expect(ospfAllowed.canonical).toBe('Open Shortest Path First');
+  });
 });
