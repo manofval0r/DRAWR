@@ -1298,7 +1298,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'CPUs & processor chips',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 250,
     verifyRule: {
       requireAny: [
         'microprocessor',
@@ -1314,7 +1314,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'arm',
         'risc',
       ],
-      excludeAny: ['video game', 'film', 'band', 'album', 'animal', 'plant'],
+      excludeAny: ['living people', 'births', 'video game', 'film genre', 'band', 'album', 'animal', 'flowering plant', 'botany'],
     },
     answers: [
       a('Intel Core i9', 0.12, ['Core i9', 'i9']), a('Intel Core i7', 0.13, ['Core i7', 'i7']),
@@ -1341,7 +1341,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'GPUs & graphics cards',
     poolSize: 'open',
-    estimatedAnswerCount: 32,
+    estimatedAnswerCount: 180,
     verifyRule: {
       requireAny: [
         'graphics processing unit',
@@ -1355,17 +1355,17 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'graphics chip',
         '3d accelerator',
       ],
-      excludeAny: ['biography', 'births', 'deaths', 'living people', 'unit of', 'film', 'song'],
+      excludeAny: ['biography', 'births', 'deaths', 'living people', 'jensen huang', 'businessperson', 'chief executive', 'scandal', 'unit of', 'film', 'song'],
     },
     answers: [
       a('NVIDIA RTX 4090', 0.11, ['RTX 4090', '4090']), a('NVIDIA RTX 3080', 0.14, ['RTX 3080', '3080']),
       a('NVIDIA GeForce', 0.15, ['GeForce']), a('GeForce GTX 1080', 0.17, ['GTX 1080', '1080 Ti']),
       a('AMD Radeon', 0.19, ['Radeon']), a('NVIDIA RTX 5090', 0.21, ['RTX 5090', '5090']),
       a('NVIDIA RTX 3060', 0.22, ['RTX 3060', '3060']), a('NVIDIA RTX 4070', 0.24, ['RTX 4070', '4070']),
-      a('Intel Arc', 0.26, ['Arc']), a('NVIDIA H100', 0.28, ['H100']),
+      a('Intel Arc', 0.26, ['Arc', 'Intel Battlemage', 'Battlemage']), a('NVIDIA H100', 0.28, ['H100']),
       a('NVIDIA A100', 0.32, ['A100']), a('GeForce GTX 1660', 0.34, ['GTX 1660']),
       a('NVIDIA Quadro', 0.37, ['Quadro']), a('NVIDIA Titan', 0.40, ['Titan X']),
-      a('AMD RX 7900 XTX', 0.44, ['7900 XTX']), a('AMD RX 6800 XT', 0.46, ['6800 XT']),
+      a('AMD RX 7900 XTX', 0.44, ['7900 XTX', 'Radeon RX 7900 XTX']), a('AMD RX 6800 XT', 0.46, ['6800 XT']),
       a('Intel Iris Xe', 0.48, ['Iris Xe']), a('NVIDIA B200', 0.50, ['B200', 'NVIDIA Blackwell']),
       a('Adreno', 0.52, ['Qualcomm Adreno']), a('ARM Mali', 0.56, ['Mali']),
       a('Radeon RX 580', 0.58, ['RX 580']), a('NVIDIA Ada Lovelace', 0.62),
@@ -1381,23 +1381,23 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Computer ports & connectors',
     poolSize: 'open',
-    estimatedAnswerCount: 32,
+    estimatedAnswerCount: 120,
     verifyRule: {
       requireAny: [
         'connector',
         'connectors',
-        'port',
-        'interface',
-        'cable',
+        'computer port',
+        'hardware port',
         'electrical connector',
         'audio connector',
         'video connector',
+        'audiovisual connector',
+        'display connector',
+        'analog video connector',
         'serial bus',
         'computer bus',
-        'plug',
-        'socket',
       ],
-      excludeAny: ['seaport', 'airport', 'city', 'wine', 'film', 'song', 'animal'],
+      excludeAny: ['seaport', 'airport', 'city', 'wine', 'programming language', 'feature film', 'song', 'animal', 'living people', 'births'],
     },
     answers: [
       a('USB-C', 0.10, ['Type-C', 'USB Type-C']), a('HDMI', 0.11),
@@ -1423,7 +1423,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Computer memory & storage',
     poolSize: 'open',
-    estimatedAnswerCount: 32,
+    estimatedAnswerCount: 150,
     verifyRule: {
       requireAny: [
         'computer memory',
@@ -1442,7 +1442,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'sram',
         'non-volatile memory',
       ],
-      excludeAny: ['human memory', 'psychology', 'film', 'song', 'album'],
+      excludeAny: ['living people', 'births', 'human memory', 'psychology', 'film', 'song', 'album'],
     },
     answers: [
       a('RAM', 0.10), a('SSD', 0.11, ['Solid State Drive']),
@@ -1457,7 +1457,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
       a('GDDR6', 0.56), a('eMMC', 0.58),
       a('Magnetic Tape', 0.60, ['LTO Tape']), a('EEPROM', 0.64),
       a('CompactFlash', 0.68, ['CF Card']), a('CFexpress', 0.70),
-      a('HBM', 0.72, ['High Bandwidth Memory']), a('Intel Optane', 0.76, ['Optane', '3D XPoint']),
+      a('HBM', 0.72, ['High Bandwidth Memory', 'HBM2', 'HBM3', 'HBM3E']), a('Intel Optane', 0.76, ['Optane', '3D XPoint']),
       a('Zip Drive', 0.80, ['Zip Disk']), a('LaserDisc', 0.84),
       a('MiniDisc', 0.87), a('Punched Card', 0.90, ['Punch Card']),
       a('Magnetic Core Memory', 0.93, ['Core Memory']), a('Bubble Memory', 0.95),
@@ -1468,7 +1468,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Internal PC & motherboard components',
     poolSize: 'medium',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 120,
     verifyRule: {
       requireAny: [
         'electronic component',
@@ -1486,7 +1486,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'resistor',
         'heat sink',
       ],
-      excludeAny: ['animal', 'plant', 'film', 'song', 'food'],
+      excludeAny: ['living people', 'births', 'animal', 'flowering plant', 'botany', 'film', 'song', 'food'],
     },
     answers: [
       a('Motherboard', 0.10, ['Mobo']), a('Power Supply', 0.12, ['PSU']),
@@ -1503,7 +1503,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
       a('Southbridge', 0.71), a('Inductor', 0.75, ['Choke']),
       a('Clock Generator', 0.79), a('Integrated Heat Spreader', 0.82, ['IHS']),
       a('Silicon Die', 0.85, ['Die']), a('Backplate', 0.87),
-      a('TPM Module', 0.89, ['TPM']), a('Super I/O Chip', 0.92),
+      a('TPM Module', 0.89, ['TPM', 'TPM 2.0']), a('Super I/O Chip', 0.92),
     ],
   },
   {
@@ -1511,7 +1511,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Computer hardware & chip companies',
     poolSize: 'open',
-    estimatedAnswerCount: 38,
+    estimatedAnswerCount: 250,
     verifyRule: {
       requireAny: [
         'semiconductor',
@@ -1527,7 +1527,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'integrated circuit',
         'computer company',
       ],
-      excludeAny: ['airline', 'restaurant', 'film', 'band', 'clothing', 'sports team'],
+      excludeAny: ['living people', 'births', 'airline', 'restaurant', 'film', 'band', 'clothing', 'sports team'],
     },
     answers: [
       a('Intel', 0.10), a('NVIDIA', 0.11),
@@ -1556,7 +1556,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Video game consoles & handhelds',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 150,
     verifyRule: {
       requireAny: [
         'video game console',
@@ -1566,13 +1566,9 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'gaming console',
         'game console',
         'handheld gaming',
-        'playstation',
-        'xbox',
-        'nintendo',
-        'sega',
-        'atari',
+        'microconsole',
       ],
-      excludeAny: ['film', 'song', 'novel', 'fictional character', 'board game', 'mainframe', 'supercomputer'],
+      excludeAny: ['living people', 'births', 'battle royale', 'platform game', 'action-adventure game', 'role-playing game', 'first-person shooter', 'survival game', 'sandbox game', 'video game series', 'video game franchise', 'film', 'song', 'novel', 'fictional character', 'board game', 'mainframe', 'supercomputer'],
     },
     answers: [
       a('PlayStation', 0.10, ['PS1']), a('PlayStation 2', 0.11, ['PS2']),
@@ -1599,7 +1595,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Computer peripherals & input devices',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 150,
     verifyRule: {
       requireAny: [
         'computer peripheral',
@@ -1619,7 +1615,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'monitor',
         'game controller',
       ],
-      excludeAny: ['animal', 'plant', 'film', 'song', 'sport', 'food'],
+      excludeAny: ['living people', 'births', 'animal', 'flowering plant', 'botany', 'film', 'song', 'sport', 'food'],
     },
     answers: [
       a('Keyboard', 0.10, ['Mechanical Keyboard']), a('Mouse', 0.11, ['Optical Mouse']),
@@ -1644,7 +1640,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'computer_hardware',
     text: 'Computer architecture & hardware concepts',
     poolSize: 'medium',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 150,
     verifyRule: {
       requireAny: [
         'computer architecture',
@@ -1660,7 +1656,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
         'electronics',
         'logic gate',
       ],
-      excludeAny: ['biography', 'births', 'deaths', 'living people', 'film', 'album', 'animal'],
+      excludeAny: ['biography', 'births', 'deaths', 'living people', 'law', 'legislation', 'statute', 'act of parliament', 'institute', 'research institute', 'mathematician', 'computer scientist', 'programmer', 'film', 'album', 'animal'],
     },
     answers: [
       a("Moore's Law", 0.13, ['Moores Law']), a('Binary', 0.16),
