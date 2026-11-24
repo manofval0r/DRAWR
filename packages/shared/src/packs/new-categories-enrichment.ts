@@ -9,10 +9,10 @@ import { normalizeGuess } from './phonetic';
  */
 export const NEW_CATEGORY_ENRICHMENTS: Record<string, CuratedAnswer[]> = {
   'nigeria-states': [
-    { canonical: 'FCT Abuja', aliases: ['Abuja', 'FCT', 'Federal Capital Territory'], baseRarityScore: 0.14 },
+    { canonical: 'Abuja', aliases: ['FCT Abuja', 'FCT', 'Federal Capital Territory', 'Abuja FCT'], baseRarityScore: 0.14 },
     { canonical: 'Lagos', aliases: ['Eko', 'Lagos State'], baseRarityScore: 0.08 },
-    { canonical: 'Rivers', aliases: ['Rivers State', 'PH'], baseRarityScore: 0.22 },
-    { canonical: 'Oyo', aliases: ['Oyo State', 'Ibadan'], baseRarityScore: 0.26 },
+    { canonical: 'Rivers', aliases: ['Rivers State'], baseRarityScore: 0.22 },
+    { canonical: 'Oyo', aliases: ['Oyo State'], baseRarityScore: 0.26 },
     { canonical: 'Kano', aliases: ['Kano State'], baseRarityScore: 0.24 },
     { canonical: 'Anambra', aliases: ['Anambra State'], baseRarityScore: 0.34 },
     { canonical: 'Enugu', aliases: ['Coal City', 'Enugu State'], baseRarityScore: 0.32 },
@@ -33,7 +33,7 @@ export const NEW_CATEGORY_ENRICHMENTS: Record<string, CuratedAnswer[]> = {
     { canonical: 'Moi Moi', aliases: ['Moin Moin', 'Moimoi'], baseRarityScore: 0.20 },
     { canonical: 'Akara', aliases: ['Bean Cake', 'Kosai'], baseRarityScore: 0.22 },
     { canonical: 'Puff Puff', aliases: ['Puff-Puff', 'Bofrot'], baseRarityScore: 0.18 },
-    { canonical: 'Boli', aliases: ['Bole', 'Roasted Plantain'], baseRarityScore: 0.34 },
+    { canonical: 'Bole', aliases: ['Boli', 'Roasted Plantain'], baseRarityScore: 0.34 },
     { canonical: 'Amala', aliases: ['Amala and Ewedu', 'Gbegiri'], baseRarityScore: 0.26 },
     { canonical: 'Banga Soup', aliases: ['Banga', 'Ofe Akwu'], baseRarityScore: 0.48 },
     { canonical: 'Afang Soup', aliases: ['Afang'], baseRarityScore: 0.42 },
@@ -71,8 +71,12 @@ export const NEW_CATEGORY_ENRICHMENTS: Record<string, CuratedAnswer[]> = {
     { canonical: 'Ebenezer Obey', aliases: ['Chief Commander'], baseRarityScore: 0.56 },
     { canonical: 'Lagbaja', aliases: ['Masked One'], baseRarityScore: 0.48 },
     { canonical: '2Baba', aliases: ['2Face', '2Face Idibia', 'Tuface'], baseRarityScore: 0.24 },
+    { canonical: 'Bnxn', aliases: ['Buju', 'BNXN fka Buju'], baseRarityScore: 0.36 },
+    { canonical: 'Ruger', aliases: ['Michael Adebayo Olayinka'], baseRarityScore: 0.38 },
+    { canonical: 'Niniola', aliases: ['Niniola Apata'], baseRarityScore: 0.50 },
   ],
   'nigeria-cities-towns-landmarks': [
+    { canonical: 'Lagos', aliases: ['Eko', 'Lagos City'], baseRarityScore: 0.10 },
     { canonical: 'Zuma Rock', aliases: ['Zuma'], baseRarityScore: 0.16 },
     { canonical: 'Olumo Rock', aliases: ['Olumo'], baseRarityScore: 0.22 },
     { canonical: 'Lekki Conservation Centre', aliases: ['Lekki Canopy Walk', 'LCC'], baseRarityScore: 0.32 },
