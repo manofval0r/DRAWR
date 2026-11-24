@@ -740,6 +740,21 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
     return false;
   }
 
+  // Allow optional leading "the " ("Punch" <-> "The Punch", "Figurine" <-> "The Figurine") when body >= 4 chars
+  const inNoThe = instInput.replace(/^the\s+/, '');
+  const tarNoThe = instTarget.replace(/^the\s+/, '');
+  if (inNoThe.length >= 4 && inNoThe === tarNoThe) return true;
+
+  // Allow common sports club initialism suffixes ("Enyimba" <-> "Enyimba F.C.", "Remo Stars" <-> "Remo Stars F.C.")
+  const targetStrippedClub = instTarget.replace(/\s+(?:f\s*c|s\s*c|a\s*f\s*c|c\s*f)$/, '');
+  if (
+    targetStrippedClub !== instTarget &&
+    targetStrippedClub.length >= 4 &&
+    (targetStrippedClub === instInput || targetStrippedClub.replace(/^the\s+/, '') === inNoThe)
+  ) {
+    return true;
+  }
+
   // Compare space-stripped forms (e.g. "spiderman" <-> "spider man", "seacrait" <-> "sea krait")
   const compactInput = instInput.replace(/\s+/g, '');
   const compactTitle = instTarget.replace(/\s+/g, '');
@@ -931,6 +946,13 @@ function checkVerifyRule(
   }
   const matchHaystack = `${structuredHaystack} ${extract}`.toLowerCase();
   if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(matchHaystack, kw))) {
+    return { ok: false, explicitExcluded: false };
+  }
+  if (
+    rule.requireAlsoAny &&
+    rule.requireAlsoAny.length > 0 &&
+    !rule.requireAlsoAny.some((kw) => hasWordMatch(matchHaystack, kw))
+  ) {
     return { ok: false, explicitExcluded: false };
   }
   return {
@@ -1167,6 +1189,7 @@ export function createWikipediaVerifier(
           norm.length >= 4 &&
           !INTRO_ALIAS_GENERIC_TERMS.has(norm) &&
           !normCandTitle.startsWith(`${norm} `) &&
+          !(normTokens.length === 1 && hasWordMatch(normCandTitle, norm)) &&
           !hasConflictingInstallmentNumber(norm, normCandTitle) &&
           Boolean(introSlice) &&
           (hasWordMatch(introSlice, cleaned) || introSpaceOptionalHit);

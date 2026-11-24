@@ -631,4 +631,210 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(platypusRes.valid).toBe(true);
     expect(platypusRes.canonical).toBe('Platypus');
   });
+
+  it('enforces two-axis requireAlsoAny so topic+origin both match and triggers disambiguated Nigeria retry', async () => {
+    const songQ: CuratedQuestion = {
+      id: 'nigeria-v2-afrobeats-hit-songs',
+      category: 'nigeria',
+      text: 'Name a hit Afrobeats song by a Nigerian artist',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      verifyRule: {
+        requireAny: ['song', 'single', 'afrobeats', 'track'],
+        requireAlsoAny: ['nigeria', 'nigerian', 'afrobeats'],
+        excludeAny: ['country', 'state', 'footballer', 'politician'],
+      },
+      answers: [],
+    };
+    const soupQ: CuratedQuestion = {
+      id: 'nigeria-v2-soups-stews',
+      category: 'nigeria',
+      text: 'Name a traditional Nigerian soup or stew',
+      poolSize: 'medium',
+      estimatedAnswerCount: 60,
+      verifyRule: {
+        requireAny: ['soup', 'stew', 'cuisine', 'dish', 'sauce'],
+        requireAlsoAny: ['nigeria', 'nigerian', 'yoruba', 'igbo', 'hausa', 'west african'],
+        excludeAny: ['actor', 'footballer', 'politician', 'album', 'film'],
+      },
+      answers: [],
+    };
+    const newspaperQ: CuratedQuestion = {
+      id: 'nigeria-v2-newspapers-media',
+      category: 'nigeria',
+      text: 'Name a Nigerian newspaper, TV station, or media house',
+      poolSize: 'medium',
+      estimatedAnswerCount: 70,
+      verifyRule: {
+        requireAny: ['newspaper', 'television', 'broadcasting', 'media', 'radio'],
+        requireAlsoAny: ['nigeria', 'nigerian', 'lagos', 'abuja'],
+        excludeAny: ['footballer', 'bank', 'soup'],
+      },
+      answers: [],
+    };
+
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    // 1. Accepts Nigerian hit song matching both requireAny (song) + requireAlsoAny (Nigerian)
+    const essenceRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Essence (Wizkid song)',
+          description: '2020 single by Wizkid featuring Tems',
+          categories: ['2020 singles', 'Wizkid songs', 'Nigerian Afrobeats songs'],
+          extract: 'Essence is a song by Nigerian singer Wizkid featuring Tems.',
+        },
+      ]),
+    })({ question: songQ, rawInput: 'Essence' });
+    expect(essenceRes.valid).toBe(true);
+    expect(essenceRes.canonical).toBe('Essence');
+
+    // 2. Rejects foreign song ("Anti-Hero") even though it matches requireAny ("song")
+    const foreignSongBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Anti-Hero (song)',
+          description: '2022 single by Taylor Swift',
+          categories: ['2022 singles', 'Taylor Swift songs', 'American synth-pop songs'],
+          extract: 'Anti-Hero is a song by American singer-songwriter Taylor Swift.',
+        },
+      ]),
+    })({ question: songQ, rawInput: 'Anti-Hero' });
+    expect(foreignSongBlocked.valid).toBe(false);
+
+    // 3. Rejects off-topic Nigerian figure ("Aliko Dangote") on soups even though he matches requireAlsoAny ("Nigerian")
+    const offTopicNigerianBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Aliko Dangote',
+          description: 'Nigerian businessman and industrialist',
+          categories: ['Nigerian billionaires', 'People from Kano'],
+          extract: 'Aliko Dangote is a Nigerian businessman and industrialist.',
+        },
+      ]),
+    })({ question: soupQ, rawInput: 'Aliko Dangote' });
+    expect(offTopicNigerianBlocked.valid).toBe(false);
+
+    // 4. Triggers Pass 2 disambiguated retry ("<query> Nigeria") when Pass 1 only finds non-Nigerian homonym missing requireAlsoAny
+    const twoPassFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('Nigeria')) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: [
+                {
+                  index: 1,
+                  title: 'The Guardian (Nigeria)',
+                  description: 'Independent daily newspaper in Lagos, Nigeria',
+                  categories: ['Newspapers published in Nigeria', 'Mass media in Lagos'],
+                  extract: 'The Guardian is an independent daily newspaper published in Lagos, Nigeria.',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: [
+              {
+                index: 1,
+                title: 'The Guardian',
+                description: 'British daily newspaper',
+                categories: ['Daily newspapers published in the United Kingdom'],
+                extract: 'The Guardian is a British daily newspaper founded in 1821.',
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
+
+    const guardianRes = await createWikipediaVerifier({
+      fetchImpl: twoPassFetch,
+    })({ question: newspaperQ, rawInput: 'The Guardian' });
+    expect(guardianRes.valid).toBe(true);
+    expect(guardianRes.canonical).toBe('The Guardian');
+
+    // 5. Optional leading "The " allows "Punch" -> "The Punch" and sports suffix allows "Enyimba" -> "Enyimba F.C."
+    const punchRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'The Punch',
+          description: 'Nigerian daily newspaper',
+          categories: ['Newspapers published in Nigeria'],
+          extract: 'The Punch is a Nigerian daily newspaper.',
+        },
+      ]),
+    })({ question: newspaperQ, rawInput: 'Punch' });
+    expect(punchRes.valid).toBe(true);
+    expect(punchRes.canonical).toBe('The Punch');
+
+    const clubQ: CuratedQuestion = {
+      id: 'nigeria-v2-npfl-clubs',
+      category: 'nigeria',
+      text: 'Name a Nigerian football club (NPFL or historic club)',
+      poolSize: 'medium',
+      estimatedAnswerCount: 60,
+      verifyRule: {
+        requireAny: ['football club', 'npfl', 'soccer', 'premier football league'],
+        requireAlsoAny: ['nigeria', 'nigerian'],
+        excludeAny: ['english', 'spanish', 'soup', 'bank'],
+      },
+      answers: [],
+    };
+    const enyimbaRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Enyimba F.C.',
+          description: 'Association football club in Nigeria',
+          categories: ['Nigeria Premier Football League clubs', 'Nigerian football clubs'],
+          extract: 'Enyimba International F.C. is a Nigerian football club.',
+        },
+      ]),
+    })({ question: clubQ, rawInput: 'Enyimba' });
+    expect(enyimbaRes.valid).toBe(true);
+    expect(enyimbaRes.canonical).toBe('Enyimba F.C.');
+
+    // 6. Single-word introAliasHit guard blocks "Accra" matching "High Commission of Nigeria, Accra"
+    const cityQ: CuratedQuestion = {
+      id: 'nigeria-cities-towns-landmarks',
+      category: 'nigeria',
+      text: 'Nigerian cities & landmarks',
+      poolSize: 'open',
+      estimatedAnswerCount: 350,
+      verifyRule: {
+        requireAny: ['city', 'town', 'landmark', 'rock', 'waterfall', 'diplomatic mission'],
+        requireAlsoAny: ['nigeria', 'nigerian'],
+        excludeAny: ['actor', 'singer', 'footballer', 'film'],
+      },
+      answers: [],
+    };
+    const accraBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'High Commission of Nigeria, Accra',
+          description: 'Diplomatic mission of Nigeria in Ghana',
+          categories: ['Diplomatic missions of Nigeria'],
+          extract: 'The High Commission of Nigeria in Accra is the diplomatic mission of Nigeria to Ghana.',
+        },
+      ]),
+    })({ question: cityQ, rawInput: 'Accra' });
+    expect(accraBlocked.valid).toBe(false);
+  });
 });
