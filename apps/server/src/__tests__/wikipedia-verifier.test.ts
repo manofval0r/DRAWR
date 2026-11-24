@@ -991,4 +991,333 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(ospfAllowed.valid).toBe(true);
     expect(ospfAllowed.canonical).toBe('Open Shortest Path First');
   });
+
+  it('guards nested lead-clause titles while supporting honorific titles, numeral-of-realm monarchs, epithet aliases, and disambigHint', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    const empireQ: CuratedQuestion = {
+      id: 'history-ancient-empires',
+      category: 'history',
+      text: 'Ancient & medieval empires',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['empire', 'kingdom'],
+        excludeAny: ['living people'],
+      },
+      answers: [],
+    };
+    const usBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'History of the United States',
+          description: '',
+          categories: ['History of the United States'],
+          extract: 'The history of the United States spans colonization under the British Empire.',
+        },
+      ]),
+    })({ question: empireQ, rawInput: 'United States' });
+    expect(usBlocked.valid).toBe(false);
+
+    const currencyQ: CuratedQuestion = {
+      id: 'history-v2-historic-currencies',
+      category: 'history',
+      text: 'Historic currencies and obsolete coins',
+      poolSize: 'medium',
+      estimatedAnswerCount: 80,
+      verifyRule: {
+        requireAny: ['silver coin', 'former currency'],
+        excludeAny: ['cryptocurrency'],
+      },
+      answers: [],
+    };
+    const usdCoinsBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Coins of the United States dollar',
+          description: '',
+          categories: ['Coins of the United States dollar'],
+          extract: 'Coins of the United States dollar were minted in silver coin and gold denominations.',
+        },
+      ]),
+    })({ question: currencyQ, rawInput: 'United States dollar' });
+    expect(usdCoinsBlocked.valid).toBe(false);
+
+    const monarchQ: CuratedQuestion = {
+      id: 'history-v2-british-monarchs',
+      category: 'history',
+      text: 'English and British monarchs',
+      poolSize: 'medium',
+      estimatedAnswerCount: 62,
+      verifyRule: {
+        requireAny: ['king of england', 'queen of england', 'queens regnant', 'monarch of the united kingdom', 'monarchs of the united kingdom'],
+        excludeAny: ['fictional'],
+      },
+      answers: [],
+    };
+    const henryOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Henry VIII',
+          description: 'King of England from 1509 to 1547',
+          categories: ['16th-century English monarchs'],
+          extract: 'Henry VIII was King of England from 22 April 1509 until his death in 1547.',
+        },
+      ]),
+    })({ question: monarchQ, rawInput: 'King Henry VIII' });
+    expect(henryOk.valid).toBe(true);
+    expect(henryOk.canonical).toBe('Henry VIII');
+
+    const eliz1Ok = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Elizabeth I',
+          description: 'Queen of England and Ireland from 1558 to 1603',
+          categories: ['16th-century queens regnant'],
+          extract: 'Elizabeth I was Queen of England and Ireland from 1558 until 1603.',
+        },
+      ]),
+    })({ question: monarchQ, rawInput: 'Queen Elizabeth I' });
+    expect(eliz1Ok.valid).toBe(true);
+    expect(eliz1Ok.canonical).toBe('Elizabeth I');
+
+    const eliz2Ok = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Elizabeth II',
+          description: 'Queen of the United Kingdom from 1952 to 2022',
+          categories: ['Monarchs of the United Kingdom'],
+          extract: 'Elizabeth II was Queen of the United Kingdom and other Commonwealth realms.',
+        },
+      ]),
+    })({ question: monarchQ, rawInput: 'Queen Elizabeth II' });
+    expect(eliz2Ok.valid).toBe(true);
+    expect(eliz2Ok.canonical).toBe('Elizabeth II');
+
+    const henryWrongNumeral = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Henry VII',
+          description: 'King of England from 1485 to 1509',
+          categories: ['15th-century English monarchs'],
+          extract: 'Henry VII was King of England.',
+        },
+      ]),
+    })({ question: monarchQ, rawInput: 'King Henry VIII' });
+    expect(henryWrongNumeral.valid).toBe(false);
+
+    const jubileeMedalBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Queen Elizabeth II Golden Jubilee Medal',
+          description: 'Award',
+          categories: ['Civil awards', 'Monarchs of the United Kingdom'],
+          extract: 'The Queen Elizabeth II Golden Jubilee Medal was a medal honoring the Queen of England.',
+        },
+      ]),
+    })({ question: monarchQ, rawInput: 'Queen Elizabeth II' });
+    expect(jubileeMedalBlocked.valid).toBe(false);
+
+    const queensQ: CuratedQuestion = {
+      id: 'history-v2-women-rulers-queens',
+      category: 'history',
+      text: 'Historic women rulers, queens, and empresses',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['queen regnant', 'queens regnant', 'monarch of'],
+        requireAlsoAny: ['queen', 'monarch'],
+        excludeAny: ['fictional'],
+      },
+      answers: [],
+    };
+    const maryOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Mary II',
+          description: 'Queen of England, Scotland, and Ireland from 1689 to 1694',
+          categories: ['17th-century queens regnant'],
+          extract: 'Mary II was Queen of England, Scotland, and Ireland with her husband.',
+        },
+      ]),
+    })({ question: queensQ, rawInput: 'Mary II of England' });
+    expect(maryOk.valid).toBe(true);
+    expect(maryOk.canonical).toBe('Mary II');
+
+    const maryFranceBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Mary II',
+          description: 'Queen of England, Scotland, and Ireland from 1689 to 1694',
+          categories: ['17th-century queens regnant'],
+          extract: 'Mary II was Queen of England, Scotland, and Ireland with her husband.',
+        },
+      ]),
+    })({ question: queensQ, rawInput: 'Mary II of France' });
+    expect(maryFranceBlocked.valid).toBe(false);
+
+    const ottomanQ: CuratedQuestion = {
+      id: 'history-v2-ottoman-sultans-landmarks',
+      category: 'history',
+      text: 'Ottoman Empire sultans and landmarks',
+      poolSize: 'medium',
+      estimatedAnswerCount: 65,
+      verifyRule: {
+        requireAny: ['ottoman', 'ottoman empire'],
+        excludeAny: ['fictional'],
+      },
+      answers: [],
+    };
+    const mehmedOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Mehmed II',
+          description: 'Sultan of the Ottoman Empire (r. 1444–1446, 1451–1481)',
+          categories: ['15th-century sultans of the Ottoman Empire'],
+          extract: 'Mehmed II (30 March 1432 – 3 May 1481), commonly known as Mehmed the Conqueror, was the sultan of the Ottoman Empire.',
+        },
+      ]),
+    })({ question: ottomanQ, rawInput: 'Mehmed the Conqueror' });
+    expect(mehmedOk.valid).toBe(true);
+    expect(mehmedOk.canonical).toBe('Mehmed II');
+
+    const mehmedIIIBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Mehmed III',
+          description: 'Sultan of the Ottoman Empire',
+          categories: ['16th-century sultans of the Ottoman Empire'],
+          extract: 'Mehmed III was Sultan of the Ottoman Empire from 1595 until his death.',
+        },
+      ]),
+    })({ question: ottomanQ, rawInput: 'Mehmed the Conqueror' });
+    expect(mehmedIIIBlocked.valid).toBe(false);
+
+    const moviesNoEpithetQ: CuratedQuestion = {
+      id: 'movies-action-2',
+      category: 'movies',
+      text: 'Animated films',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      verifyRule: { requireAny: ['animated film'], excludeAny: ['video game'] },
+      answers: [],
+    };
+    const shrek2Blocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Shrek 2',
+          description: '2004 animated film',
+          categories: ['2004 animated films'],
+          extract: 'Shrek 2 is a 2004 American animated comedy film.',
+        },
+      ]),
+    })({ question: moviesNoEpithetQ, rawInput: 'Shrek' });
+    expect(shrek2Blocked.valid).toBe(false);
+
+    const seenQueries: string[] = [];
+    const speechQ: CuratedQuestion = {
+      id: 'history-v2-famous-speeches',
+      category: 'history',
+      text: 'Famous speeches in world history',
+      poolSize: 'open',
+      estimatedAnswerCount: 90,
+      verifyRule: {
+        requireAny: ['public speech', 'famous speech', 'speeches by'],
+        excludeAny: ['song', 'single'],
+        disambigHint: 'speech',
+      },
+      answers: [],
+    };
+    const speechRetryVerifier = createWikipediaVerifier({
+      fetchImpl: (async (url: string) => {
+        const parsed = new URL(url);
+        const q = parsed.searchParams.get('gsrsearch') ?? '';
+        seenQueries.push(q);
+        const pages = q.includes('speech')
+          ? [
+              {
+                index: 1,
+                title: 'I Have a Dream',
+                description: '1963 speech by Martin Luther King Jr.',
+                categories: ['1963 speeches', 'Speeches by Martin Luther King Jr.'],
+                extract: '"I Have a Dream" is a public speech that was delivered by Martin Luther King Jr.',
+              },
+            ]
+          : [
+              {
+                index: 1,
+                title: 'I Have a Dream (disambiguation)',
+                description: 'Topics referred to by the same term',
+                categories: ['Disambiguation pages'],
+                extract: '"I Have a Dream" may refer to:',
+              },
+            ];
+        return new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }) as unknown as typeof fetch,
+    });
+    const speechHit = await speechRetryVerifier({ question: speechQ, rawInput: 'I Have a Dream' });
+    expect(speechHit.valid).toBe(true);
+    expect(speechHit.canonical).toBe('I Have a Dream');
+    expect(seenQueries).toEqual(['I Have a Dream', 'I Have a Dream speech']);
+
+    const africanQ: CuratedQuestion = {
+      id: 'history-african-history',
+      category: 'history',
+      text: 'Historic African empires & kingdoms',
+      poolSize: 'open',
+      estimatedAnswerCount: 85,
+      verifyRule: {
+        requireAny: ['kingdom', 'empire', 'former monarchies'],
+        requireAlsoAny: ['africa', 'nubia', 'nubian', 'sudan'],
+        excludeAny: ['fictional'],
+      },
+      answers: [],
+    };
+    const makuriaOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Makuria',
+          description: 'Medieval kingdom in Lower Nubia',
+          categories: ['Countries in medieval Africa', 'Former monarchies of Africa'],
+          extract: 'Makuria was a medieval Nubian kingdom in what is today northern Sudan and southern Egypt.',
+        },
+      ]),
+    })({ question: africanQ, rawInput: 'Kingdom of Makuria' });
+    expect(makuriaOk.valid).toBe(true);
+    expect(makuriaOk.canonical).toBe('Makuria');
+
+    const davidMakuriaBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'David of Makuria',
+          description: 'Monarch of Makuria',
+          categories: ['Monarchs of Makuria', 'Former monarchies of Africa'],
+          extract: 'David of Makuria was a king of the Nubian kingdom of Makuria.',
+        },
+      ]),
+    })({ question: africanQ, rawInput: 'Kingdom of Makuria' });
+    expect(davidMakuriaBlocked.valid).toBe(false);
+  });
 });
