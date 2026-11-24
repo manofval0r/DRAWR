@@ -9,8 +9,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['integrated development environment', 'source-code editor', 'text editor', 'code editor', 'ide'],
-      excludeAny: ['programming language', 'operating system', 'web browser', 'video game'],
+      requireAny: ['integrated development environment', 'source-code editor', 'text editor', 'code editor'],
+      excludeAny: ['linux distribution', 'nuclear weapon', 'video game', 'living people', 'births'],
     },
     answers: [
       a('Visual Studio Code', 0.11, ['VS Code', 'VSCode']),
@@ -48,8 +48,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['web browser', 'browser'],
-      excludeAny: ['search engine', 'operating system', 'programming language'],
+      requireAny: ['web browser', 'web browsers'],
+      excludeAny: ['search engine', 'markup language', 'safari park', 'wildlife', 'linux distribution', 'living people', 'births'],
     },
     answers: [
       a('Google Chrome', 0.11, ['Chrome']),
@@ -86,8 +86,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['version control', 'git', 'source control', 'revision control', 'repository'],
-      excludeAny: ['web browser', 'database', 'video game'],
+      requireAny: ['version control', 'source control', 'revision control', 'distributed version control', 'git client', 'git command', 'git repository hosting'],
+      excludeAny: ['source-code editor', 'integrated development environment', 'containerization', 'linux distribution', 'package manager', 'video game', 'living people', 'births'],
     },
     answers: [
       a('git commit', 0.11, ['commit']),
@@ -125,8 +125,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['javascript', 'typescript', 'bundler', 'runtime', 'linter', 'transpiler', 'compiler'],
-      excludeAny: ['python', 'operating system', 'database'],
+      requireAny: ['javascript', 'typescript', 'ecmascript', 'node.js', 'nodejs', 'deno', 'bun'],
+      requireAlsoAny: ['runtime', 'bundler', 'linter', 'formatter', 'transpiler', 'package manager', 'build tool', 'compiler', 'toolchain', 'javascript engine', 'module loader', 'module bundler', 'task runner', 'static analysis', 'static code analysis', 'javascript libraries', 'web development software'],
+      excludeAny: ['python', 'web browser', 'living people', 'births'],
     },
     answers: [
       a('Node.js', 0.11, ['Node', 'NodeJS']),
@@ -164,8 +165,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 60,
     verifyRule: {
-      requireAny: ['python', 'library', 'framework', 'package'],
-      excludeAny: ['javascript', 'web browser', 'operating system'],
+      requireAny: ['python'],
+      requireAlsoAny: ['library', 'libraries', 'framework', 'package', 'module', 'toolkit', 'web framework', 'machine learning', 'deep learning', 'natural language processing', 'data analysis', 'scientific computing', 'plotting', 'orm', 'testing'],
+      excludeAny: ['venomous snake', 'constrictor', 'national library', 'research library', 'javascript', 'web browser', 'living people', 'births'],
     },
     answers: [
       a('NumPy', 0.11),
@@ -203,8 +205,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['css', 'stylesheet', 'styling', 'ui library', 'preprocessor'],
-      excludeAny: ['database', 'operating system', 'programming language'],
+      requireAny: ['css', 'cascading style sheets', 'stylesheet', 'style sheet', 'sass', 'scss', 'less', 'postcss', 'tailwind'],
+      requireAlsoAny: ['framework', 'preprocessor', 'library', 'styling', 'linter', 'utility-first', 'css-in-js', 'stylesheet language', 'compiler', 'tool', 'plugin', 'reset'],
+      excludeAny: ['c preprocessor', 'living people', 'births'],
     },
     answers: [
       a('Tailwind CSS', 0.11, ['Tailwind']),
@@ -241,8 +244,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 35,
     verifyRule: {
-      requireAny: ['design pattern', 'software design', 'architectural pattern', 'gang of four', 'object-oriented'],
-      excludeAny: ['textile', 'fashion', 'knitting'],
+      requireAny: ['design pattern', 'software design pattern', 'architectural pattern', 'gang of four', 'creational pattern', 'structural pattern', 'behavioral pattern', 'concurrency pattern', 'software design'],
+      excludeAny: ['textile', 'fashion', 'knitting', 'programming language', 'living people', 'births'],
     },
     answers: [
       a('Singleton', 0.11, ['Singleton Pattern']),
@@ -279,8 +282,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['http', 'status code', 'client error', 'server error', 'redirection'],
-      excludeAny: ['area code', 'postal code', 'zip code'],
+      requireAny: ['http', 'hypertext transfer protocol'],
+      requireAlsoAny: ['status code', 'response status', 'client error', 'server error', 'redirection', '404', 'teapot', 'rfc'],
+      excludeAny: ['web server', 'proxy server', 'area code', 'postal code', 'zip code', 'living people', 'births'],
     },
     answers: [
       a('404 Not Found', 0.11, ['404', 'Not Found']),
@@ -318,8 +322,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['file format', 'filename extension', 'data format', 'image format', 'document format', 'markup'],
-      excludeAny: ['programming language', 'operating system', 'web browser'],
+      requireAny: ['file format', 'filename extension', 'data format', 'image format', 'document format', 'archive format', 'page description language', 'markup language'],
+      excludeAny: ['petroleum', 'oil spill', 'aquatic pollutant', 'living people', 'births'],
     },
     answers: [
       a('PDF', 0.11, ['.pdf']),
@@ -337,6 +341,7 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
       a('Markdown', 0.39, ['MD', '.md']),
       a('DOCX', 0.42, ['.docx']),
       a('YAML', 0.46, ['YML', '.yaml', '.yml']),
+      a('Tar', 0.48, ['Tarball', '.tar', '.tar.gz']),
       a('WAV', 0.49, ['.wav']),
       a('WebP', 0.53, ['.webp']),
       a('TOML', 0.58, ['.toml']),
@@ -357,8 +362,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 70,
     verifyRule: {
-      requireAny: ['unix', 'linux', 'command', 'shell', 'utility', 'posix'],
-      excludeAny: ['programming language', 'web browser', 'video game'],
+      requireAny: ['command', 'utility', 'command-line', 'shell builtin', 'text-processing', 'file transfer', 'daemon', 'job scheduler'],
+      requireAlsoAny: ['unix', 'linux', 'posix', 'gnu', 'shell', 'command-line interface', 'bsd', 'systemd'],
+      excludeAny: ['linux distribution', 'petroleum', 'oil company', 'royal navy', 'military', 'video game', 'living people', 'births'],
     },
     answers: [
       a('ls', 0.11),
@@ -396,8 +402,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['cyberattack', 'computer security', 'malware', 'vulnerability', 'exploit', 'attack', 'social engineering'],
-      excludeAny: ['military battle', 'sport', 'video game'],
+      requireAny: ['cyberattack', 'malware', 'ransomware', 'social engineering', 'code injection', 'denial-of-service', 'man-in-the-middle', 'buffer overflow', 'security exploit', 'phishing', 'spyware', 'trojan horse', 'rootkit', 'botnet', 'clickjacking', 'side-channel', 'spoofing attack', 'session hijacking', 'cryptojacking', 'eavesdropping'],
+      excludeAny: ['myocardial', 'heart attack', 'cardiac', 'medical', 'military battle', 'warfare', 'block cipher', 'symmetric-key', 'sport', 'video game', 'living people', 'births'],
     },
     answers: [
       a('Phishing', 0.11),
@@ -435,8 +441,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['cryptography', 'cipher', 'hash function', 'encryption', 'cryptographic', 'key exchange'],
-      excludeAny: ['cryptocurrency', 'video game', 'programming language'],
+      requireAny: ['cryptography', 'cipher', 'hash function', 'encryption', 'cryptographic', 'key exchange', 'digital signature'],
+      excludeAny: ['cryptocurrency', 'video game', 'phishing', 'living people', 'births'],
     },
     answers: [
       a('AES', 0.11, ['Advanced Encryption Standard']),
@@ -473,8 +479,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['software testing', 'testing framework', 'test automation', 'unit testing', 'quality assurance'],
-      excludeAny: ['medical test', 'standardized test', 'driving test'],
+      requireAny: ['software quality assurance', 'software testing', 'testing framework', 'test automation', 'unit testing', 'integration testing', 'fuzz testing', 'load testing', 'regression testing', 'behavior-driven development', 'xunit'],
+      excludeAny: ['iso 9000', 'quality management', 'medical test', 'standardized test', 'driving test', 'living people', 'births'],
     },
     answers: [
       a('Unit Testing', 0.11, ['Unit Test']),
@@ -512,8 +518,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['container', 'orchestration', 'infrastructure as code', 'virtualization', 'kubernetes', 'devops'],
-      excludeAny: ['shipping container', 'musical orchestra', 'database'],
+      requireAny: ['containerization', 'os-level virtualization', 'operating-system-level virtualization', 'container orchestration', 'infrastructure as code', 'infrastructure-as-code', 'configuration management', 'cluster manager', 'kubernetes', 'service mesh', 'docker', 'container runtime'],
+      excludeAny: ['shipping container', 'intermodal container', 'plastic storage', 'tupperware', 'musical orchestra', 'symphony', 'living people', 'births'],
     },
     answers: [
       a('Docker', 0.11),
@@ -550,8 +556,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['continuous integration', 'build automation', 'ci/cd', 'build system', 'deployment'],
-      excludeAny: ['construction', 'database', 'web browser'],
+      requireAny: ['continuous integration', 'continuous delivery', 'continuous deployment', 'build automation', 'ci/cd', 'build system', 'build tool', 'software build'],
+      excludeAny: ['airbag', 'construction', 'crane', 'web browser', 'living people', 'births'],
     },
     answers: [
       a('GitHub Actions', 0.11),
@@ -588,8 +594,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 35,
     verifyRule: {
-      requireAny: ['message broker', 'message queue', 'event streaming', 'stream processing', 'pub/sub', 'publish-subscribe'],
-      excludeAny: ['video streaming', 'music streaming', 'web browser'],
+      requireAny: ['message broker', 'message queue', 'event streaming', 'stream processing', 'pub/sub', 'publish-subscribe', 'task queue', 'dataflow', 'distributed stream', 'integration framework', 'enterprise integration'],
+      excludeAny: ['video streaming', 'music streaming', 'subscription video', 'web browser', 'living people', 'births'],
     },
     answers: [
       a('Apache Kafka', 0.11, ['Kafka']),
@@ -625,8 +631,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['search engine', 'full-text search', 'indexing', 'information retrieval'],
-      excludeAny: ['web browser', 'operating system', 'game engine'],
+      requireAny: ['search engine', 'full-text search', 'indexing', 'information retrieval', 'metasearch', 'web crawler'],
+      excludeAny: ['web browser', 'game engine', 'living people', 'births'],
     },
     answers: [
       a('Google Search', 0.11, ['Google']),
@@ -663,7 +669,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     estimatedAnswerCount: 60,
     verifyRule: {
       requireAny: ['social networking', 'messaging', 'social media', 'instant messaging', 'microblogging'],
-      excludeAny: ['web browser', 'operating system', 'programming language'],
+      requireAlsoAny: ['app', 'application', 'service', 'platform', 'software', 'website', 'network', 'client', 'protocol'],
+      excludeAny: ['influencer', 'media personality', 'businessperson', 'entrepreneur', 'living people', 'births'],
     },
     answers: [
       a('WhatsApp', 0.11),
@@ -701,8 +708,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['collaboration', 'videoconferencing', 'video conferencing', 'project management', 'team communication', 'issue tracking'],
-      excludeAny: ['video game', 'programming language', 'operating system'],
+      requireAny: ['collaborative software', 'team collaboration', 'team communication', 'videoconferencing', 'video conferencing', 'web conferencing', 'issue tracking', 'project management software', 'group chat', 'team chat', 'workspace'],
+      excludeAny: ['bar chart', 'gantt', 'rugby', 'video game', 'living people', 'births'],
     },
     answers: [
       a('Zoom', 0.11),
@@ -739,8 +746,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['game engine', '3d computer graphics', '3d modeling', 'computer animation', 'rendering'],
-      excludeAny: ['web browser', 'database', 'operating system'],
+      requireAny: ['game engine', '3d rendering', 'rendering engine', '3d computer graphics', '3d modeling', 'computer animation', 'digital sculpting', '3d software'],
+      excludeAny: ['action-adventure game', 'first-person shooter', 'role-playing game', 'tallow', 'lard', 'render farm food', 'living people', 'births'],
     },
     answers: [
       a('Unity', 0.11, ['Unity3D']),
@@ -777,8 +784,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['large language model', 'generative artificial intelligence', 'foundation model', 'text-to-image', 'neural network', 'ai model'],
-      excludeAny: ['fashion model', 'car model', 'programming language'],
+      requireAny: ['large language model', 'language model', 'generative artificial intelligence', 'foundation model', 'text-to-image', 'text-to-video', 'ai model', 'chatbot', 'multimodal', 'diffusion model', 'convolutional neural network architecture', 'alexnet'],
+      excludeAny: ['backpropagation', 'gradient descent', 'machine learning library', 'software library', 'fashion model', 'car model', 'automobile', 'living people', 'births'],
     },
     answers: [
       a('ChatGPT', 0.11, ['GPT-4', 'GPT-4o', 'GPT']),
@@ -816,8 +823,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 35,
     verifyRule: {
-      requireAny: ['software license', 'open-source license', 'free-software license', 'copyleft', 'permissive'],
-      excludeAny: ['driver license', 'pilot license', 'liquor license'],
+      requireAny: ['software license', 'open-source license', 'free-software license', 'free software license', 'permissive software license', 'permissive license', 'copyleft', 'public domain equivalent'],
+      excludeAny: ['parenting', 'driver license', 'pilot license', 'liquor license', 'living people', 'births'],
     },
     answers: [
       a('MIT License', 0.11, ['MIT']),
@@ -853,8 +860,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['package manager', 'package management', 'software repository', 'dependency manager'],
-      excludeAny: ['shipping', 'postal', 'delivery'],
+      requireAny: ['package manager', 'package management', 'software repository', 'dependency manager', 'software archive', 'package format'],
+      excludeAny: ['parcel delivery', 'postal service', 'courier', 'united parcel service', 'living people', 'births'],
     },
     answers: [
       a('npm', 0.11),
@@ -892,8 +899,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['api', 'software architecture', 'web service', 'remote procedure call', 'architectural style', 'protocol'],
-      excludeAny: ['building architecture', 'interior design', 'video game'],
+      requireAny: ['architectural style', 'software architecture', 'web service', 'remote procedure call', 'interface definition language', 'distributed object', 'distributed computing', 'inter-process communication', 'object request broker', 'software component', 'component-based', 'webhook', 'microservices', 'event-driven', 'api gateway', 'service mesh', 'graphql', 'soap', 'rest'],
+      excludeAny: ['building architecture', 'architectural movement', 'gothic architecture', 'treaty', 'climate change', 'interior design', 'source-code editor', 'integrated development environment', 'payment processor', 'living people', 'births'],
     },
     answers: [
       a('REST', 0.11, ['RESTful', 'REST API']),
@@ -930,8 +937,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['amazon web services', 'google cloud', 'microsoft azure', 'cloudflare', 'cloud computing', 'cloud storage'],
-      excludeAny: ['weather', 'meteorology', 'video game'],
+      requireAny: ['amazon web services', 'google cloud', 'google app engine', 'microsoft azure', 'cloudflare', 'aws', 'azure', 'cloud platform'],
+      requireAlsoAny: ['service', 'database', 'storage', 'serverless', 'computing', 'analytics', 'platform', 'warehouse', 'kubernetes', 'function', 'cdn', 'dns', 'app engine'],
+      excludeAny: ['weather', 'meteorology', 'cumulonimbus', 'smartphone', 'living people', 'births'],
     },
     answers: [
       a('Amazon S3', 0.11, ['S3', 'AWS S3']),
@@ -970,7 +978,7 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     estimatedAnswerCount: 40,
     verifyRule: {
       requireAny: ['sorting algorithm', 'graph algorithm', 'shortest path', 'search algorithm', 'spanning tree'],
-      excludeAny: ['cryptography', 'machine learning', 'video game'],
+      excludeAny: ['cryptography', 'machine learning', 'video game', 'living people', 'births'],
     },
     answers: [
       a('Bubble Sort', 0.11),
@@ -981,7 +989,7 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
       a('Dijkstra\'s Algorithm', 0.27, ['Dijkstra']),
       a('Breadth-First Search', 0.30, ['BFS']),
       a('Depth-First Search', 0.33, ['DFS']),
-      a('A* Search', 0.37, ['A*', 'A-Star']),
+      a('A* Search', 0.37, ['A*', 'A-Star', 'A Star Search']),
       a('Heap Sort', 0.41, ['HeapSort']),
       a('Radix Sort', 0.45),
       a('Counting Sort', 0.49),
@@ -1007,8 +1015,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 30,
     verifyRule: {
-      requireAny: ['programming paradigm', 'computer programming', 'programming style', 'software engineering'],
-      excludeAny: ['philosophy', 'linguistics', 'art movement'],
+      requireAny: ['programming paradigm', 'programming style', 'metaprogramming', 'data-oriented design', 'reflective programming', 'differentiable programming', 'probabilistic programming'],
+      excludeAny: ['philosophy', 'linguistics', 'art movement', 'compiled language', 'living people', 'births'],
     },
     answers: [
       a('Object-Oriented Programming', 0.11, ['OOP', 'Object-Oriented']),
@@ -1044,8 +1052,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['compiler', 'virtual machine', 'runtime system', 'javascript engine', 'bytecode', 'interpreter'],
-      excludeAny: ['programming language', 'operating system', 'web browser'],
+      requireAny: ['compiler', 'virtual machine', 'runtime system', 'runtime environment', 'javascript engine', 'bytecode', 'hypervisor', 'emulator', 'software framework', 'implementation of', 'just-in-time'],
+      excludeAny: ['sign language', 'human language', 'spoken language', 'linux distribution', 'web browser', 'living people', 'births'],
     },
     answers: [
       a('JVM', 0.11, ['Java Virtual Machine']),
@@ -1082,8 +1090,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 35,
     verifyRule: {
-      requireAny: ['mobile app', 'software development kit', 'cross-platform', 'ios', 'android', 'ui framework'],
-      excludeAny: ['smartphone', 'hardware', 'web browser'],
+      requireAny: ['framework', 'software development kit', 'development kit', 'sdk', 'ui toolkit', 'library', 'api', 'runtime', 'application development environment'],
+      requireAlsoAny: ['mobile', 'mobile application', 'mobile software', 'ios', 'android', 'cross-platform'],
+      excludeAny: ['social networking', 'social media', 'instant messaging', 'messaging service', 'video hosting', 'photo and video sharing', 'web browser', 'search engine', 'smartphone', 'cellular network', 'living people', 'births'],
     },
     answers: [
       a('React Native', 0.11),
@@ -1091,7 +1100,7 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
       a('SwiftUI', 0.18),
       a('Jetpack Compose', 0.22, ['Compose']),
       a('Expo', 0.26),
-      a('UIKit', 0.31),
+      a('UIKit', 0.31, ['Cocoa Touch']),
       a('Ionic', 0.35),
       a('Xamarin', 0.39),
       a('.NET MAUI', 0.44, ['MAUI']),
@@ -1119,8 +1128,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['office suite', 'word processor', 'spreadsheet', 'note-taking', 'productivity software', 'presentation'],
-      excludeAny: ['video game', 'programming language', 'web browser'],
+      requireAny: ['office suite', 'word processor', 'spreadsheet', 'note-taking', 'productivity software', 'presentation program', 'presentation software', 'task management', 'personal knowledge'],
+      excludeAny: ['obstetrics', 'childbirth', 'fetal presentation', 'mechanical analog', 'video game', 'living people', 'births'],
     },
     answers: [
       a('Microsoft Word', 0.11, ['Word']),
@@ -1158,8 +1167,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['video editing', 'audio editing', 'digital audio workstation', 'daw', 'non-linear editing', 'compositing'],
-      excludeAny: ['music streaming', 'video game', 'web browser'],
+      requireAny: ['video editing', 'audio editing', 'digital audio workstation', 'non-linear editing', 'visual effects software', 'motion graphics', 'sound editor', 'music production software'],
+      excludeAny: ['music streaming', 'video game', 'visual effects technique', 'green screen', 'chroma key', 'politician', 'living people', 'births'],
     },
     answers: [
       a('Adobe Premiere Pro', 0.11, ['Premiere Pro', 'Premiere']),
@@ -1197,8 +1206,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['raster graphics', 'vector graphics', 'ui design', 'prototyping', 'graphic design', 'desktop publishing'],
-      excludeAny: ['video editing', 'programming language', 'web browser'],
+      requireAny: ['raster graphics', 'vector graphics', 'ui design', 'user interface design', 'wireframing', 'software prototyping', 'ui prototyping', 'graphic design', 'graphics editor', 'graphics software', 'desktop publishing', 'digital painting', 'photo editing', 'image editing', 'photo software', 'photography workflow'],
+      requireAlsoAny: ['software', 'editor', 'application', 'program', 'tool', 'app'],
+      excludeAny: ['video editing', 'non-linear editing', '3d printing', 'additive manufacturing', 'rapid control prototyping', 'control engineering', 'living people', 'births'],
     },
     answers: [
       a('Adobe Photoshop', 0.11, ['Photoshop']),
@@ -1235,8 +1245,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['sql', 'relational database', 'database', 'query language', 'transaction'],
-      excludeAny: ['operating system', 'web browser', 'video game'],
+      requireAny: ['sql', 'relational database', 'database transaction', 'database index', 'stored procedure', 'database trigger', 'database normalization', 'referential integrity', 'query plan', 'query optimization', 'concurrency control', 'acid', 'relational model'],
+      excludeAny: ['online database', 'cryptocurrency', 'video game', 'linux distribution', 'living people', 'births'],
     },
     answers: [
       a('SELECT', 0.11),
@@ -1274,8 +1284,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['distributed computing', 'distributed system', 'consensus', 'fault tolerance', 'replication', 'consistency'],
-      excludeAny: ['economics', 'politics', 'biology'],
+      requireAny: ['distributed computing', 'distributed system', 'distributed algorithm', 'distributed hash table', 'distributed transaction', 'consensus algorithm', 'consensus protocol', 'fault tolerance', 'atomic commitment', 'transaction processing', 'consistent hashing', 'state machine replication', 'eventual consistency', 'logical clock', 'load balancing', 'coordination service'],
+      excludeAny: ['dna replication', 'molecular biology', 'scientific consensus', 'macroeconomics', 'economics', 'politics', 'biology', 'living people', 'births'],
     },
     answers: [
       a('CAP Theorem', 0.11, ['Brewer\'s Theorem']),
@@ -1294,6 +1304,7 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
       a('Circuit Breaker', 0.63),
       a('Quorum', 0.67),
       a('Heartbeat', 0.70),
+      a('Apache ZooKeeper', 0.72, ['ZooKeeper']),
       a('Gossip Protocol', 0.74),
       a('Vector Clock', 0.78, ['Vector Clocks']),
       a('CRDT', 0.81, ['Conflict-Free Replicated Data Type']),
@@ -1312,8 +1323,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['monitoring', 'observability', 'logging', 'application performance', 'telemetry', 'metrics'],
-      excludeAny: ['computer monitor', 'medical monitoring', 'security camera'],
+      requireAny: ['observability', 'application performance', 'infrastructure monitoring', 'network monitoring', 'system monitoring', 'computer monitoring', 'server monitoring', 'log management', 'distributed tracing', 'time-series database', 'incident management', 'error tracking', 'opentelemetry', 'system monitors', 'daemon that collects'],
+      excludeAny: ['forestry', 'timber', 'deforestation', 'unit of measurement', 'metric system', 'fetal', 'medical monitoring', 'surveillance', 'cctv', 'closed-circuit', 'video camera', 'computer monitor', 'living people', 'births'],
     },
     answers: [
       a('Datadog', 0.11),
@@ -1350,8 +1361,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 35,
     verifyRule: {
-      requireAny: ['authentication', 'authorization', 'identity', 'single sign-on', 'access control', 'security protocol'],
-      excludeAny: ['passport', 'driver license', 'video game'],
+      requireAny: ['authentication', 'authorization', 'access delegation', 'identity management', 'digital identity', 'federated identity', 'single sign-on', 'access control', 'security protocol', 'public key certificate', 'identity and access'],
+      excludeAny: ['identity politics', 'gender identity', 'sociology', 'passport', 'driver license', 'driving licence', 'identity document', 'video game', 'living people', 'births'],
     },
     answers: [
       a('OAuth 2.0', 0.11, ['OAuth']),
@@ -1387,8 +1398,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['data compression', 'character encoding', 'video codec', 'audio codec', 'compression algorithm', 'encoding'],
-      excludeAny: ['programming language', 'operating system', 'database'],
+      requireAny: ['data compression', 'video compression', 'audio compression', 'character encoding', 'binary-to-text', 'video codec', 'audio codec', 'compression algorithm', 'lossless compression', 'lossy compression', 'entropy encoding', 'archive format', 'coding format'],
+      excludeAny: ['human memory', 'psychology', 'neuroscience', 'living people', 'births'],
     },
     answers: [
       a('UTF-8', 0.11),
@@ -1412,6 +1423,7 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
       a('bzip2', 0.75),
       a('LZ4', 0.79),
       a('LZW', 0.82),
+      a('LZ77', 0.84, ['LZ77 and LZ78']),
       a('Ogg Vorbis', 0.85, ['Vorbis']),
       a('Run-Length Encoding', 0.88, ['RLE']),
       a('Snappy', 0.90),
@@ -1426,8 +1438,9 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 55,
     verifyRule: {
-      requireAny: ['discontinued', 'software', 'media player', 'instant messaging', 'operating system', 'web browser'],
-      excludeAny: ['video game console', 'hardware', 'board game'],
+      requireAny: ['discontinued', 'defunct', 'retired', 'former', 'shut down', 'shutdown', 'succeeded by', 'replaced by', 'legacy', '1970s', '1980s', '1990s', '2000s', 'classic'],
+      requireAlsoAny: ['software', 'application', 'program', 'media player', 'instant messaging', 'operating system', 'web browser', 'spreadsheet', 'word processor', 'peer-to-peer', 'file sharing', 'search engine', 'graphics editor'],
+      excludeAny: ['soft drink', 'beverage', 'video game console', 'board game', 'large language model', 'chatbot', 'source-code editor', 'living people', 'births'],
     },
     answers: [
       a('Adobe Flash', 0.11, ['Flash Player', 'Macromedia Flash']),
@@ -1465,8 +1478,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['computer-aided design', 'cad', 'scientific computing', 'robotics', 'simulation', 'statistical software'],
-      excludeAny: ['video game', 'web browser', 'social media'],
+      requireAny: ['computer-aided design', 'scientific computing', 'numeric computing', 'numerical computing', 'technical computing', 'computer algebra', 'robotics middleware', 'robot simulator', 'statistical software', 'finite element', 'multiphysics', '3d modeling software'],
+      excludeAny: ['coronary artery', 'artery disease', 'canadian dollar', 'currency', 'philosophical hypothesis', 'simulation hypothesis', 'video game', 'social media', 'living people', 'births'],
     },
     answers: [
       a('AutoCAD', 0.11),
@@ -1503,8 +1516,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['blockchain', 'cryptocurrency', 'smart contract', 'decentralized', 'web3', 'distributed ledger'],
-      excludeAny: ['bank', 'fiat currency', 'video game'],
+      requireAny: ['blockchain', 'cryptocurrency', 'smart contract', 'web3', 'distributed ledger', 'decentralized finance', 'decentralized exchange', 'peer-to-peer file system', 'layer 2'],
+      excludeAny: ['pseudonym', 'bank', 'fiat currency', 'anarchism', 'political philosophy', 'video game', 'living people', 'births'],
     },
     answers: [
       a('Bitcoin', 0.11, ['BTC']),
@@ -1541,8 +1554,8 @@ export const EXPANSION_V2_COMPUTER_SOFTWARE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 45,
     verifyRule: {
-      requireAny: ['web standard', 'w3c', 'accessibility', 'web api', 'html', 'css', 'browser api'],
-      excludeAny: ['programming language', 'operating system', 'database'],
+      requireAny: ['web standard', 'w3c', 'world wide web consortium', 'whatwg', 'web accessibility', 'web api', 'browser api', 'database api', 'javascript api', 'html5', 'css layout', 'document object model', 'content security policy', 'web graphics', 'markup language', 'progressive web'],
+      excludeAny: ['wheelchair', 'ramp', 'civil rights law', 'federal law', 'living people', 'births'],
     },
     answers: [
       a('HTML5', 0.11),

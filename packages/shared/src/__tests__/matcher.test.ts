@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_QUESTION_PACKS,
   damerauLevenshtein,
+  extractInstallmentNumbers,
   findCuratedMatch,
   getAutocompleteSuggestions,
   normalizeGuess,
@@ -215,5 +216,89 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
 
     // Incomplete multi-word prefix still rescues ("south kor" -> "South Korea")
     expect(findCuratedMatch(asiaQ, 'south kor')?.answer.canonical).toBe('South Korea');
+  });
+
+  it('distinguishes C / C++ / C# / F# / A* operators and blocks CamelCase prefix false positives', () => {
+    expect(normalizeGuess('C++')).toBe('c plus plus');
+    expect(normalizeGuess('C#')).toBe('c sharp');
+    expect(normalizeGuess('F#')).toBe('f sharp');
+    expect(normalizeGuess('Notepad++')).toBe('notepad plus plus');
+    expect(normalizeGuess('A*')).toBe('astar');
+    expect(normalizeGuess('A* Search')).toBe('astar search');
+    expect(normalizeGuess('A-Star')).toBe('astar');
+
+    // Non-regression for leading hashtags/asterisks and titles
+    expect(normalizeGuess('#Alive')).toBe('alive');
+    expect(normalizeGuess('*NSYNC')).toBe('nsync');
+    expect(normalizeGuess('Thunderbolts*')).toBe('thunderbolts');
+    expect(normalizeGuess('Disney+')).toBe('disney');
+    expect(normalizeGuess('A Star Is Born')).toBe('star is born');
+    expect(normalizeGuess('Song #1')).toBe('song 1');
+
+    const langQ: CuratedQuestion = {
+      id: 'test-lang-ops',
+      category: 'computer_software',
+      text: 'Programming languages',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [
+        { canonical: 'C', baseRarityScore: 0.14 },
+        { canonical: 'C++', aliases: ['CPP', 'C Plus Plus'], baseRarityScore: 0.15 },
+        { canonical: 'C#', aliases: ['CSharp', 'C Sharp'], baseRarityScore: 0.19 },
+        { canonical: 'F#', aliases: ['FSharp', 'F Sharp'], baseRarityScore: 0.66 },
+        { canonical: 'JavaScript', aliases: ['JS'], baseRarityScore: 0.11 },
+      ],
+    };
+
+    const used = new Set([normalizeGuess('C')]);
+    expect(findCuratedMatch(langQ, 'C++', used)?.answer.canonical).toBe('C++');
+    expect(findCuratedMatch(langQ, 'CPP', used)?.answer.canonical).toBe('C++');
+    expect(findCuratedMatch(langQ, 'C#', used)?.answer.canonical).toBe('C#');
+    expect(findCuratedMatch(langQ, 'C Sharp', used)?.answer.canonical).toBe('C#');
+    expect(findCuratedMatch(langQ, 'F#')?.answer.canonical).toBe('F#');
+    // CamelCase word boundary in "JavaScript" must block bare "Java"
+    expect(findCuratedMatch(langQ, 'Java')).toBeNull();
+
+    const osQ: CuratedQuestion = {
+      id: 'test-os-camelcase',
+      category: 'computer_software',
+      text: 'Operating systems & Linux distros',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [{ canonical: 'ChromeOS', aliases: ['Chrome OS'], baseRarityScore: 0.24 }],
+    };
+    expect(findCuratedMatch(osQ, 'Chrome')).toBeNull();
+    expect(findCuratedMatch(osQ, 'ChromeOS')?.answer.canonical).toBe('ChromeOS');
+    expect(findCuratedMatch(osQ, 'Chrome OS')?.answer.canonical).toBe('ChromeOS');
+
+    const algoQ: CuratedQuestion = {
+      id: 'test-astar-guard',
+      category: 'computer_software',
+      text: 'Data structures & algorithms',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [
+        { canonical: 'A* Search', aliases: ['A*', 'A-Star', 'A Star Search'], baseRarityScore: 0.55 },
+        { canonical: 'Binary Search', baseRarityScore: 0.2 },
+      ],
+    };
+    expect(findCuratedMatch(algoQ, 'A* Search')?.answer.canonical).toBe('A* Search');
+    expect(findCuratedMatch(algoQ, 'A*')?.answer.canonical).toBe('A* Search');
+    expect(findCuratedMatch(algoQ, 'A-Star')?.answer.canonical).toBe('A* Search');
+    expect(findCuratedMatch(algoQ, 'Search')).toBeNull();
+    expect(findCuratedMatch(algoQ, 'Star')).toBeNull();
+
+    // Real packs: middle hyphenated "-First" must NOT disqualify Breadth-First Search / Depth-First Search
+    const realAlgos = ALL_QUESTION_PACKS.find((q) => q.id === 'sw-algorithms-data-structures')!;
+    const realSort = ALL_QUESTION_PACKS.find((q) => q.id === 'sw-v2-sorting-graph-algorithms')!;
+    expect(findCuratedMatch(realAlgos, 'Search')).toBeNull();
+    expect(findCuratedMatch(realSort, 'Search')).toBeNull();
+    expect(findCuratedMatch(realSort, 'Search', new Set(['breadth first search', 'depth first search']))).toBeNull();
+    expect(findCuratedMatch(realSort, 'BFS')?.answer.canonical).toBe('Breadth-First Search');
+
+    // Trailing English "first" without a part/chapter prefix must NOT trigger sequel-1 conflicts
+    expect(extractInstallmentNumbers('open shortest path first')).toEqual([]);
+    expect(extractInstallmentNumbers('part first')).toEqual(['1']);
+    expect(extractInstallmentNumbers('part second')).toEqual(['2']);
   });
 });
