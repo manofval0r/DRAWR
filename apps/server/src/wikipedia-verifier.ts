@@ -21,7 +21,8 @@ interface WikiTaxonomyPage {
   index?: number;
   title?: string;
   description?: string;
-  categories?: Array<{ title?: string }>;
+  categories?: Array<string | { title?: string }>;
+  extract?: string;
   pageviews?: Record<string, number | null>;
   length?: number;
 }
@@ -258,6 +259,27 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'sloth',
     'armadillo',
     'anteater',
+    'horse',
+    'equine',
+    'pony',
+    'dinosaur',
+    'theropod',
+    'sauropod',
+    'ceratopsian',
+    'pterosaur',
+    'plesiosaur',
+    'mosasaur',
+    'trilobite',
+    'fossil',
+    'worm',
+    'annelid',
+    'polychaete',
+    'cetacean',
+    'bovid',
+    'cervid',
+    'canid',
+    'felid',
+    'monotreme',
     'pangolin',
     'platypus',
     'kangaroo',
@@ -647,7 +669,63 @@ function extractPromptKeywords(promptText: string): string[] {
     .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
 }
 
+const INTRO_ALIAS_GENERIC_TERMS = new Set([
+  'animal',
+  'animals',
+  'species',
+  'mammal',
+  'mammals',
+  'bird',
+  'birds',
+  'fish',
+  'fishes',
+  'snake',
+  'snakes',
+  'shark',
+  'sharks',
+  'whale',
+  'whales',
+  'dolphin',
+  'dolphins',
+  'insect',
+  'insects',
+  'spider',
+  'spiders',
+  'horse',
+  'horses',
+  'dog',
+  'dogs',
+  'cat',
+  'cats',
+  'bear',
+  'bears',
+  'deer',
+  'frog',
+  'frogs',
+  'toad',
+  'toads',
+  'turtle',
+  'turtles',
+  'tortoise',
+  'tortoises',
+  'dinosaur',
+  'dinosaurs',
+  'film',
+  'movie',
+  'song',
+  'album',
+  'country',
+  'city',
+  'player',
+  'person',
+  'band',
+  'software',
+  'language',
+]);
+
 function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
+  const normFullTarget = normalizeGuess(rawTarget.replace(/[()]/g, ' '));
+  if (normFullTarget && normInput === normFullTarget) return true;
   const normTarget = normalizeGuess(stripParenthetical(rawTarget));
   if (!normInput || !normTarget) return false;
   if (normInput === normTarget) return true;
@@ -662,10 +740,16 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
     return false;
   }
 
-  // Compare space-stripped forms so "banded seacrait" <-> "banded sea krait" has edit distance 1!
+  // Compare space-stripped forms (e.g. "spiderman" <-> "spider man", "seacrait" <-> "sea krait")
   const compactInput = instInput.replace(/\s+/g, '');
   const compactTitle = instTarget.replace(/\s+/g, '');
   if (compactInput === compactTitle) return true;
+
+  // Guard single-word inputs from fuzzy-matching distinct multi-word titles by deleting
+  // trailing nouns (e.g. "Kangaroo" matching "Kangaroo rat" or "Giraffe" matching "Giraffe radar").
+  if (!instInput.includes(' ') && instTarget.includes(' ')) {
+    return false;
+  }
 
   const maxLen = Math.max(compactInput.length, compactTitle.length);
   const maxDist = maxLen >= 11 ? 3 : maxLen >= 6 ? 2 : 1;
@@ -716,8 +800,20 @@ function isTitleMatch(
 }
 
 function hasWordMatch(haystack: string, keyword: string): boolean {
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
+  const trimmed = keyword.trim();
+  if (!trimmed) return false;
+  let pattern: string;
+  if (trimmed.length >= 4 && /[a-z]$/i.test(trimmed) && !/s$/i.test(trimmed)) {
+    if (/[^aeiou]y$/i.test(trimmed)) {
+      const stem = trimmed.slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      pattern = `${stem}(?:y|ies)`;
+    } else {
+      pattern = `${trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e?s)?`;
+    }
+  } else {
+    pattern = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`\\b${pattern}\\b`, 'i').test(haystack);
 }
 
 function matchesDomain(
@@ -827,21 +923,28 @@ function checkVerifyRule(
   title: string,
   description: string,
   categories: string[],
+  extract = '',
 ): { ok: boolean; explicitExcluded: boolean } {
-  const haystack = `${title} ${description} ${categories.join(' ')}`.toLowerCase();
-  if (rule.excludeAny && rule.excludeAny.some((kw) => hasWordMatch(haystack, kw))) {
+  const structuredHaystack = `${title} ${description} ${categories.join(' ')}`.toLowerCase();
+  if (rule.excludeAny && rule.excludeAny.some((kw) => hasWordMatch(structuredHaystack, kw))) {
     return { ok: false, explicitExcluded: true };
   }
-  if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(haystack, kw))) {
+  const matchHaystack = `${structuredHaystack} ${extract}`.toLowerCase();
+  if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(matchHaystack, kw))) {
     return { ok: false, explicitExcluded: false };
   }
-  return { ok: rule.requireAny.some((kw) => hasWordMatch(haystack, kw)), explicitExcluded: false };
+  return {
+    ok: rule.requireAny.some((kw) => hasWordMatch(matchHaystack, kw)),
+    explicitExcluded: false,
+  };
 }
 
 interface ExtractedCandidate {
+  index: number;
   title: string;
   description: string;
   categories: string[];
+  extract: string;
   redirectFrom: string[];
   pageviews?: Record<string, number | null>;
   length?: number;
@@ -875,14 +978,16 @@ function extractCandidates(data: WikiSearchResponse): ExtractedCandidate[] {
       .slice()
       .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
       .filter((p) => Boolean(p.title?.trim()))
-      .map((p) => {
+      .map((p, idx) => {
         const title = p.title!.trim();
         return {
+          index: p.index ?? idx + 1,
           title,
           description: p.description?.trim() ?? '',
           categories: (p.categories ?? [])
-            .map((c) => (c.title ?? '').replace(/^Category:/i, '').trim())
+            .map((c) => (typeof c === 'string' ? c : c.title ?? '').replace(/^Category:/i, '').trim())
             .filter(Boolean),
+          extract: p.extract?.trim() ?? '',
           redirectFrom: [...(redirectMap.get(title) ?? []), ...(normalizedMap.get(title) ?? [])],
           pageviews: p.pageviews,
           length: p.length,
@@ -893,10 +998,12 @@ function extractCandidates(data: WikiSearchResponse): ExtractedCandidate[] {
   const hits = data.query?.search ?? [];
   return hits
     .filter((h) => Boolean(h.title?.trim()))
-    .map((h) => ({
+    .map((h, idx) => ({
+      index: idx + 1,
       title: h.title!.trim(),
       description: h.snippet ?? '',
       categories: [],
+      extract: '',
       redirectFrom: [],
     }));
 }
@@ -924,7 +1031,7 @@ async function fetchWikiSearch(
   const url =
     'https://en.wikipedia.org/w/api.php' +
     `?action=query&generator=search&gsrsearch=${encodeURIComponent(searchQuery)}` +
-    '&gsrlimit=6&prop=categories|description|pageviews|info&cllimit=25&clshow=!hidden' +
+    '&gsrlimit=5&prop=categories|description|pageviews|info|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=5&cllimit=max&clshow=!hidden' +
     '&pvipdays=14&redirects=1&utf8=1&format=json&formatversion=2';
 
   const edgeCache = useCustomFetch ? null : getEdgeCache();
@@ -967,6 +1074,43 @@ async function fetchWikiSearch(
   return data;
 }
 
+const NON_ANIMAL_SUBJECT_SIGNALS = [
+  'radar',
+  'weapon',
+  'missile',
+  'publishing',
+  'publisher',
+  'imprint',
+  'book series',
+  'web forum',
+  'video game',
+  'software',
+  'album',
+  'television series',
+  'sports team',
+  'warship',
+  'submarines',
+  'demonym',
+  'nickname',
+  'slang',
+  'surname',
+  'given name',
+];
+
+function passesCategoryBaseline(
+  category: string,
+  cand: ExtractedCandidate,
+): boolean {
+  if (category !== 'animals') return true;
+  const structured = `${cand.title} ${cand.description} ${cand.categories.join(' ')}`.toLowerCase();
+  if (NON_ANIMAL_SUBJECT_SIGNALS.some((sig) => hasWordMatch(structured, sig))) {
+    return false;
+  }
+  const full = `${structured} ${cand.extract}`.toLowerCase();
+  const domainWords = CATEGORY_DOMAIN_KEYWORDS.animals ?? [];
+  return domainWords.some((kw) => hasWordMatch(full, kw));
+}
+
 /**
  * Tier 2.5 Non-AI Structured Taxonomy Verifier powered by MediaWiki's single-request
  * `generator=search` + `prop=categories|description|pageviews|info` API (Wikidata short
@@ -976,7 +1120,7 @@ async function fetchWikiSearch(
 export function createWikipediaVerifier(
   options?: WikipediaVerifierOptions,
 ): FallbackValidator {
-  const timeoutMs = options?.timeoutMs ?? 2400;
+  const timeoutMs = options?.timeoutMs ?? 3000;
   const fetchFn = options?.fetchImpl ?? fetch;
   const useCustomFetch = Boolean(options?.fetchImpl);
 
@@ -1000,7 +1144,40 @@ export function createWikipediaVerifier(
     const evaluateCandidates = (candidates: ExtractedCandidate[]) => {
       let hitExplicitExclude = false;
       for (const cand of candidates) {
-        if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom)) continue;
+        const lowerDesc = cand.description.toLowerCase();
+        const isDisambig =
+          lowerDesc.includes('disambiguation') ||
+          lowerDesc.includes('topics referred to by the same term') ||
+          cand.title.toLowerCase().includes('(disambiguation)') ||
+          cand.categories.some((c) => c.toLowerCase().includes('disambiguation'));
+        if (isDisambig) continue;
+
+        const normCandTitle = normalizeGuess(stripParenthetical(cand.title));
+        const introSlice = cand.extract.slice(0, 260);
+        const normTokens = norm.split(' ').filter(Boolean);
+        const introSpaceOptionalHit =
+          normTokens.length >= 2 &&
+          new RegExp(
+            `\\b${normTokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')}(?:e?s)?\\b`,
+            'i',
+          ).test(introSlice);
+
+        const introAliasHit =
+          cand.index <= 2 &&
+          norm.length >= 4 &&
+          !INTRO_ALIAS_GENERIC_TERMS.has(norm) &&
+          !normCandTitle.startsWith(`${norm} `) &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          Boolean(introSlice) &&
+          (hasWordMatch(introSlice, cleaned) || introSpaceOptionalHit);
+
+        if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom) && !introAliasHit) {
+          continue;
+        }
+
+        if (!passesCategoryBaseline(question.category, cand)) {
+          continue;
+        }
 
         if (question.verifyRule) {
           const check = checkVerifyRule(
@@ -1008,6 +1185,7 @@ export function createWikipediaVerifier(
             cand.title,
             cand.description,
             cand.categories,
+            cand.extract,
           );
           if (check.explicitExcluded) {
             hitExplicitExclude = true;

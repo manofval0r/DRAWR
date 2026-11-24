@@ -76,6 +76,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
       a('Haflinger', 0.85),
       a('Marwari', 0.89, ['Marwari horse']),
       a('Przewalski\'s Horse', 0.93, ['Przewalski horse']),
+      a('Gypsy Vanner', 0.87, ['Gypsy Horse', 'Irish Cob', 'Tinker Horse']),
+      a('Knabstrupper', 0.91),
     ],
   },
   {
@@ -124,7 +126,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     estimatedAnswerCount: 90,
     verifyRule: {
       requireAny: ['cetacean', 'whale', 'dolphin', 'porpoise', 'odontoceti', 'mysticeti'],
-      excludeAny: ['shark', 'fish', 'fictional', 'constellation', 'ship'],
+      excludeAny: ['shark', 'species of fish', 'ray-finned fish', 'cartilaginous fish', 'whale shark', 'manatee', 'dugong', 'walrus', 'pinniped', 'fictional', 'constellation', 'ship'],
     },
     answers: [
       a('Blue Whale', 0.11),
@@ -237,7 +239,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     estimatedAnswerCount: 7000,
     verifyRule: {
       requireAny: ['frog', 'toad', 'anura', 'amphibian', 'tree frog', 'poison dart frog'],
-      excludeAny: ['salamander', 'newt', 'lizard', 'fictional', 'muppet'],
+      excludeAny: ['salamander', 'newt', 'species of lizard', 'lizards of', 'fictional', 'muppet'],
     },
     answers: [
       a('American Bullfrog', 0.11, ['Bullfrog']),
@@ -312,8 +314,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 350,
     verifyRule: {
-      requireAny: ['penguin', 'seabird', 'albatross', 'puffin', 'gull', 'pelican', 'gannet', 'petrel', 'tern', 'booby', 'cormorant', 'frigatebird'],
-      excludeAny: ['hockey', 'batman', 'fictional', 'publisher'],
+      requireAny: ['penguin', 'seabird', 'albatross', 'puffin', 'gull', 'pelican', 'gannet', 'petrel', 'tern', 'booby', 'cormorant', 'frigatebird', 'auk', 'guillemot', 'murre', 'razorbill', 'skua', 'shearwater', 'fulmar', 'oystercatcher', 'alcidae'],
+      excludeAny: ['hockey', 'batman', 'fictional', 'publisher', 'publishing', 'imprint', 'book', 'books'],
     },
     answers: [
       a('Emperor Penguin', 0.11),
@@ -426,8 +428,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 60,
     verifyRule: {
-      requireAny: ['flightless bird', 'ratite', 'ostrich', 'emu', 'cassowary', 'kiwi', 'rhea', 'penguin', 'kakapo', 'takahe', 'dodo', 'moa'],
-      excludeAny: ['mammal', 'insect', 'fictional', 'aircraft'],
+      requireAny: ['flightless bird', 'ratite', 'ostrich', 'emu', 'cassowary', 'kiwi', 'rhea', 'penguin', 'kakapo', 'takahe', 'dodo', 'moa', 'weka'],
+      excludeAny: ['species of mammal', 'species of insect', 'mammals of', 'insects of', 'bat', 'platypus', 'fictional', 'aircraft'],
     },
     answers: [
       a('Ostrich', 0.11, ['Common Ostrich']),
@@ -461,8 +463,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 18000,
     verifyRule: {
-      requireAny: ['freshwater fish', 'cyprinidae', 'cichlid', 'catfish', 'trout', 'carp', 'bass', 'pike', 'tetra', 'perch', 'sturgeon'],
-      excludeAny: ['shark', 'marine', 'coral reef', 'fictional', 'dish'],
+      requireAny: ['freshwater fish', 'cyprinidae', 'cichlid', 'catfish', 'trout', 'carp', 'bass', 'pike', 'tetra', 'perch', 'sturgeon', 'gar', 'bowfin', 'arapaima', 'piranha', 'paddlefish', 'betta', 'ray-finned fish'],
+      excludeAny: ['shark', 'marine fish', 'saltwater fish', 'oceanic', 'coral reef', 'salamander', 'axolotl', 'amphibian', 'fictional', 'dish'],
     },
     answers: [
       a('Goldfish', 0.11),
@@ -499,7 +501,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 4000,
     verifyRule: {
-      requireAny: ['coral reef', 'reef fish', 'coral', 'anemone', 'clownfish', 'moray', 'parrotfish', 'lionfish', 'nudibranch', 'giant clam'],
+      requireAny: ['coral reef', 'reef fish', 'reef', 'coral', 'anemone', 'clownfish', 'moray', 'parrotfish', 'lionfish', 'nudibranch', 'giant clam', 'octopus', 'sea slug', 'starfish', 'worm', 'polychaete', 'mollusk', 'mollusc'],
       excludeAny: ['freshwater', 'deep-sea', 'fictional', 'film'],
     },
     answers: [
@@ -528,6 +530,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
       a('Leafy Seadragon', 0.90),
       a('Frogfish', 0.92),
       a('Banded Coral Shrimp', 0.94),
+      a('Bobbit Worm', 0.90, ['Eunice aphroditois', 'Sand Striker']),
     ],
   },
   {
@@ -574,8 +577,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 330,
     verifyRule: {
-      requireAny: ['marsupial', 'marsupialia', 'kangaroo', 'koala', 'wombat', 'opossum', 'possum', 'wallaby', 'bandicoot', 'quokka', 'dasyurid'],
-      excludeAny: ['monotreme', 'platypus', 'echidna', 'placental', 'fictional'],
+      requireAny: ['marsupial', 'marsupialia', 'kangaroo', 'koala', 'wombat', 'opossum', 'possum', 'wallaby', 'bandicoot', 'quokka', 'dasyurid', 'thylacine', 'numbat', 'bilby', 'quoll', 'cuscus', 'sugar glider', 'macropod'],
+      excludeAny: ['monotreme', 'platypus', 'echidna', 'fictional'],
     },
     answers: [
       a('Red Kangaroo', 0.11, ['Kangaroo']),
@@ -612,7 +615,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 2500,
     verifyRule: {
-      requireAny: ['rodent', 'rodentia', 'squirrel', 'mouse', 'rat', 'beaver', 'porcupine', 'hamster', 'gerbil', 'capybara', 'marmot', 'gopher', 'vole'],
+      requireAny: ['rodent', 'rodentia', 'squirrel', 'mouse', 'rat', 'beaver', 'porcupine', 'hamster', 'gerbil', 'capybara', 'marmot', 'gopher', 'vole', 'hystricognathi', 'caviomorpha', 'chinchillidae', 'dasyproctidae', 'springhare', 'pacarana', 'agouti', 'viscacha'],
       excludeAny: ['rabbit', 'hare', 'lagomorph', 'shrew', 'mole', 'hedgehog', 'fictional'],
     },
     answers: [
@@ -671,7 +674,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['deer', 'cervidae', 'antelope', 'gazelle', 'oryx', 'impala', 'kudu', 'eland', 'wildebeest', 'elk', 'moose', 'reindeer'],
+      requireAny: ['deer', 'cervidae', 'cervid', 'antelope', 'bovid', 'gazelle', 'oryx', 'impala', 'kudu', 'eland', 'wildebeest', 'elk', 'moose', 'reindeer', 'pronghorn', 'bongo', 'sitatunga', 'dik-dik', 'gerenuk', 'muntjac', 'saiga'],
       excludeAny: ['goat', 'sheep', 'cattle', 'giraffe', 'fictional'],
     },
     answers: [
@@ -700,6 +703,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
       a('Gerenuk', 0.89),
       a('Saiga Antelope', 0.92, ['Saiga']),
       a('Pudu', 0.94, ['Southern Pudu']),
+      a('Bongo', 0.87, ['Bongo Antelope', 'Eastern Bongo']),
     ],
   },
   {
@@ -746,8 +750,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 40,
     verifyRule: {
-      requireAny: ['livestock', 'domesticated', 'poultry', 'farm animal', 'cattle', 'swine', 'sheep', 'goat', 'equine'],
-      excludeAny: ['wild', 'fictional', 'video game', 'novel'],
+      requireAny: ['livestock', 'domesticated', 'poultry', 'farm animal', 'cattle', 'swine', 'pig', 'sheep', 'goat', 'equine', 'duck', 'goose', 'turkey', 'chicken', 'camelid', 'alpaca', 'llama', 'yak', 'donkey', 'silkworm', 'honeybee', 'guineafowl', 'water buffalo'],
+      excludeAny: ['wild cat', 'big cat', 'elephant', 'tiger', 'wolverine', 'fictional', 'video game', 'novel'],
     },
     answers: [
       a('Cow', 0.11, ['Cattle', 'Dairy Cow']),
@@ -821,8 +825,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 400000,
     verifyRule: {
-      requireAny: ['beetle', 'coleoptera', 'hemiptera', 'true bug', 'weevil', 'scarab', 'cicada', 'ladybug', 'firefly', 'stink bug'],
-      excludeAny: ['spider', 'arachnid', 'butterfly', 'moth', 'software', 'band'],
+      requireAny: ['beetle', 'coleoptera', 'hemiptera', 'true bug', 'reduviidae', 'weevil', 'scarab', 'cicada', 'ladybug', 'firefly', 'stink bug', 'water strider', 'wheel bug'],
+      excludeAny: ['spider species', 'spiders of', 'true spider', 'arachnid', 'butterfly', 'moth', 'software', 'band'],
     },
     answers: [
       a('Ladybug', 0.11, ['Ladybird', 'Seven-spot Ladybird']),
@@ -934,7 +938,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 5000,
     verifyRule: {
-      requireAny: ['rainforest', 'tropical forest', 'amazon', 'congo basin', 'jungle', 'jaguar', 'sloth', 'toucan', 'orangutan', 'okapi', 'tapir'],
+      requireAny: ['rainforest', 'tropical forest', 'tropical', 'neotropical', 'central america', 'south america', 'amazon', 'congo basin', 'borneo', 'sumatra', 'new guinea', 'jungle', 'jaguar', 'sloth', 'toucan', 'orangutan', 'okapi', 'tapir', 'coati'],
       excludeAny: ['arctic', 'tundra', 'desert', 'marine', 'fictional'],
     },
     answers: [
@@ -973,7 +977,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     estimatedAnswerCount: 1000,
     verifyRule: {
       requireAny: ['native to australia', 'endemic to australia', 'fauna of australia', 'australian', 'marsupial', 'monotreme'],
-      excludeAny: ['introduced', 'invasive', 'fictional', 'new zealand only'],
+      excludeAny: ['invasive', 'fictional', 'new zealand only', 'endemic birds of new zealand'],
     },
     answers: [
       a('Kangaroo', 0.11, ['Red Kangaroo']),
@@ -1161,8 +1165,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 5000,
     verifyRule: {
-      requireAny: ['shell', 'carapace', 'exoskeleton', 'turtle', 'tortoise', 'snail', 'clam', 'oyster', 'crab', 'armadillo', 'nautilus'],
-      excludeAny: ['fictional', 'oil company', 'computing'],
+      requireAny: ['shell', 'carapace', 'exoskeleton', 'turtle', 'tortoise', 'terrapin', 'snail', 'clam', 'oyster', 'conch', 'bivalve', 'chiton', 'crab', 'lobster', 'armadillo', 'nautilus', 'horseshoe crab', 'hermit crab', 'barnacle'],
+      excludeAny: ['octopus', 'squid', 'slug', 'cuttlefish', 'sea slug', 'nudibranch', 'jellyfish', 'fictional', 'oil company', 'computing'],
     },
     answers: [
       a('Turtle', 0.11, ['Green Sea Turtle']),
@@ -1198,7 +1202,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['horn', 'antler', 'bovidae', 'cervidae', 'rhinoceros', 'giraffe', 'pronghorn', 'beetle'],
+      requireAny: ['horn', 'antler', 'bovidae', 'bovid', 'cervidae', 'cervid', 'antelope', 'ibex', 'capra', 'caribou', 'reindeer', 'muskox', 'bighorn', 'markhor', 'chameleon', 'rhinoceros', 'giraffe', 'pronghorn', 'beetle'],
       excludeAny: ['fictional', 'unicorn', 'instrument', 'music'],
     },
     answers: [
@@ -1236,8 +1240,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 10000,
     verifyRule: {
-      requireAny: ['oviparous', 'lays eggs', 'egg-laying', 'monotreme', 'reptile', 'amphibian', 'fish', 'insect', 'cephalopod'],
-      excludeAny: ['bird', 'avian', 'poultry', 'fictional'],
+      requireAny: ['oviparous', 'lays eggs', 'egg-laying', 'monotreme', 'platypus', 'echidna', 'reptile', 'snake', 'lizard', 'turtle', 'tortoise', 'crocodile', 'amphibian', 'frog', 'toad', 'salamander', 'fish', 'insect', 'butterfly', 'moth', 'beetle', 'spider', 'cephalopod', 'mollusc', 'mollusk'],
+      excludeAny: ['bird', 'birds', 'avian', 'poultry', 'fictional'],
     },
     answers: [
       a('Platypus', 0.11),
@@ -1310,7 +1314,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 500,
     verifyRule: {
-      requireAny: ['extinct', 'prehistoric', 'pleistocene', 'fossil', 'mammoth', 'megalodon', 'trilobite', 'pterosaur', 'plesiosaur', 'saber-toothed'],
+      requireAny: ['extinct', 'prehistoric', 'pleistocene', 'fossil', 'mammoth', 'megalodon', 'trilobite', 'pterosaur', 'plesiosaur', 'saber-toothed', 'smilodon', 'synapsid', 'pelycosaur', 'placoderm', 'mosasaur'],
       excludeAny: ['dinosaur', 'theropod', 'sauropod', 'fictional'],
     },
     answers: [
@@ -1348,8 +1352,8 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 1000,
     verifyRule: {
-      requireAny: ['dinosaur', 'theropod', 'sauropod', 'ceratopsian', 'ornithopod', 'stegosaur', 'ankylosaur', 'cretaceous', 'jurassic'],
-      excludeAny: ['pterosaur', 'plesiosaur', 'mosasaur', 'dimetrodon', 'mammoth', 'fictional'],
+      requireAny: ['dinosaur', 'dinosauria', 'theropod', 'sauropod', 'ceratopsian', 'ornithopod', 'stegosaur', 'ankylosaur', 'tyrannosaur', 'hadrosaur', 'dromaeosaur', 'pachycephalosaur', 'allosaur', 'spinosaur', 'coelurosaur'],
+      excludeAny: ['pterosaur', 'pterosauria', 'plesiosaur', 'plesiosauria', 'mosasaur', 'mosasaurus', 'mosasauridae', 'mosasaurinae', 'marine reptile', 'marine lizard', 'dimetrodon', 'mammoth', 'fictional'],
     },
     answers: [
       a('Tyrannosaurus', 0.11, ['T-Rex', 'Tyrannosaurus rex', 'T. rex']),
@@ -1415,6 +1419,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
       a('Chiton', 0.89),
       a('Sea Hare', 0.92),
       a('Argonaut', 0.94, ['Paper Nautilus']),
+      a('Blue Dragon Sea Slug', 0.91, ['Glaucus atlanticus', 'Blue Glaucus', 'Sea Swallow', 'Blue Angel']),
     ],
   },
   {
@@ -1463,7 +1468,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     estimatedAnswerCount: 5000,
     verifyRule: {
       requireAny: ['endangered', 'critically endangered', 'iucn', 'threatened species', 'conservation status'],
-      excludeAny: ['least concern', 'extinct', 'fictional', 'plant'],
+      excludeAny: ['least concern', 'extinct', 'fictional', 'species of plant', 'flowering plant', 'plants of', 'flora of'],
     },
     answers: [
       a('Tiger', 0.11, ['Bengal Tiger', 'Sumatran Tiger']),
@@ -1500,7 +1505,7 @@ export const EXPANSION_V2_ANIMALS: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 500,
     verifyRule: {
-      requireAny: ['camouflage', 'mimicry', 'crypsis', 'color change', 'chameleon', 'octopus', 'cuttlefish', 'stick insect', 'flounder'],
+      requireAny: ['camouflage', 'mimicry', 'crypsis', 'cryptic', 'color change', 'winter coat', 'chameleon', 'octopus', 'cuttlefish', 'stick insect', 'flounder', 'snowshoe hare', 'arctic fox', 'mantis', 'seadragon', 'gecko', 'moth'],
       excludeAny: ['military', 'clothing', 'fictional', 'superhero'],
     },
     answers: [

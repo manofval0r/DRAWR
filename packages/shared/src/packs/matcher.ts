@@ -258,6 +258,31 @@ export function getMaxTypoDistance(length: number): number {
   return 3;
 }
 
+/**
+ * Prevents multi-word inputs ("corn snake") from crossing unrelated words inside
+ * whole-phrase edit-distance or phonetic fallback ("coral snake" / "coralsnake").
+ */
+function passesMultiWordBoundaryGuard(a: string, b: string): boolean {
+  const aTokens = a.split(' ').filter(Boolean);
+  if (aTokens.length < 2) return true;
+  const bTokens = b.split(' ').filter(Boolean);
+  if (bTokens.length === aTokens.length) {
+    for (let i = 0; i < aTokens.length; i++) {
+      const at = aTokens[i]!;
+      const bt = bTokens[i]!;
+      if (at === bt) continue;
+      if (damerauLevenshtein(at, bt) > getMaxTypoDistance(Math.min(at.length, bt.length))) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (bTokens.length === 1) {
+    return damerauLevenshtein(a.replace(/\s+/g, ''), b) <= 1;
+  }
+  return true;
+}
+
 interface IndexedAnswer {
   answer: CuratedAnswer;
   canonicalKey: string;
@@ -387,14 +412,9 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       }
     }
 
-    // Populate stopword-filtered inverted token index + token metaphone map
-    const allTokenSet = new Set<string>(salientTokens);
-    for (const k of keys) {
-      for (const t of extractSalientTokens(k)) {
-        allTokenSet.add(t);
-      }
-    }
-    for (const tok of allTokenSet) {
+    // Populate stopword-filtered inverted token index + token metaphone map from canonical tokens
+    // (avoiding indexing modifier words inside aliases like "Peacock Flounder" -> "Peacock").
+    for (const tok of salientTokens) {
       let set = invertedTokens.get(tok);
       if (!set) {
         set = new Set();
@@ -610,6 +630,7 @@ export function findCuratedMatch(
       for (const k of item.keys) {
         if (hasConflictingInstallmentNumber(norm, k)) continue;
         if (Math.abs(k.length - norm.length) > maxDist) continue;
+        if (!passesMultiWordBoundaryGuard(norm, k)) continue;
         const d = damerauLevenshtein(norm, k);
         if (d < minDist) minDist = d;
       }
@@ -653,7 +674,12 @@ export function findCuratedMatch(
     for (const item of index.items) {
       if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
       const directMatch =
-        item.keys.some((k) => !hasConflictingInstallmentNumber(norm, k) && k.startsWith(norm)) ||
+        item.keys.some(
+          (k) =>
+            !hasConflictingInstallmentNumber(norm, k) &&
+            k.startsWith(norm) &&
+            (k.length === norm.length || k[norm.length] !== ' ' || norm.includes(' ')),
+        ) ||
         item.salientTokens.some(
           (t) => !index.genericTokens.has(t) && t.length >= norm.length && t.startsWith(norm),
         );
@@ -663,7 +689,11 @@ export function findCuratedMatch(
       }
       if (pNorm.length >= 4) {
         const pMatch =
-          item.phoneticKeys.some((pk) => pk.startsWith(pNorm)) ||
+          item.phoneticKeys.some(
+            (pk) =>
+              pk.startsWith(pNorm) &&
+              (pk.length === pNorm.length || pk[pNorm.length] !== ' ' || pNorm.includes(' ')),
+          ) ||
           item.salientTokens.some((t) => {
             if (index.genericTokens.has(t)) return false;
             const pt = phoneticNormalize(t);
@@ -809,6 +839,7 @@ export function findCuratedMatch(
       if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
       for (const pk of item.phoneticKeys) {
         if (Math.abs(pk.length - pNorm.length) > pMax) continue;
+        if (!passesMultiWordBoundaryGuard(pNorm, pk)) continue;
         const d = damerauLevenshtein(pNorm, pk);
         if (d <= pMax && (!bestPhon || d < bestPhon.dist)) {
           bestPhon = { item, dist: d };
