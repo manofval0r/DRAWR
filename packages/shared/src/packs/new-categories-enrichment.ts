@@ -174,6 +174,7 @@ export const NEW_CATEGORY_ENRICHMENTS: Record<string, CuratedAnswer[]> = {
     { canonical: 'Aldabra Giant Tortoise', aliases: ['Aldabra Tortoise'], baseRarityScore: 0.84 },
     { canonical: 'Tokay Gecko', aliases: ['Tokay'], baseRarityScore: 0.76 },
     { canonical: 'Chuckwalla', aliases: ['Sauromalus'], baseRarityScore: 0.88 },
+    { canonical: 'Mata Mata', aliases: ['Matamata', 'Chelus fimbriata'], baseRarityScore: 0.88 },
   ],
   'animals-birds-world': [
     { canonical: 'Shoebill', aliases: ['Shoebill Stork', 'Whalehead'], baseRarityScore: 0.76 },

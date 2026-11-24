@@ -151,4 +151,28 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     // "Spider-Man: Homecoming" on open pool must NOT collapse into used "Spider-Man"
     expect(findCuratedMatch(franchiseQ, 'Spider-Man: Homecoming', new Set([normalizeGuess('Spider-Man')]))).toBeNull();
   });
+
+  it('guards multi-word typo rescue and single-word prefix rescue from cross-species false positives', () => {
+    const animalsQ: CuratedQuestion = {
+      id: 'test-animal-guards',
+      category: 'animals',
+      text: 'Animals fuzzy guard test',
+      poolSize: 'open',
+      estimatedAnswerCount: 200,
+      answers: [
+        { canonical: 'Coral Snake', baseRarityScore: 0.25 },
+        { canonical: 'Flounder', aliases: ['Peacock Flounder'], baseRarityScore: 0.35 },
+        { canonical: 'Banded Sea Krait', baseRarityScore: 0.85 },
+      ],
+    };
+
+    // "Corn snake" (dist 2 vs "coral", both 4 letters) must NOT fuzzy-match "Coral Snake"
+    expect(findCuratedMatch(animalsQ, 'Corn snake')).toBeNull();
+    // Genuine single-char typo still rescues cleanly
+    expect(findCuratedMatch(animalsQ, 'Corl snake')?.answer.canonical).toBe('Coral Snake');
+    expect(findCuratedMatch(animalsQ, 'Banded seacrait')?.answer.canonical).toBe('Banded Sea Krait');
+
+    // Single-word "Peacock" must NOT prefix-match multi-word alias "Peacock Flounder"
+    expect(findCuratedMatch(animalsQ, 'Peacock')).toBeNull();
+  });
 });
