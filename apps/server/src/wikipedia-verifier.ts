@@ -5,6 +5,7 @@ import {
   normalizeInstallmentTokens,
   type QuestionVerifyRule,
 } from '@deepcut/shared';
+import { verifyEnglishAnswer } from './english-verifier';
 import type { FallbackValidator } from './validator';
 
 export interface WikipediaVerifierOptions {
@@ -1158,13 +1159,29 @@ export function createWikipediaVerifier(
 
     const cleaned = rawInput.trim();
     const norm = normalizeGuess(cleaned);
-    if (norm.length < 3 || norm.length > 56) {
-      return { valid: false };
-    }
-
     const startedAt = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const englishMode = question.category === 'english' ? question.verifyRule?.englishMode : undefined;
+      if (englishMode) {
+        const englishResult = await verifyEnglishAnswer({
+          question,
+          rawInput,
+          mode: englishMode,
+          fetchFn,
+          signal: controller.signal,
+          useCustomFetch,
+        });
+        if (englishResult !== null) {
+          return englishResult;
+        }
+      }
+
+      if (norm.length < 3 || norm.length > 96) {
+        return { valid: false };
+      }
 
     const evaluateCandidates = (candidates: ExtractedCandidate[]) => {
       let hitExplicitExclude = false;
@@ -1267,7 +1284,6 @@ export function createWikipediaVerifier(
       return { match: null, hitExplicitExclude };
     };
 
-    try {
       const data1 = await fetchWikiSearch(cleaned, fetchFn, controller.signal, useCustomFetch);
       if (!data1) return { valid: false };
 

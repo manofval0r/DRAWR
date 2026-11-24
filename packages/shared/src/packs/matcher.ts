@@ -618,6 +618,12 @@ export function findCuratedMatch(
     };
   }
 
+  // Lexical/structural englishMode prompts validate distinct English words accurately at Tier 2.5
+  // instead of fuzzy/prefix/typo-rewriting unrelated words into neighboring curated entries.
+  if (question.category === 'english' && Boolean(question.verifyRule?.englishMode)) {
+    return null;
+  }
+
   const pNorm = phoneticNormalize(norm);
 
   // 3. Exact phonetic match on full key ("kongo" == "congo", "phrans" == "france")
