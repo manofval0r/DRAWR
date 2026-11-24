@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Height of the software keyboard overlapping the window (always enabled on iOS;
@@ -43,12 +42,15 @@ export function useKeyboardInset(options?: { includeAndroid?: boolean }): number
  * overlays the bottom chalk input bar on edge-to-edge Android 15-17 (API 35-37),
  * while avoiding double-padding on older Android versions where `adjustResize` still
  * shrinks the outer container.
+ *
+ * Note: Android's `keyboardDidShow` `endCoordinates.height` already excludes the system
+ * navigation bar inset (`SafeAreaView` consumes `insets.bottom`), so do NOT subtract
+ * `insets.bottom` a second time.
  */
 export function useAdaptiveKeyboardLift(
   keyboardInset: number,
   enabled: boolean,
 ): { paddingBottom: number; onContainerLayout: (e: LayoutChangeEvent) => void } {
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const baselineHeightRef = useRef(0);
   const lastWidthRef = useRef(width);
@@ -80,10 +82,8 @@ export function useAdaptiveKeyboardLift(
       ? Math.max(0, baselineHeightRef.current - layoutHeight)
       : 0;
 
-  const paddingBottom = Math.max(
-    0,
-    Math.round(keyboardInset - insets.bottom - alreadyShrunk),
-  );
+  const rawLift = Math.max(0, Math.round(keyboardInset - alreadyShrunk));
+  const paddingBottom = rawLift > 0 ? rawLift + 6 : 0;
 
   return { paddingBottom, onContainerLayout };
 }
