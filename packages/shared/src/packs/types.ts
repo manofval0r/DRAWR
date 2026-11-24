@@ -15,6 +15,41 @@ export interface AnimalSilhouetteClue {
 
 export type VisualClue = AnimalSilhouetteClue;
 
+export type EnglishVerifyMode =
+  | {
+      kind: 'synonym';
+      seed: string;
+      pos?: 'adj' | 'v' | 'adv' | 'adj_or_adv';
+      core: string[];
+      antonyms: string[];
+      stripPastTense?: boolean;
+    }
+  | {
+      kind: 'word_pattern';
+      pattern: 'starts_with_q' | 'ends_with_ous' | 'double_vowel' | 'palindrome';
+    }
+  | {
+      kind: 'homophone_pair';
+    }
+  | {
+      kind: 'silent_letter';
+    }
+  | {
+      kind: 'wiktionary_category';
+      categories: string[];
+      requireAlsoCategories?: string[];
+      excludeCategories?: string[];
+      rejectProperNouns?: boolean;
+      titleTransform?: 'raw' | 'lower' | 'prefix_dash' | 'suffix_dash' | 'affix_both' | 'acronym_case';
+      minLen?: number;
+      minWords?: number;
+      fallbackCategories?: string[];
+      fallbackMinWords?: number;
+      fallbackToWikipedia?: boolean;
+      suffixGuard?: string;
+      blocklist?: string[];
+    };
+
 export interface QuestionVerifyRule {
   /** Whole-word signals (at least one must match page title + Wikidata description + Wikipedia categories) */
   requireAny: string[];
@@ -24,6 +59,8 @@ export interface QuestionVerifyRule {
   requireAll?: string[];
   /** Whole-word signals that immediately disqualify a candidate (e.g. 'fictional', 'superhero', 'cat breed') */
   excludeAny?: string[];
+  /** Optional specialized zero-key English lexical/structural verification mode (Datamuse / Wiktionary) */
+  englishMode?: EnglishVerifyMode;
 }
 
 export interface CuratedQuestion extends QuestionPrompt {

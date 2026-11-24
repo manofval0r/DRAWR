@@ -301,4 +301,32 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(extractInstallmentNumbers('part first')).toEqual(['1']);
     expect(extractInstallmentNumbers('part second')).toEqual(['2']);
   });
+
+  it('disables fuzzy/prefix/typo rescue on lexical englishMode prompts while preserving exact matches', () => {
+    const idiomsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-idioms-expressions')!;
+    const portmanteauQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-portmanteaus')!;
+    const phobiasQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-phobias')!;
+    const ologiesQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-ologies')!;
+    const contractionsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-contractions')!;
+    const frenchQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-french-loanwords')!;
+
+    expect(findCuratedMatch(idiomsQ, 'Break a leg')?.answer.canonical).toBe('Break a leg');
+    expect(findCuratedMatch(portmanteauQ, 'Liger')?.answer.canonical).toBe('Liger');
+    expect(findCuratedMatch(phobiasQ, 'Claustrophobia')?.answer.canonical).toBe('Claustrophobia');
+    expect(findCuratedMatch(ologiesQ, 'Mythology')?.answer.canonical).toBe('Mythology');
+    expect(findCuratedMatch(contractionsQ, "Can't")?.answer.canonical).toBe("Can't");
+    expect(findCuratedMatch(frenchQ, 'Tableau')?.answer.canonical).toBe('Tableau');
+
+    // Distinct non-matching English words must fall through to Tier 2.5 rather than fuzzy-matching curated entries
+    expect(findCuratedMatch(idiomsQ, 'Break')).toBeNull();
+    expect(findCuratedMatch(portmanteauQ, 'Tiger')).toBeNull();
+    expect(findCuratedMatch(phobiasQ, 'Claustro')).toBeNull();
+    expect(findCuratedMatch(ologiesQ, 'Anthology')).toBeNull();
+    expect(findCuratedMatch(contractionsQ, 'cannot')).toBeNull();
+    expect(findCuratedMatch(frenchQ, 'Table')).toBeNull();
+
+    // Non-englishMode English prompts keep typo/prefix rescue
+    const authorsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-british-authors')!;
+    expect(findCuratedMatch(authorsQ, 'Shakespear')?.answer.canonical).toBe('William Shakespeare');
+  });
 });
