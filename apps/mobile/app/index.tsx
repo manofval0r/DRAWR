@@ -598,7 +598,7 @@ export default function HomeDeskScreen() {
           </View>
           <Text style={styles.tablePassMeta} numberOfLines={2}>
             {selectedCats.length} {selectedCats.length === 1 ? 'board' : 'boards'} · Max {maxPlayers} seats ·{' '}
-            {isPublic ? 'Public directory + link & QR' : 'Private link & QR only'} · Host controls Start
+            {isPublic ? 'Public + Link & QR' : 'Private Link & QR'} · Host starts clock
           </Text>
         </View>
       </View>
@@ -1428,7 +1428,7 @@ export default function HomeDeskScreen() {
             ? Math.min(500, Math.round(height * 0.68))
             : activeDrawer === 'spar'
               ? Math.min(540, Math.round(height * 0.72))
-              : Math.min(560, Math.round(height * 0.75))
+              : Math.min(620, Math.round(height * 0.80))
       }
       drawerContent={
         activeDrawer === 'rules' ? (
