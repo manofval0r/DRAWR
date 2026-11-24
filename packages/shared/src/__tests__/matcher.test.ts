@@ -5,6 +5,7 @@ import {
   extractInstallmentNumbers,
   findCuratedMatch,
   getAutocompleteSuggestions,
+  hasConflictingInstallmentNumber,
   normalizeGuess,
   shuffleQuestions,
   type CuratedQuestion,
@@ -328,5 +329,23 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     // Non-englishMode English prompts keep typo/prefix rescue
     const authorsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'english-v2-british-authors')!;
     expect(findCuratedMatch(authorsQ, 'Shakespear')?.answer.canonical).toBe('William Shakespeare');
+  });
+
+  it('allows a single 4-digit year within a Wikipedia year span without relaxing sequel guards', () => {
+    expect(normalizeGuess('1770–1772 Russian plague')).toBe('1770 1772 russian plague');
+    expect(normalizeGuess('Diffie—Hellman')).toBe('diffie hellman');
+    expect(
+      hasConflictingInstallmentNumber(
+        normalizeGuess('Russian plague of 1770'),
+        normalizeGuess('1770–1772 Russian plague'),
+      ),
+    ).toBe(false);
+    expect(hasConflictingInstallmentNumber('1771 russian plague', '1770 1772 russian plague')).toBe(false);
+
+    // Out-of-range years, incompatible sequel numbers, and non-year spans MUST still conflict
+    expect(hasConflictingInstallmentNumber('1918 flu', '1957 flu')).toBe(true);
+    expect(hasConflictingInstallmentNumber('shrek 2', 'shrek 3')).toBe(true);
+    expect(hasConflictingInstallmentNumber('oceans 8', 'oceans 12')).toBe(true);
+    expect(hasConflictingInstallmentNumber('shrek 2', 'shrek 1 3')).toBe(true);
   });
 });

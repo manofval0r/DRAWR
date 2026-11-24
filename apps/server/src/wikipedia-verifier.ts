@@ -1,5 +1,6 @@
 import {
   damerauLevenshtein,
+  extractInstallmentNumbers,
   hasConflictingInstallmentNumber,
   normalizeGuess,
   normalizeInstallmentTokens,
@@ -746,6 +747,31 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
   const tarNoThe = instTarget.replace(/^the\s+/, '');
   if (inNoThe.length >= 4 && inNoThe === tarNoThe) return true;
 
+  // Allow royal/honorific prefixes stripped by Wikipedia article titles ("King Henry VIII" <-> "Henry VIII")
+  const honorificRe =
+    /^(?:king|queen|emperor|empress|tsar|czar|sultan|pharaoh|shah|caliph|duke|duchess|prince|princess|pope|saint|st|sir|lord|lady|general|president|chancellor|prime minister)\s+/;
+  const inNoHonorific = inNoThe.replace(honorificRe, '');
+  const tarNoHonorific = tarNoThe.replace(honorificRe, '');
+  if (
+    inNoHonorific !== inNoThe &&
+    inNoHonorific.length >= 4 &&
+    (inNoHonorific === tarNoThe || inNoHonorific === tarNoHonorific)
+  ) {
+    return true;
+  }
+
+  // Allow polity prefixes ("Kingdom of Makuria" <-> "Makuria", "Empire of Japan" <-> "Japan")
+  const polityRe = /^(?:kingdom|empire|sultanate|caliphate|emirate|republic|duchy|principality)\s+of\s+/;
+  const inNoPolity = inNoThe.replace(polityRe, '');
+  const tarNoPolity = tarNoThe.replace(polityRe, '');
+  if (
+    (inNoPolity !== inNoThe || tarNoPolity !== tarNoThe) &&
+    inNoPolity.length >= 4 &&
+    inNoPolity === tarNoPolity
+  ) {
+    return true;
+  }
+
   // Allow common sports club initialism suffixes ("Enyimba" <-> "Enyimba F.C.", "Remo Stars" <-> "Remo Stars F.C.")
   const targetStrippedClub = instTarget.replace(/\s+(?:f\s*c|s\s*c|a\s*f\s*c|c\s*f)$/, '');
   if (
@@ -1227,21 +1253,28 @@ export function createWikipediaVerifier(
             'i',
           ).test(introSlice);
 
+        const allowEpithetBypass = explicitAliasMatch && extractInstallmentNumbers(norm).length === 0;
+        const installmentOk = !hasConflictingInstallmentNumber(norm, normCandTitle) || allowEpithetBypass;
+        const nestedInTitle = hasWordMatch(normCandTitle, norm) || hasWordMatch(normSplitTitle, norm);
+
         const introAliasHit =
           cand.index <= 2 &&
           norm.length >= 4 &&
           !INTRO_ALIAS_GENERIC_TERMS.has(norm) &&
           !isAttributionMatch &&
-          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          installmentOk &&
           (explicitAliasMatch ||
-            (leadSubjectMatch &&
-              !normCandTitle.startsWith(`${norm} `) &&
-              !(
-                normTokens.length === 1 &&
-                (hasWordMatch(normCandTitle, norm) || hasWordMatch(normSplitTitle, norm))
-              )));
+            (leadSubjectMatch && !normCandTitle.startsWith(`${norm} `) && !nestedInTitle));
 
-        if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom) && !introAliasHit) {
+        const instNormInput = normalizeInstallmentTokens(norm);
+        const realmMatch = instNormInput.match(/^(.+?\s+\d+)\s+of\s+([a-z][a-z\s]{2,})$/);
+        const numeralRealmHit =
+          Boolean(realmMatch?.[1] && realmMatch?.[2]) &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          normalizeInstallmentTokens(normCandTitle) === realmMatch?.[1] &&
+          hasWordMatch(`${cand.description} ${cand.extract}`, realmMatch?.[2] ?? '');
+
+        if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom) && !introAliasHit && !numeralRealmHit) {
           continue;
         }
 
@@ -1291,7 +1324,7 @@ export function createWikipediaVerifier(
       if (res1.match) return res1.match;
 
       // Smart disambiguated retry (max 1 extra call) when pass 1 didn't hit an explicit excludeAny
-      const hint = CATEGORY_DISAMBIGUATION_HINT[question.category];
+      const hint = question.verifyRule?.disambigHint ?? CATEGORY_DISAMBIGUATION_HINT[question.category];
       const elapsed = Date.now() - startedAt;
       if (
         !res1.hitExplicitExclude &&

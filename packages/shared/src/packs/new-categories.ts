@@ -2215,10 +2215,10 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Ancient & medieval empires',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['empire', 'kingdom', 'dynasty', 'civilization', 'caliphate', 'sultanate', 'former country', 'historical state'],
-      excludeAny: ['film', 'video game', 'band', 'album'],
+      requireAny: ['empire', 'kingdom', 'dynasty', 'caliphate', 'sultanate', 'former country', 'historical state'],
+      excludeAny: ['film', 'video game', 'strategy game', 'band', 'album', 'fictional', 'star wars', 'galactic empire', 'television series', 'wrestler', 'wrestling', 'nazi', 'third reich', 'modern country', 'living people', 'births', 'deaths'],
     },
     answers: [
       a('Roman Empire', 0.10, ['Rome']), a('Ottoman Empire', 0.13, ['Ottomans']),
@@ -2245,10 +2245,10 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Major revolutions & uprisings in history',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 95,
     verifyRule: {
-      requireAny: ['revolution', 'rebellion', 'uprising', 'revolt', 'mutiny', 'independence', 'insurrection', 'restoration'],
-      excludeAny: ['film', 'album', 'song', 'band', 'video game'],
+      requireAny: ['revolution', 'rebellion', 'uprising', 'revolt', 'mutiny', 'insurrection', 'restoration', 'overthrow'],
+      excludeAny: ['film', 'album', 'song', 'band', 'video game', 'arcade game', 'rhythm game', 'biography', 'births', 'deaths', 'living people', 'fictional'],
     },
     answers: [
       a('French Revolution', 0.10), a('American Revolution', 0.11),
@@ -2272,10 +2272,10 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Historic treaties & landmark documents',
     poolSize: 'medium',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 90,
     verifyRule: {
-      requireAny: ['treaty', 'charter', 'declaration', 'constitution', 'agreement', 'convention', 'proclamation', 'edict', 'protocol', 'code', 'manuscript'],
-      excludeAny: ['film', 'album', 'song', 'band'],
+      requireAny: ['treaty', 'peace treaty', 'international agreement', 'royal charter', 'declaration of', 'constitution', 'proclamation', 'edict', 'law code', 'legal code', 'manuscript', 'historical document', 'conventions'],
+      excludeAny: ['film', 'album', 'song', 'band', 'video game', 'programming', 'software', 'biography', 'births', 'deaths', 'living people'],
     },
     answers: [
       a('Magna Carta', 0.11), a('Declaration of Independence', 0.13),
@@ -2299,10 +2299,10 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Famous battles in world history',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['battle', 'battles', 'siege', 'military engagement', 'naval battle', 'war'],
-      excludeAny: ['film', 'album', 'song', 'video game', 'band'],
+      requireAny: ['battle', 'battles', 'siege', 'military engagement', 'naval battle', 'military offensive', 'skirmish'],
+      excludeAny: ['film', 'album', 'song', 'video game', 'band', 'television series', 'fictional', 'living people', 'births', 'deaths'],
     },
     answers: [
       a('Battle of Waterloo', 0.11, ['Waterloo']), a('Battle of Gettysburg', 0.14, ['Gettysburg']),
@@ -2327,10 +2327,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Historic African empires & kingdoms',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 85,
     verifyRule: {
-      requireAny: ['empire', 'kingdom', 'caliphate', 'sultanate', 'civilization', 'former country', 'africa', 'african'],
-      excludeAny: ['biography', 'births', 'deaths', 'living people', 'film', 'album', 'song'],
+      requireAny: ['empire', 'kingdom', 'caliphate', 'sultanate', 'civilization', 'emirate', 'confederacy', 'former country', 'historical state'],
+      requireAlsoAny: ['africa', 'african', 'egypt', 'egyptian', 'ethiopia', 'ethiopian', 'nigeria', 'nigerian', 'ghana', 'mali', 'songhai', 'nubia', 'nubian', 'carthage', 'carthaginian', 'zulu', 'kongo', 'congo', 'zimbabwe', 'swahili', 'morocco', 'maghreb', 'sahel', 'sudan', 'somalia', 'madagascar', 'berber'],
+      excludeAny: ['fictional', 'marvel', 'wakanda', 'biography', 'births', 'deaths', 'living people', 'film', 'album', 'song', 'video game', 'ancient italian history', 'former countries in europe', 'former countries in west asia', 'ottoman empire', 'holy roman empire', 'byzantine empire', 'western roman empire', 'italian states'],
     },
     answers: [
       a('Ancient Egypt', 0.10, ['Egyptian Empire']), a('Mali Empire', 0.14, ['Mali']),
@@ -2355,10 +2356,10 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Ancient wonders & archaeological sites',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['archaeological site', 'ancient', 'wonder', 'ruins', 'world heritage site', 'temple', 'pyramid', 'monument', 'citadel', 'mausoleum'],
-      excludeAny: ['film', 'album', 'song', 'video game', 'band'],
+      requireAny: ['archaeological site', 'ancient site', 'ancient city', 'ancient ruins', 'ancient monument', 'seven wonders', 'world heritage site', 'pyramid', 'citadel', 'mausoleum', 'temple complex', 'megalithic'],
+      excludeAny: ['film', 'album', 'song', 'video game', 'band', 'fictional', 'living people', 'births', 'deaths', 'skyscraper', 'lattice tower', 'observation tower', 'completed in 1889', '1886 sculpture', 'neoclassical sculpture'],
     },
     answers: [
       a('Great Pyramid of Giza', 0.10, ['Pyramids of Giza']), a('Hanging Gardens of Babylon', 0.14, ['Hanging Gardens']),
@@ -2382,10 +2383,10 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Pivotal historical inventions',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['invention', 'technology', 'device', 'machine', 'instrument', 'tool', 'discovery', 'medicine', 'engine'],
-      excludeAny: ['film', 'album', 'song', 'band', 'biography'],
+      requireAny: ['invention', 'invented', 'technological', 'instrument', 'device', 'machine', 'agricultural tool', 'calculating tool', 'engine'],
+      excludeAny: ['film', 'album', 'song', 'band', 'biography', 'living people', 'births', 'deaths', 'smartphone', 'mobile app', 'social media', 'chatbot', '21st-century', 'video game', 'iphone'],
     },
     answers: [
       a('Wheel', 0.10), a('Printing Press', 0.12),
@@ -2409,10 +2410,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'World War II battles & operations',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 140,
     verifyRule: {
-      requireAny: ['world war ii', 'second world war', 'battle', 'operation', 'siege', 'invasion', 'landings', 'campaign'],
-      excludeAny: ['biography', 'births', 'deaths', 'living people', 'film', 'video game', 'album'],
+      requireAny: ['battle', 'battles', 'operation', 'siege', 'invasion', 'landings', 'campaign', 'offensive', 'raid'],
+      requireAlsoAny: ['world war ii', 'second world war', '1939', '1940', '1941', '1942', '1943', '1944', '1945', 'nazi germany', 'imperial japan', 'eastern front', 'pacific war'],
+      excludeAny: ['biography', 'births', 'deaths', 'living people', 'film', 'video game', 'album', 'battles of world war i', 'american civil war', 'napoleonic wars'],
     },
     answers: [
       a('D-Day', 0.10, ['Normandy Landings', 'Operation Overlord']), a('Pearl Harbor', 0.12, ['Attack on Pearl Harbor']),
@@ -2437,10 +2439,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'history',
     text: 'Renaissance & Enlightenment figures',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['renaissance', 'enlightenment', 'painter', 'astronomer', 'philosopher', 'scientist', 'mathematician', 'polymath', 'writer', 'sculptor', 'architect'],
-      excludeAny: ['film', 'album', 'band', 'video game'],
+      requireAny: ['renaissance', 'enlightenment', 'age of enlightenment', 'age of reason', 'humanism', '15th-century', '16th-century', '17th-century', '18th-century'],
+      requireAlsoAny: ['painter', 'astronomer', 'philosopher', 'scientist', 'mathematician', 'polymath', 'writer', 'sculptor', 'architect', 'humanist', 'inventor', 'jurist', 'reformer'],
+      excludeAny: ['film', 'album', 'band', 'video game', 'living people', '20th-century births', '20th-century physicists', '21st-century businesspeople', 'ancient romans', 'fictional'],
     },
     answers: [
       a('Leonardo da Vinci', 0.10, ['Da Vinci']), a('Isaac Newton', 0.12, ['Newton']),

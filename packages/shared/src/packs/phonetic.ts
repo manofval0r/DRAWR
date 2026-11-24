@@ -14,7 +14,7 @@ export function normalizeGuess(raw: string): string {
     .replace(/(^|[^a-z0-9*])([a-z])\*(?=$|[^a-z0-9*])/g, '$1$2star')
     .replace(/(^|[^a-z0-9])a-star(?=$|[^a-z0-9])/g, '$1astar')
     .replace(/\([^)]*\)/g, ' ') // strip parenthetical disambiguations like "Washington (state)"
-    .replace(/[-_'’.,:!&/]/g, ' ')
+    .replace(/[-–—−_'’.,:!&/]/g, ' ')
     .replace(/[^a-z0-9\s]/g, '')
     .replace(/\s+/g, ' ')
     .trim()

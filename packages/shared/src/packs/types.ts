@@ -59,6 +59,8 @@ export interface QuestionVerifyRule {
   requireAll?: string[];
   /** Whole-word signals that immediately disqualify a candidate (e.g. 'fictional', 'superhero', 'cat breed') */
   excludeAny?: string[];
+  /** Optional per-question Wikipedia Pass 2 disambiguation hint overriding the category default (e.g. 'speech', 'ship') */
+  disambigHint?: string;
   /** Optional specialized zero-key English lexical/structural verification mode (Datamuse / Wiktionary) */
   englishMode?: EnglishVerifyMode;
 }

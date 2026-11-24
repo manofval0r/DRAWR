@@ -196,6 +196,19 @@ export function hasConflictingInstallmentNumber(normA: string, normB: string): b
     }
   }
 
+  // Allow a single 4-digit year within a 4-digit Wikipedia year span (e.g. "1770" inside "1770–1772")
+  const singleNums = numsA.length === 1 ? numsA : numsB.length === 1 ? numsB : null;
+  const spanNums = numsA.length === 2 ? numsA : numsB.length === 2 ? numsB : null;
+  if (singleNums && spanNums && numsA.length !== numsB.length) {
+    const y = Number(singleNums[0]);
+    const y1 = Number(spanNums[0]);
+    const y2 = Number(spanNums[1]);
+    const isFourDigitYear = (n: number) => Number.isInteger(n) && n >= 1000 && n <= 2199;
+    if (isFourDigitYear(y) && isFourDigitYear(y1) && isFourDigitYear(y2) && y1 < y2 && y >= y1 && y <= y2) {
+      return false;
+    }
+  }
+
   return true;
 }
 
