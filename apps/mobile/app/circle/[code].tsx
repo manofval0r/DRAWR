@@ -34,6 +34,7 @@ import {
   normalizeGuess,
   pickBotQuip,
   pickNextTurnPlayer,
+  recordQuestionMiss,
   recordQuestionOutcome,
   resolveMatchWinners,
   scoreAnswer,
@@ -70,7 +71,7 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
 } from '../../src/components/UiIcons';
-import { computeCrewPositions } from '../../src/crew-layout';
+import { computeCrewPositions, rotateSeatsForViewer } from '../../src/crew-layout';
 import {
   customPackToQuestion,
   getCustomPackById,
@@ -367,6 +368,7 @@ export default function CircleBoardScreen() {
   const [reactions, setReactions] = useState<ActiveReactionBurst[]>([]);
   const lastUrgentSecRef = useRef<number>(-1);
   const lastPromptIdRef = useRef<string | null>(null);
+  const questionNumberRef = useRef<number>(1);
 
   // Exact full-circle clock + grace period state (authoritative server wall-clock synced)
   const [totalTurnMs, setTotalTurnMs] = useState(30_000);
@@ -681,6 +683,8 @@ export default function CircleBoardScreen() {
                       maxAnswers: snap.currentQuestion.maxAnswers ?? prev.maxAnswers,
                       validAnswers: snap.currentQuestion.validAnswers ?? prev.validAnswers,
                       failures: snap.currentQuestion.failures ?? prev.failures,
+                      extensionsUsed: snap.currentQuestion.extensionsUsed ?? prev.extensionsUsed,
+                      isStruggling: snap.currentQuestion.isStruggling ?? prev.isStruggling,
                     }));
                   }
                   if (Array.isArray(snap.inkMarks)) {
@@ -972,15 +976,17 @@ export default function CircleBoardScreen() {
       alivePlayers: seats.length,
       poolSize: firstPrompt.poolSize,
       estimatedAnswerCount: firstPrompt.estimatedAnswerCount,
+      questionNumber: 1,
       seed: Date.now(),
     });
+    questionNumberRef.current = 1;
     setLifecycle(freshLifecycle);
 
     const firstId = seats[0]!.playerId;
     activePlayerIdRef.current = firstId;
     setActivePlayerId(firstId);
     setTurnNonce((n) => n + 1);
-    armTurnClock(firstId, firstPrompt.poolSize, 0, seats);
+    armTurnClock(firstId, firstPrompt.poolSize, 0, seats, freshLifecycle.maxAnswers);
     setMatchStatus('playing');
   };
 
@@ -989,6 +995,7 @@ export default function CircleBoardScreen() {
     poolSize: 'tight' | 'medium' | 'open',
     validAnswersSoFar: number,
     currentSeats: PlayerSeat[],
+    maxAnswersOverride?: number,
   ) => {
     const alivePlayers = Math.max(2, currentSeats.filter((s) => s.leaves > 0).length);
     const hasTop40Bonus = lbRef.current.hasBonusTime(playerId);
@@ -997,6 +1004,7 @@ export default function CircleBoardScreen() {
     const plan = computeTurnTimerPlan({
       poolSize,
       validAnswersSoFar,
+      maxAnswers: maxAnswersOverride ?? lifecycle.maxAnswers,
       alivePlayers,
       hasTop40Bonus,
     });
@@ -1151,7 +1159,34 @@ export default function CircleBoardScreen() {
     showStamp('TIME UP', 'Both hands locked on seat', COLORS.rarity.drawn_once);
 
     const timer = setTimeout(() => {
-      advanceTurn(lifecycle, updatedSeats);
+      const nextLifecycle = recordQuestionOutcome(lifecycle, 'fail');
+      if (nextLifecycle.expired && updatedSeats.filter((s) => s.leaves > 0).length > 1) {
+        usedKeysRef.current.clear();
+        setDrawnHistory([]);
+        const nextCursor = promptIdx + 1;
+        let nextP = shuffledDeck[nextCursor];
+        if (!nextP) {
+          const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+          setShuffledDeck(reshuffled);
+          setPromptIdx(0);
+          nextP = reshuffled[0]!;
+        } else {
+          setPromptIdx(nextCursor);
+        }
+        questionNumberRef.current += 1;
+        const fresh = createQuestionLifecycle({
+          alivePlayers: Math.max(2, updatedSeats.filter((s) => s.leaves > 0).length),
+          poolSize: nextP.poolSize,
+          estimatedAnswerCount: nextP.estimatedAnswerCount,
+          questionNumber: questionNumberRef.current,
+          seed: Date.now(),
+        });
+        setLifecycle(fresh);
+        advanceTurn(fresh, updatedSeats);
+      } else {
+        setLifecycle(nextLifecycle);
+        advanceTurn(nextLifecycle, updatedSeats);
+      }
     }, 1250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1321,9 +1356,10 @@ export default function CircleBoardScreen() {
     setTurnNonce((n) => n + 1);
     armTurnClock(
       nextId,
-      currentPrompt.poolSize,
+      activeLifecycle.poolSize,
       activeLifecycle.validAnswers,
       currentSeats,
+      activeLifecycle.maxAnswers,
     );
   };
 
@@ -1524,7 +1560,11 @@ export default function CircleBoardScreen() {
       });
     }
 
-    const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid');
+    const responseRatioRemaining =
+      totalTurnMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalTurnMs)) : 0;
+    const nextLifecycle = recordQuestionOutcome(lifecycle, 'valid', {
+      responseRatioRemaining,
+    });
     if (nextLifecycle.expired) {
       usedKeysRef.current.clear();
       setDrawnHistory([]);
@@ -1538,10 +1578,12 @@ export default function CircleBoardScreen() {
       } else {
         setPromptIdx(nextCursor);
       }
+      questionNumberRef.current += 1;
       const fresh = createQuestionLifecycle({
         alivePlayers: Math.max(2, seats.filter((s) => s.leaves > 0).length),
         poolSize: nextP.poolSize,
         estimatedAnswerCount: nextP.estimatedAnswerCount,
+        questionNumber: questionNumberRef.current,
         seed: Date.now(),
       });
       setLifecycle(fresh);
@@ -1617,6 +1659,7 @@ export default function CircleBoardScreen() {
         updateBotQuip('player_miss', { playerMissedWord: raw });
       }
       setDraft('');
+      setLifecycle((prev) => recordQuestionMiss(prev));
       setSeats((prev) =>
         prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
       );
@@ -1683,10 +1726,12 @@ export default function CircleBoardScreen() {
       setPromptIdx(nextCursor);
     }
 
+    questionNumberRef.current += 1;
     const fresh = createQuestionLifecycle({
       alivePlayers: Math.max(2, alive.length),
       poolSize: nextP.poolSize,
       estimatedAnswerCount: nextP.estimatedAnswerCount,
+      questionNumber: questionNumberRef.current,
       seed: Date.now(),
     });
     setLifecycle(fresh);
@@ -1700,7 +1745,7 @@ export default function CircleBoardScreen() {
     activePlayerIdRef.current = nextId;
     setActivePlayerId(nextId);
     setTurnNonce((n) => n + 1);
-    armTurnClock(nextId, nextP.poolSize, 0, updatedSeats);
+    armTurnClock(nextId, nextP.poolSize, 0, updatedSeats, fresh.maxAnswers);
   };
 
   // Sayonara ("Bye"): ONLY available on last leaf (leaves === 1); dramatic chalk banner + graceful bow-out
@@ -1728,29 +1773,34 @@ export default function CircleBoardScreen() {
     }, 1350);
   };
 
+  const displaySeats = useMemo(
+    () => rotateSeatsForViewer(seats, profile?.playerId),
+    [seats, profile?.playerId],
+  );
+
   const crewPoints = useMemo(
     () =>
       computeCrewPositions(
-        seats.length,
+        displaySeats.length,
         arenaSize.width,
         arenaSize.height,
-        isTightVertical ? 32 : seats.length >= 7 ? 42 : 48,
-        isTightVertical ? 24 : seats.length >= 7 ? 42 : 48,
+        isTightVertical ? 32 : displaySeats.length >= 7 ? 42 : 48,
+        isTightVertical ? 24 : displaySeats.length >= 7 ? 42 : 48,
       ),
-    [seats.length, arenaSize.width, arenaSize.height, isTightVertical],
+    [displaySeats.length, arenaSize.width, arenaSize.height, isTightVertical],
   );
 
   const activeIdx = Math.max(
     0,
-    seats.findIndex((s) => s.playerId === activePlayerId),
+    displaySeats.findIndex((s) => s.playerId === activePlayerId),
   );
-  const pointerAngle = crewPoints[activeIdx]?.pointerAngleDeg ?? 0;
+  const pointerAngle = crewPoints[activeIdx]?.pointerAngleDeg ?? 180;
   const standings = lbRef.current.getStandings();
-  const compactAvatars = seats.length >= 7 || isLandscape || isTightVertical;
+  const compactAvatars = displaySeats.length >= 7 || isLandscape || isTightVertical;
   const clockDiameter = isLandscape
-    ? Math.max(88, Math.min(118, arenaSize.height * 0.56))
+    ? Math.max(82, Math.min(112, arenaSize.height * 0.5))
     : isTightVertical
-      ? Math.max(72, Math.min(112, Math.min(arenaSize.width * 0.36, arenaSize.height * 0.68)))
+      ? Math.max(72, Math.min(104, Math.min(arenaSize.width * 0.36, arenaSize.height * 0.56)))
       : Math.max(96, Math.min(156, Math.min(arenaSize.width * 0.42, arenaSize.height * 0.64)));
 
   const handleShareInvite = async () => {
@@ -2171,7 +2221,7 @@ export default function CircleBoardScreen() {
               rarityStamp={clockRarityStamp}
             />
 
-            {seats.map((seat, idx) => {
+            {displaySeats.map((seat, idx) => {
               const pt = crewPoints[idx];
               if (!pt) return null;
               const perk =
@@ -2408,19 +2458,27 @@ export default function CircleBoardScreen() {
                         </View>
                       )}
                       <Text style={styles.poolBadge}>
-                        {currentPrompt.poolSize} · {Math.round(totalTurnMs / 1000)}s clock
+                        {currentPrompt.poolSize} · {lifecycle.validAnswers}/{lifecycle.maxAnswers}
+                        {lifecycle.extensionsUsed > 0 ? ` · +HOT` : ''} · {Math.round(totalTurnMs / 1000)}s
                       </Text>
                     </View>
                   </View>
                   <Text style={styles.chalkPrompt}>{currentPrompt.text}</Text>
                   {currentPrompt.visualClue && <VisualClueBanner clue={currentPrompt.visualClue} />}
                   <View style={styles.notches}>
-                    {Array.from({ length: Math.min(12, lifecycle.maxAnswers) }).map((_, i) => (
-                      <View
-                        key={i}
-                        style={[styles.notch, i < lifecycle.validAnswers && styles.notchUsed]}
-                      />
-                    ))}
+                    {(() => {
+                      const notchCount = Math.min(12, Math.max(1, lifecycle.maxAnswers));
+                      const filledNotches =
+                        lifecycle.maxAnswers <= 12
+                          ? lifecycle.validAnswers
+                          : Math.round((lifecycle.validAnswers / lifecycle.maxAnswers) * notchCount);
+                      return Array.from({ length: notchCount }).map((_, i) => (
+                        <View
+                          key={i}
+                          style={[styles.notch, i < filledNotches && styles.notchUsed]}
+                        />
+                      ));
+                    })()}
                   </View>
                 </View>
               )}

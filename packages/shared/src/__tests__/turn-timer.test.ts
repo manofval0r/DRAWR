@@ -55,6 +55,16 @@ describe('Dynamic full-circle clock timer and grace period', () => {
     expect(late.turnDurationMs).toBeLessThan(early.turnDurationMs);
     expect(late.turnDurationMs).toBeGreaterThanOrEqual(10_000);
     expect(lateBonus.turnDurationMs).toBe(late.turnDurationMs + 3_000);
+
+    // Extended large-pool question (e.g. maxAnswers: 30) paces decay across total progress
+    const extendedEight = computeTurnTimerPlan({
+      poolSize: 'open',
+      validAnswersSoFar: 8,
+      maxAnswers: 30,
+      alivePlayers: 6,
+      hasTop40Bonus: false,
+    });
+    expect(extendedEight.turnDurationMs).toBeGreaterThan(late.turnDurationMs);
   });
 
   it('sweeps the shorter hand from 0 to a full 360 degrees as turn time completes', () => {

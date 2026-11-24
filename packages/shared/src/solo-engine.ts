@@ -1,12 +1,13 @@
 import { OLA_FLOOR, OLA_SOLO_CAP } from './ola';
 import type { CuratedQuestion } from './packs/types';
-import type { RarityTier } from './types';
+import type { PoolSize, RarityTier } from './types';
 
 export interface SoloWaveSpec {
   wave: number;
   isBossWave: boolean;
   commonLocked: boolean;
   quotaPoints: number;
+  minAnswers: number;
   baseDurationMs: number;
 }
 
@@ -29,11 +30,23 @@ export function isBossWave(wave: number): boolean {
   return wave > 0 && wave % 5 === 0;
 }
 
-export function getSoloWaveSpec(wave: number, bankedMs = 0): SoloWaveSpec {
+export function getSoloWaveSpec(
+  wave: number,
+  bankedMs = 0,
+  poolSize: PoolSize = 'open',
+): SoloWaveSpec {
   const safeWave = Math.max(1, Math.floor(wave));
   const boss = isBossWave(safeWave);
   const quotaPoints = boss ? 16 + safeWave * 2 : 10 + (safeWave - 1) * 4;
-  const rawBase = Math.max(16_000, 26_000 - (safeWave - 1) * 1_000);
+  const rawMinAnswers =
+    safeWave >= 11 ? 14 : 5 + Math.floor((safeWave - 1) / 2) * 2;
+  const minAnswers =
+    poolSize === 'tight'
+      ? Math.min(rawMinAnswers, 7)
+      : poolSize === 'medium'
+        ? Math.min(rawMinAnswers, 10)
+        : Math.min(rawMinAnswers, 14);
+  const rawBase = Math.max(20_000, 28_000 - Math.floor((safeWave - 1) / 2) * 1_000);
   const carry = Math.min(8_000, Math.max(0, bankedMs));
 
   return {
@@ -41,7 +54,36 @@ export function getSoloWaveSpec(wave: number, bankedMs = 0): SoloWaveSpec {
     isBossWave: boss,
     commonLocked: boss,
     quotaPoints,
+    minAnswers,
     baseDurationMs: rawBase + carry,
+  };
+}
+
+const SOLO_REFILL_MS_BY_TIER: Record<RarityTier, number> = {
+  common: 1_200,
+  clever: 1_800,
+  obscure: 2_400,
+  phantom: 3_000,
+  drawn_once: 3_200,
+};
+
+/**
+ * Computes a fair per-answer mini clock refill during Solo waves so intense
+ * 5-14 answer streaks stay exhilarating without stalling forever.
+ */
+export function computeSoloAnswerRefillMs(input: {
+  tier: RarityTier;
+  isRescued: boolean;
+  remainingMs: number;
+  totalTurnMs: number;
+}): { addedMs: number; nextRemainingMs: number } {
+  const baseBonus = SOLO_REFILL_MS_BY_TIER[input.tier] ?? 1_200;
+  const scaled = input.isRescued ? Math.round(baseBonus * 0.5) : baseBonus;
+  const current = Math.max(0, input.remainingMs);
+  const nextRemainingMs = Math.min(Math.max(0, input.totalTurnMs), current + scaled);
+  return {
+    addedMs: Math.max(0, nextRemainingMs - current),
+    nextRemainingMs,
   };
 }
 

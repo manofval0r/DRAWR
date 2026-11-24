@@ -7,6 +7,7 @@ import {
   computeTurnTimerPlan,
   createQuestionLifecycle,
   pickNextTurnPlayer,
+  recordQuestionMiss,
   recordQuestionOutcome,
   resolveMatchWinners,
   shuffleQuestions,
@@ -56,6 +57,8 @@ export interface RoomSnapshot {
     maxAnswers: number;
     validAnswers: number;
     failures: number;
+    extensionsUsed?: number;
+    isStruggling?: boolean;
     graceTurnsRemaining: number | null;
     visualClue?: CuratedQuestion['visualClue'];
   } | null;
@@ -83,6 +86,7 @@ export class CircleRoomEngine {
   private questionPool: CuratedQuestion[] = [];
   private questionQueue: CuratedQuestion[] = [];
   private currentQuestion: CuratedQuestion | null = null;
+  private questionNumber = 0;
   private lifecycle: QuestionLifecycleState | null = null;
   private usedCanonicalKeys = new Set<string>();
   private inkMarks: InkStampMark[] = [];
@@ -261,6 +265,7 @@ export class CircleRoomEngine {
     const matching = getQuestionsForCategories(this.config.categories);
     this.questionPool = matching.length > 0 ? [...matching] : [...this.allPacks];
     this.questionQueue = [];
+    this.questionNumber = 0;
 
     this.drawNextQuestion();
     this.activePlayerId = pickNextTurnPlayer({
@@ -279,12 +284,14 @@ export class CircleRoomEngine {
     const found = this.allPacks.find((q) => q.id === questionId);
     if (!found) return;
     this.currentQuestion = found;
+    this.questionNumber = Math.max(1, this.questionNumber);
     this.usedCanonicalKeys.clear();
-    const aliveCount = this.seats.filter((s) => s.leaves > 0).length;
+    const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
     this.lifecycle = createQuestionLifecycle({
       alivePlayers: aliveCount,
       poolSize: found.poolSize,
       estimatedAnswerCount: found.estimatedAnswerCount,
+      questionNumber: this.questionNumber,
       seed: this.nextSeed(),
     });
     this.refreshTurnDuration();
@@ -336,6 +343,9 @@ export class CircleRoomEngine {
     if (!result.valid) {
       // Wrong or duplicate answer: reject instantly so the player keeps trying until time runs out!
       seat.liveTyping = '';
+      if (result.reason === 'invalid' || result.reason === 'duplicate') {
+        this.lifecycle = recordQuestionMiss(this.lifecycle);
+      }
       return { ...result, retryAllowed: true, questionExpired: false, matchFinished: false };
     }
 
@@ -356,7 +366,13 @@ export class CircleRoomEngine {
       });
     }
 
-    this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid');
+    const responseRatioRemaining =
+      this.turnDurationMs > 0
+        ? Math.max(0, Math.min(1, remainingMs / this.turnDurationMs))
+        : 0;
+    this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid', {
+      responseRatioRemaining,
+    });
     const { questionExpired, matchFinished } = this.advanceAfterTurn(now);
     return { ...result, retryAllowed: false, questionExpired, matchFinished };
   }
@@ -425,6 +441,8 @@ export class CircleRoomEngine {
               maxAnswers: this.lifecycle.maxAnswers,
               validAnswers: this.lifecycle.validAnswers,
               failures: this.lifecycle.failures,
+              extensionsUsed: this.lifecycle.extensionsUsed,
+              isStruggling: this.lifecycle.isStruggling,
               graceTurnsRemaining: this.lifecycle.graceTurnsRemaining,
               visualClue: this.currentQuestion.visualClue,
             }
@@ -499,12 +517,14 @@ export class CircleRoomEngine {
     }
     const next = this.questionQueue.shift() ?? this.allPacks[0]!;
     this.currentQuestion = next;
+    this.questionNumber += 1;
     this.usedCanonicalKeys.clear();
     const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
     this.lifecycle = createQuestionLifecycle({
       alivePlayers: aliveCount,
       poolSize: next.poolSize,
       estimatedAnswerCount: next.estimatedAnswerCount,
+      questionNumber: this.questionNumber,
       seed: this.nextSeed(),
     });
   }
@@ -522,6 +542,7 @@ export class CircleRoomEngine {
     const plan = computeTurnTimerPlan({
       poolSize: this.lifecycle.poolSize,
       validAnswersSoFar: this.lifecycle.validAnswers,
+      maxAnswers: this.lifecycle.maxAnswers,
       alivePlayers,
       hasTop40Bonus,
     });
