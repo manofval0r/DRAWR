@@ -228,4 +228,63 @@ describe('CircleRoomEngine authoritative multiplayer loop', () => {
     expect(nextSnap.turnStartedAt).toBe(13_000);
     expect(nextSnap.turnEndsAt).toBe(13_000 + nextSnap.turnDurationMs);
   });
+
+  it('requires at least 5 answers per question, scales upward for 3 players, and extends large pools until players struggle', async () => {
+    const room = createRoom();
+    room.join({ playerId: 'p1', username: 'Tomi', mascot: 'plane' }, 100);
+    room.join({ playerId: 'p2', username: 'Aisha', mascot: 'owl' }, 200);
+    room.join({ playerId: 'p3', username: 'Kofi', mascot: 'eraser' }, 300);
+    room.startMatch('p1', 21, 50_000);
+
+    // countries-ending-a has poolSize: 'open' and estimatedAnswerCount: 72
+    room.forceQuestionForTest('countries-ending-a', 50_000);
+    const initialSnap = room.getSnapshot(50_000);
+    const initialMax = initialSnap.currentQuestion!.maxAnswers;
+    expect(initialMax).toBeGreaterThanOrEqual(8);
+
+    const countryList = [
+      'China', 'India', 'Canada', 'Australia', 'Russia', 'Nigeria', 'Argentina', 'South Africa',
+      'South Korea', 'North Korea', 'Indonesia', 'Ghana', 'Kenya', 'Colombia', 'Jamaica',
+      'Malaysia', 'Cuba', 'Ethiopia',
+    ];
+    let now = 51_000;
+    let idx = 0;
+    // Play cleanly past initialMax without misses/slow answers -> question MUST extend cleanly!
+    while (idx < initialMax) {
+      const snap = room.getSnapshot(now);
+      const pid = snap.activePlayerId!;
+      const res = await room.submitAnswer(pid, countryList[idx]!, snap.turnDurationMs, now);
+      expect(res.valid).toBe(true);
+      idx += 1;
+      now += 1_500;
+    }
+
+    const extendedSnap = room.getSnapshot(now);
+    expect(extendedSnap.currentQuestion!.id).toBe('countries-ending-a');
+    expect(extendedSnap.currentQuestion!.maxAnswers).toBeGreaterThan(initialMax);
+    expect(extendedSnap.currentQuestion!.extensionsUsed).toBeGreaterThanOrEqual(1);
+
+    // Now simulate participants struggling via repeated invalid submissions + completing up to current maxAnswers
+    for (let m = 0; m < 4; m++) {
+      const activeId = room.getSnapshot(now).activePlayerId!;
+      await room.submitAnswer(activeId, `NonsensePlace${m}`, 10_000, now);
+    }
+
+    let finalExpired = false;
+    while (!finalExpired && idx < countryList.length) {
+      const snap = room.getSnapshot(now);
+      if (snap.currentQuestion!.id !== 'countries-ending-a') {
+        finalExpired = true;
+        break;
+      }
+      const res = await room.submitAnswer(snap.activePlayerId!, countryList[idx]!, snap.turnDurationMs, now);
+      idx += 1;
+      now += 1_500;
+      if (res.questionExpired) {
+        finalExpired = true;
+        break;
+      }
+    }
+    expect(finalExpired).toBe(true);
+  });
 });

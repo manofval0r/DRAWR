@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -23,6 +24,7 @@ import {
   applyCloverReward,
   canAcceptSoloTier,
   computeBankedMs,
+  computeSoloAnswerRefillMs,
   computeSoloVpUpdate,
   evaluateAchievements,
   findCuratedMatch,
@@ -309,15 +311,18 @@ export default function SoloAfterHoursScreen() {
   const [wave, setWave] = useState(1);
   const [leaves, setLeaves] = useState(3);
   const [wavePoints, setWavePoints] = useState(0);
+  const [waveAnswers, setWaveAnswers] = useState(0);
   const [totalPoints, setTotalPoints] = useState(0);
   const [bankedMs, setBankedMs] = useState(0);
   const [drawnOnceCount, setDrawnOnceCount] = useState(0);
   const [phantomCount, setPhantomCount] = useState(0);
 
-  const [totalTurnMs, setTotalTurnMs] = useState(26_000);
-  const [remainingMs, setRemainingMs] = useState(26_000);
+  const [totalTurnMs, setTotalTurnMs] = useState(28_000);
+  const [remainingMs, setRemainingMs] = useState(28_000);
   const [graceRemainingMs, setGraceRemainingMs] = useState(2_000);
   const [lossTrigger, setLossTrigger] = useState(0);
+  const turnEndsAtRef = useRef<number | null>(null);
+  const graceEndsAtRef = useRef<number | null>(null);
 
   const [draft, setDraft] = useState('');
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
@@ -382,11 +387,18 @@ export default function SoloAfterHoursScreen() {
   const runEventsRef = useRef<GhostEvent[]>([]);
   const expiredGuardRef = useRef(false);
 
-  const waveSpec = useMemo(() => getSoloWaveSpec(wave, bankedMs), [wave, bankedMs]);
   const currentPrompt =
     soloMode === 'daily'
       ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
       : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+  const waveSpec = useMemo(
+    () => getSoloWaveSpec(wave, bankedMs, currentPrompt.poolSize),
+    [wave, bankedMs, currentPrompt.poolSize],
+  );
+  const effectiveMinAnswers =
+    currentPrompt.estimatedAnswerCount < waveSpec.minAnswers
+      ? Math.max(1, currentPrompt.estimatedAnswerCount)
+      : waveSpec.minAnswers;
 
   const sayAsValor = (
     event: BotQuipEvent,
@@ -458,18 +470,22 @@ export default function SoloAfterHoursScreen() {
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     setShowCatDrawer(false);
     setSoloMode(selectedMode);
+    let firstPrompt = dailyDeck[0] ?? ALL_QUESTION_PACKS[0]!;
     if (selectedMode === 'endless') {
-      setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+      const nextDeck = shuffleQuestions(filteredPool, currentPrompt?.id);
+      setShuffledDeck(nextDeck);
       setDeckCursor(0);
+      firstPrompt = nextDeck[0] ?? ALL_QUESTION_PACKS[0]!;
     }
     usedKeysRef.current.clear();
     runEventsRef.current = [];
     expiredGuardRef.current = false;
 
-    const w1 = getSoloWaveSpec(1, 0);
+    const w1 = getSoloWaveSpec(1, 0, firstPrompt.poolSize);
     setWave(1);
     setLeaves(3);
     setWavePoints(0);
+    setWaveAnswers(0);
     setTotalPoints(0);
     setBankedMs(0);
     setDrawnOnceCount(0);
@@ -481,6 +497,9 @@ export default function SoloAfterHoursScreen() {
     setDrawnHistory([]);
     lastUrgentSecRef.current = -1;
     setDraft('');
+    const now = Date.now();
+    turnEndsAtRef.current = now + w1.baseDurationMs;
+    graceEndsAtRef.current = now + w1.baseDurationMs + 2_000;
     setTotalTurnMs(w1.baseDurationMs);
     setRemainingMs(w1.baseDurationMs);
     setGraceRemainingMs(2_000);
@@ -489,16 +508,28 @@ export default function SoloAfterHoursScreen() {
   };
 
   useEffect(() => {
-    if (phaseState !== 'playing') return;
-    const interval = setInterval(() => {
-      setRemainingMs((prev) => {
-        if (prev > 100) return prev - 100;
-        if (prev > 0) return 0;
-        setGraceRemainingMs((g) => (g > 100 ? g - 100 : 0));
-        return 0;
-      });
-    }, 100);
-    return () => clearInterval(interval);
+    if (phaseState !== 'playing') {
+      turnEndsAtRef.current = null;
+      graceEndsAtRef.current = null;
+      return;
+    }
+    const syncClock = () => {
+      const tEnd = turnEndsAtRef.current;
+      const gEnd = graceEndsAtRef.current;
+      if (tEnd === null || gEnd === null) return;
+      const now = Date.now();
+      setRemainingMs(Math.max(0, tEnd - now));
+      setGraceRemainingMs(now <= tEnd ? 2_000 : Math.max(0, gEnd - now));
+    };
+    syncClock();
+    const interval = setInterval(syncClock, 100);
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncClock();
+    });
+    return () => {
+      clearInterval(interval);
+      appSub.remove();
+    };
   }, [phaseState]);
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
@@ -653,20 +684,28 @@ export default function SoloAfterHoursScreen() {
     lastUrgentSecRef.current = -1;
     expiredGuardRef.current = false;
     const nextW = wave + 1;
+    let nextPrompt = dailyDeck[(nextW - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!;
     if (soloMode === 'endless') {
       const nextCursor = deckCursor + 1;
       if (nextCursor >= shuffledDeck.length) {
-        setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+        const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+        setShuffledDeck(reshuffled);
         setDeckCursor(0);
+        nextPrompt = reshuffled[0] ?? ALL_QUESTION_PACKS[0]!;
       } else {
         setDeckCursor(nextCursor);
+        nextPrompt = shuffledDeck[nextCursor] ?? ALL_QUESTION_PACKS[0]!;
       }
     }
-    const spec = getSoloWaveSpec(nextW, nextBanked);
+    const spec = getSoloWaveSpec(nextW, nextBanked, nextPrompt.poolSize);
     setWave(nextW);
     setBankedMs(nextBanked);
     setWavePoints(0);
+    setWaveAnswers(0);
     setLeaves(currentLeaves);
+    const now = Date.now();
+    turnEndsAtRef.current = now + spec.baseDurationMs;
+    graceEndsAtRef.current = now + spec.baseDurationMs + 2_000;
     setTotalTurnMs(spec.baseDurationMs);
     setRemainingMs(spec.baseDurationMs);
     setGraceRemainingMs(2_000);
@@ -719,11 +758,15 @@ export default function SoloAfterHoursScreen() {
       return;
     }
 
+    const now = Date.now();
+    const liveRemainingMs =
+      turnEndsAtRef.current !== null ? Math.max(0, turnEndsAtRef.current - now) : remainingMs;
+
     const prevDraws = globalDrawsRef.current.get(match.canonicalKey) ?? 0;
     const scored = scoreAnswer({
       baseRarityScore: match.answer.baseRarityScore,
       globalDrawCount: prevDraws,
-      remainingMs,
+      remainingMs: liveRemainingMs,
     });
 
     if (!canAcceptSoloTier(waveSpec, scored.tier)) {
@@ -789,14 +832,16 @@ export default function SoloAfterHoursScreen() {
     }
 
     const nextWavePts = wavePoints + scored.points;
+    const nextWaveAns = waveAnswers + 1;
     const nextTotal = totalPoints + scored.points;
     setWavePoints(nextWavePts);
+    setWaveAnswers(nextWaveAns);
     setTotalPoints(nextTotal);
 
-    if (nextWavePts >= waveSpec.quotaPoints) {
+    if (nextWavePts >= waveSpec.quotaPoints && nextWaveAns >= effectiveMinAnswers) {
       hapticNotify(Haptics.NotificationFeedbackType.Success);
       playSound('bell');
-      const banked = computeBankedMs(remainingMs);
+      const banked = computeBankedMs(liveRemainingMs);
       const rewardedLeaves = waveSpec.isBossWave ? applyCloverReward(leaves) : leaves;
 
       void recordProgressEvent(AsyncStorage, {
@@ -816,6 +861,18 @@ export default function SoloAfterHoursScreen() {
       );
       advanceWave(banked, rewardedLeaves);
     } else {
+      const refill = computeSoloAnswerRefillMs({
+        tier: scored.tier,
+        isRescued: match.rescued,
+        remainingMs: liveRemainingMs,
+        totalTurnMs,
+      });
+      if (refill.addedMs > 0) {
+        turnEndsAtRef.current = now + refill.nextRemainingMs;
+        graceEndsAtRef.current = now + refill.nextRemainingMs + 2_000;
+        setRemainingMs(refill.nextRemainingMs);
+        setGraceRemainingMs(2_000);
+      }
       const quipEvent: BotQuipEvent =
         scored.tier === 'drawn_once' || scored.tier === 'phantom'
           ? 'player_phantom'
@@ -973,8 +1030,8 @@ export default function SoloAfterHoursScreen() {
                   <Text style={styles.landscapePromptMeta} numberOfLines={1}>
                     {CATEGORY_META[currentPrompt.category].label.toUpperCase()} ·{' '}
                     {waveSpec.isBossWave
-                      ? `BOSS ${wavePoints}/${waveSpec.quotaPoints}`
-                      : `${wavePoints}/${waveSpec.quotaPoints} pts`}
+                      ? `BOSS ${waveAnswers}/${effectiveMinAnswers} ans · ${wavePoints}/${waveSpec.quotaPoints}`
+                      : `${waveAnswers}/${effectiveMinAnswers} ans · ${wavePoints}/${waveSpec.quotaPoints} pts`}
                   </Text>
                 </View>
                 <Text style={styles.landscapePromptText} numberOfLines={1}>
@@ -1040,7 +1097,13 @@ export default function SoloAfterHoursScreen() {
                 <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 32 : 42} />
               </View>
               <Text style={styles.ghostLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
-                {ghost ? `Past You (Best ${ghost.bestScore})` : 'Past You (First Run)'}
+                {isTightVertical
+                  ? ghost
+                    ? `Past · ${ghost.bestScore}`
+                    : 'Past You'
+                  : ghost
+                    ? `Past You (Best ${ghost.bestScore})`
+                    : 'Past You (First Run)'}
               </Text>
               {ghostEvt && !isTightVertical && (
                 <View style={styles.ghostSlip}>
@@ -1311,8 +1374,8 @@ export default function SoloAfterHoursScreen() {
                       ]}
                     >
                       {waveSpec.isBossWave
-                        ? `BOSS · NO COMMONS · ${wavePoints}/${waveSpec.quotaPoints}`
-                        : `Quota ${wavePoints}/${waveSpec.quotaPoints} pts`}
+                        ? `BOSS · NO COMMONS · ${waveAnswers}/${effectiveMinAnswers} ans · ${wavePoints}/${waveSpec.quotaPoints}`
+                        : `${waveAnswers}/${effectiveMinAnswers} ans · Quota ${wavePoints}/${waveSpec.quotaPoints} pts`}
                     </Text>
                   </View>
                   <Text style={styles.promptText}>{currentPrompt.text}</Text>
@@ -1322,7 +1385,13 @@ export default function SoloAfterHoursScreen() {
                       style={[
                         styles.progressFill,
                         {
-                          width: `${Math.min(100, (wavePoints / waveSpec.quotaPoints) * 100)}%`,
+                          width: `${Math.min(
+                            100,
+                            Math.min(
+                              waveAnswers / Math.max(1, effectiveMinAnswers),
+                              wavePoints / Math.max(1, waveSpec.quotaPoints),
+                            ) * 100,
+                          )}%`,
                         },
                       ]}
                     />

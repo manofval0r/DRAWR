@@ -11,7 +11,7 @@ import {
   parseCircleDeepLink,
   sanitizeRoomCode,
 } from '../server-client';
-import { computeCrewPositions } from '../crew-layout';
+import { computeCrewPositions, rotateSeatsForViewer } from '../crew-layout';
 import {
   DEFAULT_SAYONARA_MESSAGE,
   SETTINGS_STORAGE_KEY,
@@ -121,17 +121,42 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(p.ola).toBe(1200);
   });
 
-  it('positions 2 to 10 crew members cleanly inside phone bounds with valid clock angles', () => {
-    for (const count of [2, 4, 6, 8, 10]) {
-      const pts = computeCrewPositions(count, 360, 420);
-      expect(pts).toHaveLength(count);
-      for (const pt of pts) {
-        expect(pt.x).toBeGreaterThanOrEqual(40);
-        expect(pt.x).toBeLessThanOrEqual(320);
-        expect(pt.y).toBeGreaterThanOrEqual(40);
-        expect(pt.y).toBeLessThanOrEqual(380);
-        expect(pt.pointerAngleDeg).toBeGreaterThanOrEqual(0);
-        expect(pt.pointerAngleDeg).toBeLessThan(360);
+  it('rotates viewer seat to bottom-middle (180 deg) in both portrait and landscape and fans opponents across upper arc', () => {
+    const seats = [
+      { playerId: 'p1', name: 'A' },
+      { playerId: 'p2', name: 'B' },
+      { playerId: 'p3', name: 'C' },
+      { playerId: 'p4', name: 'D' },
+    ];
+    const rotated = rotateSeatsForViewer(seats, 'p3');
+    expect(rotated.map((s) => s.playerId)).toEqual(['p3', 'p4', 'p1', 'p2']);
+    expect(rotateSeatsForViewer(seats, 'unknown').map((s) => s.playerId)).toEqual(['p1', 'p2', 'p3', 'p4']);
+
+    for (const [w, h] of [
+      [360, 420],
+      [820, 260],
+    ] as const) {
+      for (const count of [2, 3, 4, 6, 8, 10]) {
+        const pts = computeCrewPositions(count, w, h);
+        expect(pts).toHaveLength(count);
+        // Seat 0 (the viewer) is ALWAYS at bottom middle (6 o'clock = 180 deg)
+        expect(pts[0]!.pointerAngleDeg).toBeCloseTo(180, 1);
+        expect(pts[0]!.x).toBeCloseTo(w / 2, 1);
+        expect(pts[0]!.y).toBeGreaterThan(h / 2);
+
+        for (const pt of pts) {
+          expect(pt.x).toBeGreaterThanOrEqual(40);
+          expect(pt.x).toBeLessThanOrEqual(w - 40);
+          expect(pt.y).toBeGreaterThanOrEqual(24);
+          expect(pt.y).toBeLessThanOrEqual(h - 24);
+          expect(pt.pointerAngleDeg).toBeGreaterThanOrEqual(0);
+          expect(pt.pointerAngleDeg).toBeLessThan(360);
+        }
+
+        // Two-player sits straight across like Solo (12 o'clock = 0 deg)
+        if (count === 2) {
+          expect(pts[1]!.pointerAngleDeg).toBeCloseTo(0, 1);
+        }
       }
     }
   });

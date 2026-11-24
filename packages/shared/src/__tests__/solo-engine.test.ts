@@ -3,6 +3,7 @@ import { ALL_QUESTION_PACKS } from '../packs';
 import {
   canAcceptSoloTier,
   computeBankedMs,
+  computeSoloAnswerRefillMs,
   computeSoloOlaUpdate,
   formatDailyShareCard,
   getDailyChalkboardPrompts,
@@ -12,11 +13,14 @@ import {
 } from '../solo-engine';
 
 describe('Solo Mode ("After Hours") engine', () => {
-  it('scales wave quotas and locks out Common answers on Boss Waves (every 5th wave)', () => {
-    const w1 = getSoloWaveSpec(1, 0);
-    const w5 = getSoloWaveSpec(5, 4_000);
+  it('scales wave quotas and requires at least 5 answers per wave even on intense waves', () => {
+    const w1 = getSoloWaveSpec(1, 0, 'open');
+    const w5 = getSoloWaveSpec(5, 4_000, 'open');
+    const w9 = getSoloWaveSpec(9, 4_000, 'open');
+    const tightLate = getSoloWaveSpec(9, 0, 'tight');
 
     expect(w1.isBossWave).toBe(false);
+    expect(w1.minAnswers).toBeGreaterThanOrEqual(5);
     expect(canAcceptSoloTier(w1, 'common')).toBe(true);
 
     expect(w5.isBossWave).toBe(true);
@@ -24,6 +28,42 @@ describe('Solo Mode ("After Hours") engine', () => {
     expect(canAcceptSoloTier(w5, 'common')).toBe(false);
     expect(canAcceptSoloTier(w5, 'clever')).toBe(true);
     expect(w5.quotaPoints).toBeGreaterThan(w1.quotaPoints);
+    expect(w5.minAnswers).toBeGreaterThan(w1.minAnswers);
+    expect(w9.minAnswers).toBeGreaterThanOrEqual(11);
+    expect(tightLate.minAnswers).toBeGreaterThanOrEqual(5);
+    expect(tightLate.minAnswers).toBeLessThanOrEqual(w9.minAnswers);
+  });
+
+  it('refills solo turn clock proportionally by rarity tier and caps at totalTurnMs', () => {
+    const commonRefill = computeSoloAnswerRefillMs({
+      tier: 'common',
+      isRescued: false,
+      remainingMs: 8_000,
+      totalTurnMs: 26_000,
+    });
+    const rareRefill = computeSoloAnswerRefillMs({
+      tier: 'drawn_once',
+      isRescued: false,
+      remainingMs: 8_000,
+      totalTurnMs: 26_000,
+    });
+    const rescuedRefill = computeSoloAnswerRefillMs({
+      tier: 'drawn_once',
+      isRescued: true,
+      remainingMs: 8_000,
+      totalTurnMs: 26_000,
+    });
+    const cappedRefill = computeSoloAnswerRefillMs({
+      tier: 'drawn_once',
+      isRescued: false,
+      remainingMs: 25_200,
+      totalTurnMs: 26_000,
+    });
+
+    expect(commonRefill.addedMs).toBeGreaterThan(0);
+    expect(rareRefill.addedMs).toBeGreaterThan(commonRefill.addedMs);
+    expect(rescuedRefill.addedMs).toBeLessThan(rareRefill.addedMs);
+    expect(cappedRefill.nextRemainingMs).toBe(26_000);
   });
 
   it('banks half of remaining clock seconds up to an 8s cap', () => {

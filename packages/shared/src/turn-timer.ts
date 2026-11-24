@@ -5,6 +5,7 @@ export type ClockUrgencyPhase = 'calm' | 'warning' | 'urgent' | 'grace' | 'expir
 export interface TurnTimerInput {
   poolSize: PoolSize;
   validAnswersSoFar: number;
+  maxAnswers?: number;
   alivePlayers: number;
   hasTop40Bonus: boolean;
 }
@@ -33,11 +34,16 @@ export const MAX_CLOCK_TURN_MS = 35_000;
 export function computeTurnTimerPlan({
   poolSize,
   validAnswersSoFar,
+  maxAnswers,
   alivePlayers,
   hasTop40Bonus,
 }: TurnTimerInput): TurnTimerPlan {
   const base = BASE_MS_BY_POOL[poolSize];
-  const answerDecaySteps = Math.floor(Math.max(0, validAnswersSoFar) / 2);
+  const progressRatio =
+    maxAnswers && maxAnswers > 0
+      ? Math.min(1.25, Math.max(0, validAnswersSoFar) / Math.max(5, maxAnswers))
+      : Math.min(1.25, Math.max(0, validAnswersSoFar) / 14);
+  const answerDecaySteps = Math.floor(progressRatio * 7);
   const crowdReliefMs = alivePlayers >= 8 ? 2_000 : 0;
   const decayed = Math.max(
     MIN_CLOCK_TURN_MS,
