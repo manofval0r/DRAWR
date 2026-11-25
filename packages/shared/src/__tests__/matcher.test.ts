@@ -394,4 +394,28 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(findCuratedMatch(palaceQ, 'gyongbokgung')?.answer.canonical).toBe('Gyeongbokgung');
     expect(findCuratedMatch(racketQ, 'raketball')?.answer.canonical).toBe('Racquetball');
   });
+
+  it('blocks leading-article single-token shorthand mismatches ("The Office" != "Office Space", "The Batman" != "Batman Begins")', () => {
+    const comedyQ = ALL_QUESTION_PACKS.find((q) => q.id === 'movies-comedy-classics')!;
+    expect(findCuratedMatch(comedyQ, 'The Office')).toBeNull();
+    expect(findCuratedMatch(comedyQ, 'Office Space')?.answer.canonical).toBe('Office Space');
+
+    const movieQ: CuratedQuestion = {
+      id: 'test-article-shorthand-guard',
+      category: 'movies',
+      text: 'Movies article guard test',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [
+        { canonical: 'The Wizard of Oz', baseRarityScore: 0.2 },
+        { canonical: 'Batman Begins', baseRarityScore: 0.25 },
+        { canonical: 'Green Room', baseRarityScore: 0.65 },
+      ],
+    };
+
+    expect(findCuratedMatch(movieQ, 'The Batman')).toBeNull();
+    expect(findCuratedMatch(movieQ, 'The Room')).toBeNull();
+    expect(findCuratedMatch(movieQ, 'The Wizard')?.answer.canonical).toBe('The Wizard of Oz');
+    expect(findCuratedMatch(movieQ, 'wizard')?.answer.canonical).toBe('The Wizard of Oz');
+  });
 });

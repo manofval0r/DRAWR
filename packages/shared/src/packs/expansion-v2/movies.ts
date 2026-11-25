@@ -9,8 +9,11 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['1980s', '1980', '1981', '1982', '1983', '1984', '1985', '1986', '1987', '1988', '1989', 'film'],
-      excludeAny: ['television series', 'video game', 'album', 'novel'],
+      requireAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+      minYear: 1980,
+      maxYear: 1989,
+      disambigHint: '1980s film',
     },
     answers: [
       a('Back to the Future', 0.12, ['BTTF']),
@@ -48,8 +51,11 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['1970s', '1970', '1971', '1972', '1973', '1974', '1975', '1976', '1977', '1978', '1979', 'film'],
-      excludeAny: ['television series', 'video game', 'album', 'novel'],
+      requireAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+      minYear: 1970,
+      maxYear: 1979,
+      disambigHint: '1970s film',
     },
     answers: [
       a('The Godfather', 0.12, ['Godfather']),
@@ -87,8 +93,11 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['2020s', '2020', '2021', '2022', '2023', '2024', '2025', '2026', 'film'],
-      excludeAny: ['television series', 'video game', 'album', 'novel'],
+      requireAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+      minYear: 2020,
+      maxYear: 2029,
+      disambigHint: '2020s film',
     },
     answers: [
       a('Barbie', 0.12),
@@ -126,8 +135,12 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 38,
     verifyRule: {
-      requireAny: ['Marvel Cinematic Universe', 'Marvel Studios', 'MCU', 'superhero film'],
-      excludeAny: ['television series', 'video game', 'comic book'],
+      requireAny: ['marvel cinematic universe', 'marvel studios films', 'marvel studios film'],
+      excludeAny: [
+        'living people', 'births', 'television series', 'television specials', 'web series',
+        'video game', 'comic book', 'dc comics', 'x-men', "sony's spider-man universe",
+      ],
+      disambigHint: 'Marvel Cinematic Universe film',
     },
     answers: [
       a('Avengers: Endgame', 0.12, ['Endgame']),
@@ -165,8 +178,13 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['Star Wars', 'Jedi', 'Sith', 'fictional character'],
-      excludeAny: ['Star Trek', 'Marvel', 'DC Comics'],
+      requireAny: [
+        'star wars characters', 'star wars jedi characters', 'star wars sith characters',
+        'star wars skywalker saga characters', 'star wars character', 'star wars rebels characters',
+        'star wars droids', 'fictional character from star wars', 'fictional character in the star wars',
+      ],
+      excludeAny: ['living people', 'births', 'star wars films', 'star trek', 'marvel', 'dc comics', 'harry potter'],
+      disambigHint: 'Star Wars character',
     },
     answers: [
       a('Darth Vader', 0.12, ['Vader', 'Anakin Skywalker']),
@@ -204,8 +222,12 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['Harry Potter', 'Hogwarts', 'Wizarding World', 'fictional character'],
-      excludeAny: ['Lord of the Rings', 'Star Wars', 'Marvel'],
+      requireAny: [
+        'harry potter characters', 'fictional character in the harry potter',
+        'fictional character from the harry potter', 'harry potter character', 'wizarding world characters',
+      ],
+      excludeAny: ['living people', 'births', 'harry potter films', 'harry potter novels', 'lord of the rings', 'star wars', 'marvel'],
+      disambigHint: 'Harry Potter character',
     },
     answers: [
       a('Harry Potter', 0.12),
@@ -243,8 +265,14 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 65,
     verifyRule: {
-      requireAny: ['Lord of the Rings', 'Middle-earth', 'Tolkien', 'fictional character'],
-      excludeAny: ['Harry Potter', 'Star Wars', 'Game of Thrones'],
+      requireAny: [
+        'the lord of the rings characters', 'middle-earth characters', 'middle-earth hobbits',
+        'middle-earth elves', 'middle-earth dwarves', 'middle-earth men', 'middle-earth wizards',
+        'middle-earth rulers', 'middle-earth orcs', 'the hobbit characters',
+        'character from the lord of the rings', 'character created by j. r. r. tolkien',
+      ],
+      excludeAny: ['living people', 'births', 'the lord of the rings films', 'harry potter', 'star wars', 'game of thrones'],
+      disambigHint: 'Lord of the Rings character',
     },
     answers: [
       a('Frodo Baggins', 0.12, ['Frodo']),
@@ -279,12 +307,8 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     id: 'movies-v2-james-bond-films',
     category: 'movies',
     text: 'James Bond (007) movies',
-    poolSize: 'medium',
-    estimatedAnswerCount: 27,
-    verifyRule: {
-      requireAny: ['James Bond', '007', 'Eon Productions', 'spy film'],
-      excludeAny: ['video game', 'novel', 'television'],
-    },
+    poolSize: 'tight',
+    estimatedAnswerCount: 26,
     answers: [
       a('Skyfall', 0.12),
       a('Casino Royale', 0.14),
@@ -310,6 +334,7 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
       a('For Your Eyes Only', 0.76),
       a('A View to a Kill', 0.8),
       a('The Living Daylights', 0.84),
+      a('Never Say Never Again', 0.86),
       a('Licence to Kill', 0.88, ['License to Kill']),
     ],
   },
@@ -320,8 +345,10 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 50,
     verifyRule: {
-      requireAny: ['DreamWorks Animation', 'DreamWorks', 'animated film'],
-      excludeAny: ['Pixar', 'Disney', 'television series', 'video game'],
+      requireAny: ['dreamworks animation films', 'dreamworks animation film', 'dreamworks animation'],
+      requireAlsoAny: ['animated films', 'animated film', 'computer-animated', 'films', 'film'],
+      excludeAny: ['living people', 'births', 'pixar', 'walt disney animation studios', 'television series', 'video game', 'franchises'],
+      disambigHint: 'DreamWorks Animation film',
     },
     answers: [
       a('Shrek', 0.12),
@@ -359,8 +386,13 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 110,
     verifyRule: {
-      requireAny: ['musical film', 'musical', 'film'],
-      excludeAny: ['album', 'stage musical', 'video game'],
+      requireAny: [
+        'musical films', 'musical film', 'musical drama films', 'musical comedy films',
+        'musical comedy-drama films', 'musical fantasy films', 'romantic musical films',
+        'animated musical films', 'jukebox musical films',
+      ],
+      excludeAny: ['living people', 'births', 'albums', 'stage musicals', 'video game', 'television series'],
+      disambigHint: 'musical film',
     },
     answers: [
       a('La La Land', 0.12),
@@ -398,8 +430,13 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 130,
     verifyRule: {
-      requireAny: ['war film', 'World War', 'Vietnam War', 'military', 'film'],
-      excludeAny: ['video game', 'novel', 'television series'],
+      requireAny: [
+        'war films', 'war film', 'war drama films', 'war epic films', 'anti-war films',
+        'world war i films', 'world war ii films', 'vietnam war films', 'korean war films',
+        'iraq war films', 'american civil war films', 'military action films', 'submarine films',
+      ],
+      excludeAny: ['living people', 'births', 'video game', 'novels', 'television series'],
+      disambigHint: 'war film',
     },
     answers: [
       a('Saving Private Ryan', 0.12),
@@ -437,8 +474,15 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['sports film', 'boxing', 'basketball', 'baseball', 'football', 'racing', 'film'],
-      excludeAny: ['video game', 'television series', 'documentary series'],
+      requireAny: [
+        'sports films', 'sports film', 'sports drama films', 'sports comedy films',
+        'sports comedy-drama films', 'sports documentary films', 'boxing films', 'basketball films',
+        'baseball films', 'american football films', 'association football films', 'cricket films',
+        'auto racing films', 'ice hockey films', 'tennis films', 'golf films',
+        'olympics films', 'wrestling films', 'martial arts tournament films',
+      ],
+      excludeAny: ['living people', 'births', 'video game', 'television series'],
+      disambigHint: 'sports film',
     },
     answers: [
       a('Rocky', 0.12),
@@ -476,8 +520,14 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 90,
     verifyRule: {
-      requireAny: ['heist film', 'caper', 'robbery', 'crime film', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: [
+        'heist films', 'heist film', 'caper films', 'films about bank robberies',
+        'films about robbery', 'films about theft', 'films about burglary',
+        'films about con artists', 'heist',
+      ],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels'],
+      disambigHint: 'heist film',
     },
     answers: [
       a('Ocean\'s Eleven', 0.12, ['Oceans Eleven', 'Oceans 11']),
@@ -514,8 +564,12 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['biographical film', 'biopic', 'drama film', 'film'],
-      excludeAny: ['television series', 'documentary', 'book'],
+      requireAny: [
+        'biographical films', 'biographical film', 'biographical drama films',
+        'biographical action films', 'biographical comedy films', 'biographical musical films', 'biopic',
+      ],
+      excludeAny: ['living people', 'births', 'television series', 'documentary films', 'documentary film'],
+      disambigHint: 'biographical film',
     },
     answers: [
       a('Oppenheimer', 0.12),
@@ -553,8 +607,13 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 140,
     verifyRule: {
-      requireAny: ['Western', 'spaghetti Western', 'cowboy', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: [
+        'western (genre) films', 'western film', 'western films', 'spaghetti western',
+        'revisionist western', 'neo-western', 'acid western', 'comedy western',
+        'films set in the american frontier',
+      ],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels'],
+      disambigHint: 'Western film',
     },
     answers: [
       a('The Good, the Bad and the Ugly', 0.12, ['The Good the Bad and the Ugly']),
@@ -591,8 +650,10 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['time travel', 'time loop', 'science fiction film', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: ['films about time travel', 'time loop films', 'time travel film', 'time-travel film', 'time travel', 'time loop'],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels'],
+      disambigHint: 'time travel film',
     },
     answers: [
       a('Back to the Future', 0.12),
@@ -628,8 +689,14 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 85,
     verifyRule: {
-      requireAny: ['space', 'astronaut', 'outer space', 'science fiction film', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: [
+        'space adventure films', 'films about astronauts', 'films about spaceflight',
+        'films about space exploration', 'films about outer space', 'films set in outer space',
+        'films set on the moon', 'films set on mars', 'space opera films', 'space station', 'astronaut',
+      ],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels'],
+      disambigHint: 'space film',
     },
     answers: [
       a('Interstellar', 0.12),
@@ -665,8 +732,15 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['superhero film', 'DC', 'X-Men', 'Spider-Man', 'Batman', 'Superman', 'film'],
-      excludeAny: ['Marvel Cinematic Universe', 'television series', 'video game'],
+      requireAny: [
+        'superhero films', 'superhero film', 'films based on dc comics',
+        'live-action films based on dc comics', 'animated superhero films',
+      ],
+      excludeAny: [
+        'living people', 'births', 'marvel cinematic universe',
+        'marvel studios films', 'marvel studios film', 'television series', 'video game',
+      ],
+      disambigHint: 'superhero film',
     },
     answers: [
       a('The Dark Knight', 0.12, ['Dark Knight']),
@@ -704,8 +778,17 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['villain', 'antagonist', 'fictional character', 'film'],
-      excludeAny: ['real person', 'politician', 'athlete'],
+      requireAny: [
+        'film villains', 'horror film villains', 'action film villains', 'disney villains',
+        'science fiction film villains', 'fantasy film villains', 'comedy film villains',
+        'supervillains', 'villain', 'antagonist',
+      ],
+      requireAlsoAny: [
+        'film', 'films', 'movie', 'cinema', 'disney', 'star wars', 'marvel',
+        'dc comics', 'harry potter', 'middle-earth', 'james bond', 'horror',
+      ],
+      excludeAny: ['living people', 'births', 'deaths', 'politicians', 'athletes'],
+      disambigHint: 'film villain character',
     },
     answers: [
       a('Darth Vader', 0.12, ['Vader']),
@@ -743,8 +826,23 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 75,
     verifyRule: {
-      requireAny: ['film studio', 'production company', 'motion picture', 'animation studio', 'entertainment'],
-      excludeAny: ['video game developer', 'record label', 'publishing'],
+      requireAny: [
+        'film studios', 'film studio', 'major film studios', 'independent film studios',
+        'animation studios', 'animation studio', 'film production companies',
+        'film distributors', 'motion picture studio',
+      ],
+      excludeAny: [
+        'living people',
+        'births',
+        'video game company',
+        'video game companies',
+        'video game developers',
+        'video game development companies',
+        'video game publishers',
+        'record labels',
+        'films directed by',
+      ],
+      disambigHint: 'film studio',
     },
     answers: [
       a('Warner Bros.', 0.12, ['Warner Bros', 'Warner Brothers']),
@@ -782,8 +880,10 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['A24', 'film'],
-      excludeAny: ['television series', 'video game', 'album'],
+      requireAny: ['a24 (company) films', 'a24'],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'major film studios', 'film distributors'],
+      disambigHint: 'A24 film',
     },
     answers: [
       a('Everything Everywhere All at Once', 0.12, ['EEAAO']),
@@ -821,8 +921,10 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['sequel', 'Part II', 'Part 2', 'film'],
-      excludeAny: ['video game', 'television series', 'novel'],
+      requireAny: ['sequel films', 'sequel film', 'american sequel films', 'british sequel films', 'animated sequel films', 'sequel to'],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'video game', 'television series', 'novels'],
+      disambigHint: 'sequel film',
     },
     answers: [
       a('The Dark Knight', 0.12, ['Dark Knight']),
@@ -860,8 +962,13 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 220,
     verifyRule: {
-      requireAny: ['New York City', 'Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: [
+        'films set in new york city', 'films set in manhattan', 'films set in brooklyn',
+        'films set in queens', 'films set in the bronx', 'films set in staten island',
+      ],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels', 'cities in new york'],
+      disambigHint: 'film',
     },
     answers: [
       a('Spider-Man', 0.12, ['Spider Man']),
@@ -899,8 +1006,16 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['based on', 'novel', 'adaptation', 'film'],
-      excludeAny: ['television series', 'video game', 'comic book'],
+      requireAny: [
+        'films based on american novels', 'films based on british novels', 'films based on science fiction novels',
+        'films based on fantasy novels', 'films based on horror novels', 'films based on thriller novels',
+        'films based on romance novels', 'films based on crime novels', 'films based on historical novels',
+        "films based on children's books", 'films based on novels', 'films based on biographies',
+        'films based on non-fiction books', 'based on the novel', 'based on the book', 'novel by',
+      ],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'films based on comics'],
+      disambigHint: 'film',
     },
     answers: [
       a('Harry Potter and the Sorcerer\'s Stone', 0.12, ['Harry Potter', 'Philosophers Stone']),
@@ -938,8 +1053,9 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 140,
     verifyRule: {
-      requireAny: ['documentary film', 'documentary'],
-      excludeAny: ['television series', 'fictional', 'video game'],
+      requireAny: ['documentary films', 'documentary film', 'best documentary feature academy award winners'],
+      excludeAny: ['living people', 'births', 'television series', 'documentary television series', 'fictional', 'video game'],
+      disambigHint: 'documentary film',
     },
     answers: [
       a('Free Solo', 0.16),
@@ -976,8 +1092,14 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 90,
     verifyRule: {
-      requireAny: ['monster film', 'kaiju', 'creature', 'Godzilla', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: [
+        'monster movies', 'monster film', 'giant monster films', 'kaiju films', 'kaiju',
+        'creature feature', 'vampire films', 'werewolf films', 'dinosaur films', 'shark films',
+        'godzilla films', 'king kong films',
+      ],
+      requireAlsoAny: ['films', 'film', 'movies'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels'],
+      disambigHint: 'monster film',
     },
     answers: [
       a('Godzilla', 0.12),
@@ -1014,8 +1136,13 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['martial arts film', 'kung fu', 'wuxia', 'action film', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: [
+        'martial arts films', 'martial arts film', 'martial arts comedy films',
+        'martial arts tournament films', 'kung fu films', 'wuxia films', 'wuxia',
+        'hong kong action films', 'karate films',
+      ],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'novels'],
+      disambigHint: 'martial arts film',
     },
     answers: [
       a('Enter the Dragon', 0.14),
@@ -1052,8 +1179,12 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 70,
     verifyRule: {
-      requireAny: ['film festival', 'film award', 'cinema', 'motion picture'],
-      excludeAny: ['music festival', 'literary award', 'sports'],
+      requireAny: [
+        'film festivals', 'film festival', 'film awards', 'film award',
+        'awards for best film', 'international film awards', 'academy awards', 'golden globe awards',
+      ],
+      excludeAny: ['living people', 'births', 'music festivals', 'literary awards', 'sports', 'films directed by'],
+      disambigHint: 'film festival award',
     },
     answers: [
       a('Academy Awards', 0.12, ['Oscars', 'The Oscars']),
@@ -1089,8 +1220,12 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 110,
     verifyRule: {
-      requireAny: ['filmmaking', 'cinematography', 'film editing', 'camera', 'film'],
-      excludeAny: ['biology', 'chemistry', 'sports'],
+      requireAny: [
+        'cinematic techniques', 'cinematography', 'film editing', 'film and video terminology',
+        'film production', 'filmmaking', 'narrative techniques', 'camera shot', 'artistic techniques', 'sound effects',
+      ],
+      excludeAny: ['living people', 'births', 'american films', 'british films', 'films directed by', 'biology', 'chemistry', 'sports'],
+      disambigHint: 'filmmaking',
     },
     answers: [
       a('Close-up', 0.14, ['Close up']),
@@ -1128,8 +1263,14 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 160,
     verifyRule: {
-      requireAny: ['Indian', 'Hindi', 'Bollywood', 'Tamil', 'Telugu', 'film'],
-      excludeAny: ['television series', 'video game', 'album'],
+      requireAny: [
+        'indian films', 'hindi-language films', 'tamil-language films', 'telugu-language films',
+        'malayalam-language films', 'kannada-language films', 'bengali-language films',
+        'marathi-language films', 'punjabi-language films', 'bollywood',
+      ],
+      requireAlsoAny: ['films', 'film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'albums'],
+      disambigHint: 'Indian film',
     },
     answers: [
       a('3 Idiots', 0.14, ['Three Idiots']),
@@ -1166,8 +1307,10 @@ export const EXPANSION_V2_MOVIES: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 160,
     verifyRule: {
-      requireAny: ['silent film', '1920s', '1930s', '1940s', '1950s', 'film'],
-      excludeAny: ['television series', 'video game', 'novel'],
+      requireAny: ['films', 'film', 'silent films', 'silent film'],
+      excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+      maxYear: 1959,
+      disambigHint: 'film',
     },
     answers: [
       a('Casablanca', 0.12),

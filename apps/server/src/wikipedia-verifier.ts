@@ -66,6 +66,19 @@ function interpLog(val: number, lowV: number, highV: number, lowScore: number, h
   return clampScore(lowScore + (highScore - lowScore) * ratio, Math.min(lowScore, highScore), Math.max(lowScore, highScore));
 }
 
+function sumPageviews(pageviews?: Record<string, number | null>): { total: number; days: number } {
+  if (!pageviews) return { total: 0, days: 0 };
+  let total = 0;
+  let days = 0;
+  for (const val of Object.values(pageviews)) {
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      total += val;
+      days += 1;
+    }
+  }
+  return { total, days };
+}
+
 /**
  * Maps real 14-day Wikipedia daily pageview readership (with article byte-length
  * fallback) to Deepcut's calibrated 0..1 base rarity scale so mainstream hits score
@@ -75,31 +88,22 @@ export function computeWikipediaRarityScore(
   pageviews?: Record<string, number | null>,
   articleLength?: number,
 ): number {
-  if (pageviews) {
-    let total = 0;
-    let days = 0;
-    for (const val of Object.values(pageviews)) {
-      if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
-        total += val;
-        days += 1;
-      }
+  const { total, days } = sumPageviews(pageviews);
+  if (days > 0) {
+    const avg = total / days;
+    let score: number;
+    if (avg >= 3000) {
+      score = clampScore(0.34 - Math.log10(avg / 3000) * 0.08, 0.22, 0.34);
+    } else if (avg >= 700) {
+      score = interpLog(avg, 700, 3000, 0.61, 0.42);
+    } else if (avg >= 150) {
+      score = interpLog(avg, 150, 700, 0.82, 0.66);
+    } else if (avg >= 35) {
+      score = interpLog(avg, 35, 150, 0.89, 0.85);
+    } else {
+      score = interpLog(Math.max(1, avg), 1, 35, 0.94, 0.91);
     }
-    if (days > 0) {
-      const avg = total / days;
-      let score: number;
-      if (avg >= 3000) {
-        score = clampScore(0.34 - Math.log10(avg / 3000) * 0.08, 0.22, 0.34);
-      } else if (avg >= 700) {
-        score = interpLog(avg, 700, 3000, 0.61, 0.42);
-      } else if (avg >= 150) {
-        score = interpLog(avg, 150, 700, 0.82, 0.66);
-      } else if (avg >= 35) {
-        score = interpLog(avg, 35, 150, 0.89, 0.85);
-      } else {
-        score = interpLog(Math.max(1, avg), 1, 35, 0.94, 0.91);
-      }
-      return Number(score.toFixed(2));
-    }
+    return Number(score.toFixed(2));
   }
 
   if (typeof articleLength === 'number' && Number.isFinite(articleLength) && articleLength > 0) {
@@ -530,6 +534,18 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'thriller',
     'comedy',
     'drama',
+    'cinematography',
+    'filmmaking',
+    'film festival',
+    'film studio',
+    'villain',
+    'supervillain',
+    'fictional character',
+    'kaiju',
+    'wuxia',
+    'bollywood',
+    'anime',
+    'sequel',
   ],
   famous_people: [
     'born',
@@ -1089,10 +1105,32 @@ function checkVerifyRule(
   description: string,
   categories: string[],
   extract = '',
-): { ok: boolean; explicitExcluded: boolean } {
+): { ok: boolean; explicitExcluded: boolean; yearExcluded?: boolean } {
   const structuredHaystack = `${title} ${description} ${categories.join(' ')}`.toLowerCase();
   if (rule.excludeAny && rule.excludeAny.some((kw) => hasWordMatch(structuredHaystack, kw))) {
     return { ok: false, explicitExcluded: true };
+  }
+  if (rule.minYear !== undefined || rule.maxYear !== undefined) {
+    const years: number[] = [];
+    for (const cat of categories) {
+      const m = cat.trim().match(/^(\d{4})\s+(?:[\w'-]+\s+)*films$/i);
+      if (m?.[1]) years.push(Number(m[1]));
+    }
+    if (years.length === 0) {
+      const dm = description.match(/\b(18\d{2}|19\d{2}|20\d{2})\b/);
+      if (dm?.[1]) years.push(Number(dm[1]));
+    }
+    if (years.length === 0) {
+      return { ok: false, explicitExcluded: false };
+    }
+    const yearOk = years.some(
+      (y) =>
+        (rule.minYear === undefined || y >= rule.minYear) &&
+        (rule.maxYear === undefined || y <= rule.maxYear),
+    );
+    if (!yearOk) {
+      return { ok: false, explicitExcluded: false, yearExcluded: true };
+    }
   }
   const matchHaystack = `${structuredHaystack} ${extract}`.toLowerCase();
   if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(matchHaystack, kw))) {
@@ -1332,8 +1370,16 @@ export function createWikipediaVerifier(
       if (requiredEnding && !norm.endsWith(requiredEnding)) {
         return { valid: false };
       }
+      const maxWords = question.verifyRule?.maxWords;
+      if (typeof maxWords === 'number' && cleaned.split(/\s+/).filter(Boolean).length > maxWords) {
+        return { valid: false };
+      }
 
-    const evaluateCandidates = (candidates: ExtractedCandidate[]) => {
+    const evaluateCandidates = (
+      candidates: ExtractedCandidate[],
+      dominantFilmGuard?: { pageviews: number; length: number },
+      priorExactYearExcluded = false,
+    ) => {
       const isDisambigCand = (c: ExtractedCandidate) => {
         const ld = c.description.toLowerCase();
         return (
@@ -1348,23 +1394,26 @@ export function createWikipediaVerifier(
           title,
         ) || /\b(?:career statistics|in popular culture)\s*$/i.test(title);
 
-      const hasExactTitleExcluded =
-        Boolean(question.verifyRule) &&
-        candidates.some(
-          (c) =>
-            !isDisambigCand(c) &&
-            !isMetaArticle(c.title) &&
-            normalizeGuess(stripParenthetical(c.title)) === norm &&
-            checkVerifyRule(
-              question.verifyRule!,
-              c.title,
-              c.description,
-              c.categories,
-              c.extract,
-            ).explicitExcluded,
-        );
+      let hasExactTitleExcluded = false;
+      let hasExactTitleYearExcluded = priorExactYearExcluded;
+      if (question.verifyRule) {
+        for (const c of candidates) {
+          if (isDisambigCand(c) || isMetaArticle(c.title)) continue;
+          if (normalizeGuess(stripParenthetical(c.title)) !== norm) continue;
+          const cCheck = checkVerifyRule(
+            question.verifyRule,
+            c.title,
+            c.description,
+            c.categories,
+            c.extract,
+          );
+          if (cCheck.explicitExcluded) hasExactTitleExcluded = true;
+          if (cCheck.yearExcluded) hasExactTitleYearExcluded = true;
+        }
+      }
 
       let hitExplicitExclude = false;
+      let dominantRejectedFilm: { pageviews: number; length: number } | undefined;
       for (const cand of candidates) {
         if (isDisambigCand(cand) || isMetaArticle(cand.title)) continue;
 
@@ -1373,10 +1422,19 @@ export function createWikipediaVerifier(
           hitExplicitExclude = true;
           continue;
         }
+        if (hasExactTitleYearExcluded && normCandTitle !== norm) {
+          continue;
+        }
         if (
           requiredEnding &&
           !normCandTitle.endsWith(requiredEnding) &&
           !cand.redirectFrom.some((r) => normalizeGuess(stripParenthetical(r)).endsWith(requiredEnding))
+        ) {
+          continue;
+        }
+        if (
+          typeof maxWords === 'number' &&
+          stripParenthetical(cand.title).trim().split(/\s+/).filter(Boolean).length > maxWords
         ) {
           continue;
         }
@@ -1487,6 +1545,19 @@ export function createWikipediaVerifier(
             cand.categories,
             cand.extract,
           );
+          if (check.explicitExcluded || !check.ok) {
+            if (
+              question.category === 'movies' &&
+              !dominantFilmGuard &&
+              normCandTitle === norm &&
+              hasWordMatch(`${cand.description} ${cand.categories.join(' ')}`, 'film')
+            ) {
+              const candViews = sumPageviews(cand.pageviews).total;
+              if (!dominantRejectedFilm || candViews > dominantRejectedFilm.pageviews) {
+                dominantRejectedFilm = { pageviews: candViews, length: cand.length ?? 0 };
+              }
+            }
+          }
           if (check.explicitExcluded) {
             hitExplicitExclude = true;
             continue;
@@ -1502,6 +1573,23 @@ export function createWikipediaVerifier(
           if (!domainOk) continue;
         }
 
+        if (dominantFilmGuard && dominantFilmGuard.pageviews >= 20_000) {
+          const candViews = sumPageviews(cand.pageviews).total;
+          const candLen = cand.length ?? 0;
+          if (candViews > 0) {
+            const viewsEclipsed =
+              candViews < 10_000 && candViews * 8 <= dominantFilmGuard.pageviews;
+            const articleEclipsed =
+              candLen > 0 &&
+              dominantFilmGuard.length >= 100_000 &&
+              candLen * 4 <= dominantFilmGuard.length &&
+              candViews * 3 <= dominantFilmGuard.pageviews;
+            if (viewsEclipsed || articleEclipsed) {
+              continue;
+            }
+          }
+        }
+
         return {
           match: {
             valid: true as const,
@@ -1509,9 +1597,11 @@ export function createWikipediaVerifier(
             baseRarityScore: computeWikipediaRarityScore(cand.pageviews, cand.length),
           },
           hitExplicitExclude,
+          dominantRejectedFilm,
+          hasExactTitleYearExcluded,
         };
       }
-      return { match: null, hitExplicitExclude };
+      return { match: null, hitExplicitExclude, dominantRejectedFilm, hasExactTitleYearExcluded };
     };
 
       const data1 = await fetchWikiSearch(cleaned, fetchFn, controller.signal, useCustomFetch);
@@ -1536,7 +1626,11 @@ export function createWikipediaVerifier(
           useCustomFetch,
         );
         if (data2) {
-          const res2 = evaluateCandidates(extractCandidates(data2));
+          const res2 = evaluateCandidates(
+            extractCandidates(data2),
+            res1.dominantRejectedFilm,
+            res1.hasExactTitleYearExcluded,
+          );
           if (res2.match) return res2.match;
         }
       }
