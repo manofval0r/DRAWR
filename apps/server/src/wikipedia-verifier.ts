@@ -5,6 +5,7 @@ import {
   hasConflictingInstallmentNumber,
   normalizeGuess,
   normalizeInstallmentTokens,
+  phoneticNormalize,
   type QuestionVerifyRule,
 } from '@deepcut/shared';
 import { verifyEnglishAnswer } from './english-verifier';
@@ -435,6 +436,81 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'nba',
     'nfl',
     'fifa',
+    'chess',
+    'swimming',
+    'swimmer',
+    'athletics',
+    'track and field',
+    'cycling',
+    'cyclist',
+    'martial art',
+    'martial arts',
+    'combat',
+    'grappling',
+    'wrestling',
+    'fencing',
+    'gymnastics',
+    'gymnast',
+    'hockey',
+    'baseball',
+    'mlb',
+    'nhl',
+    'wnba',
+    'stadium',
+    'arena',
+    'circuit',
+    'racetrack',
+    'motorsport',
+    'skiing',
+    'skating',
+    'snowboarding',
+    'surfing',
+    'diving',
+    'rowing',
+    'sailing',
+    'kayaking',
+    'canoeing',
+    'badminton',
+    'squash',
+    'pickleball',
+    'padel',
+    'racket',
+    'racquet',
+    'trophy',
+    'cup',
+    'derby',
+    'rivalry',
+    'sportswear',
+    'sporting goods',
+    'skateboard',
+    'bmx',
+    'parkour',
+    'climbing',
+    'boxer',
+    'sprinter',
+    'runner',
+    'jumper',
+    'thrower',
+    'vaulter',
+    'hurdler',
+    'golfer',
+    'cricketer',
+    'manager',
+    'quarterback',
+    'goalkeeper',
+    'striker',
+    'midfielder',
+    'defender',
+    'tactic',
+    'formation',
+    'grand slam',
+    'grand tour',
+    'heavyweight',
+    'extreme sport',
+    'boardsport',
+    'water sport',
+    'winter sport',
+    'ice sport',
   ],
   movies: [
     'film',
@@ -820,7 +896,12 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
       const at = inWords[i]!;
       const bt = tarWords[i]!;
       if (at === bt) continue;
-      if (damerauLevenshtein(at, bt) > getMaxTypoDistance(Math.min(at.length, bt.length))) {
+      const distOk = damerauLevenshtein(at, bt) <= getMaxTypoDistance(Math.min(at.length, bt.length));
+      const phoneticOk =
+        Math.min(at.length, bt.length) >= 5 &&
+        at[0] === bt[0] &&
+        damerauLevenshtein(phoneticNormalize(at), phoneticNormalize(bt)) <= 1;
+      if (!distOk && !phoneticOk) {
         phraseBoundaryOk = false;
         break;
       }
@@ -897,7 +978,7 @@ function hasWordMatch(haystack: string, keyword: string): boolean {
   } else {
     pattern = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
-  return new RegExp(`\\b${pattern}\\b`, 'i').test(haystack);
+  return new RegExp(`(?<![a-z0-9-])${pattern}(?![a-z0-9])`, 'i').test(haystack);
 }
 
 function matchesDomain(
@@ -1253,17 +1334,45 @@ export function createWikipediaVerifier(
       }
 
     const evaluateCandidates = (candidates: ExtractedCandidate[]) => {
+      const isDisambigCand = (c: ExtractedCandidate) => {
+        const ld = c.description.toLowerCase();
+        return (
+          ld.includes('disambiguation') ||
+          ld.includes('topics referred to by the same term') ||
+          c.title.toLowerCase().includes('(disambiguation)') ||
+          c.categories.some((cat) => cat.toLowerCase().includes('disambiguation'))
+        );
+      };
+      const isMetaArticle = (title: string) =>
+        /^(?:list|lists|career|history|timeline|index|outline|glossary|bibliography|filmography|discography|statistics|records|honours|honors|awards)\s+of\b/i.test(
+          title,
+        ) || /\b(?:career statistics|in popular culture)\s*$/i.test(title);
+
+      const hasExactTitleExcluded =
+        Boolean(question.verifyRule) &&
+        candidates.some(
+          (c) =>
+            !isDisambigCand(c) &&
+            !isMetaArticle(c.title) &&
+            normalizeGuess(stripParenthetical(c.title)) === norm &&
+            checkVerifyRule(
+              question.verifyRule!,
+              c.title,
+              c.description,
+              c.categories,
+              c.extract,
+            ).explicitExcluded,
+        );
+
       let hitExplicitExclude = false;
       for (const cand of candidates) {
-        const lowerDesc = cand.description.toLowerCase();
-        const isDisambig =
-          lowerDesc.includes('disambiguation') ||
-          lowerDesc.includes('topics referred to by the same term') ||
-          cand.title.toLowerCase().includes('(disambiguation)') ||
-          cand.categories.some((c) => c.toLowerCase().includes('disambiguation'));
-        if (isDisambig) continue;
+        if (isDisambigCand(cand) || isMetaArticle(cand.title)) continue;
 
         const normCandTitle = normalizeGuess(stripParenthetical(cand.title));
+        if (hasExactTitleExcluded && normCandTitle !== norm) {
+          hitExplicitExclude = true;
+          continue;
+        }
         if (
           requiredEnding &&
           !normCandTitle.endsWith(requiredEnding) &&
@@ -1294,7 +1403,15 @@ export function createWikipediaVerifier(
         const introSpaceOptionalHit =
           normTokens.length >= 2 &&
           new RegExp(`\\b${termPattern}(?:e?s)?\\b`, 'i').test(leadClause);
-        const leadSubjectMatch = Boolean(leadClause) && (hasWordMatch(leadClause, cleaned) || introSpaceOptionalHit);
+        const singleLeadRe = new RegExp(
+          `^(?:(?:the|a|an)\\s+)?${escCleaned}(?:e?s)?(?=\\s|$|[,;(])|(?:,|\\bor)\\s+(?:the\\s+)?${escCleaned}(?:e?s)?(?=\\s*(?:$|[,;(]|\\bor\\b))|\\(\\s*["']?${escCleaned}(?:e?s)?["']?\\s*[;,)]`,
+          'i',
+        );
+        const leadSubjectMatch =
+          Boolean(leadClause) &&
+          (normTokens.length === 1
+            ? singleLeadRe.test(leadClause.trim())
+            : hasWordMatch(leadClause, cleaned) || introSpaceOptionalHit);
 
         const explicitAliasMatch =
           Boolean(introSlice) &&
@@ -1336,11 +1453,24 @@ export function createWikipediaVerifier(
             monumentMatch?.[2] ?? '',
           );
 
+        const candWords = normCandTitle.split(' ').filter(Boolean);
+        const lastTok = normTokens[normTokens.length - 1] ?? '';
+        const escLast = lastTok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const maidenNameHit =
+          cand.index <= 2 &&
+          normTokens.length >= 2 &&
+          candWords.length >= 2 &&
+          lastTok.length >= 3 &&
+          (normTokens[0] === candWords[0] ||
+            (normTokens[0]!.length >= 4 && damerauLevenshtein(normTokens[0]!, candWords[0]!) <= 1)) &&
+          new RegExp(`\\b(?:n[eé]e|born)\\s+[^.;)]{0,24}\\b${escLast}\\b`, 'i').test(introSlice);
+
         if (
           !isTitleMatch(cleaned, cand.title, cand.redirectFrom) &&
           !introAliasHit &&
           !numeralRealmHit &&
-          !monumentSuffixHit
+          !monumentSuffixHit &&
+          !maidenNameHit
         ) {
           continue;
         }

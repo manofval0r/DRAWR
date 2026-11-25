@@ -970,6 +970,7 @@ export function findCuratedMatch(
         if (Math.abs(pk.length - pNorm.length) > pMax) continue;
         if (!passesMultiWordBoundaryGuard(pNorm, pk)) continue;
         const d = damerauLevenshtein(pNorm, pk);
+        if (d >= 2 && !pNorm.includes(' ') && !pk.includes(' ') && pNorm[0] !== pk[0]) continue;
         if (d <= pMax && (!bestPhon || d < bestPhon.dist)) {
           bestPhon = { item, dist: d };
         }

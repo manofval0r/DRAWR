@@ -1592,4 +1592,323 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(czechiaHit.valid).toBe(true);
     expect(czechiaHit.canonical).toBe('Czech Republic');
   });
+
+  it('recognizes chess and martial arts sports domain keywords and blocks non-UFC/non-trophy hits', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    const chessNoRuleQ: CuratedQuestion = {
+      id: 'sports-open-fallback',
+      category: 'sports',
+      text: 'Notable strategic competitive disciplines',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      answers: [],
+    };
+    const sicilianFallback = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Sicilian Defence',
+          description: 'Chess opening',
+          categories: ['16th century in chess', 'Chess openings'],
+          extract: 'The Sicilian Defence is a chess opening that begins with the moves 1. e4 c5.',
+        },
+      ]),
+    })({ question: chessNoRuleQ, rawInput: 'Sicilian Defence' });
+    expect(sicilianFallback.valid).toBe(true);
+
+    const chessQ: CuratedQuestion = {
+      id: 'sports-v2-chess-openings-tactics',
+      category: 'sports',
+      text: 'Name a chess opening, defense, or tactic.',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      verifyRule: {
+        requireAny: ['chess openings', 'chess tactics', 'chess opening', 'chess tactic', 'chess strategy', 'chess terminology', 'checkmate', 'chess rules'],
+        excludeAny: ['living people', 'births', 'chess players', 'checkers', 'poker', 'fictional'],
+        disambigHint: 'chess',
+      },
+      answers: [],
+    };
+    const sicilianRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Sicilian Defence',
+          description: 'Chess opening',
+          categories: ['16th century in chess', 'Chess openings'],
+          extract: 'The Sicilian Defence is a chess opening that begins with the moves 1. e4 c5.',
+        },
+      ]),
+    })({ question: chessQ, rawInput: 'Sicilian Defence' });
+    expect(sicilianRes.valid).toBe(true);
+    expect(sicilianRes.canonical).toBe('Sicilian Defence');
+
+    const martialQ: CuratedQuestion = {
+      id: 'sports-martial-arts',
+      category: 'sports',
+      text: 'Martial arts & combat sports',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      verifyRule: {
+        requireAny: ['martial art', 'martial arts', 'combat sport', 'combat sports', 'mixed martial arts styles', 'grappling', 'self-defense'],
+        excludeAny: ['living people', 'births', 'film', 'video game', 'album', 'band', 'fictional'],
+        disambigHint: 'martial art',
+      },
+      answers: [],
+    };
+    const kravRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Krav Maga',
+          description: 'Israeli self-defense system',
+          categories: ['Hybrid martial arts', 'Israeli martial arts'],
+          extract: 'Krav Maga is a self-defense system developed for the Israel Defense Forces.',
+        },
+      ]),
+    })({ question: martialQ, rawInput: 'Krav Maga' });
+    expect(kravRes.valid).toBe(true);
+    expect(kravRes.canonical).toBe('Krav Maga');
+
+    const ufcQ: CuratedQuestion = {
+      id: 'sports-v2-ufc-champions',
+      category: 'sports',
+      text: 'Name a UFC champion (past or present).',
+      poolSize: 'open',
+      estimatedAnswerCount: 130,
+      verifyRule: {
+        requireAny: ['ultimate fighting championship champions', 'ufc champion'],
+        excludeAny: ['fictional', 'video game', 'film'],
+        disambigHint: 'UFC fighter',
+      },
+      answers: [],
+    };
+    const diazBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Nate Diaz',
+          description: 'American mixed martial artist (born 1985)',
+          categories: ['1985 births', 'Living people', 'American male mixed martial artists', 'The Ultimate Fighter winners'],
+          extract: 'Nathan Donald Diaz is an American professional mixed martial artist who fought in the UFC.',
+        },
+      ]),
+    })({ question: ufcQ, rawInput: 'Nate Diaz' });
+    expect(diazBlocked.valid).toBe(false);
+
+    const trophyQ: CuratedQuestion = {
+      id: 'sports-v2-iconic-trophies',
+      category: 'sports',
+      text: 'Name an iconic sports trophy or cup.',
+      poolSize: 'medium',
+      estimatedAnswerCount: 100,
+      verifyRule: {
+        requireAny: ['trophies and awards', 'sports trophies', 'trophy', 'cup', 'shield', 'urn', 'bowl'],
+        requireAlsoAny: ['sport', 'sports', 'football', 'soccer', 'basketball', 'baseball', 'hockey', 'rugby', 'cricket', 'golf', 'tennis', 'racing', 'nfl', 'nba', 'nhl', 'mlb', 'fifa', 'uefa', 'championship'],
+        excludeAny: ['living people', 'births', 'film awards', 'music awards', 'television awards', 'academy awards', 'nobel', 'fictional', 'video game', 'film'],
+        disambigHint: 'sports trophy',
+      },
+      answers: [],
+    };
+    const oscarBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Academy Awards',
+          description: 'Annual awards for cinematic achievements',
+          categories: ['Academy Awards', 'American film awards', 'Performing arts trophies'],
+          extract: 'The Academy Awards, popularly known as the Oscars, are awards for artistic and technical merit in the film industry.',
+        },
+      ]),
+    })({ question: trophyQ, rawInput: 'Academy Awards' });
+    expect(oscarBlocked.valid).toBe(false);
+  });
+
+  it('blocks exact-title homonym fallthroughs, hyphenated weight classes, and career meta-articles while rescuing phonetic variants and maiden names', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    const waterQ: CuratedQuestion = {
+      id: 'sports-v2-water-sports',
+      category: 'sports',
+      text: 'Name a water sport.',
+      poolSize: 'open',
+      estimatedAnswerCount: 80,
+      verifyRule: {
+        requireAny: ['water sports', 'water sport', 'aquatic sport', 'underwater sports'],
+        excludeAny: ['living people', 'births', 'winter sports', 'ice sports', 'snowboarding', 'fictional'],
+        disambigHint: 'water sport',
+      },
+      answers: [],
+    };
+    const iceHockeyBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Ice hockey',
+          description: 'Team sport played on ice',
+          categories: ['Ice sports', 'Winter sports', 'Winter Olympic sports'],
+          extract: 'Ice hockey is a team sport played on ice skates.',
+        },
+        {
+          index: 2,
+          title: 'Underwater ice hockey',
+          description: 'Freediving variant of ice hockey played upside-down under the ice',
+          categories: ['Underwater sports'],
+          extract: 'Underwater ice hockey is a minor extreme sport played upside-down underneath frozen pools.',
+        },
+      ]),
+    })({ question: waterQ, rawInput: 'Ice Hockey' });
+    expect(iceHockeyBlocked.valid).toBe(false);
+
+    const clubQ: CuratedQuestion = {
+      id: 'sports-football-clubs',
+      category: 'sports',
+      text: 'Famous football (soccer) clubs worldwide',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      verifyRule: {
+        requireAny: ['association football clubs', 'football club', 'association football club', 'soccer club'],
+        excludeAny: ['living people', 'births', 'sports venues', 'stadiums', 'film', 'song', 'video game', 'fictional'],
+        disambigHint: 'football club',
+      },
+      answers: [],
+    };
+    const messiBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Lionel Messi',
+          description: 'Argentine footballer (born 1987)',
+          categories: ['1987 births', 'Living people', 'Argentine footballers'],
+          extract: 'Lionel Messi is an Argentine professional footballer.',
+        },
+        {
+          index: 2,
+          title: 'Career of Lionel Messi',
+          description: 'Argentine footballing career',
+          categories: [],
+          extract: 'Lionel Messi is an Argentine professional footballer who captains Major League Soccer club Inter Miami.',
+        },
+      ]),
+    })({ question: clubQ, rawInput: 'Lionel Messi' });
+    expect(messiBlocked.valid).toBe(false);
+
+    const circuitQ: CuratedQuestion = {
+      id: 'sports-v2-f1-circuits',
+      category: 'sports',
+      text: 'Name a Formula 1 racing circuit.',
+      poolSize: 'medium',
+      estimatedAnswerCount: 77,
+      verifyRule: {
+        requireAny: ['formula one circuits'],
+        excludeAny: ['living people', 'births', 'formula one entrants', 'auto racing teams', 'fictional', 'video game'],
+        disambigHint: 'Formula One circuit',
+      },
+      answers: [],
+    };
+    const ferrariBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Imola Circuit',
+          description: 'Motorsport venue in Italy',
+          categories: ['Formula One circuits', 'Motorsport venues in Italy'],
+          extract:
+            "The Imola Circuit, officially called Autodromo Internazionale Enzo e Dino Ferrari, is a 4.909 km motor racing circuit.",
+        },
+      ]),
+    })({ question: circuitQ, rawInput: 'Ferrari' });
+    expect(ferrariBlocked.valid).toBe(false);
+
+    const hwQ: CuratedQuestion = {
+      id: 'sports-v2-heavyweight-boxing-champs',
+      category: 'sports',
+      text: 'Name a world heavyweight boxing champion.',
+      poolSize: 'medium',
+      estimatedAnswerCount: 90,
+      verifyRule: {
+        requireAny: ['world heavyweight boxing champions', 'heavyweight boxing champion'],
+        excludeAny: ['ufc', 'mixed martial artists', 'fictional', 'films'],
+        disambigHint: 'heavyweight boxer',
+      },
+      answers: [],
+    };
+    const caneloBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Canelo Álvarez',
+          description: 'Mexican boxer (born 1990)',
+          categories: ['Mexican male boxers', 'World light-heavyweight boxing champions'],
+          extract: 'Canelo Álvarez is a Mexican professional boxer.',
+        },
+      ]),
+    })({ question: hwQ, rawInput: 'Canelo Alvarez' });
+    expect(caneloBlocked.valid).toBe(false);
+
+    const combatQ: CuratedQuestion = {
+      id: 'sports-boxing-mma-legends',
+      category: 'sports',
+      text: 'Boxing champions & UFC / MMA legends',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['boxers', 'male boxers', 'mixed martial artists'],
+        excludeAny: ['professional wrestlers', 'fictional', 'films'],
+        disambigHint: 'boxer MMA fighter',
+      },
+      answers: [],
+    };
+    const lomaRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Vasiliy Lomachenko',
+          description: 'Ukrainian boxer (born 1988)',
+          categories: ['Ukrainian male boxers', 'World lightweight boxing champions'],
+          extract: 'Vasiliy Anatolyevich Lomachenko (also spelled Vasyl) is a Ukrainian professional boxer.',
+        },
+      ]),
+    })({ question: combatQ, rawInput: 'Vasyl Lomachenko' });
+    expect(lomaRes.valid).toBe(true);
+    expect(lomaRes.canonical).toBe('Vasiliy Lomachenko');
+
+    const womenQ: CuratedQuestion = {
+      id: 'sports-v2-womens-football-icons',
+      category: 'sports',
+      text: "Name a famous women's football (soccer) player.",
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ["women's international footballers", "women's international soccer", "women's association football", "women's soccer"],
+        excludeAny: ["men's international footballers", 'basketball', 'fictional'],
+        disambigHint: "women's footballer",
+      },
+      answers: [],
+    };
+    const sophiaRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Sophia Wilson',
+          description: 'American soccer player (born 2000)',
+          categories: ["United States women's international soccer players"],
+          extract: 'Sophia Olivia Wilson (née Smith; born August 10, 2000) is an American professional soccer player.',
+        },
+      ]),
+    })({ question: womenQ, rawInput: 'Sophia Smith' });
+    expect(sophiaRes.valid).toBe(true);
+    expect(sophiaRes.canonical).toBe('Sophia Wilson');
+  });
 });

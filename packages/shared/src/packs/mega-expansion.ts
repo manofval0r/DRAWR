@@ -208,7 +208,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Legendary NBA players (past & present)',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 300,
+    verifyRule: {
+      requireAny: ['national basketball association', 'nba', 'basketball players'],
+      requireAlsoAny: ['nba', 'national basketball association'],
+      excludeAny: ['wnba', 'nba teams', 'basketball teams', 'footballers', 'baseball players', 'fictional', 'films', 'video game'],
+      disambigHint: 'NBA basketball player',
+    },
     answers: [
       a('Michael Jordan', 0.10, ['Jordan', 'MJ']), a('LeBron James', 0.11, ['LeBron']),
       a('Kobe Bryant', 0.12, ['Kobe']), a('Stephen Curry', 0.14, ['Steph Curry', 'Curry']),
@@ -234,7 +240,15 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Iconic football (soccer) players in history',
     poolSize: 'open',
-    estimatedAnswerCount: 36,
+    estimatedAnswerCount: 400,
+    verifyRule: {
+      requireAny: ['footballer', 'footballers', 'association football', 'soccer player'],
+      excludeAny: [
+        'american football', 'nfl', 'rugby', 'basketball', 'baseball',
+        'football clubs', 'association football clubs', 'sports venues', 'stadiums', 'fictional', 'films',
+      ],
+      disambigHint: 'footballer',
+    },
     answers: [
       a('Lionel Messi', 0.10, ['Messi']), a('Cristiano Ronaldo', 0.11, ['Ronaldo', 'CR7']),
       a('Pele', 0.12), a('Diego Maradona', 0.14, ['Maradona']),
@@ -261,7 +275,12 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Clubs that have competed in the English Premier League',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 51,
+    verifyRule: {
+      requireAny: ['premier league clubs'],
+      excludeAny: ['living people', 'births', 'football venues', 'stadiums', 'fictional', 'film'],
+      disambigHint: 'English football club',
+    },
     answers: [
       a('Manchester United', 0.10, ['Man Utd', 'Man United']), a('Arsenal', 0.11),
       a('Chelsea', 0.12), a('Liverpool', 0.13),
@@ -287,7 +306,12 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Cricket nations & legendary cricketers',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 200,
+    verifyRule: {
+      requireAny: ['cricketer', 'cricketers', 'national cricket teams', 'test cricket', 'international cricket'],
+      excludeAny: ['footballers', 'basketball', 'baseball', 'tennis', 'fictional', 'films', 'video game'],
+      disambigHint: 'cricket',
+    },
     answers: [
       a('India', 0.10), a('Australia', 0.12),
       a('England', 0.14), a('Pakistan', 0.17),
@@ -310,7 +334,17 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Legendary Olympic track, field, gymnastics & swimming icons',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 250,
+    verifyRule: {
+      requireAny: [
+        'athletes (track and field)', 'olympic athletes', 'olympic swimmers', 'olympic gymnasts',
+        'track and field athlete', 'sprinter', 'long-distance runner', 'middle-distance runner',
+        'hurdler', 'high jumper', 'long jumper', 'pole vaulter', 'gymnast', 'swimmer',
+      ],
+      requireAlsoAny: ['olympic', 'olympics', 'olympian'],
+      excludeAny: ['footballers', 'basketball players', 'tennis players', 'boxers', 'fictional', 'films'],
+      disambigHint: 'Olympic athlete',
+    },
     answers: [
       a('Usain Bolt', 0.10, ['Bolt']), a('Michael Phelps', 0.12, ['Phelps']),
       a('Simone Biles', 0.14, ['Biles']), a('Jesse Owens', 0.19, ['Owens']),
@@ -333,10 +367,11 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Legendary golfers & major champions',
     poolSize: 'medium',
-    estimatedAnswerCount: 26,
+    estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['golfer', 'golfers', 'pga tour', 'lpga', 'golf'],
-      excludeAny: ['golf tournament', 'golf club', 'golf course', 'film', 'album'],
+      requireAny: ['golfer', 'golfers', 'pga tour golfers', 'lpga tour golfers', 'european tour golfers'],
+      excludeAny: ['golf clubs and courses', 'golf tournaments', 'sports venues', 'films', 'album', 'fictional'],
+      disambigHint: 'golfer',
     },
     answers: [
       a('Tiger Woods', 0.10, ['Tiger']), a('Jack Nicklaus', 0.14, ['Nicklaus']),
@@ -359,10 +394,11 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'sports',
     text: 'Martial arts & combat sports',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['martial art', 'martial arts', 'combat sport', 'combat sports', 'wrestling', 'boxing', 'grappling'],
-      excludeAny: ['film', 'video game', 'album', 'band'],
+      requireAny: ['martial art', 'martial arts', 'combat sport', 'combat sports', 'mixed martial arts styles', 'grappling', 'self-defense'],
+      excludeAny: ['living people', 'births', 'film', 'video game', 'album', 'band', 'fictional'],
+      disambigHint: 'martial art',
     },
     answers: [
       a('Boxing', 0.10), a('Karate', 0.11),
