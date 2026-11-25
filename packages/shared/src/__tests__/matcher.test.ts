@@ -382,4 +382,16 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(findCuratedMatch(africaQ, 'kong')?.answer.canonical).toBe('Congo');
     expect(findCuratedMatch(europeQ, 'phrans')?.answer.canonical).toBe('France');
   });
+
+  it('prevents distant single-word phonetic crosses with mismatched initials ("Basketball" != "Racquetball") while keeping legitimate phonetic spellings', () => {
+    const racketQ = ALL_QUESTION_PACKS.find((q) => q.id === 'sports-v2-racket-paddle-sports')!;
+    const palaceQ = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-landmarks-palaces')!;
+    const europeQ2 = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-in-europe')!;
+
+    expect(findCuratedMatch(racketQ, 'Basketball')).toBeNull();
+    expect(findCuratedMatch(racketQ, 'Racquetball')?.answer.canonical).toBe('Racquetball');
+    expect(findCuratedMatch(europeQ2, 'phrans')?.answer.canonical).toBe('France');
+    expect(findCuratedMatch(palaceQ, 'gyongbokgung')?.answer.canonical).toBe('Gyeongbokgung');
+    expect(findCuratedMatch(racketQ, 'raketball')?.answer.canonical).toBe('Racquetball');
+  });
 });
