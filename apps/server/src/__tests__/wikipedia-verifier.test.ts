@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CuratedQuestion } from '../packs/types';
 import { createTieredFallback } from '../llm-fallback';
 import {
@@ -1466,5 +1466,130 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
       ]),
     })({ question: marineQ, rawInput: 'sea krait' });
     expect(seaKraitPartial.valid).toBe(true);
+  });
+
+  it('enforces endsWithLetter before fetching Wikipedia and on candidate canonical titles', async () => {
+    const endingAQ: CuratedQuestion = {
+      id: 'countries-ending-a',
+      category: 'countries',
+      text: 'Countries ending with the letter A',
+      poolSize: 'open',
+      estimatedAnswerCount: 75,
+      verifyRule: {
+        requireAny: [
+          'sovereign state',
+          'country in',
+          'partially recognised',
+          'partially recognized',
+          'unrecognized state',
+          'de facto state',
+          'island country',
+          'landlocked country',
+        ],
+        excludeAny: [
+          'u.s. state',
+          'province',
+          'city',
+          'river',
+          'mountain',
+          'lake',
+          'region',
+          'fictional',
+          'film',
+          'song',
+          'band',
+          'genus',
+          'species',
+          'continent',
+        ],
+        endsWithLetter: 'a',
+        disambigHint: 'country',
+      },
+      answers: [],
+    };
+
+    const abkhaziaFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          query: {
+            pages: [
+              {
+                index: 1,
+                title: 'Abkhazia',
+                description: 'Partially recognised state in the South Caucasus',
+                categories: ['Partially recognised states', 'States and territories established in 1992'],
+                extract: 'Abkhazia is a disputed territory and partially recognised state on the eastern coast of the Black Sea.',
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    const abkhaziaHit = await createWikipediaVerifier({
+      fetchImpl: abkhaziaFetch as unknown as typeof fetch,
+    })({ question: endingAQ, rawInput: 'Abkhazia' });
+    expect(abkhaziaHit.valid).toBe(true);
+    expect(abkhaziaHit.canonical).toBe('Abkhazia');
+
+    const franceFetch = vi.fn(async () =>
+      new Response(JSON.stringify({ query: { pages: [] } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const franceRejected = await createWikipediaVerifier({
+      fetchImpl: franceFetch as unknown as typeof fetch,
+    })({ question: endingAQ, rawInput: 'France' });
+    expect(franceRejected).toEqual({ valid: false });
+    expect(franceFetch).not.toHaveBeenCalled();
+
+    const californiaFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          query: {
+            pages: [
+              {
+                index: 1,
+                title: 'California',
+                description: 'U.S. state',
+                categories: ['U.S. states', 'States of the United States'],
+                extract: 'California is a state in the Western United States.',
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    const californiaRejected = await createWikipediaVerifier({
+      fetchImpl: californiaFetch as unknown as typeof fetch,
+    })({ question: endingAQ, rawInput: 'California' });
+    expect(californiaRejected).toEqual({ valid: false });
+
+    const czechiaFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          query: {
+            redirects: [{ from: 'Czechia', to: 'Czech Republic' }],
+            pages: [
+              {
+                index: 1,
+                title: 'Czech Republic',
+                description: 'Country in Central Europe',
+                categories: ['Countries in Europe', 'Member states of the European Union'],
+                extract: 'The Czech Republic, also known as Czechia, is a landlocked country in Central Europe.',
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    const czechiaHit = await createWikipediaVerifier({
+      fetchImpl: czechiaFetch as unknown as typeof fetch,
+    })({ question: endingAQ, rawInput: 'Czechia' });
+    expect(czechiaHit.valid).toBe(true);
+    expect(czechiaHit.canonical).toBe('Czech Republic');
   });
 });

@@ -395,6 +395,21 @@ const CATEGORY_DOMAIN_KEYWORDS: Record<string, string[]> = {
     'mountain',
     'river',
     'sea',
+    'lake',
+    'loch',
+    'desert',
+    'waterfall',
+    'strait',
+    'canal',
+    'peninsula',
+    'ocean',
+    'gulf',
+    'bay',
+    'volcano',
+    'archipelago',
+    'atoll',
+    'state',
+    'province',
   ],
   sports: [
     'sport',
@@ -1232,6 +1247,10 @@ export function createWikipediaVerifier(
       if (norm.length < 3 || norm.length > 96) {
         return { valid: false };
       }
+      const requiredEnding = question.verifyRule?.endsWithLetter?.toLowerCase();
+      if (requiredEnding && !norm.endsWith(requiredEnding)) {
+        return { valid: false };
+      }
 
     const evaluateCandidates = (candidates: ExtractedCandidate[]) => {
       let hitExplicitExclude = false;
@@ -1245,6 +1264,13 @@ export function createWikipediaVerifier(
         if (isDisambig) continue;
 
         const normCandTitle = normalizeGuess(stripParenthetical(cand.title));
+        if (
+          requiredEnding &&
+          !normCandTitle.endsWith(requiredEnding) &&
+          !cand.redirectFrom.some((r) => normalizeGuess(stripParenthetical(r)).endsWith(requiredEnding))
+        ) {
+          continue;
+        }
         const normSplitTitle = normalizeGuess(
           stripParenthetical(cand.title).replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
         );
