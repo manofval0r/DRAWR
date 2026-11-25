@@ -109,6 +109,7 @@ interface QuestionIndex {
 }
 
 export class AnswerValidator {
+  private questionsById = new Map<string, CuratedQuestion>();
   private indices = new Map<string, QuestionIndex>();
   private ledger: DrawnOnceLedger;
   private knowledgeTier?: KnowledgeTierStore;
@@ -127,20 +128,25 @@ export class AnswerValidator {
     this.fallback = options?.fallback;
 
     for (const q of questions) {
-      this.indexQuestion(q);
+      this.questionsById.set(q.id, q);
     }
   }
 
-  private indexQuestion(question: CuratedQuestion): void {
+  private getOrBuildIndex(questionId: string): QuestionIndex | undefined {
+    const existing = this.indices.get(questionId);
+    if (existing) return existing;
+    const question = this.questionsById.get(questionId);
+    if (!question) return undefined;
+
     const exactMap = new Map<string, IndexedEntry>();
     const allKeys: Array<{ key: string; entry: IndexedEntry }> = [];
-
     for (const ans of question.answers) {
       this.addEntryToIndex(exactMap, allKeys, ans);
     }
-
-    this.indices.set(question.id, { question, exactMap, allKeys });
+    const built: QuestionIndex = { question, exactMap, allKeys };
+    this.indices.set(questionId, built);
     prewarmQuestionIndex(question);
+    return built;
   }
 
   private addEntryToIndex(
@@ -172,7 +178,7 @@ export class AnswerValidator {
       return { valid: false, reason: 'empty' };
     }
 
-    const qIndex = this.indices.get(input.questionId);
+    const qIndex = this.getOrBuildIndex(input.questionId);
     if (!qIndex) {
       return { valid: false, reason: 'unknown_question' };
     }
