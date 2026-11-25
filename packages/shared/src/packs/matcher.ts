@@ -620,6 +620,18 @@ export function findCuratedMatch(
   const norm = normalizeGuess(rawInput);
   if (!norm) return null;
 
+  const leadingArticle = rawInput.trim().toLowerCase().match(/^(the|a|an)\s+/)?.[1] ?? null;
+  const matchesLeadingArticlePrefix = (entry: IndexedAnswer, tok: string): boolean => {
+    if (!leadingArticle) return true;
+    const articleRe = new RegExp(
+      `^${leadingArticle}\\s+${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
+      'i',
+    );
+    return [entry.answer.canonical, ...(entry.answer.aliases ?? [])].some((label) =>
+      articleRe.test(label.trim()),
+    );
+  };
+
   const index = getIndex(question);
 
   // 1. Exact canonical / alias lookup (O(1)), plus installment-numeral & trailing Part-1 equivalence
@@ -665,7 +677,11 @@ export function findCuratedMatch(
 
   // 2. Pre-computed shorthand alias (unique surname / acronym like "lotr", "cloy", "sejong")
   const shorthandHit = index.shorthandAliasMap.get(norm);
-  if (shorthandHit && !hasConflictingInstallmentNumber(norm, shorthandHit.canonicalKey)) {
+  if (
+    shorthandHit &&
+    !hasConflictingInstallmentNumber(norm, shorthandHit.canonicalKey) &&
+    matchesLeadingArticlePrefix(shorthandHit, norm)
+  ) {
     return {
       answer: shorthandHit.answer,
       canonicalKey: shorthandHit.canonicalKey,
@@ -892,6 +908,7 @@ export function findCuratedMatch(
             ) {
               continue;
             }
+            if (!matchesLeadingArticlePrefix(e, mt)) continue;
             rawCandidateSet.add(e);
             if (!hasConflictingInstallmentNumber(norm, e.canonicalKey)) {
               candidateSet.add(e);

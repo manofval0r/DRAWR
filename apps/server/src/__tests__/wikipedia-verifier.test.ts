@@ -1911,4 +1911,405 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(sophiaRes.valid).toBe(true);
     expect(sophiaRes.canonical).toBe('Sophia Wilson');
   });
+
+  it('enforces maxWords, minYear, and maxYear structural rules for movies without leaking cross-decade titles or bios', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    const oneWordPre2000Q: CuratedQuestion = {
+      id: 'movies-one-word-pre-2000',
+      category: 'movies',
+      text: 'Movies with a one-word title (2000 or earlier)',
+      poolSize: 'open',
+      estimatedAnswerCount: 240,
+      verifyRule: {
+        requireAny: ['films', 'film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'album', 'band', 'novels', 'novel', 'songs', 'song'],
+        maxWords: 1,
+        maxYear: 2000,
+        disambigHint: 'film',
+      },
+      answers: [],
+    };
+
+    const platoonRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Platoon (film)',
+          description: '1986 war film by Oliver Stone',
+          categories: ['1986 films', '1986 war drama films', 'American films'],
+          extract: 'Platoon is a 1986 American war film written and directed by Oliver Stone.',
+        },
+      ]),
+    })({ question: oneWordPre2000Q, rawInput: 'Platoon' });
+    expect(platoonRes.valid).toBe(true);
+    expect(platoonRes.canonical).toBe('Platoon');
+
+    const inceptionBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Inception',
+          description: '2010 film by Christopher Nolan',
+          categories: ['2010 films', '2010 American films'],
+          extract: 'Inception is a 2010 science fiction action film written and directed by Christopher Nolan.',
+        },
+      ]),
+    })({ question: oneWordPre2000Q, rawInput: 'Inception' });
+    expect(inceptionBlocked.valid).toBe(false);
+
+    const godfatherFetch = vi.fn(makeMock([]));
+    const godfatherBlocked = await createWikipediaVerifier({
+      fetchImpl: godfatherFetch as unknown as typeof fetch,
+    })({ question: oneWordPre2000Q, rawInput: 'The Godfather' });
+    expect(godfatherBlocked).toEqual({ valid: false });
+    expect(godfatherFetch).not.toHaveBeenCalled();
+
+    const eightiesQ: CuratedQuestion = {
+      id: 'movies-v2-1980s-classics',
+      category: 'movies',
+      text: '1980s movies (1980-1989)',
+      poolSize: 'open',
+      estimatedAnswerCount: 180,
+      verifyRule: {
+        requireAny: ['films', 'film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+        minYear: 1980,
+        maxYear: 1989,
+        disambigHint: '1980s film',
+      },
+      answers: [],
+    };
+    const ww1984Blocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Wonder Woman 1984',
+          description: '2020 superhero film by Patty Jenkins',
+          categories: ['2020 films', '2020 superhero films'],
+          extract: 'Wonder Woman 1984 is a 2020 American superhero film set in 1984.',
+        },
+      ]),
+    })({ question: eightiesQ, rawInput: 'Wonder Woman 1984' });
+    expect(ww1984Blocked.valid).toBe(false);
+
+    const amadeusRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Amadeus (film)',
+          description: '1984 American biographical drama film directed by Miloš Forman',
+          categories: ['1984 films', '1984 drama films'],
+          extract: 'Amadeus is a 1984 American period biographical drama film.',
+        },
+      ]),
+    })({ question: eightiesQ, rawInput: 'Amadeus' });
+    expect(amadeusRes.valid).toBe(true);
+    expect(amadeusRes.canonical).toBe('Amadeus');
+
+    const twoThousandsQ: CuratedQuestion = {
+      id: 'movies-2000s-hits',
+      category: 'movies',
+      text: '2000s movies (2000–2009)',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['films', 'film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'band'],
+        minYear: 2000,
+        maxYear: 2009,
+        disambigHint: '2000s film',
+      },
+      answers: [],
+    };
+    const space2001Blocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: '2001: A Space Odyssey',
+          description: '1968 epic science fiction film directed by Stanley Kubrick',
+          categories: ['1968 films', '1960s science fiction films'],
+          extract: '2001: A Space Odyssey is a 1968 epic science fiction film.',
+        },
+      ]),
+    })({ question: twoThousandsQ, rawInput: '2001: A Space Odyssey' });
+    expect(space2001Blocked.valid).toBe(false);
+
+    const goldenAgeQ: CuratedQuestion = {
+      id: 'movies-v2-golden-age-hollywood',
+      category: 'movies',
+      text: 'Silent film and Golden Age Hollywood classics (pre-1960)',
+      poolSize: 'open',
+      estimatedAnswerCount: 160,
+      verifyRule: {
+        requireAny: ['films', 'film', 'silent films', 'silent film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+        maxYear: 1959,
+        disambigHint: 'film',
+      },
+      answers: [],
+    };
+    const oppenheimerBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Oppenheimer (film)',
+          description: '2023 film by Christopher Nolan',
+          categories: ['2023 films', '2023 biographical drama films'],
+          extract: 'Oppenheimer is a 2023 epic biographical thriller film set around 1945.',
+        },
+      ]),
+    })({ question: goldenAgeQ, rawInput: 'Oppenheimer' });
+    expect(oppenheimerBlocked.valid).toBe(false);
+
+    const citizenKaneRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Citizen Kane',
+          description: '1941 drama film by Orson Welles',
+          categories: ['1941 films', '1941 drama films'],
+          extract: 'Citizen Kane is a 1941 American drama film directed by Orson Welles.',
+        },
+      ]),
+    })({ question: goldenAgeQ, rawInput: 'Citizen Kane' });
+    expect(citizenKaneRes.valid).toBe(true);
+    expect(citizenKaneRes.canonical).toBe('Citizen Kane');
+  });
+
+  it('blocks eclipsed Pass 2 homonym/TV-special films while preserving classic remakes (Titanic, The Godfather, Scarface 1932, Dune 1984)', async () => {
+    const makeSequentialMock = (
+      pass1Pages: Array<Record<string, unknown>>,
+      pass2Pages: Array<Record<string, unknown>>,
+    ) => {
+      let callCount = 0;
+      return (async () => {
+        callCount += 1;
+        const pages = (callCount === 1 ? pass1Pages : pass2Pages).map((p) => ({
+          ...p,
+          categories: Array.isArray(p.categories)
+            ? (p.categories as Array<string | { title: string }>).map((c) =>
+                typeof c === 'string' ? { title: `Category:${c}` } : c,
+              )
+            : [],
+        }));
+        return new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }) as unknown as typeof fetch;
+    };
+
+    const bollywoodQ: CuratedQuestion = {
+      id: 'movies-v2-bollywood-indian',
+      category: 'movies',
+      text: 'Bollywood and Indian cinema classics',
+      poolSize: 'open',
+      estimatedAnswerCount: 160,
+      verifyRule: {
+        requireAny: ['indian films', 'hindi-language films', 'tamil-language films', 'bollywood'],
+        requireAlsoAny: ['films', 'film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums'],
+        disambigHint: 'Indian film',
+      },
+      answers: [],
+    };
+
+    const titanicBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequentialMock(
+        [
+          {
+            index: 1,
+            title: 'Titanic',
+            description: 'British passenger liner that sank in 1912',
+            categories: ['1911 ships', 'RMS Titanic'],
+            extract: 'RMS Titanic was a British ocean liner that sank in 1912.',
+            pageviews: { '2026-11-20': 90000 },
+            length: 250000,
+          },
+          {
+            index: 2,
+            title: 'Titanic (1997 film)',
+            description: '1997 film by James Cameron',
+            categories: ['1997 American films', '1997 romantic drama films'],
+            extract: 'Titanic is a 1997 American historical romance film directed by James Cameron.',
+            pageviews: { '2026-11-20': 55971 },
+            length: 236170,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Titanic (2026 film)',
+            description: '2026 Indian Tamil-language film',
+            categories: ['2026 Indian films', '2026 Tamil-language films'],
+            extract: 'Titanic is a 2026 Indian Tamil-language romantic comedy film.',
+            pageviews: { '2026-11-20': 4627 },
+            length: 25275,
+          },
+        ],
+      ),
+    })({ question: bollywoodQ, rawInput: 'Titanic' });
+    expect(titanicBlocked.valid).toBe(false);
+
+    const godfatherBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequentialMock(
+        [
+          {
+            index: 1,
+            title: 'The Godfather',
+            description: '1972 film by Francis Ford Coppola',
+            categories: ['1972 American films', 'American gangster films'],
+            extract: 'The Godfather is a 1972 American epic gangster film directed by Francis Ford Coppola.',
+            pageviews: { '2026-11-20': 71033 },
+            length: 173656,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Godfather (2022 film)',
+            description: '2022 Indian film by Mohan Raja',
+            categories: ['2022 Indian films', '2022 Telugu-language films'],
+            extract: 'GodFather is a 2022 Indian Telugu-language political action thriller film.',
+            pageviews: { '2026-11-20': 5277 },
+            length: 44610,
+          },
+        ],
+      ),
+    })({ question: bollywoodQ, rawInput: 'The Godfather' });
+    expect(godfatherBlocked.valid).toBe(false);
+
+    const goldenAgeQ: CuratedQuestion = {
+      id: 'movies-v2-golden-age-hollywood',
+      category: 'movies',
+      text: 'Silent film and Golden Age Hollywood classics (pre-1960)',
+      poolSize: 'open',
+      estimatedAnswerCount: 160,
+      verifyRule: {
+        requireAny: ['films', 'film', 'silent films', 'silent film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+        maxYear: 1959,
+        disambigHint: 'film',
+      },
+      answers: [],
+    };
+    const scarfaceAllowed = await createWikipediaVerifier({
+      fetchImpl: makeSequentialMock(
+        [
+          {
+            index: 1,
+            title: 'Scarface (1983 film)',
+            description: '1983 American crime drama film',
+            categories: ['1983 films', '1983 American films'],
+            extract: 'Scarface is a 1983 American crime drama film directed by Brian De Palma.',
+            pageviews: { '2026-11-20': 42378 },
+            length: 104373,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Scarface (1932 film)',
+            description: '1932 American pre-Code gangster film',
+            categories: ['1932 films', 'American gangster films'],
+            extract: 'Scarface is a 1932 American pre-Code gangster film directed by Howard Hawks.',
+            pageviews: { '2026-11-20': 10308 },
+            length: 90705,
+          },
+        ],
+      ),
+    })({ question: goldenAgeQ, rawInput: 'Scarface' });
+    expect(scarfaceAllowed.valid).toBe(true);
+    expect(scarfaceAllowed.canonical).toBe('Scarface');
+
+    const eightiesQ: CuratedQuestion = {
+      id: 'movies-v2-1980s-classics',
+      category: 'movies',
+      text: '1980s movie classics',
+      poolSize: 'open',
+      estimatedAnswerCount: 180,
+      verifyRule: {
+        requireAny: ['films', 'film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'novels'],
+        minYear: 1980,
+        maxYear: 1989,
+        disambigHint: '1980s film',
+      },
+      answers: [],
+    };
+    const duneAllowed = await createWikipediaVerifier({
+      fetchImpl: makeSequentialMock(
+        [
+          {
+            index: 1,
+            title: 'Dune (2021 film)',
+            description: '2021 science fiction film by Denis Villeneuve',
+            categories: ['2021 films', '2021 science fiction films'],
+            extract: 'Dune is a 2021 American epic science fiction film directed by Denis Villeneuve.',
+            pageviews: { '2026-11-20': 145117 },
+            length: 209798,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Dune (1984 film)',
+            description: '1984 science fiction film by David Lynch',
+            categories: ['1984 films', '1984 science fiction films'],
+            extract: 'Dune is a 1984 American space opera film written and directed by David Lynch.',
+            pageviews: { '2026-11-20': 33502 },
+            length: 70531,
+          },
+        ],
+      ),
+    })({ question: eightiesQ, rawInput: 'Dune' });
+    expect(duneAllowed.valid).toBe(true);
+    expect(duneAllowed.canonical).toBe('Dune');
+
+    const twentyTensQ: CuratedQuestion = {
+      id: 'movies-2010s-hits',
+      category: 'movies',
+      text: '2010s movies (2010–2019)',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['films', 'film'],
+        excludeAny: ['living people', 'births', 'television series', 'video game', 'albums', 'band'],
+        minYear: 2010,
+        maxYear: 2019,
+        disambigHint: '2010s film',
+      },
+      answers: [],
+    };
+    const darkKnightPages = [
+      {
+        index: 1,
+        title: 'The Dark Knight',
+        description: '2008 film by Christopher Nolan',
+        categories: ['2008 films', '2008 superhero films'],
+        extract: 'The Dark Knight is a 2008 superhero film directed by Christopher Nolan.',
+        pageviews: { '2026-11-20': 53905 },
+        length: 283590,
+      },
+      {
+        index: 2,
+        title: 'The Dark Knight Rises',
+        description: '2012 film by Christopher Nolan',
+        categories: ['2012 films', '2012 superhero films'],
+        extract: 'The Dark Knight Rises is a 2012 superhero film directed by Christopher Nolan.',
+        pageviews: { '2026-11-20': 44961 },
+        length: 213911,
+      },
+    ];
+    const darkKnightBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequentialMock(darkKnightPages, darkKnightPages),
+    })({ question: twentyTensQ, rawInput: 'The Dark Knight' });
+    expect(darkKnightBlocked.valid).toBe(false);
+  });
 });

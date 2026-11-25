@@ -63,6 +63,12 @@ export interface QuestionVerifyRule {
   disambigHint?: string;
   /** Optional required trailing letter on normalized input and matched Wikipedia canonical title */
   endsWithLetter?: string;
+  /** Optional maximum word count on raw input and stripped Wikipedia canonical title (e.g. 1 for one-word titles) */
+  maxWords?: number;
+  /** Optional minimum release/event year parsed from exact Wikipedia `<YYYY> films` categories or Wikidata description */
+  minYear?: number;
+  /** Optional maximum release/event year parsed from exact Wikipedia `<YYYY> films` categories or Wikidata description */
+  maxYear?: number;
   /** Optional specialized zero-key English lexical/structural verification mode (Datamuse / Wiktionary) */
   englishMode?: EnglishVerifyMode;
 }
