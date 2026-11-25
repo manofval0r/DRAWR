@@ -69,6 +69,33 @@ const WORD_INSTALLMENT_MAP: Record<string, string> = {
 const PART_PREFIX_TOKENS = new Set(['part', 'chapter', 'vol', 'volume', 'episode', 'act', 'phase', 'book', 'season']);
 const PART_ONE_STRIP_TOKENS = new Set(['1', 'one', 'first', 'i', 'part', 'pt']);
 
+const DISTINCT_GEO_NAMES: ReadonlySet<string> = new Set([
+  'iceland', 'ireland', 'gambia', 'zambia', 'niger', 'nigeria', 'iran', 'iraq',
+  'austria', 'australia', 'switzerland', 'spain', 'sweden', 'norway', 'france',
+  'germany', 'italy', 'japan', 'china', 'india', 'brazil', 'canada', 'mexico',
+  'russia', 'egypt', 'kenya', 'ghana', 'morocco', 'algeria', 'tunisia', 'libya',
+  'sudan', 'mali', 'chad', 'togo', 'benin', 'gabon', 'congo', 'angola', 'namibia',
+  'botswana', 'zimbabwe', 'malawi', 'mozambique', 'madagascar', 'cameroon',
+  'senegal', 'guinea', 'liberia', 'mauritania', 'djibouti', 'eritrea', 'lesotho',
+  'eswatini', 'comoros', 'mauritius', 'seychelles', 'ethiopia', 'uganda', 'rwanda',
+  'burundi', 'tanzania', 'somalia', 'oman', 'yemen', 'syria', 'jordan', 'lebanon',
+  'israel', 'palestine', 'kuwait', 'qatar', 'bahrain', 'turkey', 'cyprus', 'greece',
+  'portugal', 'poland', 'finland', 'denmark', 'belgium', 'netherlands', 'luxembourg',
+  'ukraine', 'belarus', 'moldova', 'romania', 'bulgaria', 'hungary', 'slovakia',
+  'slovenia', 'croatia', 'serbia', 'albania', 'andorra', 'monaco', 'kosovo', 'malta',
+  'latvia', 'estonia', 'lithuania', 'czechia', 'georgia', 'armenia', 'azerbaijan',
+  'pakistan', 'nepal', 'bhutan', 'myanmar', 'thailand', 'vietnam', 'laos', 'cambodia',
+  'malaysia', 'singapore', 'indonesia', 'philippines', 'brunei', 'mongolia',
+  'kazakhstan', 'uzbekistan', 'turkmenistan', 'kyrgyzstan', 'tajikistan',
+  'afghanistan', 'bangladesh', 'taiwan', 'peru', 'chile', 'cuba', 'haiti',
+  'colombia', 'venezuela', 'ecuador', 'bolivia', 'paraguay', 'uruguay', 'argentina',
+  'guyana', 'suriname', 'panama', 'guatemala', 'honduras', 'nicaragua', 'belize',
+  'jamaica', 'bahamas', 'barbados', 'grenada', 'dominica', 'fiji', 'samoa', 'tonga',
+  'palau', 'nauru', 'vanuatu', 'kiribati', 'tuvalu', 'micronesia', 'britain',
+  'england', 'scotland', 'wales', 'africa', 'asia', 'europe', 'oceania', 'antarctica',
+  'rhone', 'rhine', 'seine', 'loire', 'elbe', 'oder', 'tagus', 'danube',
+]);
+
 function isOrdinalInstallmentAt(tokens: string[], idx: number): boolean {
   const tok = tokens[idx]!;
   if (!(tok in ORDINAL_INSTALLMENT_MAP)) return false;
@@ -445,8 +472,8 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       }
     }
 
-    // Track unique surnames (last token >= 4 chars on 2-3 word names)
-    if (fullTokens.length >= 2 && fullTokens.length <= 3) {
+    // Track unique surnames (last token >= 4 chars on 2-3 word names); skipped on countries/seas
+    if (question.category !== 'countries' && fullTokens.length >= 2 && fullTokens.length <= 3) {
       const last = fullTokens[fullTokens.length - 1]!;
       if (last.length >= 4 && !STOPWORDS.has(last)) {
         const list = surnameCounts.get(last) ?? [];
@@ -648,6 +675,13 @@ export function findCuratedMatch(
     };
   }
 
+  // Distinct real country/continent/river names that missed exact/alias lookup on geography
+  // prompts must fall through to Tier 2.5 rather than fuzzy-rewriting into a different entity
+  // (e.g. "Iceland" != "Ireland", "Gambia" != "Zambia", "Rhone" != "Rhine", "Japan" != "Sea of Japan").
+  if (question.category === 'countries' && DISTINCT_GEO_NAMES.has(norm)) {
+    return null;
+  }
+
   // Lexical/structural englishMode prompts validate distinct English words accurately at Tier 2.5
   // instead of fuzzy/prefix/typo-rewriting unrelated words into neighboring curated entries.
   if (question.category === 'english' && Boolean(question.verifyRule?.englishMode)) {
@@ -761,7 +795,7 @@ export function findCuratedMatch(
             (k.length === norm.length || k[norm.length] !== ' '),
         ) ||
         item.salientTokens.some(
-          (t) => !index.genericTokens.has(t) && t.length >= norm.length && t.startsWith(norm),
+          (t) => !index.genericTokens.has(t) && t.length > norm.length && t.startsWith(norm),
         );
       if (directMatch) {
         directPrefixHits.push(item);
@@ -812,7 +846,7 @@ export function findCuratedMatch(
   // 6. Stopword-Filtered Inverted Token Index + Token-Level Typo & Metaphone Shorthand Rescue
   // Handles "wizard" or "wisard" -> "The Wizard of Oz", "wicked west" -> "Wicked Witch of the West"
   const inputTokens = extractSalientTokens(norm);
-  if (inputTokens.length === 1) {
+  if (inputTokens.length === 1 && question.category !== 'countries') {
     const tok = inputTokens[0]!;
     if (tok.length >= 4 && !index.genericTokens.has(tok)) {
       const matchedTokens = new Set<string>();

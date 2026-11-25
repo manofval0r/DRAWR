@@ -360,4 +360,26 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(findCuratedMatch(netflixQ, 'Parasite the Grey')?.answer.canonical).toBe('Parasyte: The Grey');
     expect(findCuratedMatch(varietyQ, 'Survivor')).toBeNull();
   });
+
+  it('prevents distinct countries, continents, and rivers from shorthand/fuzzy collisions on geography prompts', () => {
+    const euQ = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-v2-european-union')!;
+    const landlockedAfricaQ = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-landlocked-africa')!;
+    const oceansQ = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-v2-oceans-seas')!;
+    const riversQ = ALL_QUESTION_PACKS.find((q) => q.id === 'countries-major-rivers')!;
+
+    expect(findCuratedMatch(countriesA, 'Africa')).toBeNull();
+    expect(findCuratedMatch(countriesA, 'Andora')?.answer.canonical).toBe('Andorra');
+    expect(findCuratedMatch(oceansQ, 'Japan')).toBeNull();
+    expect(findCuratedMatch(euQ, 'Iceland')).toBeNull();
+    expect(findCuratedMatch(euQ, 'Irelnd')?.answer.canonical).toBe('Ireland');
+    expect(findCuratedMatch(landlockedAfricaQ, 'Gambia')).toBeNull();
+    expect(findCuratedMatch(riversQ, 'Rhone')).toBeNull();
+
+    // Non-regression for typo/phonetic/prefix/shorthand rescues
+    expect(findCuratedMatch(asiaQ, 'koera')?.answer.canonical).toBe('South Korea');
+    expect(findCuratedMatch(asiaQ, 'kore')?.answer.canonical).toBe('South Korea');
+    expect(findCuratedMatch(asiaQ, 'kore', new Set(['south korea']))?.answer.canonical).toBe('North Korea');
+    expect(findCuratedMatch(africaQ, 'kong')?.answer.canonical).toBe('Congo');
+    expect(findCuratedMatch(europeQ, 'phrans')?.answer.canonical).toBe('France');
+  });
 });

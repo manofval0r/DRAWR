@@ -61,6 +61,8 @@ export interface QuestionVerifyRule {
   excludeAny?: string[];
   /** Optional per-question Wikipedia Pass 2 disambiguation hint overriding the category default (e.g. 'speech', 'ship') */
   disambigHint?: string;
+  /** Optional required trailing letter on normalized input and matched Wikipedia canonical title */
+  endsWithLetter?: string;
   /** Optional specialized zero-key English lexical/structural verification mode (Datamuse / Wiktionary) */
   englishMode?: EnglishVerifyMode;
 }
