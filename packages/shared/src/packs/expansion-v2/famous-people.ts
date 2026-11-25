@@ -9,8 +9,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['mathematician', 'mathematics', 'geometry', 'algebra', 'number theory', 'fields medal'],
-      excludeAny: ['fictional', 'video game', 'film'],
+      requireAny: [
+        'mathematician', 'mathematicians', 'fields medal', 'abel prize',
+        'number theorist', 'geometer', 'logician', 'algebraist', 'statistician',
+      ],
+      excludeAny: ['fictional'],
+      disambigHint: 'mathematician',
     },
     answers: [
       a('Pythagoras', 0.12),
@@ -48,8 +52,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['physicist', 'physics', 'quantum', 'relativity', 'astrophysicist', 'cosmologist'],
-      excludeAny: ['fictional', 'superhero', 'film'],
+      requireAny: [
+        'physicist', 'physicists', 'astrophysicist', 'astrophysicists',
+        'cosmologist', 'cosmologists', 'theoretical physics', 'quantum mechanics',
+        'nobel laureates in physics',
+      ],
+      excludeAny: ['fictional'],
+      disambigHint: 'physicist',
     },
     answers: [
       a('Albert Einstein', 0.11, ['Einstein']),
@@ -87,8 +96,14 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['biologist', 'naturalist', 'botanist', 'zoologist', 'geneticist', 'microbiologist', 'primatologist'],
-      excludeAny: ['fictional', 'film', 'video game'],
+      requireAny: [
+        'biologist', 'biologists', 'naturalist', 'naturalists', 'botanist', 'botanists',
+        'zoologist', 'zoologists', 'geneticist', 'geneticists', 'microbiologist', 'microbiologists',
+        'primatologist', 'primatologists', 'evolutionary biologist', 'paleontologist', 'paleontologists',
+        'ethologist', 'ecologist',
+      ],
+      excludeAny: ['fictional'],
+      disambigHint: 'biologist',
     },
     answers: [
       a('Charles Darwin', 0.11, ['Darwin']),
@@ -125,8 +140,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['chemist', 'chemistry', 'biochemist', 'periodic table'],
-      excludeAny: ['fictional', 'breaking bad', 'television'],
+      requireAny: [
+        'chemist', 'chemists', 'biochemist', 'biochemists',
+        'organic chemistry', 'physical chemistry', 'nobel laureates in chemistry',
+      ],
+      excludeAny: ['fictional', 'breaking bad', 'fictional character'],
+      disambigHint: 'chemist',
     },
     answers: [
       a('Marie Curie', 0.12, ['Curie']),
@@ -163,8 +182,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['astronomer', 'astronomy', 'astrophysicist', 'cosmologist', 'observatory'],
-      excludeAny: ['fictional', 'film', 'astrologer'],
+      requireAny: [
+        'astronomer', 'astronomers', 'astrophysicist', 'astrophysicists',
+        'cosmologist', 'cosmologists', 'planetary scientist',
+      ],
+      excludeAny: ['fictional', 'astrologer'],
+      disambigHint: 'astronomer',
     },
     answers: [
       a('Galileo Galilei', 0.12, ['Galileo']),
@@ -201,8 +224,14 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['physician', 'doctor', 'surgeon', 'medicine', 'medical', 'nurse', 'epidemiologist'],
-      excludeAny: ['fictional', 'television', 'character'],
+      requireAny: [
+        'physician', 'physicians', 'doctor', 'doctors', 'surgeon', 'surgeons',
+        'nurse', 'nurses', 'epidemiologist', 'epidemiologists', 'medical researcher',
+        'anatomist', 'cardiologist', 'neurologist', 'immunologist',
+        'nobel laureates in physiology or medicine',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'physician',
     },
     answers: [
       a('Hippocrates', 0.14),
@@ -239,8 +268,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['psychologist', 'psychology', 'psychoanalyst', 'neuroscientist', 'psychiatrist', 'behavioral'],
-      excludeAny: ['fictional', 'film', 'television'],
+      requireAny: [
+        'psychologist', 'psychologists', 'psychoanalyst', 'psychoanalysts',
+        'neuroscientist', 'neuroscientists', 'psychiatrist', 'psychiatrists',
+        'cognitive scientist', 'behavioral economist',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'psychologist',
     },
     answers: [
       a('Sigmund Freud', 0.11, ['Freud']),
@@ -277,8 +311,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['chef', 'restaurateur', 'culinary', 'michelin', 'cookbook', 'cooking'],
-      excludeAny: ['fictional', 'ratatouille', 'film'],
+      requireAny: [
+        'chef', 'chefs', 'restaurateur', 'restaurateurs',
+        'culinary', 'pastry chef', 'celebrity chef', 'food writer',
+      ],
+      excludeAny: ['fictional', 'ratatouille', 'fictional character'],
+      disambigHint: 'chef',
     },
     answers: [
       a('Gordon Ramsay', 0.11, ['Ramsay']),
@@ -316,8 +354,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['photographer', 'photojournalist', 'photography'],
-      excludeAny: ['fictional', 'spider-man', 'film'],
+      requireAny: [
+        'photographer', 'photographers', 'photojournalist', 'photojournalists',
+        'fashion photographer', 'portrait photographer', 'street photographer',
+      ],
+      excludeAny: ['fictional', 'spider-man', 'fictional character'],
+      disambigHint: 'photographer',
     },
     answers: [
       a('Ansel Adams', 0.14, ['Adams']),
@@ -354,8 +396,9 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['sculptor', 'sculpture', 'statue'],
+      requireAny: ['sculptor', 'sculptors', 'statuary'],
       excludeAny: ['fictional', 'teenage mutant ninja turtles'],
+      disambigHint: 'sculptor',
     },
     answers: [
       a('Michelangelo', 0.11, ['Michelangelo Buonarroti']),
@@ -392,8 +435,9 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['poet', 'poetry', 'poet laureate', 'epic poet'],
-      excludeAny: ['fictional', 'film'],
+      requireAny: ['poet', 'poets', 'poet laureate', 'epic poets', 'lyric poets'],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'poet',
     },
     answers: [
       a('William Shakespeare', 0.11, ['Shakespeare']),
@@ -431,8 +475,18 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['science fiction', 'fantasy', 'novelist', 'author', 'speculative fiction'],
-      excludeAny: ['fictional character', 'film director'],
+      requireAny: [
+        'science fiction writers', 'science fiction novelists',
+        'fantasy writers', 'fantasy novelists', 'speculative fiction writers',
+        'cyberpunk writers', 'science fiction', 'fantasy', 'speculative fiction',
+        'hugo award', 'nebula award',
+      ],
+      requireAlsoAny: [
+        'novelists', 'novelist', 'science fiction writers',
+        'fantasy writers', 'speculative fiction writers', 'short story writers',
+      ],
+      excludeAny: ['fictional character', 'fictional', 'science fiction film directors'],
+      disambigHint: 'science fiction author',
     },
     answers: [
       a('J. R. R. Tolkien', 0.11, ['Tolkien', 'JRR Tolkien']),
@@ -470,8 +524,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['journalist', 'television host', 'broadcaster', 'news anchor', 'talk show', 'presenter'],
-      excludeAny: ['fictional', 'character'],
+      requireAny: [
+        'journalist', 'journalists', 'television host', 'television hosts',
+        'talk show hosts', 'broadcaster', 'broadcasters', 'news anchor', 'news anchors',
+        'television presenter', 'television presenters', 'investigative journalists',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'journalist',
     },
     answers: [
       a('Oprah Winfrey', 0.11, ['Oprah']),
@@ -509,8 +568,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['magician', 'illusionist', 'escape artist', 'mentalist', 'conjurer'],
+      requireAny: [
+        'magician', 'magicians', 'illusionist', 'illusionists',
+        'escape artist', 'escape artists', 'mentalist', 'mentalists', 'conjurer', 'conjurers',
+      ],
       excludeAny: ['fictional', 'harry potter', 'wizard'],
+      disambigHint: 'magician',
     },
     answers: [
       a('Harry Houdini', 0.11, ['Houdini']),
@@ -547,8 +610,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['entrepreneur', 'business magnate', 'industrialist', 'investor', 'billionaire', 'businessman', 'businesswoman'],
-      excludeAny: ['fictional', 'character'],
+      requireAny: [
+        'entrepreneur', 'entrepreneurs', 'business magnate', 'business magnates',
+        'industrialist', 'industrialists', 'investor', 'investors', 'billionaire', 'billionaires',
+        'businessman', 'businesswoman', 'business executive', 'businesspeople',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'entrepreneur',
     },
     answers: [
       a('Elon Musk', 0.11, ['Musk']),
@@ -586,8 +654,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['general', 'military', 'commander', 'strategist', 'field marshal', 'admiral', 'conqueror'],
-      excludeAny: ['fictional', 'star wars', 'film'],
+      requireAny: [
+        'general', 'generals', 'military commander', 'military commanders', 'military leaders',
+        'strategist', 'military theorist', 'field marshal', 'field marshals',
+        'admiral', 'admirals', 'conqueror', 'army officers', 'warlord',
+      ],
+      excludeAny: ['fictional', 'star wars'],
+      disambigHint: 'military general',
     },
     answers: [
       a('Napoleon Bonaparte', 0.11, ['Napoleon']),
@@ -625,8 +698,23 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['african', 'president', 'prime minister', 'activist', 'king', 'emperor', 'nobel', 'nigeria', 'ghana', 'kenya', 'south africa', 'egypt', 'ethiopia'],
+      requireAny: [
+        'african leaders', 'african monarchs', 'african presidents', 'african prime ministers',
+        'african writers', 'african musicians', 'african activists', 'pan-africanists', 'people from africa',
+        'nigerian', 'ghanaian', 'kenyan', 'south african', 'egyptian', 'ethiopian',
+        'congolese', 'tanzanian', 'burkinabe', 'liberian', 'mozambican', 'ugandan', 'senegalese',
+        'malian', 'zimbabwean', 'moroccan', 'algerian', 'tunisian', 'angolan', 'cameroonian',
+        'rwandan', 'somali', 'sudanese', 'ivorian', 'zambian', 'botswanan', 'namibian',
+        'malawian', 'sierra leonean', 'gambian', 'zulu', 'ashanti', 'yoruba', 'igbo', 'hausa',
+        'mali empire', 'pharaohs',
+      ],
+      requireAlsoAny: [
+        'president', 'prime minister', 'kings of', 'queens of', 'monarch', 'monarchs', 'emperor', 'empress',
+        'pharaoh', 'leader', 'activist', 'revolutionary', 'politician', 'statesman', 'writer', 'author', 'poet',
+        'musician', 'singer', 'nobel', 'diplomat', 'economist', 'ruler', 'warrior', 'chief', 'founder',
+      ],
       excludeAny: ['fictional', 'wakanda', 'marvel'],
+      disambigHint: 'African leader',
     },
     answers: [
       a('Nelson Mandela', 0.11, ['Mandela']),
@@ -664,8 +752,23 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['chinese', 'japanese', 'indian', 'korean', 'mongol', 'vietnamese', 'emperor', 'philosopher', 'leader', 'shogun'],
-      excludeAny: ['fictional', 'anime', 'video game'],
+      requireAny: [
+        'chinese', 'japanese', 'indian people', 'indian politicians', 'indian monarchs', 'indian emperors',
+        'indian philosophers', 'indian independence', 'indian writers', 'indian poets', 'indian revolutionaries',
+        'indian prime ministers', 'indian presidents', 'ancient indian', 'mughal', 'maurya', 'people from india',
+        'korean', 'mongol', 'mongolian', 'vietnamese',
+        'filipino', 'philippine', 'singaporean', 'thai', 'indonesian', 'malaysian', 'burmese',
+        'cambodian', 'pakistani', 'bangladeshi', 'sri lankan', 'nepalese', 'tibetan',
+        'persian', 'iranian', 'ottoman', 'turkish', 'arab', 'asian',
+      ],
+      requireAlsoAny: [
+        'emperor', 'empress', 'kings of', 'queens of', 'monarch', 'monarchs', 'shogun', 'khan', 'sultan',
+        'daimyo', 'samurai', 'president', 'prime minister', 'politician', 'statesman', 'philosopher', 'leader',
+        'revolutionary', 'general', 'admiral', 'explorer', 'writer', 'poet', 'activist',
+        'reformer', 'scholar', 'founder', 'dynasty', 'jurist', 'religious', 'buddha',
+      ],
+      excludeAny: ['fictional', 'anime', 'french and indian war'],
+      disambigHint: 'historical figure',
     },
     answers: [
       a('Mahatma Gandhi', 0.11, ['Gandhi']),
@@ -703,8 +806,14 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['mexican', 'argentine', 'brazilian', 'colombian', 'cuban', 'chilean', 'venezuelan', 'peruvian', 'latin american'],
-      excludeAny: ['fictional', 'character'],
+      requireAny: [
+        'mexican', 'argentine', 'brazilian', 'colombian', 'cuban', 'chilean',
+        'venezuelan', 'peruvian', 'guatemalan', 'uruguayan', 'ecuadorian', 'bolivian',
+        'paraguayan', 'dominican', 'puerto rican', 'nicaraguan', 'salvadoran',
+        'costa rican', 'panamanian', 'honduran', 'latin american',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'Latin American',
     },
     answers: [
       a('Lionel Messi', 0.11, ['Messi']),
@@ -742,8 +851,22 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['king', 'queen', 'emperor', 'empress', 'monarch', 'tsar', 'czar', 'duke'],
+      requireAny: [
+        'monarchs', 'monarch', 'kings of', 'queens of', 'emperors', 'empresses',
+        'tsars', 'kaisers', 'dukes of', 'grand dukes', 'princes of',
+        'holy roman emperors', 'byzantine emperors', 'roman emperors',
+      ],
+      requireAlsoAny: [
+        'england', 'english', 'britain', 'british', 'united kingdom', 'scotland', 'scottish',
+        'france', 'french', 'spain', 'spanish', 'castile', 'aragon', 'portugal', 'portuguese',
+        'germany', 'german', 'prussia', 'prussian', 'austria', 'austrian', 'habsburg',
+        'russia', 'russian', 'sweden', 'swedish', 'denmark', 'danish', 'norway', 'norwegian',
+        'poland', 'polish', 'hungary', 'hungarian', 'bohemia', 'italy', 'italian',
+        'naples', 'sicily', 'netherlands', 'dutch', 'belgium', 'belgian', 'greece', 'greek',
+        'byzantine', 'roman', 'franks', 'frankish', 'europe', 'european', 'holy roman',
+      ],
       excludeAny: ['fictional', 'game of thrones', 'chess'],
+      disambigHint: 'monarch',
     },
     answers: [
       a('Queen Elizabeth II', 0.11, ['Elizabeth II']),
@@ -781,8 +904,9 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 160,
     verifyRule: {
-      requireAny: ['academy award', 'oscar', 'best actor', 'best actress'],
-      excludeAny: ['fictional', 'character'],
+      requireAny: ['best actor academy award winners', 'best actress academy award winners'],
+      excludeAny: ['fictional'],
+      disambigHint: 'actor',
     },
     answers: [
       a('Leonardo DiCaprio', 0.11, ['DiCaprio']),
@@ -799,18 +923,18 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
       a('Daniel Day-Lewis', 0.32, ['Day-Lewis']),
       a('Marlon Brando', 0.34, ['Brando']),
       a('Audrey Hepburn', 0.36),
-      a('Katharine Hepburn', 0.42),
+      a('Katharine Hepburn', 0.62),
       a('Joaquin Phoenix', 0.31, ['Phoenix']),
       a('Michelle Yeoh', 0.35, ['Yeoh']),
       a('Cate Blanchett', 0.38, ['Blanchett']),
       a('Natalie Portman', 0.37, ['Portman']),
       a('Halle Berry', 0.4),
-      a('Brendan Fraser', 0.44, ['Fraser']),
-      a('Frances McDormand', 0.48, ['McDormand']),
-      a('Gary Oldman', 0.5, ['Oldman']),
-      a('Sidney Poitier', 0.54, ['Poitier']),
-      a('Olivia Colman', 0.56, ['Colman']),
-      a('Ingrid Bergman', 0.64, ['Bergman']),
+      a('Brendan Fraser', 0.56, ['Fraser']),
+      a('Frances McDormand', 0.66, ['McDormand']),
+      a('Gary Oldman', 0.6, ['Oldman']),
+      a('Sidney Poitier', 0.72, ['Poitier']),
+      a('Olivia Colman', 0.74, ['Colman']),
+      a('Ingrid Bergman', 0.82, ['Bergman']),
     ],
   },
   {
@@ -820,8 +944,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['voice actor', 'voice actress', 'animator', 'animation', 'cartoonist'],
-      excludeAny: ['fictional character'],
+      requireAny: [
+        'voice actor', 'voice actors', 'voice actress', 'voice actresses',
+        'animator', 'animators', 'animation director', 'animation directors',
+        'cartoonist', 'cartoonists',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'voice actor',
     },
     answers: [
       a('Walt Disney', 0.11, ['Disney']),
@@ -859,8 +988,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['dancer', 'choreographer', 'ballet', 'ballerina', 'tap dancer'],
+      requireAny: [
+        'dancer', 'dancers', 'choreographer', 'choreographers',
+        'ballet dancer', 'ballet dancers', 'ballerina', 'ballerinas',
+        'tap dancer', 'tap dancers', 'modern dancer',
+      ],
       excludeAny: ['fictional', 'video game'],
+      disambigHint: 'dancer',
     },
     answers: [
       a('Michael Jackson', 0.11, ['MJ']),
@@ -897,8 +1031,12 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['philanthropist', 'humanitarian', 'charity', 'foundation', 'aid', 'nobel peace'],
-      excludeAny: ['fictional', 'character'],
+      requireAny: [
+        'philanthropist', 'philanthropists', 'humanitarian', 'humanitarians',
+        'nobel peace prize laureates', 'righteous among the nations', 'humanitarianism', 'charity founder',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'philanthropist',
     },
     answers: [
       a('Mother Teresa', 0.11, ['Saint Teresa of Calcutta']),
@@ -935,8 +1073,14 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['engineer', 'aerospace', 'rocket', 'civil engineer', 'mechanical engineer', 'electrical engineer'],
+      requireAny: [
+        'engineer', 'engineers', 'aerospace engineer', 'aerospace engineers',
+        'rocket scientist', 'civil engineer', 'civil engineers', 'mechanical engineer',
+        'mechanical engineers', 'electrical engineer', 'electrical engineers',
+        'inventors', 'bridge designer',
+      ],
       excludeAny: ['fictional', 'tony stark', 'iron man'],
+      disambigHint: 'engineer',
     },
     answers: [
       a('Nikola Tesla', 0.12, ['Tesla']),
@@ -973,8 +1117,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['aviator', 'aviation', 'pilot', 'flight', 'aircraft', 'airplane'],
-      excludeAny: ['fictional', 'top gun', 'film'],
+      requireAny: [
+        'aviator', 'aviators', 'aviation pioneer', 'aviation pioneers',
+        'test pilot', 'test pilots', 'aircraft designer', 'aircraft designers',
+        'flying ace', 'aeronautical engineer',
+      ],
+      excludeAny: ['fictional', 'top gun'],
+      disambigHint: 'aviator',
     },
     answers: [
       a('Orville Wright', 0.12, ['Wright Brothers']),
@@ -1011,8 +1160,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['mountaineer', 'climber', 'adventurer', 'alpinist', 'explorer', 'everest'],
-      excludeAny: ['fictional', 'indiana jones', 'lara croft'],
+      requireAny: [
+        'mountaineer', 'mountaineers', 'climber', 'climbers', 'rock climber',
+        'adventurer', 'adventurers', 'alpinist', 'alpinists',
+        'explorer', 'explorers', 'mount everest summiteers',
+      ],
+      excludeAny: ['fictional', 'indiana jones'],
+      disambigHint: 'mountaineer',
     },
     answers: [
       a('Edmund Hillary', 0.12, ['Hillary', 'Sir Edmund Hillary']),
@@ -1049,8 +1203,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['lawyer', 'attorney', 'judge', 'justice', 'jurist', 'supreme court', 'barrister'],
+      requireAny: [
+        'lawyer', 'lawyers', 'attorney', 'attorneys', 'judge', 'judges',
+        'jurist', 'jurists', 'barrister', 'barristers', 'supreme court justices',
+        'chief justice', 'associate justice', 'solicitor',
+      ],
       excludeAny: ['fictional', 'saul goodman', 'atticus finch', 'phoenix wright'],
+      disambigHint: 'lawyer',
     },
     answers: [
       a('Ruth Bader Ginsburg', 0.12, ['RBG', 'Ginsburg']),
@@ -1088,8 +1247,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['comic book', 'comics', 'manga', 'mangaka', 'cartoonist', 'graphic novel'],
-      excludeAny: ['fictional character', 'superhero'],
+      requireAny: [
+        'comic book creator', 'comic book creators', 'comics writer', 'comics writers',
+        'comics artist', 'comics artists', 'manga artist', 'manga artists',
+        'mangaka', 'cartoonist', 'cartoonists', 'graphic novelist',
+      ],
+      excludeAny: ['fictional', 'fictional character'],
+      disambigHint: 'comics creator',
     },
     answers: [
       a('Stan Lee', 0.11),
@@ -1127,8 +1291,13 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['video game', 'game designer', 'game director', 'game developer'],
-      excludeAny: ['fictional character', 'esports'],
+      requireAny: [
+        'video game designer', 'video game designers', 'video game director', 'video game directors',
+        'video game producer', 'video game producers', 'video game developer', 'video game developers',
+        'video game programmer', 'game designer', 'game director', 'game developer',
+      ],
+      excludeAny: ['fictional', 'fictional character', 'esports'],
+      disambigHint: 'video game designer',
     },
     answers: [
       a('Shigeru Miyamoto', 0.12, ['Miyamoto']),
@@ -1166,8 +1335,9 @@ export const EXPANSION_V2_FAMOUS_PEOPLE: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 90,
     verifyRule: {
-      requireAny: ['polymath', 'renaissance man', 'philosopher', 'scientist', 'inventor', 'scholar'],
-      excludeAny: ['fictional', 'character'],
+      requireAny: ['polymath', 'polymaths', 'renaissance man', 'universal genius', 'renaissance humanism'],
+      excludeAny: ['fictional'],
+      disambigHint: 'polymath',
     },
     answers: [
       a('Leonardo da Vinci', 0.11, ['Da Vinci']),

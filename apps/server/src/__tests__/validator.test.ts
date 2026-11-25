@@ -152,4 +152,29 @@ describe('Fast answer validator and Drawn Once ledger', () => {
       expect(hit.canonical).toBe('Squid Game');
     }
   });
+
+  it('rejects non-person media parentheticals on famous_people before exactMap matching', async () => {
+    const validator = new AnswerValidator(ALL_QUESTION_PACKS);
+
+    const rejected = await validator.validate({
+      questionId: 'people-v2-physicists',
+      rawInput: 'Oppenheimer (film)',
+      playerName: 'Tester',
+      usedCanonicalKeys: new Set(),
+      remainingMs: 10000,
+    });
+    expect(rejected).toEqual({ valid: false, reason: 'invalid' });
+
+    const accepted = await validator.validate({
+      questionId: 'people-v2-physicists',
+      rawInput: 'Oppenheimer',
+      playerName: 'Tester',
+      usedCanonicalKeys: new Set(),
+      remainingMs: 10000,
+    });
+    expect(accepted.valid).toBe(true);
+    if (accepted.valid) {
+      expect(accepted.canonical).toBe('J. Robert Oppenheimer');
+    }
+  });
 });

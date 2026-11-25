@@ -2312,4 +2312,524 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     })({ question: twentyTensQ, rawInput: 'The Dark Knight' });
     expect(darkKnightBlocked.valid).toBe(false);
   });
+
+  it('enforces famous_people biographical baseline across eras while blocking films, companies, concepts, and Pass 1 non-person poisoning', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: pages.map((p) => ({
+                ...p,
+                categories: Array.isArray(p.categories)
+                  ? (p.categories as Array<string | { title: string }>).map((c) =>
+                      typeof c === 'string' ? { title: `Category:${c}` } : c,
+                    )
+                  : [],
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch;
+
+    const physQ: CuratedQuestion = {
+      id: 'people-v2-physicists',
+      category: 'famous_people',
+      text: 'Famous physicists',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['physicist', 'physicists', 'astrophysicist', 'cosmologist'],
+        excludeAny: ['film', 'fictional'],
+        disambigHint: 'physicist',
+      },
+      answers: [],
+    };
+    const mathQ: CuratedQuestion = {
+      id: 'people-v2-mathematicians',
+      category: 'famous_people',
+      text: 'Famous mathematicians',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['mathematician', 'mathematicians', 'mathematics'],
+        excludeAny: ['fictional'],
+        disambigHint: 'mathematician',
+      },
+      answers: [],
+    };
+    const sculptorQ: CuratedQuestion = {
+      id: 'people-v2-sculptors',
+      category: 'famous_people',
+      text: 'Famous sculptors',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      verifyRule: {
+        requireAny: ['sculptor', 'sculptors', 'sculpture', 'statue'],
+        excludeAny: ['fictional'],
+        disambigHint: 'sculptor',
+      },
+      answers: [],
+    };
+    const gameQ: CuratedQuestion = {
+      id: 'people-v2-game-designers',
+      category: 'famous_people',
+      text: 'Famous video game designers and creators',
+      poolSize: 'medium',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['video game', 'game designer', 'game developer'],
+        excludeAny: ['fictional'],
+        disambigHint: 'game designer',
+      },
+      answers: [],
+    };
+    const invQ: CuratedQuestion = {
+      id: 'people-inventors-pioneers',
+      category: 'famous_people',
+      text: 'Famous inventors and tech pioneers',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['inventor', 'inventors', 'pioneer', 'aviation pioneers'],
+        excludeAny: ['fictional'],
+        disambigHint: 'inventor',
+      },
+      answers: [],
+    };
+    const medQ: CuratedQuestion = {
+      id: 'people-v2-doctors',
+      category: 'famous_people',
+      text: 'Famous doctors and medical pioneers',
+      poolSize: 'open',
+      estimatedAnswerCount: 200,
+      verifyRule: {
+        requireAny: ['physician', 'physicians', 'doctor', 'surgeon'],
+        excludeAny: ['fictional'],
+        disambigHint: 'physician',
+      },
+      answers: [],
+    };
+    const philQ: CuratedQuestion = {
+      id: 'people-philosophers-thinkers',
+      category: 'famous_people',
+      text: 'Famous philosophers & economists',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['philosopher', 'philosophers', 'economist'],
+        excludeAny: ['fictional'],
+        disambigHint: 'philosopher',
+      },
+      answers: [],
+    };
+
+    // 1. Non-person subjects MUST be blocked even when keywords match
+    const oppFilmBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Oppenheimer (film)',
+          description: '2023 film by Christopher Nolan',
+          categories: ['2023 films', 'American biographical drama films'],
+          extract: 'Oppenheimer is a 2023 film about theoretical physicist J. Robert Oppenheimer.',
+        },
+      ]),
+    })({ question: physQ, rawInput: 'Oppenheimer' });
+    expect(oppFilmBlocked.valid).toBe(false);
+
+    const teslaCorpBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Tesla, Inc.',
+          description: 'American electric vehicle and clean energy company',
+          categories: ['Electric vehicle manufacturers'],
+          extract: 'Tesla, Inc. is named after inventor Nikola Tesla and pioneer Elon Musk.',
+        },
+      ]),
+    })({ question: invQ, rawInput: 'Tesla' });
+    expect(teslaCorpBlocked.valid).toBe(false);
+
+    const statueBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Statue of Liberty',
+          description: 'Colossal sculpture in New York Harbor',
+          categories: ['Colossal statues', 'Copper statues'],
+          extract: 'The Statue of Liberty is a colossal neoclassical sculpture.',
+        },
+      ]),
+    })({ question: sculptorQ, rawInput: 'Statue of Liberty' });
+    expect(statueBlocked.valid).toBe(false);
+
+    const spideyBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Spider-Man',
+          description: 'Marvel Comics superhero',
+          categories: ['Marvel Comics superheroes', 'Fictional physicists', 'Fictional scientists'],
+          extract: 'Spider-Man is a comic book physicist and photographer.',
+        },
+      ]),
+    })({ question: physQ, rawInput: 'Spider-Man' });
+    expect(spideyBlocked.valid).toBe(false);
+
+    const minecraftBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Minecraft',
+          description: '2011 sandbox video game',
+          categories: ['2011 video games', 'Sandbox games'],
+          extract: 'Minecraft is a video game created by Markus Persson.',
+        },
+      ]),
+    })({ question: gameQ, rawInput: 'Minecraft' });
+    expect(minecraftBlocked.valid).toBe(false);
+
+    const algebraBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Algebra',
+          description: 'Area of mathematics',
+          categories: ['Mathematics', 'Algebra'],
+          extract: 'Algebra is one of the broad areas of mathematics.',
+        },
+      ]),
+    })({ question: mathQ, rawInput: 'Algebra' });
+    expect(algebraBlocked.valid).toBe(false);
+
+    // 2. Real human biographies across all eras + sibling duos MUST pass
+    const altmanOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Sam Altman',
+          description: 'American entrepreneur (born 1985)',
+          categories: ['1985 births', 'Living people', 'American computer pioneers', 'Technology chief executives'],
+          extract: 'Samuel Harris Altman is an American entrepreneur and investor.',
+        },
+      ]),
+    })({
+      question: {
+        ...invQ,
+        verifyRule: {
+          requireAny: ['computer pioneers', 'technology chief executives'],
+          excludeAny: ['fictional'],
+        },
+      },
+      rawInput: 'Sam Altman',
+    });
+    expect(altmanOk.valid).toBe(true);
+
+    const einsteinOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Albert Einstein',
+          description: 'German-born theoretical physicist (1879–1955)',
+          categories: ['1879 births', '1955 deaths', 'German physicists'],
+          extract: 'Albert Einstein was a German-born theoretical physicist.',
+        },
+      ]),
+    })({ question: physQ, rawInput: 'Albert Einstein' });
+    expect(einsteinOk.valid).toBe(true);
+
+    const hippocratesOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Hippocrates',
+          description: 'Ancient Greek physician (c. 460 – c. 370 BCE)',
+          categories: ['460s BC births', '370s BC deaths', 'Ancient Greek physicians'],
+          extract: 'Hippocrates of Kos was a Greek physician of the classical period.',
+        },
+      ]),
+    })({ question: medQ, rawInput: 'Hippocrates' });
+    expect(hippocratesOk.valid).toBe(true);
+
+    const buddhaOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'The Buddha',
+          description: 'Founder of Buddhism',
+          categories: ['5th-century BC Indian people', '5th-century BC Indian philosophers', 'Ancient Indian philosophers'],
+          extract: 'Siddhartha Gautama, most commonly referred to as the Buddha, was a philosopher.',
+        },
+      ]),
+    })({ question: philQ, rawInput: 'Buddha' });
+    expect(buddhaOk.valid).toBe(true);
+
+    const unknownBirthOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Diogenes',
+          description: 'Greek philosopher',
+          categories: ['Year of birth unknown', 'Ancient Greek philosophers'],
+          extract: 'Diogenes of Sinope was an ancient Greek philosopher.',
+        },
+      ]),
+    })({ question: philQ, rawInput: 'Diogenes' });
+    expect(unknownBirthOk.valid).toBe(true);
+
+    const montgolfierOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Montgolfier brothers',
+          description: '18th-century French inventors',
+          categories: ['French aviation pioneers', 'Montgolfier brothers'],
+          extract: 'The Montgolfier brothers were French inventors of the hot-air balloon.',
+        },
+      ]),
+    })({ question: invQ, rawInput: 'Montgolfier brothers' });
+    expect(montgolfierOk.valid).toBe(true);
+
+    // 3. Pass 1 non-person exact-title poisoning must NOT block J. Robert Oppenheimer
+    const oppenheimerUnpoisoned = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Oppenheimer (film)',
+          description: '2023 film by Christopher Nolan',
+          categories: ['2023 films', 'American biographical drama films'],
+          extract: 'Oppenheimer is a 2023 film about J. Robert Oppenheimer.',
+        },
+        {
+          index: 2,
+          title: 'J. Robert Oppenheimer',
+          description: 'American theoretical physicist (1904–1967)',
+          categories: ['1904 births', '1967 deaths', 'American physicists', 'Theoretical physicists'],
+          extract: 'J. Robert Oppenheimer was an American theoretical physicist.',
+        },
+      ]),
+    })({ question: physQ, rawInput: 'Oppenheimer' });
+    expect(oppenheimerUnpoisoned.valid).toBe(true);
+    expect(oppenheimerUnpoisoned.canonical).toBe('J. Robert Oppenheimer');
+
+    // 4. Pass 2 disambiguated retries must NEVER activate single-word surname matching ("London" != Joan London, "Smith" != Patricia Smith)
+    const makeSequential = (
+      pass1Pages: Array<Record<string, unknown>>,
+      pass2Pages: Array<Record<string, unknown>>,
+    ) => {
+      let callCount = 0;
+      return (async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        callCount += 1;
+        return makeMock(callCount === 1 ? pass1Pages : pass2Pages)(_input, _init);
+      }) as unknown as typeof fetch;
+    };
+
+    const writersQ: CuratedQuestion = {
+      id: 'people-authors-playwrights',
+      category: 'famous_people',
+      text: 'Famous authors, poets, and playwrights',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      verifyRule: {
+        requireAny: ['writers', 'writer', 'novelists', 'poets', 'playwrights'],
+        excludeAny: ['fictional'],
+        disambigHint: 'writer',
+      },
+      answers: [],
+    };
+    const londonBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'London',
+            description: 'Capital of England and the United Kingdom',
+            categories: ['Capitals in Europe', 'Cities in England'],
+            extract: 'London is the capital and largest city of England and the United Kingdom.',
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Joan London (American writer)',
+            description: 'American writer (1901–1971)',
+            categories: ['1901 births', '1971 deaths', 'American writers'],
+            extract: 'Joan London was an American writer.',
+          },
+        ],
+      ),
+    })({ question: writersQ, rawInput: 'London' });
+    expect(londonBlocked.valid).toBe(false);
+
+    const poetsQ: CuratedQuestion = {
+      id: 'people-v2-poets',
+      category: 'famous_people',
+      text: 'Famous poets',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      verifyRule: {
+        requireAny: ['poet', 'poets', 'poet laureate'],
+        excludeAny: ['fictional'],
+        disambigHint: 'poet',
+      },
+      answers: [],
+    };
+    const smithBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'Smith',
+            description: 'Topics referred to by the same term',
+            categories: ['Disambiguation pages'],
+            extract: 'Smith may refer to various people.',
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Patricia Smith (poet)',
+            description: 'American poet (born 1955)',
+            categories: ['1955 births', 'Living people', 'American poets'],
+            extract: 'Patricia Smith is an American poet.',
+          },
+        ],
+      ),
+    })({ question: poetsQ, rawInput: 'Smith' });
+    expect(smithBlocked.valid).toBe(false);
+  });
+
+  it('blocks media parentheticals and eclipsed Pass 2 homonym biographies on famous_people', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: pages.map((p) => ({
+                ...p,
+                categories: Array.isArray(p.categories)
+                  ? (p.categories as Array<string | { title: string }>).map((c) =>
+                      typeof c === 'string' ? { title: `Category:${c}` } : c,
+                    )
+                  : [],
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch;
+
+    const makeSequential = (
+      pass1Pages: Array<Record<string, unknown>>,
+      pass2Pages: Array<Record<string, unknown>>,
+    ) => {
+      let callCount = 0;
+      return (async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        callCount += 1;
+        return makeMock(callCount === 1 ? pass1Pages : pass2Pages)(_input, _init);
+      }) as unknown as typeof fetch;
+    };
+
+    const dirQ: CuratedQuestion = {
+      id: 'people-film-directors',
+      category: 'famous_people',
+      text: 'Acclaimed film directors',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['film director', 'film directors', 'filmmaker', 'filmmakers'],
+        excludeAny: ['fictional'],
+        disambigHint: 'film director',
+      },
+      answers: [],
+    };
+    const oppFetch = vi.fn(makeMock([]));
+    const oppMediaBlocked = await createWikipediaVerifier({
+      fetchImpl: oppFetch as unknown as typeof fetch,
+    })({ question: dirQ, rawInput: 'Oppenheimer (film)' });
+    expect(oppMediaBlocked.valid).toBe(false);
+    expect(oppFetch).not.toHaveBeenCalled();
+
+    const invQ: CuratedQuestion = {
+      id: 'people-inventors-pioneers',
+      category: 'famous_people',
+      text: 'Famous inventors and tech pioneers',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      verifyRule: {
+        requireAny: ['inventors', 'inventor', 'computer scientists'],
+        excludeAny: ['fictional'],
+        disambigHint: 'inventor',
+      },
+      answers: [],
+    };
+    const shakespeareBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'William Shakespeare',
+            description: 'English playwright and poet (1564–1616)',
+            categories: ['1564 births', '1616 deaths', 'English dramatists and playwrights'],
+            extract: 'William Shakespeare was an English playwright and poet.',
+            pageviews: { '2026-11-20': 120000 },
+            length: 210000,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'William Shakespeare (inventor)',
+            description: 'American inventor',
+            categories: ['1869 births', '1950 deaths', 'American inventors'],
+            extract: 'William Shakespeare Jr. was an American inventor.',
+            pageviews: { '2026-11-20': 450 },
+            length: 3500,
+          },
+        ],
+      ),
+    })({ question: invQ, rawInput: 'William Shakespeare' });
+    expect(shakespeareBlocked.valid).toBe(false);
+
+    const entQ: CuratedQuestion = {
+      id: 'people-v2-entrepreneurs',
+      category: 'famous_people',
+      text: 'Famous entrepreneurs and business magnates',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      verifyRule: {
+        requireAny: ['entrepreneur', 'entrepreneurs', 'billionaires', 'businessman'],
+        excludeAny: ['fictional'],
+        disambigHint: 'entrepreneur',
+      },
+      answers: [],
+    };
+    const newtonBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'Isaac Newton',
+            description: 'English polymath (1642–1727)',
+            categories: ['1643 births', '1727 deaths', 'English physicists'],
+            extract: 'Sir Isaac Newton was an English polymath.',
+            pageviews: { '2026-11-20': 110000 },
+            length: 190000,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Newton Isaac',
+            description: 'Entrepreneur',
+            categories: ['Living people', 'Entrepreneurs'],
+            extract: 'Newton Isaac is an entrepreneur.',
+            pageviews: { '2026-11-20': 200 },
+            length: 2500,
+          },
+        ],
+      ),
+    })({ question: entQ, rawInput: 'Isaac Newton' });
+    expect(newtonBlocked.valid).toBe(false);
+  });
 });

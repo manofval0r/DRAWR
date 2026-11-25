@@ -1,4 +1,5 @@
 import {
+  NON_PERSON_PARENTHETICAL_RE,
   damerauLevenshtein,
   extractInstallmentNumbers,
   getMaxTypoDistance,
@@ -1307,10 +1308,28 @@ const NON_ANIMAL_SUBJECT_SIGNALS = [
   'given name',
 ];
 
+const BIO_CATEGORY_RE =
+  /^(?:living people|\d+(?:s)?(?:\s+bc)?\s+(?:births|deaths)|\d+(?:st|nd|rd|th)-(?:century|millennium)(?:\s+bc)?\s+(?:births|deaths|[\w\s'-]*people)|(?:year|date) of (?:birth|death)\s+(?:missing|unknown|uncertain)|possibly living people|sibling duos|filmmaking duos|comedy duos|magic duos)\b/i;
+
 function passesCategoryBaseline(
   category: string,
   cand: ExtractedCandidate,
 ): boolean {
+  if (category === 'famous_people') {
+    if (
+      cand.categories.some((c) => /^(?:fictional|mythological)\b|\bfictional characters\b|\bdeities\b/i.test(c)) ||
+      /\bfictional\b/i.test(cand.description)
+    ) {
+      return false;
+    }
+    const hasBioCategory = cand.categories.some((c) => BIO_CATEGORY_RE.test(c));
+    const isDuoBio =
+      /\b(?:brothers|sisters)\b/i.test(cand.title) &&
+      /\b(?:inventors?|pioneers?|filmmakers?|directors?|writers?|actors?|musicians?|magicians?)\b/i.test(
+        cand.description,
+      );
+    return hasBioCategory || isDuoBio;
+  }
   if (category !== 'animals') return true;
   const structured = `${cand.title} ${cand.description} ${cand.categories.join(' ')}`.toLowerCase();
   if (NON_ANIMAL_SUBJECT_SIGNALS.some((sig) => hasWordMatch(structured, sig))) {
@@ -1342,6 +1361,9 @@ export function createWikipediaVerifier(
     }
 
     const cleaned = rawInput.trim();
+    if (question.category === 'famous_people' && NON_PERSON_PARENTHETICAL_RE.test(cleaned)) {
+      return { valid: false };
+    }
     const norm = normalizeGuess(cleaned);
     const startedAt = Date.now();
     const controller = new AbortController();
@@ -1377,8 +1399,9 @@ export function createWikipediaVerifier(
 
     const evaluateCandidates = (
       candidates: ExtractedCandidate[],
-      dominantFilmGuard?: { pageviews: number; length: number },
+      dominantSubjectGuard?: { pageviews: number; length: number },
       priorExactYearExcluded = false,
+      isPass2 = false,
     ) => {
       const isDisambigCand = (c: ExtractedCandidate) => {
         const ld = c.description.toLowerCase();
@@ -1394,11 +1417,25 @@ export function createWikipediaVerifier(
           title,
         ) || /\b(?:career statistics|in popular culture)\s*$/i.test(title);
 
+      const hasExactPlaceRank1 =
+        question.category === 'famous_people' &&
+        candidates.some(
+          (c) =>
+            c.index === 1 &&
+            !isDisambigCand(c) &&
+            !passesCategoryBaseline('famous_people', c) &&
+            normalizeGuess(stripParenthetical(c.title)) === norm &&
+            /\b(?:city|capital|country|state|province|river|mountain|continent)\b/i.test(
+              `${c.description} ${c.categories.join(' ')}`,
+            ),
+        );
+
       let hasExactTitleExcluded = false;
       let hasExactTitleYearExcluded = priorExactYearExcluded;
       if (question.verifyRule) {
         for (const c of candidates) {
           if (isDisambigCand(c) || isMetaArticle(c.title)) continue;
+          if (question.category === 'famous_people' && !passesCategoryBaseline(question.category, c)) continue;
           if (normalizeGuess(stripParenthetical(c.title)) !== norm) continue;
           const cCheck = checkVerifyRule(
             question.verifyRule,
@@ -1413,7 +1450,7 @@ export function createWikipediaVerifier(
       }
 
       let hitExplicitExclude = false;
-      let dominantRejectedFilm: { pageviews: number; length: number } | undefined;
+      let dominantRejectedSubject: { pageviews: number; length: number } | undefined;
       for (const cand of candidates) {
         if (isDisambigCand(cand) || isMetaArticle(cand.title)) continue;
 
@@ -1523,12 +1560,24 @@ export function createWikipediaVerifier(
             (normTokens[0]!.length >= 4 && damerauLevenshtein(normTokens[0]!, candWords[0]!) <= 1)) &&
           new RegExp(`\\b(?:n[eé]e|born)\\s+[^.;)]{0,24}\\b${escLast}\\b`, 'i').test(introSlice);
 
+        const surnameHit =
+          !isPass2 &&
+          question.category === 'famous_people' &&
+          !hasExactPlaceRank1 &&
+          !norm.includes(' ') &&
+          norm.length >= 5 &&
+          !/^(?:the|a|an)\s+/i.test(cleaned) &&
+          cand.index <= 2 &&
+          candWords.length >= 2 &&
+          candWords[candWords.length - 1] === norm;
+
         if (
           !isTitleMatch(cleaned, cand.title, cand.redirectFrom) &&
           !introAliasHit &&
           !numeralRealmHit &&
           !monumentSuffixHit &&
-          !maidenNameHit
+          !maidenNameHit &&
+          !surnameHit
         ) {
           continue;
         }
@@ -1547,14 +1596,15 @@ export function createWikipediaVerifier(
           );
           if (check.explicitExcluded || !check.ok) {
             if (
-              question.category === 'movies' &&
-              !dominantFilmGuard &&
+              !dominantSubjectGuard &&
               normCandTitle === norm &&
-              hasWordMatch(`${cand.description} ${cand.categories.join(' ')}`, 'film')
+              ((question.category === 'movies' &&
+                hasWordMatch(`${cand.description} ${cand.categories.join(' ')}`, 'film')) ||
+                question.category === 'famous_people')
             ) {
               const candViews = sumPageviews(cand.pageviews).total;
-              if (!dominantRejectedFilm || candViews > dominantRejectedFilm.pageviews) {
-                dominantRejectedFilm = { pageviews: candViews, length: cand.length ?? 0 };
+              if (!dominantRejectedSubject || candViews > dominantRejectedSubject.pageviews) {
+                dominantRejectedSubject = { pageviews: candViews, length: cand.length ?? 0 };
               }
             }
           }
@@ -1573,17 +1623,17 @@ export function createWikipediaVerifier(
           if (!domainOk) continue;
         }
 
-        if (dominantFilmGuard && dominantFilmGuard.pageviews >= 20_000) {
+        if (dominantSubjectGuard && dominantSubjectGuard.pageviews >= 20_000) {
           const candViews = sumPageviews(cand.pageviews).total;
           const candLen = cand.length ?? 0;
           if (candViews > 0) {
             const viewsEclipsed =
-              candViews < 10_000 && candViews * 8 <= dominantFilmGuard.pageviews;
+              candViews < 10_000 && candViews * 8 <= dominantSubjectGuard.pageviews;
             const articleEclipsed =
               candLen > 0 &&
-              dominantFilmGuard.length >= 100_000 &&
-              candLen * 4 <= dominantFilmGuard.length &&
-              candViews * 3 <= dominantFilmGuard.pageviews;
+              dominantSubjectGuard.length >= 100_000 &&
+              candLen * 4 <= dominantSubjectGuard.length &&
+              candViews * 3 <= dominantSubjectGuard.pageviews;
             if (viewsEclipsed || articleEclipsed) {
               continue;
             }
@@ -1597,11 +1647,11 @@ export function createWikipediaVerifier(
             baseRarityScore: computeWikipediaRarityScore(cand.pageviews, cand.length),
           },
           hitExplicitExclude,
-          dominantRejectedFilm,
+          dominantRejectedSubject,
           hasExactTitleYearExcluded,
         };
       }
-      return { match: null, hitExplicitExclude, dominantRejectedFilm, hasExactTitleYearExcluded };
+      return { match: null, hitExplicitExclude, dominantRejectedSubject, hasExactTitleYearExcluded };
     };
 
       const data1 = await fetchWikiSearch(cleaned, fetchFn, controller.signal, useCustomFetch);
@@ -1628,8 +1678,9 @@ export function createWikipediaVerifier(
         if (data2) {
           const res2 = evaluateCandidates(
             extractCandidates(data2),
-            res1.dominantRejectedFilm,
+            res1.dominantRejectedSubject,
             res1.hasExactTitleYearExcluded,
+            true,
           );
           if (res2.match) return res2.match;
         }

@@ -1,7 +1,18 @@
 import type { CuratedAnswer, CuratedQuestion } from './types';
-import { doubleMetaphoneToken, normalizeGuess, phoneticNormalize } from './phonetic';
+import {
+  NON_PERSON_PARENTHETICAL_RE,
+  doubleMetaphoneToken,
+  normalizeGuess,
+  phoneticNormalize,
+} from './phonetic';
 
-export { normalizeGuess, phoneticNormalize, doubleMetaphoneToken, phoneticPhraseSignature } from './phonetic';
+export {
+  NON_PERSON_PARENTHETICAL_RE,
+  normalizeGuess,
+  phoneticNormalize,
+  doubleMetaphoneToken,
+  phoneticPhraseSignature,
+} from './phonetic';
 
 const ROMAN_INSTALLMENT_MAP: Record<string, string> = {
   ii: '2',
@@ -617,6 +628,9 @@ export function findCuratedMatch(
   rawInput: string,
   usedKeys?: ReadonlySet<string>,
 ): CuratedMatchResult | null {
+  if (question.category === 'famous_people' && NON_PERSON_PARENTHETICAL_RE.test(rawInput.trim())) {
+    return null;
+  }
   const norm = normalizeGuess(rawInput);
   if (!norm) return null;
 
