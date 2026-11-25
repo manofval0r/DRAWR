@@ -4,6 +4,9 @@
  * 128 MB RAM limit.
  */
 
+export const NON_PERSON_PARENTHETICAL_RE =
+  /\((?:film|movie|tv series|television series|television|video game|album|song|band|book|novel|company|inc\.?|comics|character|soundtrack|musical|franchise|\d{4}\s+film)\)\s*$/i;
+
 export function normalizeGuess(raw: string): string {
   return raw
     .normalize('NFD')

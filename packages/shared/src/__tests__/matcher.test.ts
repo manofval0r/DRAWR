@@ -418,4 +418,13 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(findCuratedMatch(movieQ, 'The Wizard')?.answer.canonical).toBe('The Wizard of Oz');
     expect(findCuratedMatch(movieQ, 'wizard')?.answer.canonical).toBe('The Wizard of Oz');
   });
+
+  it('blocks non-person media parentheticals ("Oppenheimer (film)") on famous_people prompts while allowing person forms', () => {
+    const physQ = ALL_QUESTION_PACKS.find((q) => q.id === 'people-v2-physicists')!;
+    expect(findCuratedMatch(physQ, 'Oppenheimer (film)')).toBeNull();
+    expect(findCuratedMatch(physQ, 'Oppenheimer')?.answer.canonical).toBe('J. Robert Oppenheimer');
+    expect(findCuratedMatch(physQ, 'J. Robert Oppenheimer')?.answer.canonical).toBe(
+      'J. Robert Oppenheimer',
+    );
+  });
 });

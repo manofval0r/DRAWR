@@ -1,5 +1,6 @@
 import {
   findCuratedMatch,
+  NON_PERSON_PARENTHETICAL_RE,
   normalizeGuess,
   prewarmQuestionIndex,
   scoreAnswer,
@@ -181,6 +182,13 @@ export class AnswerValidator {
     const qIndex = this.getOrBuildIndex(input.questionId);
     if (!qIndex) {
       return { valid: false, reason: 'unknown_question' };
+    }
+
+    if (
+      qIndex.question.category === 'famous_people' &&
+      NON_PERSON_PARENTHETICAL_RE.test(input.rawInput.trim())
+    ) {
+      return { valid: false, reason: 'invalid' };
     }
 
     let matched: IndexedEntry | undefined = qIndex.exactMap.get(normalized);
