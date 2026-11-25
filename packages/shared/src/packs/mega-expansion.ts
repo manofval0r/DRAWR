@@ -1161,10 +1161,12 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'South Korean cities & provinces',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 95,
     verifyRule: {
-      requireAny: ['south korea', 'city in south korea', 'province of south korea', 'island of south korea', 'korean'],
-      excludeAny: ['film', 'song', 'band', 'singer'],
+      requireAny: ['city', 'cities', 'province', 'provinces', 'county', 'counties', 'special city', 'metropolitan city', 'district', 'island', 'islets'],
+      requireAlsoAny: ['south korea', 'south korean', 'korea'],
+      excludeAny: ['film', 'song', 'band', 'singer', 'company', 'chaebol', 'japan', 'china', 'taiwan'],
+      disambigHint: 'South Korea',
     },
     answers: [
       a('Seoul', 0.10), a('Busan', 0.12),
@@ -1188,7 +1190,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'Iconic K-Pop hit songs',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 200,
+    verifyRule: {
+      requireAny: ['song', 'single', 'songs', 'singles', 'track', 'record'],
+      requireAlsoAny: ['k-pop', 'south korean', 'bts', 'blackpink', 'twice', 'exo', 'newjeans', 'psy', 'aespa', 'stray kids', 'ive', 'red velvet', '2ne1', 'bigbang', 'shinee', 'girls generation', 'hybe', 'sm entertainment', 'yg entertainment', 'jyp entertainment'],
+      excludeAny: ['film', 'television series', 'video game', 'novel'],
+      disambigHint: 'K-pop song',
+    },
     answers: [
       a('Gangnam Style', 0.10), a('Dynamite', 0.12),
       a('Butter', 0.15), a('DDU-DU DDU-DU', 0.18, ['Ddu Du Ddu Du']),
@@ -1212,10 +1220,12 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'South Korean brands & companies',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['south korean', 'south korea', 'chaebol', 'company', 'conglomerate', 'brand', 'electronics', 'automotive', 'cosmetics'],
-      excludeAny: ['film', 'song', 'city', 'palace'],
+      requireAny: ['company', 'companies', 'conglomerate', 'chaebol', 'manufacturer', 'corporation', 'brand', 'enterprise', 'retailer', 'airline', 'cosmetics'],
+      requireAlsoAny: ['south korean', 'south korea', 'korea', 'seoul'],
+      excludeAny: ['film', 'song', 'city', 'palace', 'dish', 'cuisine', 'japan', 'united states'],
+      disambigHint: 'South Korean company',
     },
     answers: [
       a('Samsung', 0.10), a('LG', 0.12),
@@ -1239,10 +1249,12 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'South Korean landmarks & palaces',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['south korea', 'seoul', 'palace', 'temple', 'landmark', 'district', 'fortress', 'tower', 'island', 'korean'],
-      excludeAny: ['film', 'song', 'band', 'singer'],
+      requireAny: ['palace', 'temple', 'landmark', 'tower', 'fortress', 'shrine', 'beach', 'mountain', 'stream', 'district', 'neighborhood', 'cathedral', 'village', 'museum', 'gate', 'park', 'bridge', 'zone'],
+      requireAlsoAny: ['south korea', 'south korean', 'seoul', 'busan', 'gyeongju', 'suwon', 'jeju', 'korea'],
+      excludeAny: ['film', 'song', 'band', 'singer', 'japan', 'china', 'india', 'france'],
+      disambigHint: 'South Korea',
     },
     answers: [
       a('Gangnam', 0.11), a('N Seoul Tower', 0.15, ['Namsan Tower']),
@@ -1266,7 +1278,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'Popular Korean webtoons & manhwa',
     poolSize: 'medium',
-    estimatedAnswerCount: 26,
+    estimatedAnswerCount: 120,
+    verifyRule: {
+      requireAny: ['manhwa', 'webtoon', 'webtoons', 'comic series', 'naver webtoon', 'kakao'],
+      requireAlsoAny: ['south korean', 'korean', 'manhwa', 'webtoon', 'naver'],
+      excludeAny: ['japanese manga', 'shonen manga', 'seinen manga', 'marvel comics', 'dc comics', 'american comic'],
+      disambigHint: 'webtoon manhwa',
+    },
     answers: [
       a('Solo Leveling', 0.10), a('Tower of God', 0.15),
       a('True Beauty', 0.19), a('Omniscient Reader', 0.23, ['ORV', 'Omniscient Reader\'s Viewpoint']),
@@ -1288,7 +1306,13 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'Popular Korean variety, survival & reality TV shows',
     poolSize: 'medium',
-    estimatedAnswerCount: 26,
+    estimatedAnswerCount: 90,
+    verifyRule: {
+      requireAny: ['variety show', 'reality television', 'game show', 'competition series', 'survival show', 'talk show', 'television program', 'television series'],
+      requireAlsoAny: ['south korean', 'korean', 'kbs', 'mbc', 'sbs', 'tvn', 'jtbc', 'mnet', 'netflix'],
+      excludeAny: ['film', 'video game', 'american reality', 'american television', 'british television', 'japanese television', 'south korean television drama', 'mystery thriller'],
+      disambigHint: 'South Korean television program',
+    },
     answers: [
       a('Running Man', 0.10), a('Physical: 100', 0.14, ['Physical 100']),
       a('Single\'s Inferno', 0.18, ['Singles Inferno']), a('Knowing Bros', 0.22, ['Men on a Mission']),
@@ -1310,10 +1334,12 @@ export const MEGA_EXPANSION_PACKS: CuratedQuestion[] = [
     category: 'korea',
     text: 'Korean cultural traditions & holidays',
     poolSize: 'open',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 95,
     verifyRule: {
-      requireAny: ['korean culture', 'korea', 'korean', 'tradition', 'holiday', 'martial art', 'clothing', 'music', 'festival'],
-      excludeAny: ['film', 'band', 'company'],
+      requireAny: ['tradition', 'cultural', 'holiday', 'festival', 'martial art', 'clothing', 'garment', 'alphabet', 'writing system', 'script', 'music', 'musical', 'heating', 'bathhouse', 'dance', 'pottery', 'poetry', 'sculpture'],
+      requireAlsoAny: ['korean', 'korea', 'joseon', 'goryeo', 'seoul'],
+      excludeAny: ['film', 'band', 'company', 'japanese', 'oktoberfest', 'k-pop'],
+      disambigHint: 'Korean culture',
     },
     answers: [
       a('Hangul', 0.11, ['Hangeul']), a('Hanbok', 0.14),

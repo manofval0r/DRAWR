@@ -1,6 +1,7 @@
 import {
   damerauLevenshtein,
   extractInstallmentNumbers,
+  getMaxTypoDistance,
   hasConflictingInstallmentNumber,
   normalizeGuess,
   normalizeInstallmentTokens,
@@ -796,10 +797,29 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
     return false;
   }
 
+  const inWords = instInput.split(' ').filter(Boolean);
+  const tarWords = instTarget.split(' ').filter(Boolean);
+  let phraseBoundaryOk = true;
+  if (inWords.length >= 2 && inWords.length === tarWords.length) {
+    for (let i = 0; i < inWords.length; i++) {
+      const at = inWords[i]!;
+      const bt = tarWords[i]!;
+      if (at === bt) continue;
+      if (damerauLevenshtein(at, bt) > getMaxTypoDistance(Math.min(at.length, bt.length))) {
+        phraseBoundaryOk = false;
+        break;
+      }
+    }
+  } else if (inWords.length >= 2 && tarWords.length >= 2) {
+    // Differing word counts (e.g. "banded seacrait" vs "banded sea krait"): allow only a single
+    // merged-space typo (dist <= 1) so multi-character words like "Lee" cannot be deleted wholesale.
+    phraseBoundaryOk = damerauLevenshtein(compactInput, compactTitle) <= 1;
+  }
+
   const maxLen = Math.max(compactInput.length, compactTitle.length);
   const maxDist = maxLen >= 11 ? 3 : maxLen >= 6 ? 2 : 1;
-  if (damerauLevenshtein(compactInput, compactTitle) <= maxDist) return true;
-  if (damerauLevenshtein(instInput, instTarget) <= maxDist) return true;
+  if (phraseBoundaryOk && damerauLevenshtein(compactInput, compactTitle) <= maxDist) return true;
+  if (phraseBoundaryOk && damerauLevenshtein(instInput, instTarget) <= maxDist) return true;
 
   // Multi-word salient token overlap (e.g. "sea krait" inside "banded sea krait")
   const inputTokens = instInput.split(' ').filter((t) => t.length >= 3);
@@ -811,7 +831,11 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
         matched += 1;
       }
     }
-    if (matched >= 2 && matched / Math.max(inputTokens.length, titleTokens.length) >= 0.65) {
+    if (
+      matched === inputTokens.length &&
+      matched >= 2 &&
+      matched / Math.max(inputTokens.length, titleTokens.length) >= 0.65
+    ) {
       return true;
     }
   }
@@ -1274,7 +1298,24 @@ export function createWikipediaVerifier(
           normalizeInstallmentTokens(normCandTitle) === realmMatch?.[1] &&
           hasWordMatch(`${cand.description} ${cand.extract}`, realmMatch?.[2] ?? '');
 
-        if (!isTitleMatch(cleaned, cand.title, cand.redirectFrom) && !introAliasHit && !numeralRealmHit) {
+        const monumentMatch = instNormInput.match(
+          /^([a-z][a-z\s]{3,})\s+(temple|palace|shrine|grotto|fortress|monastery)$/,
+        );
+        const monumentSuffixHit =
+          Boolean(monumentMatch?.[1] && monumentMatch?.[2]) &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          normalizeInstallmentTokens(normCandTitle) === monumentMatch?.[1] &&
+          hasWordMatch(
+            `${cand.description} ${cand.categories.join(' ')} ${leadClause}`,
+            monumentMatch?.[2] ?? '',
+          );
+
+        if (
+          !isTitleMatch(cleaned, cand.title, cand.redirectFrom) &&
+          !introAliasHit &&
+          !numeralRealmHit &&
+          !monumentSuffixHit
+        ) {
           continue;
         }
 

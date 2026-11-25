@@ -1320,4 +1320,151 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     })({ question: africanQ, rawInput: 'Kingdom of Makuria' });
     expect(davidMakuriaBlocked.valid).toBe(false);
   });
+
+  it('guards cross-word multi-word fuzzy matches, dropped personal surnames, and supports monument suffix equivalence', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(JSON.stringify({ query: { pages } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })) as unknown as typeof fetch;
+
+    const threeKingdomsQ: CuratedQuestion = {
+      id: 'korea-v2-three-kingdoms',
+      category: 'korea',
+      text: 'Ancient Korean kingdoms, dynasties & states',
+      poolSize: 'medium',
+      estimatedAnswerCount: 30,
+      verifyRule: {
+        requireAny: ['kingdom', 'dynasty', 'empire', 'state', 'confederacy'],
+        requireAlsoAny: ['korea', 'korean', 'manchuria', 'goguryeo', 'silla', 'baekje', 'joseon'],
+        excludeAny: ['film', 'television series', 'video game', 'roman', 'british'],
+      },
+      answers: [],
+    };
+    const romanEmpireBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Korean Empire',
+          description: 'Korean empire (1897–1910)',
+          categories: ['Korean Empire', 'Former empires in Asia'],
+          extract: 'The Korean Empire was a Korean imperial state proclaimed in 1897.',
+        },
+      ]),
+    })({ question: threeKingdomsQ, rawInput: 'Roman Empire' });
+    expect(romanEmpireBlocked.valid).toBe(false);
+
+    const kpopQ: CuratedQuestion = {
+      id: 'korea-kpop-groups-soloists',
+      category: 'korea',
+      text: 'K-Pop groups & soloists',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['k-pop', 'boy band', 'girl group', 'musical group', 'vocal group', 'singer', 'rapper', 'singer-songwriter', 'musician'],
+        requireAlsoAny: ['south korean', 'k-pop', 'korea'],
+        excludeAny: ['film', 'city', 'food', 'palace', 'company', 'chaebol', 'akb48', 'british'],
+        disambigHint: 'K-pop',
+      },
+      answers: [],
+    };
+    const leeByungHunBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Lee Byung-hun',
+          description: 'South Korean actor (born 1970)',
+          categories: ['South Korean male actors'],
+          extract: 'Lee Byung-hun (born July 12, 1970) is a South Korean actor.',
+        },
+        {
+          index: 3,
+          title: 'Byung Hun (entertainer)',
+          description: 'South Korean actor',
+          categories: ['South Korean male singers', 'K-pop singers'],
+          extract: 'Lee Byung-hun (born 1993), known mononymously as Byung Hun, is a South Korean actor and singer.',
+        },
+      ]),
+    })({ question: kpopQ, rawInput: 'Lee Byung-hun' });
+    expect(leeByungHunBlocked.valid).toBe(false);
+
+    const unescoQ: CuratedQuestion = {
+      id: 'korea-v2-unesco-sites',
+      category: 'korea',
+      text: 'UNESCO World Heritage sites in South Korea',
+      poolSize: 'medium',
+      estimatedAnswerCount: 30,
+      verifyRule: {
+        requireAny: ['unesco', 'world heritage'],
+        requireAlsoAny: ['south korea', 'korea', 'joseon', 'baekje', 'silla', 'gyeongju'],
+        excludeAny: ['film', 'song', 'television series', 'video game', 'japan', 'india', 'cambodia'],
+        disambigHint: 'World Heritage South Korea',
+      },
+      answers: [],
+    };
+    const bulguksaOk = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Bulguksa',
+          description: 'Buddhist temple in Gyeongju, South Korea',
+          categories: ['Buddhist temples in South Korea', 'World Heritage Sites in South Korea'],
+          extract: 'Bulguksa is a head temple of the Jogye Order of Korean Buddhism in Gyeongju.',
+        },
+      ]),
+    })({ question: unescoQ, rawInput: 'Bulguksa Temple' });
+    expect(bulguksaOk.valid).toBe(true);
+    expect(bulguksaOk.canonical).toBe('Bulguksa');
+
+    const seoulPalaceBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Seoul',
+          description: 'Capital city of South Korea',
+          categories: ['Capitals in Asia', 'World Heritage Sites in South Korea'],
+          extract: 'Seoul is the capital city of South Korea.',
+        },
+      ]),
+    })({ question: unescoQ, rawInput: 'Seoul Palace' });
+    expect(seoulPalaceBlocked.valid).toBe(false);
+
+    const marineQ: CuratedQuestion = {
+      id: 'animals-marine',
+      category: 'animals',
+      text: 'Marine life & ocean creatures',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      verifyRule: {
+        requireAny: ['species', 'snake', 'marine'],
+      },
+      answers: [],
+    };
+    const seaKraitSpace = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Banded sea krait',
+          description: 'Species of venomous sea snake',
+          categories: ['Elapidae', 'Marine reptiles'],
+          extract: 'Laticauda colubrina is a species of venomous sea snake.',
+        },
+      ]),
+    })({ question: marineQ, rawInput: 'banded seacrait' });
+    expect(seaKraitSpace.valid).toBe(true);
+
+    const seaKraitPartial = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Banded sea krait',
+          description: 'Species of venomous sea snake',
+          categories: ['Elapidae', 'Marine reptiles'],
+          extract: 'Laticauda colubrina is a species of venomous sea snake.',
+        },
+      ]),
+    })({ question: marineQ, rawInput: 'sea krait' });
+    expect(seaKraitPartial.valid).toBe(true);
+  });
 });

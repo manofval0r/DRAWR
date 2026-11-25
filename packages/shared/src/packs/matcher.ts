@@ -283,8 +283,8 @@ export function damerauLevenshtein(a: string, b: string): number {
 
 export function getMaxTypoDistance(length: number): number {
   if (length <= 3) return 0;
-  if (length <= 7) return 1;
-  if (length <= 11) return 2;
+  if (length <= 9) return 1;
+  if (length <= 13) return 2;
   return 3;
 }
 
@@ -368,6 +368,7 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
   const invertedTokens = new Map<string, Set<IndexedAnswer>>();
   const tokenMetaphoneMap = new Map<string, Set<string>>();
   const surnameCounts = new Map<string, IndexedAnswer[]>();
+  const colonHeadCounts = new Map<string, IndexedAnswer[]>();
   const items: IndexedAnswer[] = [];
 
   const registerDelete = (key: string, entry: IndexedAnswer) => {
@@ -391,13 +392,11 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       if (ak) keySet.add(ak);
     }
 
-    // Automatic subtitle / colon split shorthands (e.g. "Star Wars: A New Hope" -> "star wars")
-    if (ans.canonical.includes(':')) {
-      for (const part of ans.canonical.split(':')) {
-        const pk = normalizeGuess(part);
-        if (pk && pk.length >= 4) keySet.add(pk);
-      }
-    }
+    // Collect colon-head shorthands separately so subtitles ("The Grey") and colon heads
+    // ("Parasyte: The Grey") register as exact/shorthand aliases without polluting fuzzy keys.
+    const colonHead = ans.canonical.includes(':')
+      ? normalizeGuess(ans.canonical.split(':')[0] ?? '')
+      : '';
 
     const prefixKeys = Array.from(keySet);
     const camelSplitSet = new Set<string>();
@@ -456,6 +455,12 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       }
     }
 
+    if (colonHead.length >= 4 && !hasConflictingInstallmentNumber(colonHead, canonicalKey)) {
+      const list = colonHeadCounts.get(colonHead) ?? [];
+      list.push(entry);
+      colonHeadCounts.set(colonHead, list);
+    }
+
     // Populate stopword-filtered inverted token index + token metaphone map from canonical tokens
     // (avoiding indexing modifier words inside aliases like "Peacock Flounder" -> "Peacock").
     for (const tok of salientTokens) {
@@ -504,6 +509,18 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       !shorthandAliasMap.has(surname)
     ) {
       shorthandAliasMap.set(surname, list[0]!);
+    }
+  }
+
+  // Register unique non-generic colon-head shorthands ("Parasyte: The Grey" -> "parasyte")
+  for (const [head, list] of colonHeadCounts.entries()) {
+    if (
+      list.length === 1 &&
+      !genericTokens.has(head) &&
+      !exactMap.has(head) &&
+      !shorthandAliasMap.has(head)
+    ) {
+      shorthandAliasMap.set(head, list[0]!);
     }
   }
 
@@ -758,11 +775,13 @@ export function findCuratedMatch(
               pk.startsWith(pNorm) &&
               (pk.length === pNorm.length || pk[pNorm.length] !== ' '),
           ) ||
-          item.salientTokens.some((t) => {
-            if (index.genericTokens.has(t)) return false;
-            const pt = phoneticNormalize(t);
-            return pt.length >= pNorm.length && pt.startsWith(pNorm);
-          });
+          (!item.answer.canonical.includes(':') &&
+            item.salientTokens.filter((s) => s.length >= 4).length <= 1 &&
+            item.salientTokens.some((t) => {
+              if (index.genericTokens.has(t)) return false;
+              const pt = phoneticNormalize(t);
+              return pt.length >= pNorm.length && pt.startsWith(pNorm);
+            }));
         if (pMatch) phoneticPrefixHits.push(item);
       }
     }
@@ -813,8 +832,8 @@ export function findCuratedMatch(
         }
       }
 
-      // Token-level Damerau-Levenshtein (dist <= 1 for 5..7 chars, <= 2 for 8+)
-      const tokMax = tok.length >= 8 ? 2 : tok.length >= 5 ? 1 : 0;
+      // Token-level Damerau-Levenshtein (dist <= 1 for 5..9 chars, <= 2 for 10+)
+      const tokMax = tok.length >= 10 ? 2 : tok.length >= 5 ? 1 : 0;
       if (matchedTokens.size === 0 && tokMax > 0) {
         for (const vocabTok of index.uniqueTokens) {
           if (index.genericTokens.has(vocabTok)) continue;
@@ -830,7 +849,15 @@ export function findCuratedMatch(
       for (const mt of matchedTokens) {
         const entries = index.invertedTokens.get(mt);
         if (entries) {
+          const isExactTok = mt === tok;
           for (const e of entries) {
+            if (
+              !isExactTok &&
+              e.salientTokens.filter((s) => s.length >= 4).length > 1 &&
+              (e.answer.canonical.includes(':') || e.salientTokens[e.salientTokens.length - 1] !== mt)
+            ) {
+              continue;
+            }
             rawCandidateSet.add(e);
             if (!hasConflictingInstallmentNumber(norm, e.canonicalKey)) {
               candidateSet.add(e);

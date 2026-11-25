@@ -348,4 +348,16 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(hasConflictingInstallmentNumber('oceans 8', 'oceans 12')).toBe(true);
     expect(hasConflictingInstallmentNumber('shrek 2', 'shrek 1 3')).toBe(true);
   });
+
+  it('prevents 8-char single-word fuzzy and colon-subtitle cross-word false positives ("Parasite", "Survivor")', () => {
+    const ostsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-v2-kdrama-osts')!;
+    const netflixQ = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-v2-netflix-korean-series')!;
+    const varietyQ = ALL_QUESTION_PACKS.find((q) => q.id === 'korea-variety-reality')!;
+
+    expect(findCuratedMatch(ostsQ, 'Parasite')).toBeNull();
+    expect(findCuratedMatch(netflixQ, 'Parasite')).toBeNull();
+    expect(findCuratedMatch(netflixQ, 'Parasyte')?.answer.canonical).toBe('Parasyte: The Grey');
+    expect(findCuratedMatch(netflixQ, 'Parasite the Grey')?.answer.canonical).toBe('Parasyte: The Grey');
+    expect(findCuratedMatch(varietyQ, 'Survivor')).toBeNull();
+  });
 });

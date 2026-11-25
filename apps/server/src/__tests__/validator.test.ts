@@ -124,4 +124,32 @@ describe('Fast answer validator and Drawn Once ledger', () => {
     expect(second.valid).toBe(true);
     expect(fallback).toHaveBeenCalledTimes(1);
   });
+
+  it('constructs lazily across all question packs under 200ms and builds per-question indices on demand', async () => {
+    const start = performance.now();
+    const validator = new AnswerValidator(ALL_QUESTION_PACKS);
+    const constructMs = performance.now() - start;
+    expect(constructMs).toBeLessThan(200);
+
+    const unknown = await validator.validate({
+      questionId: 'does-not-exist',
+      rawInput: 'Anything',
+      playerName: 'Nadia',
+      usedCanonicalKeys: new Set(),
+      remainingMs: 5000,
+    });
+    expect(unknown).toEqual({ valid: false, reason: 'unknown_question' });
+
+    const hit = await validator.validate({
+      questionId: 'korea-kdramas',
+      rawInput: 'Squid Game',
+      playerName: 'Nadia',
+      usedCanonicalKeys: new Set(),
+      remainingMs: 5000,
+    });
+    expect(hit.valid).toBe(true);
+    if (hit.valid) {
+      expect(hit.canonical).toBe('Squid Game');
+    }
+  });
 });
