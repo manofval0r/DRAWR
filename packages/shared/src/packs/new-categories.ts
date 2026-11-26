@@ -6,6 +6,27 @@ function a(canonical: string, baseRarityScore: number, aliases?: string[]): Cura
     : { canonical, baseRarityScore };
 }
 
+const RANDOM_MEDIA_EXCLUDES = [
+  'american films',
+  'feature films',
+  'animated films',
+  'television series debuts',
+  'television series endings',
+  'studio albums',
+  'musical groups',
+  'rock bands',
+  'pop songs',
+  'superhero',
+  'superheroes',
+  'marvel comics',
+  'dc comics',
+  'fictional character',
+  'fictional characters',
+  'pokemon',
+  'video game character',
+  'video game characters',
+];
+
 export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
   // ================= NIGERIA (9 focused prompts — tight finite sets + Tier 2.5 verifyRules) =================
   {
@@ -1031,10 +1052,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Chemical elements (Periodic Table)',
     poolSize: 'open',
-    estimatedAnswerCount: 40,
+    estimatedAnswerCount: 118,
     verifyRule: {
-      requireAny: ['chemical element', 'chemical elements', 'noble gas', 'alkali metal', 'transition metal', 'halogen', 'lanthanide', 'actinide', 'metalloid', 'periodic table'],
-      excludeAny: ['film', 'song', 'band', 'superhero'],
+      requireAny: ['chemical element', 'chemical elements', 'atomic number'],
+      excludeAny: ['chemical compound', 'chemical compounds', 'alloy of', 'copper alloys', 'tin alloys', 'iron alloys', 'zinc alloys', 'steels', 'planet', 'planets', 'dwarf planet', 'fictional metal', 'fictional metals', 'fictional elements', 'fictional materials', 'fictional substance', 'gemstone', 'gemstones', 'corundum', 'silicate', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'chemical element',
     },
     answers: [
       a('Hydrogen', 0.10, ['H']), a('Oxygen', 0.11, ['O']),
@@ -1064,10 +1086,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Official world currencies',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 180,
     verifyRule: {
-      requireAny: ['currency', 'currencies', 'official currency', 'iso 4217', 'monetary unit'],
-      excludeAny: ['cryptocurrency', 'fictional', 'film', 'song'],
+      requireAny: ['currency', 'currencies', 'official currency', 'iso 4217', 'monetary unit', 'currencies of', 'circulating currencies'],
+      excludeAny: ['cryptocurrency', 'cryptocurrencies', 'digital currency', 'fictional currency', 'fictional currencies', 'fictional', 'payment system', 'payment network', 'credit card', 'sovereign state', 'sovereign states', 'country', 'blockchains', 'blockchain', 'cross-platform software', '2015 software', 'currencies without iso 4217 code', 'smart contracts', 'ethereum', 'bitcoin', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'currency',
     },
     answers: [
       a('US Dollar', 0.10, ['Dollar', 'USD']), a('Euro', 0.11, ['EUR']),
@@ -1084,9 +1107,9 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
       a('Thai Baht', 0.65, ['Baht', 'THB']), a('Polish Zloty', 0.69, ['Zloty', 'PLN']),
       a('Vietnamese Dong', 0.72, ['Dong', 'VND']), a('Malaysian Ringgit', 0.75, ['Ringgit', 'MYR']),
       a('Israeli Shekel', 0.78, ['Shekel', 'ILS']), a('Hungarian Forint', 0.82, ['Forint', 'HUF']),
-      a('Moroccan Dirham', 0.84), a('Ethiopian Birr', 0.87, ['Birr', 'ETB']),
+      a('Moroccan Dirham', 0.84, ['MAD']), a('Ethiopian Birr', 0.87, ['Birr', 'ETB']),
       a('Peruvian Sol', 0.89, ['Sol', 'PEN']), a('Georgian Lari', 0.92, ['Lari', 'GEL']),
-      a('Bhutanese Ngultrum', 0.94, ['Ngultrum']), a('Kyrgyzstani Som', 0.95, ['Som']),
+      a('Bhutanese Ngultrum', 0.94, ['Ngultrum', 'BTN']), a('Kyrgyzstani Som', 0.95, ['Som', 'KGS']),
     ],
   },
   {
@@ -1094,10 +1117,12 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Planets & moons of our Solar System',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['planet', 'dwarf planet', 'natural satellite', 'moon of', 'moons of', 'solar system'],
-      excludeAny: ['galaxy', 'nebula', 'exoplanet', 'constellation', 'film', 'song', 'band', 'car'],
+      requireAny: ['planet', 'planets', 'dwarf planet', 'dwarf planets', 'natural satellite', 'natural satellites', 'moon of', 'moons of', 'terrestrial planet', 'gas giant', 'ice giant', 'trans-neptunian object'],
+      requireAlsoAny: ['solar system', 'planets of the solar system', 'moons of', 'natural satellite', 'natural satellites', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'dwarf planet', 'terrestrial planet', 'gas giant', 'ice giant', 'orbiting the sun'],
+      excludeAny: ['star', 'stars', 'galaxy', 'galaxies', 'nebula', 'exoplanet', 'exoplanets', 'constellation', 'constellations', 'fictional planet', 'fictional planets', 'fictional location', 'deity', 'deities', 'god', 'goddess', 'chemical element', 'chemical elements', 'car brand', 'marque', 'crewed spacecraft', 'uncrewed spacecraft', 'spacecraft launched', 'robotic spacecraft', 'mars rovers', 'lunar rovers', 'space telescopes', 'launch vehicles', 'nasa space probes', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'planet moon',
     },
     answers: [
       a('Earth', 0.10), a('Mars', 0.11),
@@ -1124,10 +1149,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Classic & modern board & card games',
     poolSize: 'open',
-    estimatedAnswerCount: 32,
+    estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['board game', 'board games', 'card game', 'card games', 'tabletop game', 'tile-based game', 'strategy game', 'party game'],
-      excludeAny: ['video game', 'film', 'song', 'sport'],
+      requireAny: ['board game', 'board games', 'card game', 'card games', 'tabletop game', 'tabletop games', 'tile-based game', 'tile-based board games', 'abstract strategy games', 'strategy board games', 'party game', 'party games', 'dice game', 'dice games', 'playing card', 'dexterity game', 'word game', 'trivia game', 'cooperative board games', 'eurogames', 'collectible card game', 'trading card game'],
+      excludeAny: ['video game', 'video games', 'first-person shooter', 'battle royale', 'esports', 'team sport', 'team sports', 'olympic sport', 'olympic sports', 'athletics', 'ball games', 'association football', 'basketball', 'baseball', 'ice hockey', 'american football', 'tennis', 'golf', 'boxing', 'martial arts', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'board game',
     },
     answers: [
       a('Chess', 0.10), a('Monopoly', 0.11),
@@ -1153,10 +1179,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Mythological gods & goddesses',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['deity', 'deities', 'god', 'goddess', 'olympian', 'norse god', 'egyptian god', 'hindu deity', 'orisha', 'mythology'],
-      excludeAny: ['superhero', 'marvel comics', 'dc comics', 'film', 'video game', 'band'],
+      requireAny: ['deity', 'deities', 'god', 'gods', 'goddess', 'goddesses', 'olympian', 'olympians', 'norse god', 'egyptian god', 'egyptian deity', 'greek deity', 'hindu deity', 'orisha', 'orishas', 'kami', 'loa', 'aztec deity', 'mayan deity', 'celtic deity', 'slavic deity', 'mesopotamian deity', 'roman deity', 'shinto deity', 'trickster god', 'creator deity', 'thunder god', 'sun deity', 'moon deity', 'sea deity', 'sky deity', 'war deity', 'love deity', 'wisdom deity', 'underworld deity'],
+      excludeAny: ['planet', 'dwarf planet', 'natural satellite', 'moon of', 'constellation', 'asteroid', 'chemical element', 'car brand', 'video games', 'legendary creature', 'mythological creature', 'mythological monsters', 'fictional realm', 'mythological places', 'mythological weapons', 'conceptions of heaven', 'places in norse mythology', 'places in greek mythology', 'places in mythology', 'places in egyptian mythology', 'afterlife', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'mythology',
     },
     answers: [
       a('Zeus', 0.10), a('Thor', 0.11),
@@ -1175,7 +1202,8 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
       a('Tyr', 0.64), a('Sango', 0.66, ['Shango']),
       a('Ogun', 0.69), a('Oya', 0.72),
       a('Anansi', 0.75), a('Quetzalcoatl', 0.79),
-      a('Amaterasu', 0.83), a('Yemoja', 0.90, ['Yemaya', 'Susanoo']),
+      a('Amaterasu', 0.83), a('Susanoo', 0.87),
+      a('Yemoja', 0.90, ['Yemaya']),
     ],
   },
   {
@@ -1183,10 +1211,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Fruits & berries',
     poolSize: 'open',
-    estimatedAnswerCount: 34,
+    estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['fruit', 'fruits', 'edible fruit', 'berry', 'berries', 'citrus', 'tropical fruit', 'melon', 'drupe'],
-      excludeAny: ['animal', 'film', 'band', 'company', 'technology'],
+      requireAny: ['fruit', 'fruits', 'edible fruit', 'edible fruits', 'berry', 'berries', 'citrus', 'tropical fruit', 'tropical fruits', 'melon', 'melons', 'drupe', 'pome', 'stone fruit', 'aggregate fruit', 'accessory fruit'],
+      excludeAny: ['root vegetable', 'root vegetables', 'leafy vegetable', 'leafy vegetables', 'cruciferous vegetables', 'bulb vegetables', 'stem vegetables', 'mammals of', 'birds of', 'reptiles of', 'insects of', 'fishes of', 'aves', 'mammalia', 'animal', 'technology company', 'multinational technology', 'software company', 'record label', 'computer', 'electronics', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'fruit',
     },
     answers: [
       a('Apple', 0.10), a('Banana', 0.11),
@@ -1213,10 +1242,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Gemstones & precious minerals',
     poolSize: 'medium',
-    estimatedAnswerCount: 28,
+    estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['gemstone', 'gemstones', 'mineral', 'minerals', 'crystal', 'quartz', 'silicate', 'precious stone', 'corundum', 'beryl'],
-      excludeAny: ['programming language', 'film', 'song', 'character', 'pokemon'],
+      requireAny: ['gemstone', 'gemstones', 'mineral', 'minerals', 'crystal', 'quartz', 'silicate', 'precious stone', 'semi-precious', 'corundum', 'beryl', 'carbonate minerals', 'oxide minerals', 'sulfide minerals', 'halide minerals', 'organic gemstone', 'volcanic glass', 'metamorphic rock', 'fossilized resin', 'biogenic gemstone'],
+      excludeAny: ['programming language', 'programming languages', 'color', 'colour', 'shades of', 'chemical element', 'chemical elements', 'planet', 'fictional metal', 'fictional material', 'fictional elements', 'fictional substance', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'gemstone mineral',
     },
     answers: [
       a('Diamond', 0.10), a('Ruby', 0.12),
@@ -1228,7 +1258,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
       a('Garnet', 0.50), a('Amber', 0.53),
       a('Onyx', 0.56), a('Aquamarine', 0.60),
       a('Citrine', 0.64), a('Peridot', 0.68),
-      a('Lapis Lazuli', 0.72), a('Malachite', 0.76),
+      a('Lapis Lazuli', 0.72, ['Lapis']), a('Malachite', 0.76),
       a('Moonstone', 0.78), a('Tourmaline', 0.81),
       a('Tanzanite', 0.85), a('Alexandrite', 0.88),
       a('Morganite', 0.90), a('Spinel', 0.92),
@@ -1240,10 +1270,11 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Kitchen herbs & spices',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 150,
     verifyRule: {
-      requireAny: ['spice', 'spices', 'herb', 'herbs', 'seasoning', 'culinary herb', 'condiment', 'flavoring'],
-      excludeAny: ['film', 'song', 'band', 'character', 'city'],
+      requireAny: ['spice', 'spices', 'herb', 'herbs', 'seasoning', 'seasonings', 'culinary herb', 'culinary herbs', 'condiment', 'condiments', 'flavoring', 'flavouring', 'aromatic plant', 'spice mix', 'spice blend', 'table salt', 'halite', 'sodium chloride', 'chili pepper', 'chili peppers', 'capsicum'],
+      excludeAny: ['edible fruits', 'tropical fruits', 'citrus', 'melons', 'pomes', 'apples', 'bananas', 'berries', 'cereal', 'grain', 'meat', 'dairy', 'cheese', 'bread', 'pasta', 'city', 'cities', 'town', 'operating system', 'linux distribution', 'programming language', 'software', 'given name', 'surname', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'spice herb',
     },
     answers: [
       a('Salt', 0.10), a('Black Pepper', 0.11, ['Pepper']),
@@ -1268,10 +1299,12 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
     category: 'random',
     text: 'Iconic world landmarks',
     poolSize: 'open',
-    estimatedAnswerCount: 30,
+    estimatedAnswerCount: 400,
     verifyRule: {
-      requireAny: ['landmark', 'monument', 'tower', 'bridge', 'palace', 'cathedral', 'temple', 'statue', 'world heritage site', 'skyscraper', 'amphitheatre', 'building'],
-      excludeAny: ['film', 'song', 'album', 'band'],
+      requireAny: ['landmark', 'landmarks', 'monument', 'monuments', 'tower', 'towers', 'bridge', 'bridges', 'palace', 'palaces', 'cathedral', 'cathedrals', 'basilica', 'temple', 'temples', 'statue', 'statues', 'world heritage site', 'world heritage sites', 'skyscraper', 'skyscrapers', 'amphitheatre', 'amphitheater', 'archaeological site', 'archaeological sites', 'castle', 'castles', 'fortress', 'citadel', 'mausoleum', 'pyramid', 'pyramids', 'opera house', 'triumphal arch', 'megalith', 'volcano', 'mountain', 'canyon', 'waterfall', 'monolith', 'church', 'mosque', 'shrine', 'wall', 'gate', 'memorial'],
+      requireAlsoAny: ['landmark', 'monument', 'world heritage site', 'world heritage sites', 'historic', 'ancient', 'tourist attraction', 'national monument', 'national historic landmark', 'national park', 'unesco', 'skyscraper', 'cathedral', 'basilica', 'palace', 'castle', 'temple', 'pyramid', 'statue', 'suspension bridge', 'opera house', 'archaeological site', 'mountain', 'volcano', 'fortress', 'mausoleum', 'amphitheatre', 'amphitheater', 'triumphal arch', 'megalith'],
+      excludeAny: ['country', 'sovereign state', 'sovereign states', 'continent', 'continents', 'ocean', 'planet', 'capital city', 'capital cities', 'australian capital cities', 'former colonial capitals', 'port cities', 'metropolitan areas', 'state capitals', 'national capitals', 'municipalities', 'cities in', 'towns in', 'fictional location', 'fictional building', 'fictional buildings', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'landmark',
     },
     answers: [
       a('Eiffel Tower', 0.10), a('Statue of Liberty', 0.12),
@@ -1283,7 +1316,7 @@ export const NEW_CATEGORY_PACKS: CuratedQuestion[] = [
       a('Stonehenge', 0.39), a('Leaning Tower of Pisa', 0.41),
       a('Acropolis', 0.45, ['Parthenon']), a('Petra', 0.49),
       a('Angkor Wat', 0.53), a('Sagrada Familia', 0.57),
-      a('Mount Fuji', 0.55), a('Chichen Itza', 0.61),
+      a('Mount Fuji', 0.55, ['Fuji']), a('Chichen Itza', 0.61),
       a('Hagia Sophia', 0.66), a('Alhambra', 0.71),
       a('Neuschwanstein Castle', 0.75, ['Neuschwanstein']), a('Brandenburg Gate', 0.73),
       a('Table Mountain', 0.78), a('Great Zimbabwe', 0.83),

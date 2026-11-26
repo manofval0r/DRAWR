@@ -485,8 +485,13 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
       }
     }
 
-    // Track unique surnames (last token >= 4 chars on 2-3 word names); skipped on countries/seas
-    if (question.category !== 'countries' && fullTokens.length >= 2 && fullTokens.length <= 3) {
+    // Track unique surnames (last token >= 4 chars on 2-3 word names); skipped on countries/random
+    if (
+      question.category !== 'countries' &&
+      question.category !== 'random' &&
+      fullTokens.length >= 2 &&
+      fullTokens.length <= 3
+    ) {
       const last = fullTokens[fullTokens.length - 1]!;
       if (last.length >= 4 && !STOPWORDS.has(last)) {
         const list = surnameCounts.get(last) ?? [];
@@ -822,6 +827,16 @@ export function findCuratedMatch(
       ) {
         continue;
       }
+      if (
+        question.category === 'random' &&
+        (norm.length < 6 ||
+          item.canonicalKey.includes(' ') ||
+          !item.prefixKeys.some(
+            (k) => !k.includes(' ') && k.startsWith(norm) && norm.length / k.length >= 0.65,
+          ))
+      ) {
+        continue;
+      }
       // Block guesses stopping cleanly at a CamelCase word boundary ("Chrome" -> "ChromeOS", "Java" -> "JavaScript")
       const stopsAtCamelBoundary = item.camelSplitKeys.some(
         (ck) => ck.startsWith(`${norm} `) || ck.split(' ').includes(norm),
@@ -887,7 +902,11 @@ export function findCuratedMatch(
   // 6. Stopword-Filtered Inverted Token Index + Token-Level Typo & Metaphone Shorthand Rescue
   // Handles "wizard" or "wisard" -> "The Wizard of Oz", "wicked west" -> "Wicked Witch of the West"
   const inputTokens = extractSalientTokens(norm);
-  if (inputTokens.length === 1 && question.category !== 'countries') {
+  if (
+    inputTokens.length === 1 &&
+    question.category !== 'countries' &&
+    question.category !== 'random'
+  ) {
     const tok = inputTokens[0]!;
     if (tok.length >= 4 && !index.genericTokens.has(tok)) {
       const matchedTokens = new Set<string>();

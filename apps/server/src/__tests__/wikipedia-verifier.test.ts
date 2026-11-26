@@ -3468,23 +3468,21 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(thrillerLabelRejected.valid).toBe(false);
   });
 
+  const makeMock = (pages: Array<Record<string, unknown>>) => {
+    return async (_input: RequestInfo | URL, _init?: RequestInit) => {
+      const pagesObj: Record<string, unknown> = {};
+      for (const p of pages) {
+        const pageid = 9000 + Number(p.index ?? 1);
+        pagesObj[String(pageid)] = { pageid, ...p };
+      }
+      return new Response(JSON.stringify({ query: { pages: pagesObj } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+  };
+
   it('blocks real human biographies on superheroes while allowing Pass 2 disambiguation over bio/film homonyms', async () => {
-    const { makeMock } = await (async () => {
-      const m = (pages: Array<Record<string, unknown>>) => {
-        return async (_input: RequestInfo | URL, _init?: RequestInit) => {
-          const pagesObj: Record<string, unknown> = {};
-          for (const p of pages) {
-            const pageid = 9000 + Number(p.index ?? 1);
-            pagesObj[String(pageid)] = { pageid, ...p };
-          }
-          return new Response(JSON.stringify({ query: { pages: pagesObj } }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        };
-      };
-      return { makeMock: m };
-    })();
 
     const marvelQ: CuratedQuestion = {
       id: 'heroes-marvel-roster',
@@ -3809,5 +3807,334 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
       ]),
     })({ question: headquartersQ, rawInput: 'Avengers Tower' });
     expect(avengersTowerAccepted.valid).toBe(true);
+  });
+
+  it('blocks real biographies, enables Pass 2 disambiguation, and accepts car/tea/spacecraft title variants on random', async () => {
+    const carQ: CuratedQuestion = {
+      id: 'random-v2-car-brands',
+      category: 'random',
+      text: 'Car brands & automakers',
+      poolSize: 'open',
+      estimatedAnswerCount: 200,
+      answers: [],
+      verifyRule: {
+        requireAny: ['car brand', 'car brands', 'car manufacturer', 'automobile manufacturer'],
+        excludeAny: ['mammal', 'electrical engineer', 'inventor'],
+        disambigHint: 'car manufacturer',
+      },
+    };
+    const teslaRejected = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Nikola Tesla',
+          description: 'Serbian-American inventor and electrical engineer (1856–1943)',
+          categories: ['1856 births', '1943 deaths', 'Serbian inventors'],
+          extract: 'Nikola Tesla was a Serbian-American engineer, futurist, and inventor.',
+          pageviews: { '2026-11-20': 40000 },
+        },
+      ]),
+    })({ question: carQ, rawInput: 'Nikola Tesla' });
+    expect(teslaRejected.valid).toBe(false);
+
+    let jaguarCalls = 0;
+    const jaguarAccepted = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        jaguarCalls += 1;
+        return makeMock(
+          jaguarCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Jaguar',
+                  description: 'Large felid native to the Americas',
+                  categories: ['Panthera', 'Mammals of South America'],
+                  extract: 'The jaguar is a large cat species and the only living member of the genus Panthera native to the Americas.',
+                  pageviews: { '2026-11-20': 25000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Jaguar Cars',
+                  description: 'British luxury car marque',
+                  categories: ['Car brands', 'Luxury motor vehicle manufacturers'],
+                  extract: 'Jaguar is the luxury vehicle brand of Jaguar Land Rover.',
+                  pageviews: { '2026-11-20': 14000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: carQ, rawInput: 'Jaguar' });
+    expect(jaguarAccepted.valid).toBe(true);
+    expect(jaguarCalls).toBe(2);
+
+    const fruitQ: CuratedQuestion = {
+      id: 'random-fruits-botanical',
+      category: 'random',
+      text: 'Fruits & berries',
+      poolSize: 'open',
+      estimatedAnswerCount: 250,
+      answers: [],
+      verifyRule: {
+        requireAny: ['fruit', 'edible fruit'],
+        excludeAny: ['technology company', 'multinational technology'],
+        disambigHint: 'fruit',
+      },
+    };
+    let appleCalls = 0;
+    const appleAccepted = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        appleCalls += 1;
+        return makeMock(
+          appleCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Apple Inc.',
+                  description: 'American multinational technology company',
+                  categories: ['Technology companies based in California'],
+                  extract: 'Apple Inc. is an American multinational corporation and technology company.',
+                  pageviews: { '2026-11-20': 60000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Apple',
+                  description: 'Edible fruit',
+                  categories: ['Apples', 'Fruits originating in Asia'],
+                  extract: 'An apple is a round, edible fruit produced by an apple tree.',
+                  pageviews: { '2026-11-20': 22000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: fruitQ, rawInput: 'Apple' });
+    expect(appleAccepted.valid).toBe(true);
+    expect(appleCalls).toBe(2);
+
+    const spaceQ: CuratedQuestion = {
+      id: 'random-v2-spacecraft-rockets',
+      category: 'random',
+      text: 'Space telescopes, rockets & probes',
+      poolSize: 'medium',
+      estimatedAnswerCount: 120,
+      answers: [],
+      verifyRule: {
+        requireAny: ['spacecraft', 'space telescope', 'space telescopes', 'space shuttle', 'space shuttles'],
+        excludeAny: ['astronomer'],
+        disambigHint: 'spacecraft',
+      },
+    };
+    const edwinRejected = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Edwin Hubble',
+          description: 'American astronomer (1889–1953)',
+          categories: ['1889 births', '1953 deaths', 'American astronomers'],
+          extract: 'Edwin Powell Hubble was an American astronomer.',
+          pageviews: { '2026-11-20': 12000 },
+        },
+      ]),
+    })({ question: spaceQ, rawInput: 'Edwin Hubble' });
+    expect(edwinRejected.valid).toBe(false);
+
+    const challengerAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Space Shuttle Challenger',
+          description: 'NASA Space Shuttle orbiter',
+          categories: ['Space Shuttles', 'Spacecraft launched in 1983'],
+          extract: 'Space Shuttle Challenger was a NASA Space Shuttle orbiter.',
+          pageviews: { '2026-11-20': 18000 },
+        },
+      ]),
+    })({ question: spaceQ, rawInput: 'Challenger' });
+    expect(challengerAccepted.valid).toBe(true);
+
+    const hubbleAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Hubble Space Telescope',
+          description: 'Space telescope launched in 1990',
+          categories: ['Space telescopes', 'NASA space observatories'],
+          extract: 'The Hubble Space Telescope is a space telescope that was launched into low Earth orbit in 1990.',
+          pageviews: { '2026-11-20': 25000 },
+        },
+      ]),
+    })({ question: spaceQ, rawInput: 'Hubble' });
+    expect(hubbleAccepted.valid).toBe(true);
+
+    const coffeeQ: CuratedQuestion = {
+      id: 'random-v2-coffee-tea-drinks',
+      category: 'random',
+      text: 'Coffee drinks & tea varieties',
+      poolSize: 'medium',
+      estimatedAnswerCount: 100,
+      answers: [],
+      verifyRule: {
+        requireAny: ['coffee', 'coffee drinks', 'tea', 'flavored teas'],
+        excludeAny: ['soft drink'],
+        disambigHint: 'coffee tea',
+      },
+    };
+    const americanoAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Caffè Americano',
+          description: 'Type of coffee drink',
+          categories: ['Coffee drinks'],
+          extract: 'Caffè Americano is a type of coffee drink prepared by diluting an espresso shot with hot water.',
+          pageviews: { '2026-11-20': 9000 },
+        },
+      ]),
+    })({ question: coffeeQ, rawInput: 'Americano' });
+    expect(americanoAccepted.valid).toBe(true);
+
+    const earlGreyAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Earl Grey tea',
+          description: 'Tea blend flavoured with bergamot oil',
+          categories: ['Flavored teas', 'Black teas'],
+          extract: 'Earl Grey tea is a tea blend flavoured with oil of bergamot.',
+          pageviews: { '2026-11-20': 11000 },
+        },
+      ]),
+    })({ question: coffeeQ, rawInput: 'Earl Grey' });
+    expect(earlGreyAccepted.valid).toBe(true);
+
+    const currencyQ: CuratedQuestion = {
+      id: 'random-world-currencies',
+      category: 'random',
+      text: 'Official world currencies',
+      poolSize: 'open',
+      estimatedAnswerCount: 180,
+      answers: [],
+      verifyRule: {
+        requireAny: ['currency', 'official currency'],
+        disambigHint: 'currency',
+      },
+    };
+    const usdAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'United States dollar',
+          description: 'Currency',
+          categories: ['Circulating currencies', 'Currencies with ISO 4217 code'],
+          extract: 'The United States dollar (symbol: $; currency code: USD) is the official currency of the United States.',
+          pageviews: { '2026-11-20': 25000 },
+        },
+      ]),
+    })({ question: currencyQ, rawInput: 'US Dollar' });
+    expect(usdAccepted.valid).toBe(true);
+
+    const weatherQ: CuratedQuestion = {
+      id: 'random-v2-weather-phenomena',
+      category: 'random',
+      text: 'Weather & atmospheric phenomena',
+      poolSize: 'medium',
+      estimatedAnswerCount: 100,
+      answers: [],
+      verifyRule: {
+        requireAny: ['meteorological phenomena', 'tropical cyclone'],
+        disambigHint: 'weather',
+      },
+    };
+    const hurricaneAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Tropical cyclone',
+          description: 'Rapidly rotating storm system',
+          categories: ['Meteorological phenomena', 'Tropical cyclones'],
+          extract: 'A tropical cyclone is a rapidly rotating storm system with a low-pressure area, a closed low-level atmospheric circulation, strong winds, and a spiral arrangement of thunderstorms that produce heavy rain and squalls. Depending on its location and strength, a tropical cyclone is called a hurricane (), typhoon (), tropical storm, cyclonic storm, or simply cyclone.',
+          pageviews: { '2026-11-20': 15000 },
+        },
+      ]),
+    })({ question: weatherQ, rawInput: 'Hurricane' });
+    expect(hurricaneAccepted.valid).toBe(true);
+
+    const treeQ: CuratedQuestion = {
+      id: 'random-v2-trees',
+      category: 'random',
+      text: 'Trees of the world',
+      poolSize: 'open',
+      estimatedAnswerCount: 300,
+      answers: [],
+      verifyRule: {
+        requireAny: ['tree', 'trees', 'deciduous'],
+        disambigHint: 'tree',
+      },
+    };
+    const baobabAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Adansonia',
+          description: 'Genus of trees known as baobab',
+          categories: ['Malvaceae genera'],
+          extract: 'Adansonia is a genus of medium-to-large deciduous trees known as baobabs ( ; also UK: , US: ) or boababs.',
+          pageviews: { '2026-11-20': 9000 },
+        },
+      ]),
+    })({ question: treeQ, rawInput: 'Baobab' });
+    expect(baobabAccepted.valid).toBe(true);
+
+    const flowerQ: CuratedQuestion = {
+      id: 'random-v2-flowers',
+      category: 'random',
+      text: 'Flowers & flowering plants',
+      poolSize: 'open',
+      estimatedAnswerCount: 400,
+      answers: [],
+      verifyRule: {
+        requireAny: ['flowering plant', 'flowering plants', 'flower', 'flowers'],
+        excludeAny: ['color', 'shades of'],
+        disambigHint: 'flower',
+      },
+    };
+    const lavenderAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Lavandula',
+          description: 'Genus of plants',
+          categories: ['Lamiaceae genera', 'Melliferous flowers'],
+          extract: 'Lavandula (common name lavender) is a genus of 47 known species of perennial flowering plants in the sage family, Lamiaceae.',
+          pageviews: { '2026-11-20': 8000 },
+        },
+        {
+          index: 2,
+          title: 'Lavender (color)',
+          description: 'Light shade of purple',
+          categories: ['Shades of purple'],
+          extract: 'Lavender is a light shade of purple or violet.',
+          pageviews: { '2026-11-20': 6000 },
+        },
+      ]),
+    })({ question: flowerQ, rawInput: 'Lavender' });
+    expect(lavenderAccepted.valid).toBe(true);
+
+    const sunflowerAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Common sunflower',
+          description: 'Species of flowering plant',
+          categories: ['Helianthus', 'Garden plants of North America'],
+          extract: 'The common sunflower (Helianthus annuus) is a large annual forb in the daisy family Asteraceae.',
+          pageviews: { '2026-11-20': 14000 },
+        },
+      ]),
+    })({ question: flowerQ, rawInput: 'Sunflower' });
+    expect(sunflowerAccepted.valid).toBe(true);
   });
 });
