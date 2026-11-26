@@ -441,4 +441,19 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
       'Simon and Garfunkel',
     );
   });
+
+  it('blocks entity-vs-object omitted head-noun shorthands ("Iron Man" != "Iron Man Armor") and planet-vs-species prefixes ("Krypton" != "Kryptonians") on superheroes', () => {
+    const weaponsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'heroes-iconic-weapons-artifacts')!;
+    const alienQ = ALL_QUESTION_PACKS.find((q) => q.id === 'heroes-v2-symbiotes-alien-races')!;
+
+    expect(findCuratedMatch(weaponsQ, 'Iron Man')).toBeNull();
+    expect(findCuratedMatch(weaponsQ, 'Captain America')).toBeNull();
+    expect(findCuratedMatch(weaponsQ, 'Iron Man Armor')?.answer.canonical).toBe('Iron Man Armor');
+    expect(findCuratedMatch(weaponsQ, 'Iron Man Suit')?.answer.canonical).toBe('Iron Man Armor');
+
+    expect(findCuratedMatch(alienQ, 'Krypton')).toBeNull();
+    expect(findCuratedMatch(alienQ, 'Asgard')).toBeNull();
+    expect(findCuratedMatch(alienQ, 'Kryptonian')?.answer.canonical).toBe('Kryptonians');
+    expect(findCuratedMatch(alienQ, 'Kryptonians')?.answer.canonical).toBe('Kryptonians');
+  });
 });

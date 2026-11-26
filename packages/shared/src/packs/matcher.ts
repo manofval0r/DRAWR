@@ -816,6 +816,12 @@ export function findCuratedMatch(
 
     for (const item of index.items) {
       if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
+      if (
+        question.category === 'superheroes' &&
+        item.keys.some((k) => k.startsWith(norm) && /^(?:ian|ians)$/.test(k.slice(norm.length)))
+      ) {
+        continue;
+      }
       // Block guesses stopping cleanly at a CamelCase word boundary ("Chrome" -> "ChromeOS", "Java" -> "JavaScript")
       const stopsAtCamelBoundary = item.camelSplitKeys.some(
         (ck) => ck.startsWith(`${norm} `) || ck.split(' ').includes(norm),
@@ -966,9 +972,35 @@ export function findCuratedMatch(
   } else if (inputTokens.length >= 2) {
     // Multi-token subset match (100% of player's salient tokens match candidate tokens with dist <= 1 or metaphone)
     const inputHasConjunction = /\band\b/i.test(norm);
+    const omittedObjectHeadNouns = new Set([
+      'armor',
+      'suit',
+      'shield',
+      'hammer',
+      'ring',
+      'claws',
+      'trident',
+      'board',
+      'glider',
+      'tower',
+      'mansion',
+      'compound',
+      'manor',
+      'building',
+      'city',
+    ]);
     const subsetMatches: IndexedAnswer[] = [];
     for (const item of index.items) {
       if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
+      if (
+        question.category === 'superheroes' &&
+        item.salientTokens.length > inputTokens.length
+      ) {
+        const lastToken = item.salientTokens[item.salientTokens.length - 1];
+        if (lastToken && omittedObjectHeadNouns.has(lastToken) && !inputTokens.includes(lastToken)) {
+          continue;
+        }
+      }
       if (
         inputHasConjunction &&
         !/\band\b|&/i.test(item.answer.canonical) &&
