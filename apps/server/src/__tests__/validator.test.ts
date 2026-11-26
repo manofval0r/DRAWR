@@ -177,4 +177,29 @@ describe('Fast answer validator and Drawn Once ledger', () => {
       expect(accepted.canonical).toBe('J. Robert Oppenheimer');
     }
   });
+
+  it('rejects non-music film/game/book parentheticals on music before exactMap matching', async () => {
+    const validator = new AnswerValidator(ALL_QUESTION_PACKS);
+
+    const rejected = await validator.validate({
+      questionId: 'music-v2-movie-soundtrack-songs',
+      rawInput: 'Ghostbusters (film)',
+      playerName: 'Tester',
+      usedCanonicalKeys: new Set(),
+      remainingMs: 10000,
+    });
+    expect(rejected).toEqual({ valid: false, reason: 'invalid' });
+
+    const accepted = await validator.validate({
+      questionId: 'music-v2-movie-soundtrack-songs',
+      rawInput: 'Ghostbusters',
+      playerName: 'Tester',
+      usedCanonicalKeys: new Set(),
+      remainingMs: 10000,
+    });
+    expect(accepted.valid).toBe(true);
+    if (accepted.valid) {
+      expect(accepted.canonical).toBe('Ghostbusters');
+    }
+  });
 });

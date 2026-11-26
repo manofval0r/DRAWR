@@ -427,4 +427,18 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
       'J. Robert Oppenheimer',
     );
   });
+
+  it('blocks conjunction token-swaps ("Drum and Bass" != "Bass Drum") and non-music parentheticals on music prompts', () => {
+    const percQ = ALL_QUESTION_PACKS.find((q) => q.id === 'music-v2-percussion-instruments')!;
+    const ostQ = ALL_QUESTION_PACKS.find((q) => q.id === 'music-v2-movie-soundtrack-songs')!;
+    const countryQ = ALL_QUESTION_PACKS.find((q) => q.id === 'music-country-folk-stars')!;
+
+    expect(findCuratedMatch(percQ, 'Drum and Bass')).toBeNull();
+    expect(findCuratedMatch(percQ, 'Bass Drum')?.answer.canonical).toBe('Bass Drum');
+    expect(findCuratedMatch(ostQ, 'Ghostbusters (film)')).toBeNull();
+    expect(findCuratedMatch(ostQ, 'Ghostbusters')?.answer.canonical).toBe('Ghostbusters');
+    expect(findCuratedMatch(countryQ, 'Simon and Garfunkel')?.answer.canonical).toBe(
+      'Simon and Garfunkel',
+    );
+  });
 });

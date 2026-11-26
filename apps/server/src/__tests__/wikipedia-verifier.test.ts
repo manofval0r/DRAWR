@@ -2832,4 +2832,639 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     })({ question: entQ, rawInput: 'Isaac Newton' });
     expect(newtonBlocked.valid).toBe(false);
   });
+
+  it('enforces music minYear/maxYear taxonomy and year-eclipsed dominant guard', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: pages.map((p) => ({
+                ...p,
+                categories: Array.isArray(p.categories)
+                  ? (p.categories as Array<string | { title: string }>).map((c) =>
+                      typeof c === 'string' ? { title: `Category:${c}` } : c,
+                    )
+                  : [],
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch;
+
+    const makeSequential = (
+      pass1Pages: Array<Record<string, unknown>>,
+      pass2Pages: Array<Record<string, unknown>>,
+    ) => {
+      let callCount = 0;
+      return (async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        callCount += 1;
+        return makeMock(callCount === 1 ? pass1Pages : pass2Pages)(_input, _init);
+      }) as unknown as typeof fetch;
+    };
+
+    const hits70sQ: CuratedQuestion = {
+      id: 'music-v2-1970s-hits',
+      category: 'music',
+      text: 'Iconic hit songs from the 1970s',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      verifyRule: {
+        requireAny: ['songs', 'singles', 'song by', 'single by', 'ballad'],
+        excludeAny: ['studio albums', 'fictional'],
+        minYear: 1970,
+        maxYear: 1979,
+        disambigHint: 'song',
+      },
+      answers: [],
+    };
+
+    const queen70s = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Bohemian Rhapsody',
+          description: '1975 song by Queen',
+          categories: ['1975 singles', '1975 songs', 'Queen (band) songs'],
+          extract: 'Bohemian Rhapsody is a song by the British rock band Queen.',
+          pageviews: { '2026-11-20': 40000 },
+          length: 95000,
+        },
+      ]),
+    })({ question: hits70sQ, rawInput: 'Bohemian Rhapsody' });
+    expect(queen70s.valid).toBe(true);
+
+    const starWarsMovieBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Star Wars (film)',
+          description: '1977 American epic space opera film',
+          categories: ['1977 films', 'English-language films'],
+          extract: 'Star Wars is a 1977 American epic space opera film.',
+        },
+      ]),
+    })({ question: hits70sQ, rawInput: 'Star Wars' });
+    expect(starWarsMovieBlocked.valid).toBe(false);
+
+    const blindingLightsBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Blinding Lights',
+          description: '2019 single by the Weeknd',
+          categories: ['2019 singles', '2020 songs', 'The Weeknd songs'],
+          extract: 'Blinding Lights is a song by the Canadian singer the Weeknd.',
+        },
+      ]),
+    })({ question: hits70sQ, rawInput: 'Blinding Lights' });
+    expect(blindingLightsBlocked.valid).toBe(false);
+
+    const hits20sQ: CuratedQuestion = {
+      id: 'music-v2-2020s-hits',
+      category: 'music',
+      text: 'Iconic hit songs from the 2020s',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['songs', 'singles', 'song by', 'single by'],
+        excludeAny: ['studio albums', 'fictional'],
+        minYear: 2020,
+        maxYear: 2029,
+        disambigHint: 'song',
+      },
+      answers: [],
+    };
+    const billieJeanBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'Billie Jean',
+            description: '1983 single by Michael Jackson',
+            categories: ['1983 singles', '1983 songs', 'Michael Jackson songs'],
+            extract: 'Billie Jean is a song by American singer Michael Jackson.',
+            pageviews: { '2026-11-20': 90000 },
+            length: 120000,
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Billie Jean (indie track)',
+            description: '2021 single by Unknown Artist',
+            categories: ['2021 singles', '2021 songs'],
+            extract: 'Billie Jean is a 2021 song.',
+            pageviews: { '2026-11-20': 120 },
+            length: 1800,
+          },
+        ],
+      ),
+    })({ question: hits20sQ, rawInput: 'Billie Jean' });
+    expect(billieJeanBlocked.valid).toBe(false);
+  });
+
+  it('runs music Pass 2 cross-entity disambiguation while preserving priorExactExcluded on non-exact titles', async () => {
+    const makeSequential = (
+      pass1Pages: Array<Record<string, unknown>>,
+      pass2Pages: Array<Record<string, unknown>>,
+    ) => {
+      let callCount = 0;
+      return (async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        callCount += 1;
+        const pages = callCount === 1 ? pass1Pages : pass2Pages;
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: pages.map((p) => ({
+                ...p,
+                categories: Array.isArray(p.categories)
+                  ? (p.categories as Array<string | { title: string }>).map((c) =>
+                      typeof c === 'string' ? { title: `Category:${c}` } : c,
+                    )
+                  : [],
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as unknown as typeof fetch;
+    };
+
+    const hits80sQ: CuratedQuestion = {
+      id: 'music-v2-1980s-hits',
+      category: 'music',
+      text: 'Iconic hit songs from the 1980s',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      verifyRule: {
+        requireAny: ['songs', 'singles', 'song by', 'single by'],
+        excludeAny: ['studio albums'],
+        minYear: 1980,
+        maxYear: 1989,
+        disambigHint: 'song',
+      },
+      answers: [],
+    };
+    const thrillerSong = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'Thriller (album)',
+            description: '1982 studio album by Michael Jackson',
+            categories: ['1982 albums', 'Michael Jackson studio albums'],
+            extract: 'Thriller is the sixth studio album by Michael Jackson.',
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Thriller (song)',
+            description: '1983 song by Michael Jackson',
+            categories: ['1983 singles', '1983 songs', 'Michael Jackson songs'],
+            extract: 'Thriller is a song recorded by Michael Jackson.',
+            pageviews: { '2026-11-20': 15000 },
+          },
+        ],
+      ),
+    })({ question: hits80sQ, rawInput: 'Thriller' });
+    expect(thrillerSong.valid).toBe(true);
+    if (thrillerSong.valid) {
+      expect(thrillerSong.canonical).toBe('Thriller');
+    }
+
+    const windQ: CuratedQuestion = {
+      id: 'music-v2-wind-instruments',
+      category: 'music',
+      text: 'Brass & woodwind instruments',
+      poolSize: 'medium',
+      estimatedAnswerCount: 65,
+      verifyRule: {
+        requireAny: ['woodwind instruments', 'brass instruments', 'wind instruments'],
+        excludeAny: ['string instruments'],
+        disambigHint: 'instrument',
+      },
+      answers: [],
+    };
+    const guitarWindBlocked = await createWikipediaVerifier({
+      fetchImpl: makeSequential(
+        [
+          {
+            index: 1,
+            title: 'Guitar',
+            description: 'Stringed musical instrument',
+            categories: ['String instruments', 'Plucked string instruments'],
+            extract: 'The guitar is a fretted musical instrument that typically has six strings.',
+          },
+        ],
+        [
+          {
+            index: 1,
+            title: 'Guitar flute',
+            description: 'Woodwind instrument',
+            categories: ['Woodwind instruments'],
+            extract: 'Guitar flute is an instrument.',
+          },
+        ],
+      ),
+    })({ question: windQ, rawInput: 'Guitar' });
+    expect(guitarWindBlocked.valid).toBe(false);
+  });
+
+  it('prevents cross-category keyword bridging, locks music year to original release, blocks non-music parentheticals, and matches ampersand-and titles', async () => {
+    const makeMock = (pages: Array<Record<string, unknown>>) =>
+      (async () =>
+        new Response(
+          JSON.stringify({
+            query: {
+              pages: pages.map((p) => ({
+                ...p,
+                categories: Array.isArray(p.categories)
+                  ? (p.categories as Array<string | { title: string }>).map((c) =>
+                      typeof c === 'string' ? { title: `Category:${c}` } : c,
+                    )
+                  : [],
+              })),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch;
+
+    const rockQ: CuratedQuestion = {
+      id: 'music-v2-rock-albums',
+      category: 'music',
+      text: 'Iconic rock albums',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['rock album'],
+        excludeAny: ['hip hop album', 'rapper', 'living people'],
+        disambigHint: 'album',
+      },
+      answers: [],
+    };
+    const illmaticBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Illmatic',
+          description: '1994 studio album by Nas',
+          categories: [
+            '1994 debut albums',
+            'Albums produced by Pete Rock',
+            'Albums produced by Q-Tip (musician)',
+          ],
+          extract: 'Illmatic is the debut studio album by Nas.',
+        },
+      ]),
+    })({ question: rockQ, rawInput: 'Illmatic' });
+    expect(illmaticBlocked.valid).toBe(false);
+
+    const hits90sQ: CuratedQuestion = {
+      id: 'music-90s-2000s-anthems',
+      category: 'music',
+      text: 'Iconic hit songs from the 1990s & 2000s',
+      poolSize: 'open',
+      estimatedAnswerCount: 200,
+      verifyRule: {
+        requireAny: ['song', 'single', 'ballad'],
+        excludeAny: ['album', 'feature film', 'living people'],
+        minYear: 1990,
+        maxYear: 2009,
+        disambigHint: 'song',
+      },
+      answers: [],
+    };
+    const hits70sQ: CuratedQuestion = {
+      id: 'music-v2-1970s-hits',
+      category: 'music',
+      text: 'Iconic hit songs from the 1970s',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      verifyRule: {
+        requireAny: ['song', 'single', 'ballad'],
+        excludeAny: ['album', 'feature film', 'living people'],
+        minYear: 1970,
+        maxYear: 1979,
+        disambigHint: 'song',
+      },
+      answers: [],
+    };
+    const queenPages = [
+      {
+        index: 1,
+        title: 'Bohemian Rhapsody',
+        description: '1975 single by Queen',
+        categories: ['1975 singles', '1975 songs', '1991 singles'],
+        extract: 'Bohemian Rhapsody is a song by Queen.',
+        pageviews: { '2026-11-20': 16000 },
+      },
+    ];
+    const queenReissueBlocked = await createWikipediaVerifier({
+      fetchImpl: makeMock(queenPages),
+    })({ question: hits90sQ, rawInput: 'Bohemian Rhapsody' });
+    expect(queenReissueBlocked.valid).toBe(false);
+    const queen70sAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock(queenPages),
+    })({ question: hits70sQ, rawInput: 'Bohemian Rhapsody' });
+    expect(queen70sAccepted.valid).toBe(true);
+
+    const ostQ: CuratedQuestion = {
+      id: 'music-v2-movie-soundtrack-songs',
+      category: 'music',
+      text: 'Iconic movie soundtrack songs',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      verifyRule: {
+        requireAny: ['soundtrack', 'film'],
+        requireAlsoAny: ['song', 'single'],
+        excludeAny: ['album', 'feature film'],
+        disambigHint: 'song',
+      },
+      answers: [],
+    };
+    const ostFetch = vi.fn(makeMock([]));
+    const ghostbustersBlocked = await createWikipediaVerifier({
+      fetchImpl: ostFetch as unknown as typeof fetch,
+    })({ question: ostQ, rawInput: 'Ghostbusters (film)' });
+    expect(ghostbustersBlocked.valid).toBe(false);
+    expect(ostFetch).not.toHaveBeenCalled();
+
+    const countryQ: CuratedQuestion = {
+      id: 'music-country-folk-stars',
+      category: 'music',
+      text: 'Country, Folk & Americana music icons',
+      poolSize: 'open',
+      estimatedAnswerCount: 180,
+      verifyRule: {
+        requireAny: ['folk rock', 'folk music', 'country music'],
+        requireAlsoAny: ['musical duo', 'singer', 'musician'],
+        excludeAny: ['album', 'song'],
+        disambigHint: 'country singer',
+      },
+      answers: [],
+    };
+    const simonAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Simon & Garfunkel',
+          description: 'American musical duo',
+          categories: ['Folk rock duos', 'Folk rock groups from New York (state)'],
+          extract: 'Simon & Garfunkel were an American musical duo.',
+          pageviews: { '2026-11-20': 9000 },
+        },
+      ]),
+    })({ question: countryQ, rawInput: 'Simon and Garfunkel' });
+    expect(simonAccepted.valid).toBe(true);
+
+    const discographyQ: CuratedQuestion = {
+      id: 'music-v2-hiphop-albums',
+      category: 'music',
+      text: 'Iconic hip-hop albums',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      answers: [],
+      verifyRule: {
+        requireAll: ['album'],
+        requireAny: ['hip hop', 'rap'],
+        excludeAny: ['rock band'],
+        disambigHint: 'album',
+      },
+    };
+    const discographyRejected = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Kendrick Lamar discography',
+          description: 'Discography of American rapper Kendrick Lamar',
+          categories: ['Hip hop discographies', 'Studio albums'],
+          extract: 'The discography of hip hop artist Kendrick Lamar includes studio album releases.',
+          pageviews: { '2026-11-20': 12000 },
+        },
+      ]),
+    })({ question: discographyQ, rawInput: 'Kendrick Lamar' });
+    expect(discographyRejected.valid).toBe(false);
+
+    const rockAlbumQ: CuratedQuestion = {
+      id: 'music-v2-rock-albums',
+      category: 'music',
+      text: 'Iconic rock albums',
+      poolSize: 'open',
+      estimatedAnswerCount: 120,
+      answers: [],
+      verifyRule: {
+        requireAll: ['album'],
+        requireAny: ['rock album'],
+        excludeAny: ['rock band'],
+        disambigHint: 'album',
+      },
+    };
+    let beatlesCalls = 0;
+    const beatlesRejected = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        beatlesCalls += 1;
+        return makeMock(
+          beatlesCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'The Beatles',
+                  description: 'English rock band',
+                  categories: ['English rock bands'],
+                  extract: 'The Beatles were an English rock band formed in Liverpool in 1960.',
+                  pageviews: { '2026-11-20': 50000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'The Beatles (album)',
+                  description: '1968 studio album by the Beatles',
+                  categories: ['1968 albums', 'The Beatles albums', 'Rock albums by English artists'],
+                  extract:
+                    'The Beatles, also known colloquially as the White Album, is a rock album by the English rock band the Beatles.',
+                  pageviews: { '2026-11-20': 20000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: rockAlbumQ, rawInput: 'The Beatles' });
+    expect(beatlesRejected.valid).toBe(false);
+    expect(beatlesCalls).toBe(1);
+
+    const genreQ: CuratedQuestion = {
+      id: 'music-genres-subgenres',
+      category: 'music',
+      text: 'Music genres & subgenres',
+      poolSize: 'open',
+      estimatedAnswerCount: 200,
+      answers: [],
+      verifyRule: {
+        requireAny: ['music genre'],
+        excludeAny: ['living people'],
+        disambigHint: 'music genre',
+      },
+    };
+    const bluegrassAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Bluegrass music',
+          description: 'Genre of American roots music and sub-genre of country music',
+          categories: ['American folk music', 'Bluegrass music'],
+          extract: 'Bluegrass music is a music genre of American roots music.',
+          pageviews: { '2026-11-20': 10000 },
+        },
+      ]),
+    })({ question: genreQ, rawInput: 'Bluegrass' });
+    expect(bluegrassAccepted.valid).toBe(true);
+
+    const festivalQ: CuratedQuestion = {
+      id: 'music-v2-festivals',
+      category: 'music',
+      text: 'Iconic music festivals worldwide',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [],
+      verifyRule: {
+        requireAny: ['music festival'],
+        excludeAny: ['film festival'],
+        disambigHint: 'music festival',
+      },
+    };
+    const glastoAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 2,
+          title: 'Glastonbury Festival',
+          description: 'Performing arts festival in England',
+          categories: ['Music festivals in England'],
+          extract: 'Glastonbury Festival is a major music festival held in Somerset, England.',
+          pageviews: { '2026-11-20': 15000 },
+        },
+      ]),
+    })({ question: festivalQ, rawInput: 'Glastonbury' });
+    expect(glastoAccepted.valid).toBe(true);
+
+    const gearQ: CuratedQuestion = {
+      id: 'music-v2-audio-gear-brands',
+      category: 'music',
+      text: 'Musical instrument, audio gear & streaming brands',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [],
+      verifyRule: {
+        requireAny: ['musical instrument', 'synthesizer'],
+        excludeAny: ['singer', 'births', 'deaths'],
+        disambigHint: 'audio company',
+      },
+    };
+    let rolandCalls = 0;
+    const rolandAccepted = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        rolandCalls += 1;
+        return makeMock(
+          rolandCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Roland',
+                  description: 'Frankish military leader under Charlemagne',
+                  categories: ['778 deaths', 'Frankish warriors'],
+                  extract: 'Roland was a Frankish military leader under Charlemagne.',
+                  pageviews: { '2026-11-20': 8000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Roland Corporation',
+                  description: 'Japanese musical equipment manufacturer',
+                  categories: ['Synthesizer manufacturing companies of Japan'],
+                  extract:
+                    'Roland Corporation is a Japanese manufacturer of electronic musical instrument gear.',
+                  pageviews: { '2026-11-20': 6000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: gearQ, rawInput: 'Roland' });
+    expect(rolandAccepted.valid).toBe(true);
+
+    const moogAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Moog',
+          description: 'Topics referred to by the same term',
+          categories: ['Disambiguation pages'],
+          extract: 'Moog may refer to:',
+          pageviews: { '2026-11-20': 100 },
+        },
+        {
+          index: 2,
+          title: 'Moog Music',
+          description: 'American synthesizer manufacturer',
+          categories: ['Synthesizer manufacturing companies of the United States'],
+          extract: 'Moog Music is an American synthesizer manufacturer.',
+          pageviews: { '2026-11-20': 5000 },
+        },
+      ]),
+    })({ question: gearQ, rawInput: 'Moog' });
+    expect(moogAccepted.valid).toBe(true);
+
+    const labelQ: CuratedQuestion = {
+      id: 'music-labels-festivals',
+      category: 'music',
+      text: 'Famous record labels',
+      poolSize: 'open',
+      estimatedAnswerCount: 150,
+      answers: [],
+      verifyRule: {
+        requireAny: ['record label', 'record labels'],
+        excludeAny: ['studio album'],
+        disambigHint: 'record label',
+      },
+    };
+    let thrillerCalls = 0;
+    const thrillerLabelRejected = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        thrillerCalls += 1;
+        return makeMock(
+          thrillerCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Thriller',
+                  description: 'Topics referred to by the same term',
+                  categories: ['Disambiguation pages'],
+                  extract: 'Thriller may refer to:',
+                  pageviews: { '2026-11-20': 500 },
+                },
+                {
+                  index: 2,
+                  title: 'Thriller (album)',
+                  description: '1982 studio album by Michael Jackson',
+                  categories: ['1982 albums', 'Michael Jackson albums'],
+                  extract: 'Thriller is the sixth studio album by American singer Michael Jackson.',
+                  pageviews: { '2026-11-20': 50000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Thriller Records',
+                  description: 'American independent record label',
+                  categories: ['American record labels', 'Heavy metal record labels'],
+                  extract: 'Thriller Records is an American independent record label.',
+                  pageviews: { '2026-11-20': 1500 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: labelQ, rawInput: 'Thriller' });
+    expect(thrillerLabelRejected.valid).toBe(false);
+  });
 });

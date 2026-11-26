@@ -1,5 +1,6 @@
 import type { CuratedAnswer, CuratedQuestion } from './types';
 import {
+  NON_MUSIC_PARENTHETICAL_RE,
   NON_PERSON_PARENTHETICAL_RE,
   doubleMetaphoneToken,
   normalizeGuess,
@@ -7,6 +8,7 @@ import {
 } from './phonetic';
 
 export {
+  NON_MUSIC_PARENTHETICAL_RE,
   NON_PERSON_PARENTHETICAL_RE,
   normalizeGuess,
   phoneticNormalize,
@@ -631,6 +633,9 @@ export function findCuratedMatch(
   if (question.category === 'famous_people' && NON_PERSON_PARENTHETICAL_RE.test(rawInput.trim())) {
     return null;
   }
+  if (question.category === 'music' && NON_MUSIC_PARENTHETICAL_RE.test(rawInput.trim())) {
+    return null;
+  }
   const norm = normalizeGuess(rawInput);
   if (!norm) return null;
 
@@ -960,9 +965,17 @@ export function findCuratedMatch(
     }
   } else if (inputTokens.length >= 2) {
     // Multi-token subset match (100% of player's salient tokens match candidate tokens with dist <= 1 or metaphone)
+    const inputHasConjunction = /\band\b/i.test(norm);
     const subsetMatches: IndexedAnswer[] = [];
     for (const item of index.items) {
       if (hasConflictingInstallmentNumber(norm, item.canonicalKey)) continue;
+      if (
+        inputHasConjunction &&
+        !/\band\b|&/i.test(item.answer.canonical) &&
+        !item.keys.some((k) => /\band\b/i.test(k))
+      ) {
+        continue;
+      }
       const allTokensMatched = inputTokens.every((itok) => {
         const [imp] = doubleMetaphoneToken(itok);
         return item.salientTokens.some((ctok, idx) => {
