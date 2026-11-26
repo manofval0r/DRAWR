@@ -343,8 +343,10 @@ export default function CircleBoardScreen() {
   const [turnNonce, setTurnNonce] = useState<number>(0);
   const seatsRef = useRef<PlayerSeat[]>([]);
   const activePlayerIdRef = useRef<string>('');
+  const turnNonceRef = useRef<number>(0);
   seatsRef.current = seats;
   activePlayerIdRef.current = activePlayerId;
+  turnNonceRef.current = turnNonce;
   const [promptIdx, setPromptIdx] = useState(0);
   const [lifecycle, setLifecycle] = useState(() =>
     createQuestionLifecycle({
@@ -1352,8 +1354,9 @@ export default function CircleBoardScreen() {
       }) ?? alive[0]!.playerId;
 
     activePlayerIdRef.current = nextId;
+    turnNonceRef.current += 1;
     setActivePlayerId(nextId);
-    setTurnNonce((n) => n + 1);
+    setTurnNonce(turnNonceRef.current);
     armTurnClock(
       nextId,
       activeLifecycle.poolSize,
@@ -1442,6 +1445,9 @@ export default function CircleBoardScreen() {
   }, [activePlayerId, matchStatus, promptIdx, turnNonce, wsConnected]);
 
   const commitWordForPlayer = (playerId: string, canonical: string, baseScore: number) => {
+    if (activePlayerIdRef.current && activePlayerIdRef.current !== playerId) {
+      return;
+    }
     const key = normalizeGuess(canonical);
     usedKeysRef.current.add(key);
     const prevCount = globalDrawsRef.current.get(key) ?? 0;
@@ -1620,6 +1626,7 @@ export default function CircleBoardScreen() {
       return;
     }
 
+    const submitTurnNonce = turnNonceRef.current;
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match) {
       const appSettings = await loadSettings(AsyncStorage);
@@ -1633,6 +1640,14 @@ export default function CircleBoardScreen() {
         },
         appSettings.serverHost,
       );
+      // Guard against stale async validation resolving after turn expired or advanced
+      if (
+        activePlayerIdRef.current !== profile.playerId ||
+        expiredHandledRef.current ||
+        turnNonceRef.current !== submitTurnNonce
+      ) {
+        return;
+      }
       if (remote?.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
@@ -1702,6 +1717,7 @@ export default function CircleBoardScreen() {
           }
         : s,
     );
+    seatsRef.current = updatedSeats;
     setSeats(updatedSeats);
     showStamp('SKIPPED', 'Lost 1 clover leaf · Fresh question', COLORS.rarity.drawn_once);
 
@@ -1743,8 +1759,9 @@ export default function CircleBoardScreen() {
         currentPlayerId: profile.playerId,
       }) ?? alive[0]!.playerId;
     activePlayerIdRef.current = nextId;
+    turnNonceRef.current += 1;
     setActivePlayerId(nextId);
-    setTurnNonce((n) => n + 1);
+    setTurnNonce(turnNonceRef.current);
     armTurnClock(nextId, nextP.poolSize, 0, updatedSeats, fresh.maxAnswers);
   };
 

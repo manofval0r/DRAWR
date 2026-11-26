@@ -44,8 +44,13 @@ export function pickNextTurnPlayer({
   if (aliveSeats.length === 0) return null;
 
   if (mode === 'random' || currentPlayerId === null) {
-    const idx = Math.abs(Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b)) % aliveSeats.length;
-    return aliveSeats[idx]?.playerId ?? null;
+    const candidates =
+      currentPlayerId !== null && aliveSeats.length > 1
+        ? aliveSeats.filter((s) => s.playerId !== currentPlayerId)
+        : aliveSeats;
+    const pool = candidates.length > 0 ? candidates : aliveSeats;
+    const idx = Math.abs(Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b)) % pool.length;
+    return pool[idx]?.playerId ?? null;
   }
 
   const currentIdx = seats.findIndex((s) => s.playerId === currentPlayerId);

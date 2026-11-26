@@ -23,6 +23,14 @@ describe('14-category curated question packs & answer integrity', () => {
 
     const ids = new Set(ALL_QUESTION_PACKS.map((q) => q.id));
     expect(ids.size).toBe(ALL_QUESTION_PACKS.length);
+
+    for (const q of ALL_QUESTION_PACKS) {
+      expect(q.answers.length, `${q.id} must have >= 5 curated answers`).toBeGreaterThanOrEqual(5);
+      expect(
+        q.estimatedAnswerCount,
+        `${q.id} must have estimatedAnswerCount >= 5`,
+      ).toBeGreaterThanOrEqual(5);
+    }
   });
 
   it('gives every domain category at least 50 curated prompts and mixes all packs in random', () => {

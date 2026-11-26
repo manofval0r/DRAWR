@@ -125,7 +125,7 @@ export function createFastLlmFallback(options: LlmFallbackOptions): FallbackVali
 export function createTieredFallback(options?: LlmFallbackOptions): FallbackValidator {
   const llm = options ? createFastLlmFallback(options) : undefined;
   const wiki = createWikipediaVerifier({
-    timeoutMs: options?.timeoutMs ? Math.max(options.timeoutMs, 1200) : 1400,
+    timeoutMs: options?.timeoutMs ? Math.max(options.timeoutMs, 4000) : 5500,
     fetchImpl: options?.fetchImpl,
   });
 

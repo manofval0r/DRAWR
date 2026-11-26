@@ -26,15 +26,49 @@ describe('Room rules: turn clock and FIFO host migration', () => {
     expect(pickNextTurnPlayer({ mode: 'sequence', seats, currentPlayerId: 'p4' })).toBe('p1');
   });
 
-  it('picks an alive player in random mode using a deterministic seed', () => {
-    const seats = [
+  it('picks a different alive player in random mode and never gives back-to-back turns', () => {
+    const twoAlive = [
       { playerId: 'p1', alive: false },
       { playerId: 'p2', alive: true },
       { playerId: 'p3', alive: true },
     ];
 
-    const picked = pickNextTurnPlayer({ mode: 'random', seats, currentPlayerId: 'p2', seed: 123 });
-    expect(['p2', 'p3']).toContain(picked);
+    for (let seed = 0; seed < 100; seed++) {
+      expect(
+        pickNextTurnPlayer({ mode: 'random', seats: twoAlive, currentPlayerId: 'p2', seed }),
+      ).toBe('p3');
+      expect(
+        pickNextTurnPlayer({ mode: 'random', seats: twoAlive, currentPlayerId: 'p3', seed }),
+      ).toBe('p2');
+    }
+
+    const threeAlive = [
+      { playerId: 'p1', alive: true },
+      { playerId: 'p2', alive: true },
+      { playerId: 'p3', alive: true },
+    ];
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 100; seed++) {
+      const next = pickNextTurnPlayer({
+        mode: 'random',
+        seats: threeAlive,
+        currentPlayerId: 'p2',
+        seed,
+      });
+      expect(next).not.toBe('p2');
+      expect(['p1', 'p3']).toContain(next);
+      if (next) seen.add(next);
+    }
+    expect(seen.size).toBe(2);
+
+    // At match start (currentPlayerId === null), any alive player is eligible
+    const first = pickNextTurnPlayer({
+      mode: 'random',
+      seats: twoAlive,
+      currentPlayerId: null,
+      seed: 123,
+    });
+    expect(['p2', 'p3']).toContain(first);
   });
 
   it('transfers host to the earliest-joined active player when creator leaves or is not ready', () => {
