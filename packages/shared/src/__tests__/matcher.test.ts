@@ -456,4 +456,42 @@ describe('docs/research Post-Submit Rescue, Damerau-Levenshtein, Phonetic & Shor
     expect(findCuratedMatch(alienQ, 'Kryptonian')?.answer.canonical).toBe('Kryptonians');
     expect(findCuratedMatch(alienQ, 'Kryptonians')?.answer.canonical).toBe('Kryptonians');
   });
+
+  it('blocks false prefix and single-word shorthand leaks on random while keeping long single-word prefixes and aliases', () => {
+    const fruitsQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-fruits-botanical')!;
+    const treesQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-v2-trees')!;
+    const currenciesQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-world-currencies')!;
+    const landmarksQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-world-landmarks')!;
+    const spaceQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-v2-spacecraft-rockets')!;
+    const gamesQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-board-card-games')!;
+    const coffeeQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-v2-coffee-tea-drinks')!;
+    const deitiesQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-mythology-deities')!;
+    const flowersQ = ALL_QUESTION_PACKS.find((q) => q.id === 'random-v2-flowers')!;
+
+    expect(findCuratedMatch(fruitsQ, 'Water')).toBeNull();
+    expect(findCuratedMatch(fruitsQ, 'Dragon')).toBeNull();
+    expect(findCuratedMatch(treesQ, 'Dragon')).toBeNull();
+
+    expect(findCuratedMatch(currenciesQ, 'Nigeria')).toBeNull();
+    expect(findCuratedMatch(currenciesQ, 'Japan')).toBeNull();
+    expect(findCuratedMatch(currenciesQ, 'Brazil')).toBeNull();
+    expect(findCuratedMatch(currenciesQ, 'Naira')?.answer.canonical).toBe('Nigerian Naira');
+    expect(findCuratedMatch(currenciesQ, 'Yen')?.answer.canonical).toBe('Japanese Yen');
+
+    expect(findCuratedMatch(landmarksQ, 'China')).toBeNull();
+    expect(findCuratedMatch(landmarksQ, 'Sydney')).toBeNull();
+    expect(findCuratedMatch(landmarksQ, 'Pisa')).toBeNull();
+
+    expect(findCuratedMatch(spaceQ, 'Saturn')).toBeNull();
+    expect(findCuratedMatch(spaceQ, 'Mars')).toBeNull();
+    expect(findCuratedMatch(gamesQ, 'Mars')).toBeNull();
+
+    expect(findCuratedMatch(coffeeQ, 'Green')).toBeNull();
+    expect(findCuratedMatch(coffeeQ, 'Irish')).toBeNull();
+
+    expect(findCuratedMatch(deitiesQ, 'Susanoo')?.answer.canonical).toBe('Susanoo');
+    expect(findCuratedMatch(deitiesQ, 'Yemaya')?.answer.canonical).toBe('Yemoja');
+
+    expect(findCuratedMatch(flowersQ, 'Chrysanth')?.answer.canonical).toBe('Chrysanthemum');
+  });
 });

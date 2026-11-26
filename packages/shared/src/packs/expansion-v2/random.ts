@@ -1,6 +1,27 @@
 import type { CuratedQuestion } from '../types';
 import { a } from './helpers';
 
+const RANDOM_MEDIA_EXCLUDES = [
+  'american films',
+  'feature films',
+  'animated films',
+  'television series debuts',
+  'television series endings',
+  'studio albums',
+  'musical groups',
+  'rock bands',
+  'pop songs',
+  'superhero',
+  'superheroes',
+  'marvel comics',
+  'dc comics',
+  'fictional character',
+  'fictional characters',
+  'pokemon',
+  'video game character',
+  'video game characters',
+];
+
 export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
   {
     id: 'random-v2-mythical-creatures',
@@ -9,8 +30,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 250,
     verifyRule: {
-      requireAny: ['mythical creature', 'legendary creature', 'folklore', 'mythology', 'monster'],
-      excludeAny: ['pokemon', 'video game character', 'real animal'],
+      requireAny: ['mythical creature', 'mythical creatures', 'legendary creature', 'legendary creatures', 'mythological creature', 'mythological creatures', 'mythological monsters', 'mythical monster', 'fictional monster', 'cryptid', 'cryptids', 'mythological hybrids', 'legendary hybrid', 'sea monster', 'sea monsters', 'yokai', 'yōkai', 'dragon', 'dragons', 'vampire', 'vampires', 'werewolf', 'werewolves', 'gorgon', 'undead', 'mythological bird', 'mythological birds', 'legendary bird', 'heraldic beasts', 'phoenix birds'],
+      excludeAny: ['deity', 'deities', 'olympian', 'olympians', 'real animal', 'extant species', 'mammalia', 'aves', 'chordata', 'birds described in', 'mammals described in', 'elephants', 'lions', 'city', 'cities', 'constellation', 'spacecraft', 'sports team', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'mythical creature',
     },
     answers: [
       a('Dragon', 0.11, ['Dragons', 'Wyvern']),
@@ -48,8 +70,10 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['greek mythology', 'titan', 'hero', 'trojan war', 'ancient greece'],
-      excludeAny: ['roman emperor', 'video game', 'film'],
+      requireAny: ['greek mythology', 'greek mythological', 'greek hero', 'greek heroes', 'heroes in mythology', 'greek divine hero', 'classical mythology', 'titan', 'titans', 'trojan war', 'iliad', 'odyssey', 'argonauts', 'characters in the iliad', 'characters in the odyssey', 'kings in greek mythology', 'princes in greek mythology', 'princesses in greek mythology', 'queens in greek mythology', 'greek mythological heroes', 'greek mythological kings', 'greek mythological characters', 'ancient greece', 'greeks in mythology', 'greek legend'],
+      requireAlsoAny: ['greek mythology', 'greek mythological', 'classical mythology', 'heroes in mythology', 'characters in the iliad', 'characters in the odyssey', 'trojan war', 'titan', 'titans', 'ancient greece', 'mythology'],
+      excludeAny: ['twelve olympians', 'norse mythology', 'egyptian mythology', 'roman emperor', 'roman emperors', 'philosopher', 'philosophers', 'city', 'cities', 'natural satellite', 'moon of', 'constellation', 'planet', 'dwarf planet', 'spacecraft', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'Greek mythology',
     },
     answers: [
       a('Hercules', 0.11, ['Heracles', 'Herakles']),
@@ -87,8 +111,10 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 80,
     verifyRule: {
-      requireAny: ['norse mythology', 'nine worlds', 'asgard', 'viking', 'old norse'],
-      excludeAny: ['marvel comics', 'video game', 'film'],
+      requireAny: ['norse mythology', 'nine worlds', 'nine realms', 'asgard', 'valhalla', 'old norse', 'germanic mythology', 'nordic mythology', 'prose edda', 'poetic edda', 'valkyrie', 'jotunn', 'jötunn', 'mythology', 'norse paganism', 'scandinavian folklore'],
+      requireAlsoAny: ['norse mythology', 'norse', 'asgard', 'valhalla', 'old norse', 'germanic mythology', 'prose edda', 'poetic edda', 'odin', 'thor'],
+      excludeAny: ['greek mythology', 'egyptian mythology', 'marvel cinematic universe', 'nfl', 'american football', 'video game', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'Norse mythology',
     },
     answers: [
       a('Valhalla', 0.12),
@@ -126,8 +152,10 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 90,
     verifyRule: {
-      requireAny: ['egyptian mythology', 'ancient egypt', 'egyptian deity', 'egyptian god', 'hieroglyph'],
-      excludeAny: ['yu-gi-oh', 'stargate', 'video game'],
+      requireAny: ['egyptian mythology', 'ancient egypt', 'ancient egyptian', 'egyptian deity', 'egyptian deities', 'egyptian god', 'egyptian gods', 'egyptian goddess', 'hieroglyph', 'egyptian hieroglyphs', 'duat', 'book of the dead', 'egyptian religion'],
+      requireAlsoAny: ['mythology', 'deity', 'deities', 'god', 'goddess', 'religion', 'symbol', 'amulet', 'hieroglyph', 'afterlife', 'underworld', 'creature', 'monster', 'demon', 'sacred', 'divine', 'worshipped', 'worshiped', 'venerated'],
+      excludeAny: ['greek mythology', 'norse mythology', 'pharaohs', 'pyramids', 'city', 'cities', 'country', 'yu-gi-oh', 'stargate', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'Egyptian mythology',
     },
     answers: [
       a('Anubis', 0.12, ['Inpu']),
@@ -165,8 +193,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['folklore', 'mythology', 'spirit', 'yokai', 'trickster', 'legend'],
-      excludeAny: ['pokemon', 'anime character', 'marvel'],
+      requireAny: ['folklore', 'spirit', 'spirits', 'yokai', 'yōkai', 'trickster', 'tricksters', 'fairy', 'fairies', 'ghost', 'ghosts', 'demon', 'demons', 'jinn', 'djinn', 'genie', 'cryptid', 'cryptids', 'shapeshifter', 'shapeshifters', 'supernatural', 'water spirit', 'water spirits', 'forest spirit', 'forest spirits', 'orisha', 'orishas', 'japanese folklore', 'slavic folklore', 'irish folklore', 'scottish folklore', 'yoruba folklore', 'philippine mythology', 'latin american folklore', 'native american mythology'],
+      excludeAny: ['distilled beverage', 'alcoholic drink', 'liquor', 'ice hockey', 'real animal', 'canidae', 'mammals of north america', 'sportswear', 'clothing company', 'greek alphabet', 'anime character', 'manga character', ...RANDOM_MEDIA_EXCLUDES.filter((w) => w !== 'fictional character' && w !== 'fictional characters')],
+      disambigHint: 'folklore',
     },
     answers: [
       a('Genie', 0.12, ['Djinn', 'Jinn']),
@@ -204,8 +233,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 88,
     verifyRule: {
-      requireAny: ['constellation', 'zodiac', 'iau', 'night sky', 'astronomy'],
-      excludeAny: ['airline', 'ship', 'album'],
+      requireAny: ['constellation', 'constellations', 'constellations listed by ptolemy', 'northern constellations', 'southern constellations', 'equatorial constellations', 'iau-recognized constellations', 'modern constellations', 'asterism', 'asterisms'],
+      excludeAny: ['planet', 'planets', 'dwarf planet', 'natural satellite', 'moon of', 'spiral galaxies', 'elliptical galaxies', 'local group', 'main-sequence stars', 'supergiant stars', 'giant stars', 'binary stars', 'bayer objects', 'flamsteed objects', 'stars with proper names', 'nebula', 'disease', 'diseases', 'oncology', 'neoplasms', 'malignancy', 'mythology', 'greek gods', 'stellar gods', 'astronomical myths', 'deities', 'spacecraft', 'airline', 'ship', 'ships', 'car', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'constellation',
     },
     answers: [
       a('Orion', 0.11),
@@ -243,8 +273,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 280,
     verifyRule: {
-      requireAny: ['human anatomy', 'organ', 'bone', 'skeleton', 'body part'],
-      excludeAny: ['musical instrument', 'band', 'film'],
+      requireAny: ['organ', 'organs', 'bone', 'bones', 'skeleton', 'skeletal system', 'gland', 'glands', 'viscera', 'human anatomy', 'digestive tract', 'respiratory tract', 'central nervous system', 'integumentary system', 'vertebra', 'vertebrae', 'rib cage', 'skull', 'cranium', 'internal organ', 'anatomical structure'],
+      excludeAny: ['musical instrument', 'musical instruments', 'pipe organ', 'keyboard instruments', 'geometry', 'circle', 'circles', 'mathematics', 'infectious diseases', 'viral diseases', 'bacterial diseases', 'genetic disorders', 'neurological disorders', 'autoimmune diseases', 'syndrome', 'infection', 'virus', 'bacteria', 'muscle', 'muscles', 'skeletal muscles', 'blood cell', 'protein', 'hormone', 'vitamin', 'mineral', 'chemical element', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'anatomy',
     },
     answers: [
       a('Heart', 0.11),
@@ -282,8 +313,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['meteorology', 'weather', 'atmospheric', 'storm', 'climate', 'precipitation'],
-      excludeAny: ['pokemon', 'band', 'video game'],
+      requireAny: ['meteorology', 'weather', 'atmospheric', 'storm', 'cyclone', 'precipitation', 'windstorm', 'wind storm', 'prevailing winds', 'severe weather', 'tropical cyclone', 'tropical cyclones', 'meteorological phenomena', 'weather hazards', 'climate', 'thunderstorm', 'tornado', 'hail', 'snow', 'rain', 'frost', 'fog', 'drought', 'heat wave', 'aurora', 'el niño', 'la niña', 'monsoon'],
+      excludeAny: ['earthquake', 'earthquakes', 'volcano', 'volcanoes', 'volcanology', 'seismology', 'tsunami', 'tectonics', 'planet', 'planets', 'constellation', 'aircraft', 'fighter aircraft', 'military aircraft', 'car', 'automobile', 'sports team', 'nfl', 'nba', 'nhl', 'video games', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'weather',
     },
     answers: [
       a('Tornado', 0.11, ['Twister']),
@@ -321,8 +353,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['vegetable', 'leafy green', 'root vegetable', 'edible plant', 'cultivar'],
-      excludeAny: ['fruit only', 'fictional', 'band'],
+      requireAny: ['vegetable', 'vegetables', 'leafy green', 'leafy greens', 'leafy vegetable', 'leafy vegetables', 'root vegetable', 'root vegetables', 'cruciferous vegetable', 'cruciferous vegetables', 'bulb vegetable', 'bulb vegetables', 'stem vegetable', 'stem vegetables', 'edible tuber', 'edible root', 'edible stem', 'brassica', 'allium', 'nightshade', 'legume', 'gourd', 'squash', 'culinary vegetable', 'edible leaves', 'salad green'],
+      excludeAny: ['citrus', 'berries', 'pomes', 'apples', 'bananas', 'stone fruits', 'melons', 'drupes', 'cereal', 'cereals', 'grain', 'meat', 'fishes', 'seafood', 'actinopterygii', 'dairy', 'cheese', 'fictional', 'car', 'rocket', 'spaceflight', 'launch vehicle', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'vegetable',
     },
     answers: [
       a('Carrot', 0.11, ['Carrots']),
@@ -360,8 +393,10 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 350,
     verifyRule: {
-      requireAny: ['pasta', 'italian cuisine', 'noodle', 'macaroni', 'dumpling'],
-      excludeAny: ['cheese', 'sauce', 'wine'],
+      requireAny: ['pasta', 'pastas', 'italian pasta', 'types of pasta', 'macaroni', 'gnocchi', 'ravioli', 'stuffed pasta', 'filled pasta', 'extruded pasta', 'ribbon pasta', 'tubular pasta', 'soup pasta'],
+      requireAlsoAny: ['pasta', 'pastas', 'types of pasta', 'italian', 'italy', 'semolina', 'durum', 'macaroni', 'gnocchi'],
+      excludeAny: ['ramen', 'udon', 'soba', 'pho', 'rice noodles', 'chinese noodles', 'japanese noodles', 'korean noodles', 'pizza', 'risotto', 'dessert', 'desserts', 'cheese', 'cheeses', 'sauce', 'sauces', 'wine', 'wines', 'bread', 'breads', 'soup', 'soups', 'sausage', 'cured meat', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'pasta',
     },
     answers: [
       a('Spaghetti', 0.11),
@@ -399,8 +434,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 100,
     verifyRule: {
-      requireAny: ['coffee', 'tea', 'espresso', 'infusion', 'beverage'],
-      excludeAny: ['cocktail', 'soda', 'beer'],
+      requireAny: ['coffee', 'coffee drink', 'coffee drinks', 'espresso', 'tea', 'teas', 'herbal tea', 'herbal teas', 'green tea', 'green teas', 'black tea', 'black teas', 'white tea', 'oolong', 'tisane', 'matcha', 'chai', 'rooibos', 'yerba mate', 'camellia sinensis', 'flavored teas', 'flavoured teas'],
+      excludeAny: ['soft drink', 'soft drinks', 'soda', 'beer', 'wine', 'fruit juice', 'energy drink', 'milkshake', 'hot chocolate', 'cocoa', 'coffeehouse chain', 'restaurant chain', 'coffee company', 'fast food', 'programming language', 'island', 'color', 'colour', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'coffee tea',
     },
     answers: [
       a('Espresso', 0.11),
@@ -438,8 +474,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 200,
     verifyRule: {
-      requireAny: ['automobile manufacturer', 'car manufacturer', 'automaker', 'marque', 'automotive'],
-      excludeAny: ['airline', 'bicycle', 'video game'],
+      requireAny: ['automobile manufacturer', 'automobile manufacturers', 'car manufacturer', 'car manufacturers', 'car brand', 'car brands', 'automaker', 'automakers', 'marque', 'automotive manufacturer', 'motor vehicle manufacturer', 'motor vehicle manufacturers', 'sports car manufacturer', 'sports car manufacturers', 'luxury motor vehicle manufacturers', 'electric vehicle manufacturers', 'automotive brand', 'automotive company', 'automotive companies'],
+      excludeAny: ['airline', 'airlines', 'aircraft manufacturer', 'bicycle', 'bicycles', 'bicycle manufacturer', 'train', 'ship', 'mammals', 'felidae', 'panthera', 'big cat', 'flower', 'flowering plant', 'planet', 'scientist', 'inventor', 'physicist', 'electrical engineer', 'sports team', 'video game', 'video games', 'compact cars', 'subcompact cars', 'mid-size cars', 'full-size cars', 'sedans', 'hatchbacks', 'station wagons', 'coupés', 'convertibles', 'cars introduced in', 'sport utility vehicles', 'pickup trucks', 'minivans', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'car manufacturer',
     },
     answers: [
       a('Toyota', 0.11),
@@ -477,8 +514,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 400,
     verifyRule: {
-      requireAny: ['flower', 'flowering plant', 'genus of flowering', 'ornamental plant', 'angiosperm'],
-      excludeAny: ['vegetable', 'fictional', 'band'],
+      requireAny: ['flower', 'flowers', 'flowering plant', 'flowering plants', 'genus of flowering', 'ornamental plant', 'ornamental plants', 'garden plant', 'garden plants', 'angiosperm', 'herbaceous', 'perennial', 'wildflower', 'wildflowers', 'floral emblem', 'national flower', 'cut flower', 'cut flowers', 'bulbous plant', 'orchidaceae', 'asteraceae', 'liliaceae', 'rosaceae', 'iridaceae'],
+      excludeAny: ['root vegetable', 'leafy vegetable', 'cruciferous vegetables', 'conifers', 'timber', 'fagaceae', 'pinaceae', 'cupressaceae', 'anatomy', 'eye', 'car brand', 'car manufacturer', 'automobile manufacturer', 'color', 'colour', 'shades of', 'given name', 'surname', 'fictional', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'flower',
     },
     answers: [
       a('Rose', 0.11, ['Roses']),
@@ -516,8 +554,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['tree', 'conifer', 'deciduous', 'woody plant', 'forest'],
-      excludeAny: ['data structure', 'fictional', 'band'],
+      requireAny: ['tree', 'trees', 'conifer', 'conifers', 'deciduous', 'woody plant', 'woody plants', 'timber', 'hardwood', 'softwood', 'palm', 'arecaceae', 'evergreen', 'fagaceae', 'pinaceae', 'cupressaceae', 'betulaceae', 'salicaceae', 'acer', 'quercus', 'pinus', 'eucalyptus', 'sequoia', 'baobab', 'banyan', 'mangrove', 'ginkgo', 'sakura', 'cherry blossom'],
+      excludeAny: ['data structure', 'graph theory', 'computer science', 'family tree', 'forests of', 'national forest', 'rainforest', 'woodland', 'national park', 'anatomy', 'hand', 'color', 'colour', 'herbaceous', 'fictional', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'tree',
     },
     answers: [
       a('Oak', 0.11, ['Oak Tree']),
@@ -555,8 +594,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'open',
     estimatedAnswerCount: 300,
     verifyRule: {
-      requireAny: ['color', 'colour', 'pigment', 'shade of', 'hue', 'dye'],
-      excludeAny: ['band', 'album', 'film'],
+      requireAny: ['color', 'colors', 'colour', 'colours', 'pigment', 'pigments', 'shade of', 'shades of', 'hue', 'dye', 'dyes', 'web colors', 'primary colors', 'secondary colors', 'tertiary colors', 'optical spectrum', 'chromatic'],
+      excludeAny: ['gemstone', 'gemstones', 'mineral', 'minerals', 'chemical element', 'chemical elements', 'flowering plant', 'flower', 'marine animal', 'cnidaria', 'anthozoa', 'birds of', 'aves', 'fruit', 'edible fruits', 'car brand', 'fictional', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'color',
     },
     answers: [
       a('Crimson', 0.13),
@@ -594,8 +634,9 @@ export const EXPANSION_V2_RANDOM: CuratedQuestion[] = [
     poolSize: 'medium',
     estimatedAnswerCount: 120,
     verifyRule: {
-      requireAny: ['spacecraft', 'space telescope', 'launch vehicle', 'rocket', 'space probe', 'rover'],
-      excludeAny: ['star wars', 'star trek', 'fictional'],
+      requireAny: ['spacecraft', 'space telescope', 'space telescopes', 'space observatory', 'launch vehicle', 'launch vehicles', 'rocket', 'rockets', 'space probe', 'space probes', 'mars rover', 'lunar rover', 'rover', 'space shuttle', 'space shuttles', 'space station', 'orbital', 'spaceflight', 'crewed spacecraft', 'uncrewed spacecraft', 'artificial satellite', 'lander', 'flyby', 'helicopter on mars', 'nasa missions', 'esa missions', 'jaxa missions', 'spacex', 'apollo program', 'sputnik'],
+      excludeAny: ['star wars', 'star trek', 'fictional spacecraft', 'fictional', 'science fiction', 'planet', 'planets', 'dwarf planet', 'natural satellite', 'constellation', 'automobile', 'car', 'sport utility vehicle', 'suv', 'missile', 'weapon', 'artillery', 'firework', 'television network', 'television channel', 'astronomer', 'astrophysicist', 'mathematician', ...RANDOM_MEDIA_EXCLUDES],
+      disambigHint: 'spacecraft',
     },
     answers: [
       a('Hubble Space Telescope', 0.12, ['Hubble', 'HST']),

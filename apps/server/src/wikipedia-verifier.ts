@@ -848,7 +848,13 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
   if (instInput && instInput === instTarget) return true;
 
   // Normalize common title abbreviations ("Dr. Eggman" <-> "Doctor Eggman", "Mr. Freeze" <-> "Mister Freeze")
-  const expandTitleAbbr = (s: string) => s.replace(/\bdr\b/g, 'doctor').replace(/\bmr\b/g, 'mister');
+  const expandTitleAbbr = (s: string) => {
+    let out = s.replace(/\bdr\b/g, 'doctor').replace(/\bmr\b/g, 'mister');
+    if (out.includes(' ')) {
+      out = out.replace(/\b(?:us|u s)\b/g, 'united states');
+    }
+    return out;
+  };
   const abbrInput = expandTitleAbbr(instInput);
   const abbrTarget = expandTitleAbbr(instTarget);
   if (
@@ -1383,7 +1389,7 @@ function passesCategoryBaseline(
       );
     return hasBioCategory || isDuoBio;
   }
-  if (category === 'superheroes') {
+  if (category === 'superheroes' || category === 'random') {
     if (cand.categories.some((c) => BIO_CATEGORY_RE.test(c))) {
       return false;
     }
@@ -1496,13 +1502,26 @@ export function createWikipediaVerifier(
             ),
         );
 
+      const hasRank1Article = candidates.some(
+        (p) => p.index === 1 && !isDisambigCand(p) && !isMetaArticle(p.title),
+      );
       let hasExactTitleExcluded = priorExactExcluded;
       let hasExactTitleYearExcluded = priorExactYearExcluded;
       if (question.verifyRule) {
         for (const c of candidates) {
           if (isDisambigCand(c) || isMetaArticle(c.title)) continue;
           if (
-            (question.category === 'famous_people' || question.category === 'superheroes') &&
+            question.category === 'random' &&
+            hasRank1Article &&
+            c.index > 1 &&
+            /\([^)]+\)$/.test(c.title)
+          ) {
+            continue;
+          }
+          if (
+            (question.category === 'famous_people' ||
+              question.category === 'superheroes' ||
+              question.category === 'random') &&
             !passesCategoryBaseline(question.category, c)
           ) {
             continue;
@@ -1556,12 +1575,36 @@ export function createWikipediaVerifier(
           (subNorm === norm ||
             (norm.replace(/^the\s+/, '').length >= 6 &&
               subNorm.replace(/^the\s+/, '') === norm.replace(/^the\s+/, '')));
+        const randomSuffixHit =
+          question.category === 'random' &&
+          cand.index <= 2 &&
+          norm.length >= 4 &&
+          norm !== 'coffee' &&
+          norm !== 'tea' &&
+          norm !== 'space' &&
+          norm !== 'motor' &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          normCandTitle.startsWith(`${norm} `) &&
+          /^(?:cars|motor cars|motor company|motors|tea|coffee|space telescope|space shuttle|rover|space probe|spacecraft)$/.test(
+            normCandTitle.slice(norm.length + 1),
+          );
+        const randomPrefixHit =
+          question.category === 'random' &&
+          cand.index <= 2 &&
+          norm.length >= 5 &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          normCandTitle.endsWith(` ${norm}`) &&
+          /^(?:space shuttle|caffe|common)$/.test(
+            normCandTitle.slice(0, normCandTitle.length - norm.length - 1),
+          );
         if (
           hasExactTitleExcluded &&
           normCandTitle !== norm &&
           !musicSuffixHit &&
           !superheroSuffixHit &&
-          !superheroSubtitleHit
+          !superheroSubtitleHit &&
+          !randomSuffixHit &&
+          !randomPrefixHit
         ) {
           hitExplicitExclude = true;
           continue;
@@ -1585,7 +1628,7 @@ export function createWikipediaVerifier(
         const normSplitTitle = normalizeGuess(
           stripParenthetical(cand.title).replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
         );
-        const introSlice = cand.extract.slice(0, 260);
+        const introSlice = cand.extract.slice(0, 360);
         const normTokens = norm.split(' ').filter(Boolean);
         const escCleaned = cleaned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const termPattern =
@@ -1618,7 +1661,7 @@ export function createWikipediaVerifier(
         const explicitAliasMatch =
           Boolean(introSlice) &&
           new RegExp(
-            `(?:(?:also|commonly|often|formerly|later|colloquially|known\\s+professionally|usually|typically)\\s+)?(?:(?:known|called|styled|referred\\s+to)(?:\\s+simply)?\\s+as|abbreviated(?:\\s+as)?|short\\s+for)\\s+["']?${termPattern}(?:e?s)?(?=[),.;:"']|\\s+(?:is|was|are|were|in|on|at|for|with|from|to|by|and|or)\\b|$)`,
+            `(?:(?:also|commonly|often|formerly|later|colloquially|known\\s+professionally|usually|typically)\\s+)?(?:(?:known|called|styled|referred\\s+to)(?:\\s+simply)?\\s+as|called(?:\\s+(?:the|a|an))?|common\\s+name|abbreviated(?:\\s+as)?|short\\s+for)\\s+["']?${termPattern}(?:e?s)?(?:\\s*(?=[(\\[),.;:"'])|\\s+(?:is|was|are|were|in|on|at|for|with|from|to|by|and|or)\\b|$)`,
             'i',
           ).test(introSlice);
 
@@ -1687,7 +1730,9 @@ export function createWikipediaVerifier(
           !surnameHit &&
           !musicSuffixHit &&
           !superheroSuffixHit &&
-          !superheroSubtitleHit
+          !superheroSubtitleHit &&
+          !randomSuffixHit &&
+          !randomPrefixHit
         ) {
           continue;
         }
@@ -1786,7 +1831,8 @@ export function createWikipediaVerifier(
           (question.category === 'music' &&
             Boolean(question.verifyRule?.disambigHint) &&
             question.verifyRule?.disambigHint !== 'album') ||
-          (question.category === 'superheroes' && Boolean(question.verifyRule?.disambigHint))) &&
+          ((question.category === 'superheroes' || question.category === 'random') &&
+            Boolean(question.verifyRule?.disambigHint))) &&
         hint &&
         !norm.includes(hint.toLowerCase()) &&
         timeoutMs - elapsed > 700
