@@ -3467,4 +3467,347 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     })({ question: labelQ, rawInput: 'Thriller' });
     expect(thrillerLabelRejected.valid).toBe(false);
   });
+
+  it('blocks real human biographies on superheroes while allowing Pass 2 disambiguation over bio/film homonyms', async () => {
+    const { makeMock } = await (async () => {
+      const m = (pages: Array<Record<string, unknown>>) => {
+        return async (_input: RequestInfo | URL, _init?: RequestInit) => {
+          const pagesObj: Record<string, unknown> = {};
+          for (const p of pages) {
+            const pageid = 9000 + Number(p.index ?? 1);
+            pagesObj[String(pageid)] = { pageid, ...p };
+          }
+          return new Response(JSON.stringify({ query: { pages: pagesObj } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        };
+      };
+      return { makeMock: m };
+    })();
+
+    const marvelQ: CuratedQuestion = {
+      id: 'heroes-marvel-roster',
+      category: 'superheroes',
+      text: 'Marvel superheroes & anti-heroes',
+      poolSize: 'open',
+      estimatedAnswerCount: 140,
+      answers: [],
+      verifyRule: {
+        requireAny: ['marvel comics', 'avengers', 'x-men'],
+        requireAlsoAny: ['superhero', 'superheroes', 'fictional character'],
+        excludeAny: ['dc comics', 'justice league'],
+        disambigHint: 'Marvel Comics character',
+      },
+    };
+
+    for (const bio of [
+      {
+        title: 'Stan Lee',
+        description: 'American comic book writer (1922–2018)',
+        categories: ['2018 deaths', 'Marvel Comics', 'American comic book writers'],
+        extract: 'Stan Lee was an American comic book writer and editor for Marvel Comics.',
+      },
+      {
+        title: 'Robert Downey Jr.',
+        description: 'American actor (born 1965)',
+        categories: ['Living people', 'American male film actors', 'Marvel Cinematic Universe'],
+        extract: 'Robert Downey Jr. is an American actor who portrayed Tony Stark in Marvel films.',
+      },
+    ]) {
+      const bioRes = await createWikipediaVerifier({
+        fetchImpl: makeMock([
+          {
+            index: 1,
+            ...bio,
+            pageviews: { '2026-11-20': 25000 },
+          },
+        ]),
+      })({ question: marvelQ, rawInput: bio.title });
+      expect(bioRes.valid).toBe(false);
+    }
+
+    const dbQ: CuratedQuestion = {
+      id: 'heroes-v2-dragon-ball-characters',
+      category: 'superheroes',
+      text: 'Dragon Ball characters',
+      poolSize: 'open',
+      estimatedAnswerCount: 160,
+      answers: [],
+      verifyRule: {
+        requireAny: ['dragon ball'],
+        requireAlsoAny: ['fictional character', 'character', 'protagonist'],
+        excludeAny: ['naruto', 'one piece'],
+        disambigHint: 'Dragon Ball character',
+      },
+    };
+    const toriyamaRes = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Akira Toriyama',
+          description: 'Japanese manga artist (1955–2024)',
+          categories: ['2024 deaths', 'Dragon Ball', 'Japanese manga artists'],
+          extract: 'Akira Toriyama was a Japanese manga artist who created Dragon Ball.',
+          pageviews: { '2026-11-20': 30000 },
+        },
+      ]),
+    })({ question: dbQ, rawInput: 'Akira Toriyama' });
+    expect(toriyamaRes.valid).toBe(false);
+
+    const vgQ: CuratedQuestion = {
+      id: 'heroes-video-game-protagonists',
+      category: 'superheroes',
+      text: 'Video game heroes & protagonists',
+      poolSize: 'open',
+      estimatedAnswerCount: 140,
+      answers: [],
+      verifyRule: {
+        requireAny: ['video game character', 'video game characters', 'devil may cry'],
+        requireAlsoAny: ['fictional character', 'protagonist', 'character'],
+        excludeAny: ['italian poets'],
+        disambigHint: 'video game character',
+      },
+    };
+    let danteCalls = 0;
+    const danteRes = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        danteCalls += 1;
+        return makeMock(
+          danteCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Dante Alighieri',
+                  description: 'Italian poet and philosopher (c. 1265–1321)',
+                  categories: ['1321 deaths', 'Italian poets'],
+                  extract: 'Dante Alighieri was a major Italian poet of the Late Middle Ages.',
+                  pageviews: { '2026-11-20': 15000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Dante (Devil May Cry)',
+                  description: 'Fictional character in the Devil May Cry series',
+                  categories: ['Devil May Cry characters', 'Male characters in video games'],
+                  extract: 'Dante is a fictional character and protagonist of Devil May Cry.',
+                  pageviews: { '2026-11-20': 6000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: vgQ, rawInput: 'Dante' });
+    expect(danteRes.valid).toBe(true);
+    expect(danteCalls).toBe(2);
+
+    const tvQ: CuratedQuestion = {
+      id: 'heroes-v2-live-action-superhero-tv',
+      category: 'superheroes',
+      text: 'Live-action superhero TV shows',
+      poolSize: 'open',
+      estimatedAnswerCount: 110,
+      answers: [],
+      verifyRule: {
+        requireAny: ['television series'],
+        requireAlsoAny: ['superhero', 'marvel comics', 'dc comics'],
+        excludeAny: ['superhero film', 'animated television series'],
+        disambigHint: 'television series',
+      },
+    };
+    let daredevilCalls = 0;
+    const daredevilTv = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        daredevilCalls += 1;
+        return makeMock(
+          daredevilCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Daredevil (film)',
+                  description: '2003 superhero film by Mark Steven Johnson',
+                  categories: ['2003 films', 'American superhero films'],
+                  extract: 'Daredevil is a 2003 American superhero film.',
+                  pageviews: { '2026-11-20': 8000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Daredevil (TV series)',
+                  description: 'American superhero television series',
+                  categories: ['American superhero television series', 'Marvel Comics television series'],
+                  extract: 'Daredevil is an American superhero television series.',
+                  pageviews: { '2026-11-20': 14000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: tvQ, rawInput: 'Daredevil' });
+    expect(daredevilTv.valid).toBe(true);
+    expect(daredevilCalls).toBe(2);
+
+    let batmanCalls = 0;
+    const batmanOnMarvel = await createWikipediaVerifier({
+      fetchImpl: (input, init) => {
+        batmanCalls += 1;
+        return makeMock(
+          batmanCalls === 1
+            ? [
+                {
+                  index: 1,
+                  title: 'Batman',
+                  description: 'DC Comics superhero',
+                  categories: ['DC Comics superheroes'],
+                  extract: 'Batman is a superhero in American comic books published by DC Comics.',
+                  pageviews: { '2026-11-20': 40000 },
+                },
+              ]
+            : [
+                {
+                  index: 1,
+                  title: 'Batman / Spider-Man',
+                  description: 'Crossover comic book',
+                  categories: ['Marvel Comics crossovers', 'DC Comics superheroes'],
+                  extract: 'Batman crossed over with Marvel Comics characters.',
+                  pageviews: { '2026-11-20': 2000 },
+                },
+              ],
+        )(input, init);
+      },
+    })({ question: marvelQ, rawInput: 'Batman' });
+    expect(batmanOnMarvel.valid).toBe(false);
+
+    const vgVillainQ: CuratedQuestion = {
+      id: 'heroes-v2-video-game-villains',
+      category: 'superheroes',
+      text: 'Iconic video game villains',
+      poolSize: 'open',
+      estimatedAnswerCount: 180,
+      answers: [],
+      verifyRule: {
+        requireAny: ['villain', 'antagonist', 'boss', 'fictional mad scientists'],
+        requireAlsoAny: ['video game', 'video game character', 'sonic the hedgehog', 'mario (franchise)'],
+        excludeAny: ['marvel comics', 'dc comics'],
+        disambigHint: 'video game villain character',
+      },
+    };
+    const marioNotWario = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Mario',
+          description: 'Video game character',
+          categories: ['Nintendo characters', 'Video game mascots'],
+          extract: 'Mario is the main hero character of the Mario video game franchise.',
+          pageviews: { '2026-11-20': 50000 },
+        },
+        {
+          index: 2,
+          title: 'Wario',
+          description: 'Video game character',
+          categories: ['Mario bosses', 'Video game bosses', 'Video game villains'],
+          extract: 'Wario is a greedy rival and villain in the Mario franchise.',
+          pageviews: { '2026-11-20': 9000 },
+        },
+      ]),
+    })({ question: vgVillainQ, rawInput: 'Mario' });
+    expect(marioNotWario.valid).toBe(false);
+
+    const eggmanAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Doctor Eggman',
+          description: 'Video game character',
+          categories: ['Fictional mad scientists', 'Sonic the Hedgehog characters'],
+          extract: 'Dr. Eggman is the main antagonist of the Sonic the Hedgehog video game series.',
+          pageviews: { '2026-11-20': 18000 },
+        },
+      ]),
+    })({ question: vgVillainQ, rawInput: 'Dr. Eggman' });
+    expect(eggmanAccepted.valid).toBe(true);
+
+    const pubQ: CuratedQuestion = {
+      id: 'heroes-v2-comic-publishers-imprints',
+      category: 'superheroes',
+      text: 'Comic book publishers & imprints',
+      poolSize: 'open',
+      estimatedAnswerCount: 100,
+      answers: [],
+      verifyRule: {
+        requireAny: ['imprint', 'comic book publisher', 'publishing company'],
+        requireAlsoAny: ['comics', 'comic book'],
+        excludeAny: ['fictional character'],
+        disambigHint: 'comic book publisher',
+      },
+    };
+    const vertigoAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 2,
+          title: 'Vertigo Comics',
+          description: 'Imprint of comic-book publisher DC Comics',
+          categories: ['DC Comics imprints'],
+          extract: 'Vertigo Comics is an imprint of American comic book publisher DC Comics.',
+          pageviews: { '2026-11-20': 7000 },
+        },
+      ]),
+    })({ question: pubQ, rawInput: 'Vertigo' });
+    expect(vertigoAccepted.valid).toBe(true);
+
+    const storyQ: CuratedQuestion = {
+      id: 'heroes-v2-comic-storylines-events',
+      category: 'superheroes',
+      text: 'Iconic comic book storylines & events',
+      poolSize: 'open',
+      estimatedAnswerCount: 130,
+      answers: [],
+      verifyRule: {
+        requireAny: ['graphic novel', 'storyline'],
+        requireAlsoAny: ['dc comics', 'batman'],
+        excludeAny: ['fictional character'],
+        disambigHint: 'comics storyline',
+      },
+    };
+    const killingJokeAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 2,
+          title: 'Batman: The Killing Joke',
+          description: '1988 graphic novel by Alan Moore and Brian Bolland',
+          categories: ['1988 graphic novels', 'Batman graphic novels'],
+          extract: 'Batman: The Killing Joke is a 1988 DC Comics one-shot graphic novel.',
+          pageviews: { '2026-11-20': 14000 },
+        },
+      ]),
+    })({ question: storyQ, rawInput: 'The Killing Joke' });
+    expect(killingJokeAccepted.valid).toBe(true);
+
+    const headquartersQ: CuratedQuestion = {
+      id: 'heroes-v2-headquarters-lairs',
+      category: 'superheroes',
+      text: 'Superhero headquarters, bases & lairs',
+      poolSize: 'open',
+      estimatedAnswerCount: 65,
+      answers: [],
+      verifyRule: {
+        requireAny: ['marvel comics location', 'tower'],
+        requireAlsoAny: ['marvel comics', 'avengers'],
+      },
+    };
+    const avengersTowerAccepted = await createWikipediaVerifier({
+      fetchImpl: makeMock([
+        {
+          index: 1,
+          title: 'Stark Tower',
+          description: 'Marvel Comics location',
+          categories: ['Fictional buildings and structures in Marvel Comics'],
+          extract: 'Stark Tower, later known as Avengers Tower, is a fictional building appearing in American comic books published by Marvel Comics.',
+          pageviews: { '2026-11-20': 12000 },
+        },
+      ]),
+    })({ question: headquartersQ, rawInput: 'Avengers Tower' });
+    expect(avengersTowerAccepted.valid).toBe(true);
+  });
 });

@@ -847,6 +847,19 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
   const instTarget = normalizeInstallmentTokens(normTarget);
   if (instInput && instInput === instTarget) return true;
 
+  // Normalize common title abbreviations ("Dr. Eggman" <-> "Doctor Eggman", "Mr. Freeze" <-> "Mister Freeze")
+  const expandTitleAbbr = (s: string) => s.replace(/\bdr\b/g, 'doctor').replace(/\bmr\b/g, 'mister');
+  const abbrInput = expandTitleAbbr(instInput);
+  const abbrTarget = expandTitleAbbr(instTarget);
+  if (
+    abbrInput &&
+    (abbrInput === abbrTarget ||
+      (abbrInput.replace(/^the\s+/, '').length >= 4 &&
+        abbrInput.replace(/^the\s+/, '') === abbrTarget.replace(/^the\s+/, '')))
+  ) {
+    return true;
+  }
+
   // Allow "&" <-> "and" conjunction equivalence ("Simon and Garfunkel" <-> "Simon & Garfunkel")
   if (
     (/\band\b/.test(instInput) && rawTarget.includes('&')) ||
@@ -941,6 +954,14 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
   }
 
   const maxLen = Math.max(compactInput.length, compactTitle.length);
+  if (
+    !instInput.includes(' ') &&
+    !instTarget.includes(' ') &&
+    maxLen <= 5 &&
+    compactInput[0] !== compactTitle[0]
+  ) {
+    phraseBoundaryOk = false;
+  }
   const maxDist = maxLen >= 11 ? 3 : maxLen >= 6 ? 2 : 1;
   if (phraseBoundaryOk && damerauLevenshtein(compactInput, compactTitle) <= maxDist) return true;
   if (phraseBoundaryOk && damerauLevenshtein(instInput, instTarget) <= maxDist) return true;
@@ -1362,6 +1383,12 @@ function passesCategoryBaseline(
       );
     return hasBioCategory || isDuoBio;
   }
+  if (category === 'superheroes') {
+    if (cand.categories.some((c) => BIO_CATEGORY_RE.test(c))) {
+      return false;
+    }
+    return true;
+  }
   if (category !== 'animals') return true;
   const structured = `${cand.title} ${cand.description} ${cand.categories.join(' ')}`.toLowerCase();
   if (NON_ANIMAL_SUBJECT_SIGNALS.some((sig) => hasWordMatch(structured, sig))) {
@@ -1474,7 +1501,12 @@ export function createWikipediaVerifier(
       if (question.verifyRule) {
         for (const c of candidates) {
           if (isDisambigCand(c) || isMetaArticle(c.title)) continue;
-          if (question.category === 'famous_people' && !passesCategoryBaseline(question.category, c)) continue;
+          if (
+            (question.category === 'famous_people' || question.category === 'superheroes') &&
+            !passesCategoryBaseline(question.category, c)
+          ) {
+            continue;
+          }
           if (normalizeGuess(stripParenthetical(c.title)) !== norm) continue;
           const cCheck = checkVerifyRule(
             question.verifyRule,
@@ -1504,7 +1536,33 @@ export function createWikipediaVerifier(
           /^(?:music|festival|corporation|amplification|audio|guitars|pianos|drums)$/.test(
             normCandTitle.slice(norm.length + 1),
           );
-        if (hasExactTitleExcluded && normCandTitle !== norm && !musicSuffixHit) {
+        const superheroSuffixHit =
+          question.category === 'superheroes' &&
+          cand.index <= 2 &&
+          norm.length >= 4 &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          normCandTitle.startsWith(`${norm} `) &&
+          /^(?:comics|publishing|entertainment|studios|media|press)$/.test(
+            normCandTitle.slice(norm.length + 1),
+          );
+        const rawStrippedTitle = stripParenthetical(cand.title);
+        const colonIdx = rawStrippedTitle.indexOf(':');
+        const subNorm = colonIdx !== -1 ? normalizeGuess(rawStrippedTitle.slice(colonIdx + 1)) : '';
+        const superheroSubtitleHit =
+          question.category === 'superheroes' &&
+          cand.index <= 2 &&
+          subNorm.length >= 8 &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          (subNorm === norm ||
+            (norm.replace(/^the\s+/, '').length >= 6 &&
+              subNorm.replace(/^the\s+/, '') === norm.replace(/^the\s+/, '')));
+        if (
+          hasExactTitleExcluded &&
+          normCandTitle !== norm &&
+          !musicSuffixHit &&
+          !superheroSuffixHit &&
+          !superheroSubtitleHit
+        ) {
           hitExplicitExclude = true;
           continue;
         }
@@ -1560,7 +1618,7 @@ export function createWikipediaVerifier(
         const explicitAliasMatch =
           Boolean(introSlice) &&
           new RegExp(
-            `(?:(?:also|commonly|often|formerly|colloquially|known\\s+professionally|usually|typically)\\s+)?(?:(?:known|called|styled|referred\\s+to)(?:\\s+simply)?\\s+as|abbreviated(?:\\s+as)?|short\\s+for)\\s+["']?${termPattern}(?:e?s)?(?=[),.;:"']|\\s+(?:is|was|are|were|in|on|at|for|with|from|to|by|and|or)\\b|$)`,
+            `(?:(?:also|commonly|often|formerly|later|colloquially|known\\s+professionally|usually|typically)\\s+)?(?:(?:known|called|styled|referred\\s+to)(?:\\s+simply)?\\s+as|abbreviated(?:\\s+as)?|short\\s+for)\\s+["']?${termPattern}(?:e?s)?(?=[),.;:"']|\\s+(?:is|was|are|were|in|on|at|for|with|from|to|by|and|or)\\b|$)`,
             'i',
           ).test(introSlice);
 
@@ -1627,7 +1685,9 @@ export function createWikipediaVerifier(
           !monumentSuffixHit &&
           !maidenNameHit &&
           !surnameHit &&
-          !musicSuffixHit
+          !musicSuffixHit &&
+          !superheroSuffixHit &&
+          !superheroSubtitleHit
         ) {
           continue;
         }
@@ -1725,7 +1785,8 @@ export function createWikipediaVerifier(
         (!res1.hitExplicitExclude ||
           (question.category === 'music' &&
             Boolean(question.verifyRule?.disambigHint) &&
-            question.verifyRule?.disambigHint !== 'album')) &&
+            question.verifyRule?.disambigHint !== 'album') ||
+          (question.category === 'superheroes' && Boolean(question.verifyRule?.disambigHint))) &&
         hint &&
         !norm.includes(hint.toLowerCase()) &&
         timeoutMs - elapsed > 700
