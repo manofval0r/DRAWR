@@ -442,7 +442,8 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
       excludeAny: [
         'living people',
         'births',
-        'television series',
+        'television series debuts',
+        'television series endings',
         'television special',
         'television specials',
         'video game',
@@ -467,6 +468,8 @@ export const EXPANDED_QUESTION_PACKS: CuratedQuestion[] = [
       a('Edge of Tomorrow', 0.47), a('Sicario', 0.56), a('Collateral', 0.63),
       a('Point Break', 0.61), a('Face/Off', 0.59, ['Face Off']), a('Con Air', 0.62),
       a('Hard Boiled', 0.85), a('Police Story', 0.76),
+      a('The Expendables', 0.31, ['Expendables']), a('Red', 0.46), a('Red 2', 0.53),
+      a('Nobody', 0.44), a('Atomic Blonde', 0.55), a('The Beekeeper', 0.48),
     ],
   },
   {

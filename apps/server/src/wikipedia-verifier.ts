@@ -1831,7 +1831,9 @@ export function createWikipediaVerifier(
           (question.category === 'music' &&
             Boolean(question.verifyRule?.disambigHint) &&
             question.verifyRule?.disambigHint !== 'album') ||
-          ((question.category === 'superheroes' || question.category === 'random') &&
+          ((question.category === 'superheroes' ||
+            question.category === 'random' ||
+            question.category === 'movies') &&
             Boolean(question.verifyRule?.disambigHint))) &&
         hint &&
         !norm.includes(hint.toLowerCase()) &&

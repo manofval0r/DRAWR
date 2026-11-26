@@ -183,7 +183,7 @@ export async function validateAnswerOnline(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(input),
         },
-        3600,
+        7000,
       );
       if (!res.ok) continue;
       return (await res.json()) as {
