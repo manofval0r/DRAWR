@@ -1,5 +1,6 @@
 import {
   findCuratedMatch,
+  NON_MUSIC_PARENTHETICAL_RE,
   NON_PERSON_PARENTHETICAL_RE,
   normalizeGuess,
   prewarmQuestionIndex,
@@ -187,6 +188,12 @@ export class AnswerValidator {
     if (
       qIndex.question.category === 'famous_people' &&
       NON_PERSON_PARENTHETICAL_RE.test(input.rawInput.trim())
+    ) {
+      return { valid: false, reason: 'invalid' };
+    }
+    if (
+      qIndex.question.category === 'music' &&
+      NON_MUSIC_PARENTHETICAL_RE.test(input.rawInput.trim())
     ) {
       return { valid: false, reason: 'invalid' };
     }

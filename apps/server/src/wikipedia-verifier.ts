@@ -1,4 +1,5 @@
 import {
+  NON_MUSIC_PARENTHETICAL_RE,
   NON_PERSON_PARENTHETICAL_RE,
   damerauLevenshtein,
   extractInstallmentNumbers,
@@ -846,6 +847,16 @@ function isSingleTitleMatch(normInput: string, rawTarget: string): boolean {
   const instTarget = normalizeInstallmentTokens(normTarget);
   if (instInput && instInput === instTarget) return true;
 
+  // Allow "&" <-> "and" conjunction equivalence ("Simon and Garfunkel" <-> "Simon & Garfunkel")
+  if (
+    (/\band\b/.test(instInput) && rawTarget.includes('&')) ||
+    (/\band\b/i.test(stripParenthetical(rawTarget)) && !/\band\b/.test(instInput))
+  ) {
+    const noAndIn = instInput.replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const noAndTar = instTarget.replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (noAndIn.length >= 4 && noAndIn === noAndTar) return true;
+  }
+
   // Never allow conflicting sequel/installment numbers ("Shrek 2" must NOT match "Shrek" or "Shrek 3")
   if (hasConflictingInstallmentNumber(normInput, normTarget)) {
     return false;
@@ -1106,20 +1117,41 @@ function checkVerifyRule(
   description: string,
   categories: string[],
   extract = '',
+  category = '',
 ): { ok: boolean; explicitExcluded: boolean; yearExcluded?: boolean } {
-  const structuredHaystack = `${title} ${description} ${categories.join(' ')}`.toLowerCase();
+  const structuredHaystack = `${title} | ${description} | ${categories.join(' | ')}`.toLowerCase();
   if (rule.excludeAny && rule.excludeAny.some((kw) => hasWordMatch(structuredHaystack, kw))) {
     return { ok: false, explicitExcluded: true };
   }
   if (rule.minYear !== undefined || rule.maxYear !== undefined) {
-    const years: number[] = [];
-    for (const cat of categories) {
-      const m = cat.trim().match(/^(\d{4})\s+(?:[\w'-]+\s+)*films$/i);
-      if (m?.[1]) years.push(Number(m[1]));
-    }
-    if (years.length === 0) {
-      const dm = description.match(/\b(18\d{2}|19\d{2}|20\d{2})\b/);
-      if (dm?.[1]) years.push(Number(dm[1]));
+    let years: number[] = [];
+    if (category === 'music') {
+      const descYearMatch = /\b(?:song|single|album|ballad|track|mixtape|ep)\b/i.test(description)
+        ? description.match(/\b(18\d{2}|19\d{2}|20\d{2})\b/)
+        : null;
+      if (descYearMatch?.[1]) {
+        years = [Number(descYearMatch[1])];
+      } else {
+        const catYears: number[] = [];
+        for (const cat of categories) {
+          const m = cat
+            .trim()
+            .match(/^(\d{4})\s+(?:[\w'-]+\s+)*(?:songs|singles|albums|debut singles|debut albums|eps|mixtapes)$/i);
+          if (m?.[1]) catYears.push(Number(m[1]));
+        }
+        if (catYears.length > 0) {
+          years = [Math.min(...catYears)];
+        }
+      }
+    } else {
+      for (const cat of categories) {
+        const m = cat.trim().match(/^(\d{4})\s+(?:[\w'-]+\s+)*films$/i);
+        if (m?.[1]) years.push(Number(m[1]));
+      }
+      if (years.length === 0) {
+        const dm = description.match(/\b(18\d{2}|19\d{2}|20\d{2})\b/);
+        if (dm?.[1]) years.push(Number(dm[1]));
+      }
     }
     if (years.length === 0) {
       return { ok: false, explicitExcluded: false };
@@ -1133,7 +1165,7 @@ function checkVerifyRule(
       return { ok: false, explicitExcluded: false, yearExcluded: true };
     }
   }
-  const matchHaystack = `${structuredHaystack} ${extract}`.toLowerCase();
+  const matchHaystack = `${structuredHaystack} | ${extract}`.toLowerCase();
   if (rule.requireAll && rule.requireAll.some((kw) => !hasWordMatch(matchHaystack, kw))) {
     return { ok: false, explicitExcluded: false };
   }
@@ -1364,6 +1396,9 @@ export function createWikipediaVerifier(
     if (question.category === 'famous_people' && NON_PERSON_PARENTHETICAL_RE.test(cleaned)) {
       return { valid: false };
     }
+    if (question.category === 'music' && NON_MUSIC_PARENTHETICAL_RE.test(cleaned)) {
+      return { valid: false };
+    }
     const norm = normalizeGuess(cleaned);
     const startedAt = Date.now();
     const controller = new AbortController();
@@ -1402,6 +1437,7 @@ export function createWikipediaVerifier(
       dominantSubjectGuard?: { pageviews: number; length: number },
       priorExactYearExcluded = false,
       isPass2 = false,
+      priorExactExcluded = false,
     ) => {
       const isDisambigCand = (c: ExtractedCandidate) => {
         const ld = c.description.toLowerCase();
@@ -1415,7 +1451,10 @@ export function createWikipediaVerifier(
       const isMetaArticle = (title: string) =>
         /^(?:list|lists|career|history|timeline|index|outline|glossary|bibliography|filmography|discography|statistics|records|honours|honors|awards)\s+of\b/i.test(
           title,
-        ) || /\b(?:career statistics|in popular culture)\s*$/i.test(title);
+        ) ||
+        /\b(?:career statistics|in popular culture|discography|filmography|videography|bibliography)\s*$/i.test(
+          title,
+        );
 
       const hasExactPlaceRank1 =
         question.category === 'famous_people' &&
@@ -1430,7 +1469,7 @@ export function createWikipediaVerifier(
             ),
         );
 
-      let hasExactTitleExcluded = false;
+      let hasExactTitleExcluded = priorExactExcluded;
       let hasExactTitleYearExcluded = priorExactYearExcluded;
       if (question.verifyRule) {
         for (const c of candidates) {
@@ -1443,6 +1482,7 @@ export function createWikipediaVerifier(
             c.description,
             c.categories,
             c.extract,
+            question.category,
           );
           if (cCheck.explicitExcluded) hasExactTitleExcluded = true;
           if (cCheck.yearExcluded) hasExactTitleYearExcluded = true;
@@ -1455,7 +1495,16 @@ export function createWikipediaVerifier(
         if (isDisambigCand(cand) || isMetaArticle(cand.title)) continue;
 
         const normCandTitle = normalizeGuess(stripParenthetical(cand.title));
-        if (hasExactTitleExcluded && normCandTitle !== norm) {
+        const musicSuffixHit =
+          question.category === 'music' &&
+          cand.index <= 2 &&
+          norm.length >= 4 &&
+          !hasConflictingInstallmentNumber(norm, normCandTitle) &&
+          normCandTitle.startsWith(`${norm} `) &&
+          /^(?:music|festival|corporation|amplification|audio|guitars|pianos|drums)$/.test(
+            normCandTitle.slice(norm.length + 1),
+          );
+        if (hasExactTitleExcluded && normCandTitle !== norm && !musicSuffixHit) {
           hitExplicitExclude = true;
           continue;
         }
@@ -1577,7 +1626,8 @@ export function createWikipediaVerifier(
           !numeralRealmHit &&
           !monumentSuffixHit &&
           !maidenNameHit &&
-          !surnameHit
+          !surnameHit &&
+          !musicSuffixHit
         ) {
           continue;
         }
@@ -1593,6 +1643,7 @@ export function createWikipediaVerifier(
             cand.description,
             cand.categories,
             cand.extract,
+            question.category,
           );
           if (check.explicitExcluded || !check.ok) {
             if (
@@ -1600,7 +1651,8 @@ export function createWikipediaVerifier(
               normCandTitle === norm &&
               ((question.category === 'movies' &&
                 hasWordMatch(`${cand.description} ${cand.categories.join(' ')}`, 'film')) ||
-                question.category === 'famous_people')
+                question.category === 'famous_people' ||
+                (question.category === 'music' && Boolean(check.yearExcluded)))
             ) {
               const candViews = sumPageviews(cand.pageviews).total;
               if (!dominantRejectedSubject || candViews > dominantRejectedSubject.pageviews) {
@@ -1651,7 +1703,13 @@ export function createWikipediaVerifier(
           hasExactTitleYearExcluded,
         };
       }
-      return { match: null, hitExplicitExclude, dominantRejectedSubject, hasExactTitleYearExcluded };
+      return {
+        match: null,
+        hitExplicitExclude,
+        dominantRejectedSubject,
+        hasExactTitleYearExcluded,
+        hasExactTitleExcluded,
+      };
     };
 
       const data1 = await fetchWikiSearch(cleaned, fetchFn, controller.signal, useCustomFetch);
@@ -1664,7 +1722,10 @@ export function createWikipediaVerifier(
       const hint = question.verifyRule?.disambigHint ?? CATEGORY_DISAMBIGUATION_HINT[question.category];
       const elapsed = Date.now() - startedAt;
       if (
-        !res1.hitExplicitExclude &&
+        (!res1.hitExplicitExclude ||
+          (question.category === 'music' &&
+            Boolean(question.verifyRule?.disambigHint) &&
+            question.verifyRule?.disambigHint !== 'album')) &&
         hint &&
         !norm.includes(hint.toLowerCase()) &&
         timeoutMs - elapsed > 700
@@ -1681,6 +1742,7 @@ export function createWikipediaVerifier(
             res1.dominantRejectedSubject,
             res1.hasExactTitleYearExcluded,
             true,
+            res1.hasExactTitleExcluded,
           );
           if (res2.match) return res2.match;
         }
