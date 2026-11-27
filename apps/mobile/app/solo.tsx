@@ -5,7 +5,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -95,6 +94,11 @@ import {
   isEditableEventTarget,
   matchDeskHotkey,
 } from '../src/web-hotkeys';
+import {
+  buildGhostChallengeUrl,
+  parseGhostChallengeParams,
+  shareOrCopyText,
+} from '../src/web-share';
 
 const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -253,12 +257,32 @@ function VisualClueBanner({ clue }: { clue: VisualClue }) {
 
 export default function SoloAfterHoursScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ cats?: string; customPackId?: string }>();
+  const params = useLocalSearchParams<{
+    cats?: string;
+    customPackId?: string;
+    mode?: string;
+    date?: string;
+    targetScore?: string;
+    challenger?: string;
+  }>();
   const { width, height } = useWindowDimensions();
   const keyboardInset = useKeyboardInset({ includeAndroid: true });
   const isDesktopWeb = Platform.OS === 'web' && width >= 900;
   const isLandscape = width > height;
   const isTightVertical = !isLandscape && !isDesktopWeb && (height < 640 || keyboardInset > 80);
+
+  const challengeConfig = useMemo(
+    () =>
+      parseGhostChallengeParams({
+        mode: params.mode,
+        date: params.date,
+        targetScore: params.targetScore,
+        challenger: params.challenger,
+      }),
+    [params.mode, params.date, params.targetScore, params.challenger],
+  );
+  const ghostTargetScore = challengeConfig.targetScore;
+  const ghostChallenger = challengeConfig.challenger ?? 'Deskmate';
 
   const initialCats = useMemo<CategoryId[]>(() => {
     if (!params.cats) return ['countries', 'korea', 'movies', 'sports'];
@@ -286,7 +310,7 @@ export default function SoloAfterHoursScreen() {
     });
   }, [params.customPackId]);
 
-  const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const dateKey = challengeConfig.dateKey;
   const dailyDeck = useMemo(
     () => getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5),
     [dateKey],
@@ -312,8 +336,24 @@ export default function SoloAfterHoursScreen() {
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
   const [progressStats, setProgressStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
   const [ghost, setGhost] = useState<SoloGhostRun | null>(null);
-  const [soloMode, setSoloMode] = useState<'endless' | 'daily'>('endless');
+  const [soloMode, setSoloMode] = useState<'endless' | 'daily'>(
+    challengeConfig.isDaily ? 'daily' : 'endless',
+  );
   const [phaseState, setPhaseState] = useState<'ready' | 'playing' | 'ended'>('ready');
+  const [dailyShareFeedback, setDailyShareFeedback] = useState<string | null>(null);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (challengeConfig.isDaily && phaseState === 'ready') {
+      setSoloMode('daily');
+    }
+  }, [challengeConfig.isDaily, phaseState]);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    };
+  }, []);
 
   const [wave, setWave] = useState(1);
   const [leaves, setLeaves] = useState(3);
@@ -953,15 +993,34 @@ export default function SoloAfterHoursScreen() {
   const nextMilestone =
     achievements.find((a) => !a.unlocked) ?? achievements[achievements.length - 1]!;
 
+  const ghostTargetBeaten = ghostTargetScore !== null && totalPoints > ghostTargetScore;
+
   const shareDaily = async () => {
-    const text = formatDailyShareCard({
+    hapticSelect();
+    const cardText = formatDailyShareCard({
       dateKey,
       leavesLeft: leaves,
       totalPoints,
       drawnOnceCount,
       phantomCount,
     });
-    await Share.share({ message: text });
+    const challengeUrl = buildGhostChallengeUrl({
+      dateKey,
+      targetScore: Math.max(1, totalPoints),
+      challenger: profile?.username ?? 'Deskmate',
+    });
+    const res = await shareOrCopyText({
+      title: `Deepcut Daily Chalkboard (${dateKey})`,
+      text: `${cardText}\nRace my score:`,
+      url: challengeUrl,
+    });
+    if (res === 'dismissed') return;
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    setDailyShareFeedback(res === 'copied' ? 'Challenge Link Copied!' : 'Stamp Card Shared!');
+    shareTimerRef.current = setTimeout(() => {
+      setDailyShareFeedback(null);
+      shareTimerRef.current = null;
+    }, 2400);
   };
 
   // Desktop Web physical keyboard shortcuts via shared hotkey router
@@ -1163,6 +1222,19 @@ export default function SoloAfterHoursScreen() {
                 <Text style={styles.landscapePromptText} numberOfLines={1}>
                   {currentPrompt.text}
                 </Text>
+                {ghostTargetScore !== null && (
+                  <Text
+                    style={[
+                      styles.landscapeGhostMeta,
+                      ghostTargetBeaten && styles.landscapeGhostBeaten,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {ghostTargetBeaten
+                      ? `TARGET BEATEN! ${totalPoints}/${ghostTargetScore} PTS`
+                      : `BEATING ${ghostChallenger.toUpperCase()}: ${totalPoints}/${ghostTargetScore} PTS`}
+                  </Text>
+                )}
               </View>
             )}
             <Pressable
@@ -1376,6 +1448,15 @@ export default function SoloAfterHoursScreen() {
                 </View>
               </View>
 
+              {ghostTargetScore !== null && (
+                <View style={styles.ghostChallengeBanner}>
+                  <Text style={styles.ghostChallengeTag}>GHOST CHALLENGE · {dateKey}</Text>
+                  <Text style={styles.ghostChallengeTitle}>
+                    Beat {ghostChallenger}&apos;s {ghostTargetScore} pts on the Daily Chalkboard
+                  </Text>
+                </View>
+              )}
+
               <Text style={styles.sub}>
                 Pick categories for Endless waves, hit each rarity quota to bank seconds, clear Boss Waves for extra clover leaves, and race Past You.
               </Text>
@@ -1452,6 +1533,25 @@ export default function SoloAfterHoursScreen() {
               <Text style={styles.sub}>
                 Score: {totalPoints} pts · {drawnOnceCount} Drawn Once · {phantomCount} Phantom
               </Text>
+              {ghostTargetScore !== null && (
+                <View
+                  style={[
+                    styles.ghostTargetPill,
+                    ghostTargetBeaten && styles.ghostTargetPillBeaten,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.ghostTargetPillText,
+                      ghostTargetBeaten && styles.ghostTargetPillTextBeaten,
+                    ]}
+                  >
+                    {ghostTargetBeaten
+                      ? `TARGET BEATEN! ${totalPoints} / ${ghostTargetScore} PTS vs ${ghostChallenger.toUpperCase()}`
+                      : `BEATING ${ghostChallenger.toUpperCase()}: ${totalPoints} / ${ghostTargetScore} PTS`}
+                  </Text>
+                </View>
+              )}
               {olaSummary && (
                 <View style={styles.olaBox}>
                   <Text style={styles.olaBoxText}>
@@ -1464,7 +1564,9 @@ export default function SoloAfterHoursScreen() {
               {soloMode === 'daily' && (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Pressable onPress={shareDaily} style={[styles.dailyBtn, { flex: 1 }]}>
-                    <Text style={styles.dailyBtnText}>Share Stamp Card</Text>
+                    <Text style={styles.dailyBtnText}>
+                      {dailyShareFeedback ?? 'Share Stamp Card'}
+                    </Text>
                   </Pressable>
                   <Pressable
                     onPress={() => router.push('/daily-leaderboard' as Href)}
@@ -1500,6 +1602,26 @@ export default function SoloAfterHoursScreen() {
                     </Text>
                   </View>
                   <Text style={styles.promptText}>{currentPrompt.text}</Text>
+                  {ghostTargetScore !== null && (
+                    <View
+                      style={[
+                        styles.ghostTargetPill,
+                        ghostTargetBeaten && styles.ghostTargetPillBeaten,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.ghostTargetPillText,
+                          ghostTargetBeaten && styles.ghostTargetPillTextBeaten,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {ghostTargetBeaten
+                          ? `TARGET BEATEN! ${totalPoints} / ${ghostTargetScore} PTS`
+                          : `BEATING ${ghostChallenger.toUpperCase()}: ${totalPoints} / ${ghostTargetScore} PTS`}
+                      </Text>
+                    </View>
+                  )}
                   {currentPrompt.visualClue && <VisualClueBanner clue={currentPrompt.visualClue} />}
                   <View style={styles.progressTrack}>
                     <View
@@ -1933,6 +2055,59 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: 0.2,
+  },
+  ghostChallengeBanner: {
+    backgroundColor: 'rgba(213, 163, 66, 0.18)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 2,
+  },
+  ghostChallengeTag: {
+    color: '#f5d87a',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  ghostChallengeTitle: {
+    color: COLORS.chalkText,
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  ghostTargetPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(213, 163, 66, 0.2)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  ghostTargetPillBeaten: {
+    backgroundColor: 'rgba(34, 139, 77, 0.28)',
+    borderColor: '#4be08a',
+  },
+  ghostTargetPillText: {
+    color: '#f7df94',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  ghostTargetPillTextBeaten: {
+    color: '#bdf7d3',
+  },
+  landscapeGhostMeta: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#f7df94',
+    fontVariant: ['tabular-nums'],
+  },
+  landscapeGhostBeaten: {
+    color: '#7ef0ab',
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });

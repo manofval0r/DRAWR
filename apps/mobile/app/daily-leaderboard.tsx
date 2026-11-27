@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DailyLeaderboardEntry, GlobalOlaEntry } from '@deepcut/shared';
@@ -21,12 +21,24 @@ import { loadGuestProfile, type GuestProfile } from '../src/profile';
 import { fetchDailyLeaderboard, fetchGlobalOlaLeaderboard } from '../src/server-client';
 import { loadSettings } from '../src/settings';
 import { COLORS } from '../src/theme';
+import {
+  buildGhostChallengeUrl,
+  getRecentDailyDates,
+  shareOrCopyText,
+} from '../src/web-share';
 
 export default function DailyLeaderboardScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height && width >= 560;
-  const dateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const archiveDates = useMemo(() => getRecentDailyDates(7), []);
+  const todayKey = archiveDates[0]!.dateKey;
+  const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
+  const selectedDateOption = useMemo(
+    () => archiveDates.find((d) => d.dateKey === selectedDateKey) ?? archiveDates[0]!,
+    [archiveDates, selectedDateKey],
+  );
+  const isTodaySelected = selectedDateKey === todayKey;
 
   const [tab, setTab] = useState<'daily' | 'ola'>('daily');
   const [profile, setProfile] = useState<GuestProfile | null>(null);
@@ -35,19 +47,27 @@ export default function DailyLeaderboardScreen() {
   const [olaEntries, setOlaEntries] = useState<GlobalOlaEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
+  const [challengeNotice, setChallengeNotice] = useState<string | null>(null);
+  const challengeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (challengeTimerRef.current) clearTimeout(challengeTimerRef.current);
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     const settings = await loadSettings(AsyncStorage);
     const [dailyRes, olaRes] = await Promise.all([
-      fetchDailyLeaderboard(dateKey, settings.serverHost),
+      fetchDailyLeaderboard(selectedDateKey, settings.serverHost),
       fetchGlobalOlaLeaderboard(settings.serverHost),
     ]);
     setEntries(dailyRes.entries);
     setOlaEntries(olaRes.entries);
     setLive(dailyRes.live || olaRes.live);
     setLoading(false);
-  }, [dateKey]);
+  }, [selectedDateKey]);
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
@@ -57,6 +77,40 @@ export default function DailyLeaderboardScreen() {
 
   const activeTheme = resolveActiveDeskTheme(locker);
   const topThree = entries.slice(0, 3);
+  const myDailyEntry = useMemo(
+    () => (profile ? entries.find((e) => e.playerId === profile.playerId) ?? null : null),
+    [entries, profile],
+  );
+  const challengeEntry = myDailyEntry ?? entries[0] ?? null;
+
+  const handleShareChallenge = async (entry: DailyLeaderboardEntry) => {
+    hapticSelect();
+    const challengeUrl = buildGhostChallengeUrl({
+      dateKey: selectedDateKey,
+      targetScore: Math.max(1, entry.score),
+      challenger: entry.username,
+    });
+    const res = await shareOrCopyText({
+      title: `Deepcut Daily Challenge (${selectedDateKey})`,
+      text: `Can you beat ${entry.username}'s ${entry.score} pts on the Deepcut Daily Chalkboard (${selectedDateKey})?`,
+      url: challengeUrl,
+    });
+    if (res === 'dismissed') return;
+    if (challengeTimerRef.current) clearTimeout(challengeTimerRef.current);
+    setChallengeNotice(res === 'copied' ? 'Challenge Link Copied!' : 'Challenge Shared!');
+    challengeTimerRef.current = setTimeout(() => {
+      setChallengeNotice(null);
+      challengeTimerRef.current = null;
+    }, 2400);
+  };
+
+  const handlePlaySelectedDaily = () => {
+    hapticSelect();
+    router.push({
+      pathname: '/solo',
+      params: { mode: 'daily', date: selectedDateKey },
+    } as Href);
+  };
 
   return (
     <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
@@ -88,14 +142,47 @@ export default function DailyLeaderboardScreen() {
             <View style={styles.heroCard}>
               <View style={styles.heroHead}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.title}>Today&apos;s Class Standings</Text>
-                  <Text style={styles.dateMeta}>{dateKey}</Text>
+                  <Text style={styles.title}>
+                    {isTodaySelected
+                      ? "Today's Class Standings"
+                      : `Archive · ${selectedDateKey}`}
+                  </Text>
+                  <Text style={styles.dateMeta}>
+                    {isTodaySelected ? selectedDateKey : `${selectedDateOption.label} · 7-Day Chalkboard Archive`}
+                  </Text>
                 </View>
                 <TrophyIcon size={28} color={COLORS.brass} />
               </View>
               <Text style={styles.sub}>
                 Same 5 deterministic prompts worldwide. Highest rarity score wins; clovers left break ties.
               </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.dateStrip}
+              >
+                {archiveDates.map((d) => {
+                  const active = d.dateKey === selectedDateKey;
+                  return (
+                    <Pressable
+                      key={d.dateKey}
+                      onPress={() => {
+                        hapticSelect();
+                        setSelectedDateKey(d.dateKey);
+                      }}
+                      style={({ pressed }) => [
+                        styles.datePill,
+                        active && styles.datePillActive,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.datePillText, active && styles.datePillTextActive]}>
+                        {d.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
               <View style={styles.statusRow}>
                 <View style={[styles.statusDot, { backgroundColor: live ? '#3ec46d' : '#d98a1c' }]} />
                 <Text style={styles.statusText}>
@@ -105,12 +192,30 @@ export default function DailyLeaderboardScreen() {
                 </Text>
               </View>
               <Pressable
-                onPress={() => router.push('/solo')}
+                onPress={handlePlaySelectedDaily}
                 style={({ pressed }) => [styles.playBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.playBtnText}>Play Today&apos;s Daily Chalkboard</Text>
+                <Text style={styles.playBtnText}>
+                  {isTodaySelected
+                    ? "Play Today's Daily Chalkboard"
+                    : `Play ${selectedDateOption.label} Chalkboard`}
+                </Text>
                 <ForwardArrowIcon size={16} color="#fffdf7" />
               </Pressable>
+              {challengeEntry && (
+                <Pressable
+                  onPress={() => void handleShareChallenge(challengeEntry)}
+                  style={({ pressed }) => [styles.challengeBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.challengeBtnText}>
+                    {challengeNotice
+                      ? challengeNotice
+                      : myDailyEntry
+                        ? `Challenge a Friend (${myDailyEntry.score} pts)`
+                        : `Challenge a Friend (Beat #1 ${challengeEntry.score} pts)`}
+                  </Text>
+                </Pressable>
+              )}
             </View>
 
             <View style={styles.tabRow}>
@@ -174,10 +279,18 @@ export default function DailyLeaderboardScreen() {
           {entries.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyTitle}>
-                {loading ? 'Loading today&apos;s chalkboard...' : 'No scores stamped yet today'}
+                {loading
+                  ? isTodaySelected
+                    ? "Loading today's chalkboard..."
+                    : `Loading ${selectedDateKey} chalkboard...`
+                  : isTodaySelected
+                    ? 'No scores stamped yet today'
+                    : `No scores logged on ${selectedDateKey}`}
               </Text>
               <Text style={styles.emptySub}>
-                Finish Today&apos;s Daily Chalkboard in After Hours to claim the #1 desk spot.
+                {isTodaySelected
+                  ? "Finish Today's Daily Chalkboard in After Hours to claim the #1 desk spot."
+                  : `Play the ${selectedDateKey} archive deck to stamp a score for this date.`}
               </Text>
             </View>
           ) : (
@@ -314,6 +427,49 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   playBtnText: { color: '#fffdf7', fontSize: 14, fontWeight: '900' },
+  dateStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 2,
+  },
+  datePill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(244, 230, 180, 0.28)',
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  datePillActive: {
+    backgroundColor: COLORS.brass,
+    borderColor: '#fff4cf',
+  },
+  datePillText: {
+    color: COLORS.chalkDim,
+    fontSize: 11.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  datePillTextActive: {
+    color: COLORS.ink,
+    fontWeight: '900',
+  },
+  challengeBtn: {
+    backgroundColor: 'rgba(244, 230, 180, 0.14)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  challengeBtnText: {
+    color: '#f4e6b4',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
   podiumRow: { flexDirection: 'row', gap: 8 },
   podiumCard: {
     flex: 1,
