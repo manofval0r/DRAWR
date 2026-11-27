@@ -2187,14 +2187,9 @@ export default function CircleBoardScreen() {
             </Pressable>
           </View>
 
-          {/* Integrated Valor / Loki Desk-Surface Inlay (portrait/desktop top band, landscape bottom-left strip) */}
+          {/* Compact Rival Dossier Strip (clears floating pills on top and reaction rail on right) */}
           {primaryBotSeat && (!isLandscape || isDesktopWeb) && (
-            <View
-              style={[
-                styles.botDeskSlot,
-                !isDesktopWeb && matchStatus === 'playing' && { paddingRight: 42 },
-              ]}
-            >
+            <View style={styles.botDeskSlot}>
               <BotDeskSidePanel
                 bot={primaryBotId}
                 name={primaryBotMeta.name}
@@ -2207,7 +2202,8 @@ export default function CircleBoardScreen() {
                 compact={!isDesktopWeb}
                 integrated
                 ultraCompact={isTightVertical}
-                topClearance={46}
+                topClearance={44}
+                rightClearance={!isDesktopWeb && matchStatus === 'playing' ? 54 : 10}
               />
             </View>
           )}
@@ -2450,7 +2446,7 @@ export default function CircleBoardScreen() {
                     )}
                   </View>
 
-                  {seats.length > 1 && (
+                  {(wsConnected ? seats.length > 1 : seats.length > 2) && (
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}

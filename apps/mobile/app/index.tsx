@@ -655,7 +655,6 @@ export default function HomeDeskScreen() {
             ]}
           >
             <ValorChillCardArt active={sparBot === 'valor'} />
-            <Text style={styles.botCardTitleValor}>Valor</Text>
           </Pressable>
 
           <Pressable
@@ -671,7 +670,6 @@ export default function HomeDeskScreen() {
             ]}
           >
             <LokiTrappedCardArt active={sparBot === 'loki'} />
-            <Text style={styles.botCardTitleLoki}>Loki</Text>
           </Pressable>
         </View>
 
@@ -1699,7 +1697,6 @@ export default function HomeDeskScreen() {
                     ]}
                   >
                     <ValorChillCardArt active={sparBot === 'valor'} />
-                    <Text style={styles.botCardTitleValor}>Valor</Text>
                   </Pressable>
 
                   <Pressable
@@ -1716,7 +1713,6 @@ export default function HomeDeskScreen() {
                     ]}
                   >
                     <LokiTrappedCardArt active={sparBot === 'loki'} />
-                    <Text style={styles.botCardTitleLoki}>Loki</Text>
                   </Pressable>
                 </View>
 
@@ -2680,42 +2676,28 @@ const styles = StyleSheet.create({
   },
   botCard: {
     flex: 1,
-    height: 92,
+    minHeight: 102,
     borderWidth: 2,
     borderRadius: 16,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    justifyContent: 'flex-end',
+    paddingHorizontal: 11,
+    paddingVertical: 10,
     overflow: 'hidden',
   },
   botCardValor: {
-    borderColor: 'rgba(45, 93, 68, 0.28)',
-    backgroundColor: '#fcf6e4',
+    borderColor: 'rgba(181, 138, 60, 0.55)',
+    backgroundColor: '#faf4e6',
   },
   botCardValorOn: {
     borderColor: '#2d5d44',
+    backgroundColor: '#f7f0dd',
   },
   botCardLoki: {
-    borderColor: 'rgba(34, 197, 94, 0.42)',
-    backgroundColor: '#050b08',
+    borderColor: 'rgba(184, 50, 36, 0.55)',
+    backgroundColor: '#191d22',
   },
   botCardLokiOn: {
-    borderColor: '#4ade80',
-  },
-  botCardTitleValor: {
-    fontSize: 19,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-    color: '#1b3a29',
-  },
-  botCardTitleLoki: {
-    fontSize: 19,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-    color: '#ecfdf5',
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+    borderColor: '#d5a342',
+    backgroundColor: '#20242b',
   },
   vinylStage: {
     flexDirection: 'row',

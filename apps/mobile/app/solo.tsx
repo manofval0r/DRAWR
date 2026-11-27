@@ -1054,15 +1054,18 @@ export default function SoloAfterHoursScreen() {
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={soloMode === 'daily' ? [currentPrompt.category] : selectedCats}
-            showStickers={!isLandscape || isDesktopWeb}
+            showStickers={phaseState !== 'playing' && (!isLandscape || isDesktopWeb)}
           />
 
           <View style={styles.floatingRow}>
             <Pressable
+              hitSlop={6}
+              accessibilityLabel="Back to Home"
+              accessibilityRole="button"
               onPress={() => router.back()}
               style={[styles.floatBtn, soloBot === 'loki' && styles.floatBtnDark]}
             >
-              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#86efac' : COLORS.ink} />
+              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#f6d57a' : COLORS.ink} />
             </Pressable>
             <View
               style={[
@@ -1097,6 +1100,9 @@ export default function SoloAfterHoursScreen() {
               </View>
             )}
             <Pressable
+              hitSlop={6}
+              accessibilityLabel="View VP Progress"
+              accessibilityRole="button"
               onPress={() => router.push('/progress')}
               style={[
                 styles.floatBtn,
@@ -1105,14 +1111,14 @@ export default function SoloAfterHoursScreen() {
                 { marginLeft: 'auto' },
               ]}
             >
-              <TrophyIcon size={14} color={soloBot === 'loki' ? '#86efac' : COLORS.ink} />
+              <TrophyIcon size={14} color={soloBot === 'loki' ? '#f6d57a' : COLORS.ink} />
               <Text style={[styles.floatBtnText, soloBot === 'loki' && styles.floatBtnTextDark]}>
                 {olaProgress.currentOla} VP
               </Text>
             </Pressable>
           </View>
 
-          {/* Integrated Valor / Loki Desk-Surface Inlay harmonized with top floating pills */}
+          {/* Compact Opposing Seat Rival Strip (zero dead void, includes Past-You ghost pace chip) */}
           {(!isLandscape || isDesktopWeb) ? (
             <View style={styles.valorDeskSlot}>
               <BotDeskSidePanel
@@ -1125,7 +1131,14 @@ export default function SoloAfterHoursScreen() {
                 compact={!isDesktopWeb}
                 integrated
                 ultraCompact={isTightVertical}
-                topClearance={48}
+                topClearance={44}
+                paceBadge={
+                  ghostEvt
+                    ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
+                    : ghost
+                      ? `Best ${ghost.bestScore} pts`
+                      : 'First Run'
+                }
               />
             </View>
           ) : (
@@ -1137,6 +1150,13 @@ export default function SoloAfterHoursScreen() {
                 isThinking={phaseState === 'playing' && waveSpec.isBossWave}
                 siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
                 landscapeStrip
+                paceBadge={
+                  ghostEvt
+                    ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
+                    : ghost
+                      ? `Best ${ghost.bestScore} pts`
+                      : 'First Run'
+                }
               />
             </View>
           )}
@@ -1145,33 +1165,10 @@ export default function SoloAfterHoursScreen() {
             style={[
               styles.soloStage,
               isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape,
-              isTightVertical && { gap: 4, paddingVertical: 2 },
+              isTightVertical && { gap: 4, paddingVertical: 4 },
             ]}
           >
-            {/* Past-You Translucent Ghost Seat across the desk */}
-            <View style={styles.ghostSeat}>
-              <View style={{ opacity: 0.45 }}>
-                <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 32 : 42} />
-              </View>
-              <Text style={styles.ghostLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
-                {isTightVertical
-                  ? ghost
-                    ? `Past · ${ghost.bestScore}`
-                    : 'Past You'
-                  : ghost
-                    ? `Past You (Best ${ghost.bestScore})`
-                    : 'Past You (First Run)'}
-              </Text>
-              {ghostEvt && !isTightVertical && (
-                <View style={styles.ghostSlip}>
-                  <Text style={styles.ghostSlipText} maxFontSizeMultiplier={1.08}>
-                    {ghostEvt.word} · +{ghostEvt.points}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* Center Brass Clock */}
+            {/* Center Brass Clock — unobstructed sweep */}
             <MechanicalClock
               targetAngleDeg={180}
               remainingMs={remainingMs}
@@ -1181,7 +1178,7 @@ export default function SoloAfterHoursScreen() {
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
-              size={isTightVertical ? 88 : isLandscape && !isDesktopWeb ? 114 : 132}
+              size={isTightVertical ? 96 : isLandscape && !isDesktopWeb ? 118 : 138}
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
@@ -1189,11 +1186,11 @@ export default function SoloAfterHoursScreen() {
               beatNonce={intensity.beatNonce}
             />
 
-            {/* Your Seat + Living Clover */}
+            {/* Your Seat + Living Clover (never clipped behind stickers) */}
             <View style={styles.mySeat}>
               <LivingClover leaves={leaves} size={isTightVertical ? 22 : 28} />
               <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 34 : 44} isActive={phaseState === 'playing'} />
-              <Text style={styles.myName} maxFontSizeMultiplier={1.08} numberOfLines={1}>
+              <Text style={styles.myName} maxFontSizeMultiplier={1.15} numberOfLines={1}>
                 {profile?.username ?? 'You'}
               </Text>
             </View>
@@ -1562,11 +1559,11 @@ const styles = StyleSheet.create({
     zIndex: 18,
   },
   floatBtnDark: {
-    backgroundColor: 'rgba(6, 20, 14, 0.92)',
-    borderColor: 'rgba(74, 222, 128, 0.58)',
+    backgroundColor: 'rgba(25, 29, 34, 0.94)',
+    borderColor: 'rgba(213, 163, 66, 0.65)',
   },
   floatBtnTextDark: {
-    color: '#ecfdf5',
+    color: '#f6efe1',
   },
   sayonaraOverlay: {
     position: 'absolute',

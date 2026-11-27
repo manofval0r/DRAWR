@@ -423,13 +423,13 @@ export function MechanicalClock({
         <Text style={styles.timerText}>{pillText}</Text>
       </View>
 
-      {/* Bespoke On-Clock Rarity Stamp (all non-Common tiers) */}
+      {/* Bespoke On-Clock Rarity Stamp (anchored on upper rim so hands stay visible and words never clip) */}
       {rarityStamp && (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.stampOverlay,
-            { maxWidth: Math.max(122, Math.round(size * 0.96)) },
+            { maxWidth: Math.max(176, size + 56) },
             stampAnimStyle,
           ]}
         >
@@ -553,6 +553,7 @@ const styles = StyleSheet.create({
   },
   stampOverlay: {
     position: 'absolute',
+    top: -16,
     zIndex: 12,
     alignItems: 'center',
     justifyContent: 'center',
