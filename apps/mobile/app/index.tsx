@@ -239,6 +239,7 @@ export default function HomeDeskScreen() {
     };
   });
   const [creatingCircle, setCreatingCircle] = useState(false);
+  const [showAllCreateBoards, setShowAllCreateBoards] = useState(false);
   const [hasHostedCircle, setHasHostedCircle] = useState(true);
   const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
   const [serverHostLabel, setServerHostLabel] = useState('');
@@ -535,26 +536,43 @@ export default function HomeDeskScreen() {
           </View>
         </View>
 
-        <View style={styles.catGrid}>
-          {ALL_CATEGORIES.map((cat) => {
-            const active = selectedCats.includes(cat);
-            return (
-              <Pressable
-                key={cat}
-                hitSlop={4}
-                onPress={() => toggleCategory(cat)}
-                style={({ pressed }) => [
-                  styles.catPill,
-                  { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
-                  active && styles.catPillActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Pressable
+          hitSlop={6}
+          onPress={() => {
+            hapticSelect();
+            setShowAllCreateBoards((v) => !v);
+          }}
+          style={({ pressed }) => [styles.customizeBoardsBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.customizeBoardsText}>
+            {showAllCreateBoards
+              ? `Hide individual boards (${selectedCats.length}/${ALL_CATEGORIES.length})`
+              : `Customize individual boards (${selectedCats.length}/${ALL_CATEGORIES.length})`}
+          </Text>
+        </Pressable>
+
+        {showAllCreateBoards && (
+          <View style={styles.catGrid}>
+            {ALL_CATEGORIES.map((cat) => {
+              const active = selectedCats.includes(cat);
+              return (
+                <Pressable
+                  key={cat}
+                  hitSlop={4}
+                  onPress={() => toggleCategory(cat)}
+                  style={({ pressed }) => [
+                    styles.catPill,
+                    { backgroundColor: active ? CATEGORY_META[cat].tint : '#efe7d8' },
+                    active && styles.catPillActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.catPillText}>{CATEGORY_META[cat].label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
 
         <View style={styles.togglesRow}>
           <Pressable
@@ -1455,12 +1473,15 @@ export default function HomeDeskScreen() {
             ? Math.min(560, Math.round(height * 0.74))
             : activeDrawer === 'menu'
               ? Math.min(500, Math.round(height * 0.68))
-              : Math.min(460, Math.round(height * 0.64))
+              : Math.min(540, Math.round(height * 0.72))
         }
         drawerContent={topDrawerNode}
       >
-      <SafeAreaView style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}>
-      {/* Full-bleed illustrated scholar desk background (matches v6 mockup) */}
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}
+      >
+      {/* Full-bleed illustrated scholar desk background */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Image
           source={HOME_SCHOLAR_DESK_BG}
@@ -1470,19 +1491,13 @@ export default function HomeDeskScreen() {
         <View style={styles.homeBgScrim} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          isLandscape && styles.contentLandscapeWrap,
-        ]}
-        showsVerticalScrollIndicator={false}
-        showsHorizontalScrollIndicator={false}
-      >
-        {/* TOP NAVIGATION BAR */}
+      {/* PINNED TOP NAVIGATION BAR — keeps scrolled cards strictly below the status bar */}
+      <View style={[styles.pinnedHeaderWrap, isLandscape && styles.pinnedHeaderLandscape]}>
         <View style={styles.topBar}>
           <View style={styles.topBarLeft}>
             <Pressable
-              hitSlop={6}
+              hitSlop={8}
+              accessibilityRole="button"
               accessibilityLabel="Desk Directory Menu"
               onPress={() => {
                 hapticSelect();
@@ -1502,6 +1517,8 @@ export default function HomeDeskScreen() {
 
             {profile && (
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Valoran Points ranks"
                 onPress={() => {
                   hapticSelect();
                   setActiveDrawer('ranks');
@@ -1523,7 +1540,8 @@ export default function HomeDeskScreen() {
 
           <View style={styles.topBarRight}>
             <Pressable
-              hitSlop={6}
+              hitSlop={8}
+              accessibilityRole="button"
               accessibilityLabel="How Deepcut Works"
               onPress={() => {
                 hapticSelect();
@@ -1534,7 +1552,8 @@ export default function HomeDeskScreen() {
               <Text style={styles.rulesGlyph}>?</Text>
             </Pressable>
             <Pressable
-              hitSlop={6}
+              hitSlop={8}
+              accessibilityRole="button"
               accessibilityLabel="Desk Settings"
               onPress={() => {
                 hapticSelect();
@@ -1546,6 +1565,17 @@ export default function HomeDeskScreen() {
             </Pressable>
           </View>
         </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: 6 },
+          isLandscape && styles.contentLandscapeWrap,
+        ]}
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+      >
 
         {/* RESPONSIVE HOME GRID: 2 columns in landscape, clean stack in portrait */}
         <View style={isLandscape ? styles.homeGridLandscape : styles.homeGridPortrait}>
@@ -1609,16 +1639,20 @@ export default function HomeDeskScreen() {
                   <TextInput
                     value={joinCode}
                     onChangeText={(t) => setJoinCode(sanitizeRoomCode(t))}
-                    placeholder="Room code.."
+                    placeholder="Code"
                     placeholderTextColor="#7a6852"
                     autoCapitalize="characters"
                     maxLength={6}
                     disableFullscreenUI
                     returnKeyType="go"
                     onSubmitEditing={handleJoinCode}
+                    accessibilityLabel="Enter room code"
                     style={styles.joinInlineInput}
                   />
                   <Pressable
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityLabel="Join Circle by code"
                     onPress={handleJoinCode}
                     style={({ pressed }) => [styles.sitBtnClean, pressed && styles.pressed]}
                   >
@@ -1781,11 +1815,17 @@ export default function HomeDeskScreen() {
                     <Pressable
                       onPress={() => {
                         hapticSelect();
-                        setActiveDrawer('create');
+                        if (serverStatus === 'offline') {
+                          void probeServer(settings.serverHost);
+                        } else {
+                          setActiveDrawer('create');
+                        }
                       }}
-                      style={({ pressed }) => [styles.emptyTablesBtn, pressed && styles.pressed]}
+                      style={({ pressed }) => [styles.emptyTablesBtnSecondary, pressed && styles.pressed]}
                     >
-                      <Text style={styles.emptyTablesBtnText}>Host a Circle</Text>
+                      <Text style={styles.emptyTablesBtnSecondaryText}>
+                        {serverStatus === 'offline' ? 'Retry Connection' : 'Open First Table'}
+                      </Text>
                     </Pressable>
                   </View>
                 ) : (
@@ -2997,18 +3037,60 @@ const styles = StyleSheet.create({
   },
   joinInlineInput: {
     flex: 1,
-    fontSize: 13,
+    minWidth: 56,
+    fontSize: 13.5,
     fontWeight: '700',
     color: COLORS.ink,
     paddingVertical: 4,
   },
   sitBtnClean: {
-    height: 32,
+    height: 36,
+    minWidth: 44,
     paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: COLORS.cloverDeep,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pinnedHeaderWrap: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 6,
+    zIndex: 15,
+  },
+  pinnedHeaderLandscape: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 1080,
+    paddingHorizontal: 18,
+  },
+  customizeBoardsBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#efe7d8',
+    borderWidth: 1.2,
+    borderColor: '#cbb99b',
+  },
+  customizeBoardsText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  emptyTablesBtnSecondary: {
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#f3ebda',
+    borderWidth: 1.5,
+    borderColor: '#b9a37d',
+  },
+  emptyTablesBtnSecondaryText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.ink,
   },
   sitBtnText: {
     fontSize: 12.5,

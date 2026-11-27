@@ -1,5 +1,6 @@
 import {
   DEFAULT_STARTING_VP,
+  QUESTION_BY_ID,
   VP_FLOOR,
   damerauLevenshtein,
   getMaxTypoDistance,
@@ -37,34 +38,26 @@ class D1DrawnOnceLedger implements DrawnOnceLedger {
     questionId: string,
     canonicalKey: string,
     playerName: string,
+    canonicalLabel?: string,
   ): Promise<{ previousDrawCount: number; firstDrawnBy: string }> {
-    const existing = await this.db
+    // Atomic upsert avoids concurrent SELECT-then-INSERT unique constraint races
+    const row = await this.db
       .prepare(
-        'SELECT draw_count, first_drawn_by FROM drawn_once_ledger WHERE question_id = ? AND canonical_key = ?',
+        `INSERT INTO drawn_once_ledger (question_id, canonical_key, canonical_label, draw_count, first_drawn_by, first_drawn_at)
+         VALUES (?, ?, ?, 1, ?, ?)
+         ON CONFLICT(question_id, canonical_key) DO UPDATE SET
+           draw_count = drawn_once_ledger.draw_count + 1
+         RETURNING draw_count, first_drawn_by`,
       )
-      .bind(questionId, canonicalKey)
+      .bind(questionId, canonicalKey, canonicalLabel || canonicalKey, playerName, Date.now())
       .first<{ draw_count: number; first_drawn_by: string }>();
 
-    if (!existing) {
-      await this.db
-        .prepare(
-          'INSERT INTO drawn_once_ledger (question_id, canonical_key, canonical_label, draw_count, first_drawn_by, first_drawn_at) VALUES (?, ?, ?, 1, ?, ?)',
-        )
-        .bind(questionId, canonicalKey, canonicalKey, playerName, Date.now())
-        .run();
+    if (!row) {
       return { previousDrawCount: 0, firstDrawnBy: playerName };
     }
-
-    await this.db
-      .prepare(
-        'UPDATE drawn_once_ledger SET draw_count = draw_count + 1 WHERE question_id = ? AND canonical_key = ?',
-      )
-      .bind(questionId, canonicalKey)
-      .run();
-
     return {
-      previousDrawCount: existing.draw_count,
-      firstDrawnBy: existing.first_drawn_by,
+      previousDrawCount: Math.max(0, row.draw_count - 1),
+      firstDrawnBy: row.first_drawn_by,
     };
   }
 }
@@ -212,7 +205,7 @@ export default {
           { status: 400, headers: CORS_HEADERS },
         );
       }
-      const targetQuestion = ALL_QUESTION_PACKS.find((q) => q.id === payload.questionId);
+      const targetQuestion = QUESTION_BY_ID.get(payload.questionId);
       if (!targetQuestion) {
         return Response.json(
           { valid: false, reason: 'unknown_question' },
@@ -293,24 +286,28 @@ export default {
 
       if (request.method === 'POST') {
         const payload = (await request.json().catch(() => null)) as Partial<DailyLeaderboardEntry> | null;
-        if (!payload?.playerId) {
-          return Response.json({ error: 'playerId required' }, { status: 400, headers: CORS_HEADERS });
+        const playerId = String(payload?.playerId ?? '').trim();
+        if (playerId.length < 3 || playerId.length > 64) {
+          return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        const entryDate = (payload.dateKey || dateKey).slice(0, 10);
-        const rating = Math.max(
-          VP_FLOOR,
-          Math.floor(Number(payload.vp ?? payload.ola ?? DEFAULT_STARTING_VP)),
-        );
+        // shortcut: server-side sanity bounds block forged scores until player accounts + HMAC tokens ship
+        const rawScore = Number(payload?.score ?? 0);
+        const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
+        if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 1200 || !Number.isFinite(rawRating) || rawRating > 5000) {
+          return Response.json({ error: 'invalid score payload' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const entryDate = (payload?.dateKey || dateKey).slice(0, 10);
+        const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
         const entry: DailyLeaderboardEntry = {
           dateKey: entryDate,
-          playerId: String(payload.playerId).trim(),
-          username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
+          playerId,
+          username: String(payload?.username || 'DeskPlayer').trim().slice(0, 20),
           vp: rating,
           ola: rating,
-          score: Math.max(0, Math.floor(Number(payload.score ?? 0))),
-          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
-          drawnOnceCount: Math.max(0, Math.floor(Number(payload.drawnOnceCount ?? 0))),
-          phantomCount: Math.max(0, Math.floor(Number(payload.phantomCount ?? 0))),
+          score: Math.min(600, Math.max(0, Math.floor(rawScore))),
+          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload?.leavesLeft ?? 0)))),
+          drawnOnceCount: Math.min(50, Math.max(0, Math.floor(Number(payload?.drawnOnceCount ?? 0)))),
+          phantomCount: Math.min(50, Math.max(0, Math.floor(Number(payload?.phantomCount ?? 0)))),
           submittedAt: Date.now(),
         };
 
@@ -423,21 +420,24 @@ export default {
 
       if (request.method === 'POST') {
         const payload = (await request.json().catch(() => null)) as Partial<GlobalOlaEntry> | null;
-        if (!payload?.playerId) {
-          return Response.json({ error: 'playerId required' }, { status: 400, headers: CORS_HEADERS });
+        const playerId = String(payload?.playerId ?? '').trim();
+        if (playerId.length < 3 || playerId.length > 64) {
+          return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        const rating = Math.max(
-          VP_FLOOR,
-          Math.floor(Number(payload.vp ?? payload.ola ?? DEFAULT_STARTING_VP)),
-        );
+        const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
+        if (!Number.isFinite(rawRating) || rawRating < 0 || rawRating > 5000) {
+          return Response.json({ error: 'invalid vp payload' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
+        const matchesPlayed = Math.min(50_000, Math.max(0, Math.floor(Number(payload?.matchesPlayed ?? 1))));
         const entry: GlobalOlaEntry = {
-          playerId: String(payload.playerId).trim(),
-          username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
+          playerId,
+          username: String(payload?.username || 'DeskPlayer').trim().slice(0, 20),
           vp: rating,
           ola: rating,
-          matchesPlayed: Math.max(0, Math.floor(Number(payload.matchesPlayed ?? 1))),
-          doubleCrowns: Math.max(0, Math.floor(Number(payload.doubleCrowns ?? 0))),
-          drawnOnceTotal: Math.max(0, Math.floor(Number(payload.drawnOnceTotal ?? 0))),
+          matchesPlayed,
+          doubleCrowns: Math.min(matchesPlayed, Math.max(0, Math.floor(Number(payload?.doubleCrowns ?? 0)))),
+          drawnOnceTotal: Math.min(10_000, Math.max(0, Math.floor(Number(payload?.drawnOnceTotal ?? 0)))),
           updatedAt: Date.now(),
         };
 

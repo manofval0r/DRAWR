@@ -23,6 +23,7 @@ export interface DrawnOnceLedger {
     questionId: string,
     canonicalKey: string,
     playerName: string,
+    canonicalLabel?: string,
   ): Promise<{ previousDrawCount: number; firstDrawnBy: string }>;
 }
 
@@ -284,6 +285,7 @@ export class AnswerValidator {
       input.questionId,
       matched.canonicalKey,
       input.playerName,
+      matched.canonical,
     );
 
     const scored = scoreAnswer({

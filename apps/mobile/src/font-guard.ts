@@ -5,8 +5,8 @@ import { Text, TextInput } from 'react-native';
  * (130%-150%) and wide custom OEM theme fonts never push buttons off-screen or crush
  * the playing desk, while still honoring mild accessibility scaling up to 1.12x.
  */
-export const MAX_UI_FONT_SCALE = 1.12;
-export const MAX_TIGHT_FONT_SCALE = 1.05;
+export const MAX_UI_FONT_SCALE = 1.32;
+export const MAX_TIGHT_FONT_SCALE = 1.15;
 
 let applied = false;
 
