@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Deepcut",
+  "short_name": "Deepcut",
+  "description": "Draw rarer answers before the brass hand stops. Hold your clovers, spar with Valor and Loki, and climb Valoran Points to Deskmaster.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#2b1e16",
+  "theme_color": "#2b1e16",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

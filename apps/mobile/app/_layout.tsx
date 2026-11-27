@@ -20,12 +20,33 @@ function shouldSkipWebSplash(): boolean {
   return path.startsWith('/c/') || path.startsWith('/circle/');
 }
 
+function registerWebServiceWorker(): void {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) return;
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+  if (!('serviceWorker' in navigator)) return;
+  const { protocol, hostname } = window.location;
+  const isAllowedOrigin =
+    protocol === 'https:' ||
+    (protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1'));
+  if (!isAllowedOrigin) return;
+
+  const register = () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {});
+  };
+  if (typeof document !== 'undefined' && document.readyState === 'complete') {
+    register();
+  } else {
+    window.addEventListener('load', register, { once: true });
+  }
+}
+
 export default function RootLayout() {
   const [showSplash, setShowSplash] = useState(() => !shouldSkipWebSplash());
 
   useEffect(() => {
     if (Platform.OS === 'web') {
       installWebAudioUnlock();
+      registerWebServiceWorker();
     }
   }, []);
 
