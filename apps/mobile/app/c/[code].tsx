@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -21,6 +22,8 @@ import { COLORS } from '../../src/theme';
 
 export default function InstantWebJoinGateScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWideWeb = Platform.OS === 'web' && width >= 820;
   const params = useLocalSearchParams<{ code?: string; spectate?: string }>();
   const sanitized = (params.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   const isValidCode = sanitized.length >= 3;
@@ -59,6 +62,14 @@ export default function InstantWebJoinGateScreen() {
     router.replace({
       pathname: '/circle/[code]',
       params: { code: roomCode, spectate: '1' },
+    } as Href);
+  };
+
+  const handleOpenProjector = () => {
+    hapticSelect();
+    router.replace({
+      pathname: '/circle/[code]',
+      params: { code: roomCode, projector: '1', spectate: '1' },
     } as Href);
   };
 
@@ -143,6 +154,15 @@ export default function InstantWebJoinGateScreen() {
               </Pressable>
             )}
           </View>
+
+          {isValidCode && isWideWeb && (
+            <Pressable
+              onPress={handleOpenProjector}
+              style={({ pressed }) => [styles.projectorGhostBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.projectorGhostText}>Open Projector Mode</Text>
+            </Pressable>
+          )}
         </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -249,6 +269,22 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '800',
     color: COLORS.ink,
+  },
+  projectorGhostBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    backgroundColor: 'rgba(29, 50, 39, 0.08)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brassDark,
+  },
+  projectorGhostText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: COLORS.chalkBg,
+    letterSpacing: 0.3,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });

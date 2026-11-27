@@ -266,6 +266,7 @@ export default function CircleBoardScreen() {
     mode?: TurnMode;
     cats?: string;
     spectate?: string;
+    projector?: string;
     customPackId?: string;
   }>();
   const { width, height } = useWindowDimensions();
@@ -339,11 +340,16 @@ export default function CircleBoardScreen() {
   const [serverPrompt, setServerPrompt] = useState<CuratedQuestion | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
+  const initialProjector = params.projector === '1';
+  const initialSpectate = params.spectate === '1' || initialProjector;
   const [profile, setProfile] = useState<GuestProfile | null>(null);
+  const [isProjectorMode, setIsProjectorMode] = useState(initialProjector);
+  const isProjectorModeRef = useRef(initialProjector);
+  isProjectorModeRef.current = isProjectorMode;
   const [matchStatus, setMatchStatus] = useState<'waiting' | 'playing' | 'finished'>(
-    params.spectate === '1' ? 'playing' : 'waiting',
+    initialSpectate ? 'playing' : 'waiting',
   );
-  const [isSpectator, setIsSpectator] = useState(params.spectate === '1');
+  const [isSpectator, setIsSpectator] = useState(initialSpectate);
   const [hostId, setHostId] = useState<string | null>(null);
   const [seats, setSeats] = useState<PlayerSeat[]>([]);
   const [activePlayerId, setActivePlayerId] = useState<string>('');
@@ -492,8 +498,8 @@ export default function CircleBoardScreen() {
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
 
-      if (params.spectate === '1') {
-        // Spectating an already-running table
+      if (params.spectate === '1' || params.projector === '1') {
+        // Spectating / projecting an already-running table
         const runningSeats: PlayerSeat[] = EXTRA_BOT_ROSTER.slice(0, 4).map((b, i) => ({
           playerId: b.id,
           username: b.name,
@@ -711,8 +717,9 @@ export default function CircleBoardScreen() {
                     setMatchWinners(snap.winners);
                   }
                   const amSpectating =
-                    snap.status === 'playing' &&
-                    !snap.seats.some((s: PlayerSeat) => s.playerId === p.playerId);
+                    isProjectorModeRef.current ||
+                    (snap.status === 'playing' &&
+                      !snap.seats.some((s: PlayerSeat) => s.playerId === p.playerId));
                   setIsSpectator(amSpectating);
                 } else if (data.type === 'typing_update') {
                   setSeats((prev) =>
@@ -798,7 +805,7 @@ export default function CircleBoardScreen() {
       }
       wsRef.current?.close();
     };
-  }, [code, params.practice, params.spectate]);
+  }, [code, params.practice, params.spectate, params.projector]);
 
   // Add another seat while waiting in lobby (lets host test 2 up to 10 players!)
   const handleAddSeat = () => {
@@ -1850,12 +1857,27 @@ export default function CircleBoardScreen() {
   );
   const pointerAngle = crewPoints[activeIdx]?.pointerAngleDeg ?? 180;
   const standings = lbRef.current.getStandings();
-  const compactAvatars = displaySeats.length >= 7 || isLandscape || isTightVertical;
-  const clockDiameter = isLandscape
-    ? Math.max(82, Math.min(112, arenaSize.height * 0.5))
-    : isTightVertical
-      ? Math.max(72, Math.min(104, Math.min(arenaSize.width * 0.36, arenaSize.height * 0.56)))
-      : Math.max(96, Math.min(156, Math.min(arenaSize.width * 0.42, arenaSize.height * 0.64)));
+  const compactAvatars = !isProjectorMode && (displaySeats.length >= 7 || isLandscape || isTightVertical);
+  const clockDiameter = isProjectorMode
+    ? Math.max(152, Math.min(204, Math.min(arenaSize.width * 0.34, arenaSize.height * 0.54)))
+    : isLandscape
+      ? Math.max(82, Math.min(112, arenaSize.height * 0.5))
+      : isTightVertical
+        ? Math.max(72, Math.min(104, Math.min(arenaSize.width * 0.36, arenaSize.height * 0.56)))
+        : Math.max(96, Math.min(156, Math.min(arenaSize.width * 0.42, arenaSize.height * 0.64)));
+
+  const handleToggleProjectorMode = (enable: boolean) => {
+    hapticSelect();
+    setShowQrDrawer(false);
+    setShowStandingsDrawer(false);
+    setIsProjectorMode(enable);
+    if (enable) {
+      setIsSpectator(true);
+    } else {
+      const amSeated = Boolean(profile && seats.some((s) => s.playerId === profile.playerId));
+      setIsSpectator(params.spectate === '1' || (matchStatus === 'playing' && !amSeated));
+    }
+  };
 
   const handleShareInvite = async () => {
     const webUrl =
@@ -2057,6 +2079,8 @@ export default function CircleBoardScreen() {
     Platform.OS === 'web' && typeof window !== 'undefined'
       ? `${window.location.origin}/c/${code}`
       : `${PRODUCTION_WEB_ORIGIN}/c/${code}`;
+  const shortJoinPath = inviteUrl.replace(/^https?:\/\//i, '');
+  const connectedPlayerCount = seats.filter((s) => s.connected).length;
   const allCats = Object.keys(CATEGORY_META) as CategoryId[];
   const mySeatObj = profile ? seats.find((s) => s.playerId === profile.playerId) : undefined;
   const myLeaves = mySeatObj?.leaves ?? 0;
@@ -2143,14 +2167,15 @@ export default function CircleBoardScreen() {
       <View
         style={[
           styles.root,
-          isDesktopWeb || (isLandscape && matchStatus !== 'playing')
+          !isProjectorMode && (isDesktopWeb || (isLandscape && matchStatus !== 'playing'))
             ? styles.rootLandscape
             : styles.rootPortrait,
+          isProjectorMode && styles.rootProjector,
           keyboardLift.paddingBottom > 0 && { paddingBottom: keyboardLift.paddingBottom },
         ]}
       >
         {/* FULL-SCREEN CLASSROOM BOARD */}
-        <View style={styles.boardCard}>
+        <View style={[styles.boardCard, isProjectorMode && styles.boardCardProjector]}>
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={categories}
@@ -2162,99 +2187,161 @@ export default function CircleBoardScreen() {
             beatNonce={intensity.beatNonce}
           />
 
-          {/* Quiet floating corner controls (harmonized with Valor/Loki integrated desk inlay) */}
-          <View style={styles.floatingRow}>
-            <Pressable
-              onPress={() => router.back()}
-              style={[styles.floatBtn, primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark]}
-            >
-              <BackArrowIcon
-                size={16}
-                color={primaryBotSeat && primaryBotId === 'loki' ? '#f5e6c8' : COLORS.ink}
-              />
-            </Pressable>
-            <Pressable
-              onPress={handleShareInvite}
-              style={[
-                styles.floatBtn,
-                styles.floatPill,
-                primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.floatBtnText,
-                  primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnTextDark,
-                ]}
-              >
-                {copiedLink
-                  ? 'Invite Link Copied!'
-                  : wsReconnecting
-                    ? `#${code} · Reconnecting (${wsReconnectAttempt}/5)...`
-                    : !wsConnected && code === 'DESK'
-                      ? 'PRACTICE DESK'
-                      : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
-              </Text>
-            </Pressable>
-            {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (
-              <View style={styles.landscapePromptDock}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  {currentPrompt.visualClue && (
-                    <AnimalSilhouetteSvg
-                      iconId={currentPrompt.visualClue.iconId}
-                      size={16}
-                    />
-                  )}
-                  <Text style={styles.landscapePromptMeta} numberOfLines={1}>
-                    {CATEGORY_META[currentPrompt.category].label.toUpperCase()} · {Math.round(totalTurnMs / 1000)}s
+          {/* CLASSROOM / STREAMER PROJECTOR TOP BAR & PERSISTENT JOIN STRIP */}
+          {isProjectorMode ? (
+            <View style={styles.projectorTopBar}>
+              <View style={styles.projectorPromptCard}>
+                <View style={styles.projectorPromptMetaRow}>
+                  <Text style={styles.projectorPromptCat}>
+                    {matchStatus === 'playing'
+                      ? CATEGORY_META[currentPrompt.category].label.toUpperCase()
+                      : 'CLASSROOM PROJECTOR'}
                   </Text>
+                  {matchStatus === 'playing' && (
+                    <Text style={styles.projectorPromptPool}>
+                      {lifecycle.validAnswers}/{lifecycle.maxAnswers} DRAWN · {Math.round(totalTurnMs / 1000)}s TURN
+                    </Text>
+                  )}
                 </View>
-                <Text style={styles.landscapePromptText} numberOfLines={1}>
-                  {currentPrompt.text}
+                <Text style={styles.projectorPromptText} numberOfLines={2}>
+                  {matchStatus === 'playing'
+                    ? currentPrompt.text
+                    : `Scan or enter #${code} to take a seat at the desk`}
                 </Text>
               </View>
-            )}
-            {matchStatus === 'waiting' && isHost && seats.length < 10 && (
+
+              <View style={styles.projectorJoinStrip}>
+                <QrCodeSvg value={inviteUrl} size={92} />
+                <View style={styles.projectorJoinMeta}>
+                  <View style={styles.projectorLiveRow}>
+                    <View style={styles.projectorLiveDot} />
+                    <Text style={styles.projectorLiveText}>
+                      {connectedPlayerCount} {connectedPlayerCount === 1 ? 'PLAYER' : 'PLAYERS'} LIVE
+                    </Text>
+                  </View>
+                  <Text style={styles.projectorCodeBig}>#{code}</Text>
+                  <Text style={styles.projectorJoinUrl} numberOfLines={1}>
+                    {shortJoinPath}
+                  </Text>
+                  <Pressable
+                    onPress={() => handleToggleProjectorMode(false)}
+                    style={({ pressed }) => [styles.exitProjectorBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.exitProjectorText}>Exit Projector</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          ) : (
+            /* Quiet floating corner controls (harmonized with Valor/Loki integrated desk inlay) */
+            <View style={styles.floatingRow}>
               <Pressable
-                onPress={handleAddSeat}
-                style={[styles.floatBtn, styles.floatPill, styles.floatAdd]}
+                onPress={() => router.back()}
+                style={[styles.floatBtn, primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark]}
               >
-                <Text style={styles.floatAddText}>+ Seat ({seats.length}/10)</Text>
+                <BackArrowIcon
+                  size={16}
+                  color={primaryBotSeat && primaryBotId === 'loki' ? '#f5e6c8' : COLORS.ink}
+                />
               </Pressable>
-            )}
-            <Pressable
-              onPress={() => setShowStandingsDrawer((v) => !v)}
-              style={[
-                styles.floatBtn,
-                styles.floatPill,
-                primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark,
-                { marginLeft: 'auto', flexDirection: 'row', gap: 4 },
-              ]}
-            >
-              <Text
+              <Pressable
+                onPress={handleShareInvite}
                 style={[
-                  styles.floatBtnText,
-                  primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnTextDark,
+                  styles.floatBtn,
+                  styles.floatPill,
+                  primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark,
                 ]}
               >
-                {showStandingsDrawer ? 'Hide' : 'Standings'}
-              </Text>
-              {showStandingsDrawer ? (
-                <ChevronUpIcon
-                  size={13}
-                  color={primaryBotSeat && primaryBotId === 'loki' ? '#f5d87a' : COLORS.ink}
-                />
-              ) : (
-                <ChevronDownIcon
-                  size={13}
-                  color={primaryBotSeat && primaryBotId === 'loki' ? '#f5d87a' : COLORS.ink}
-                />
+                <Text
+                  style={[
+                    styles.floatBtnText,
+                    primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnTextDark,
+                  ]}
+                >
+                  {copiedLink
+                    ? 'Invite Link Copied!'
+                    : wsReconnecting
+                      ? `#${code} · Reconnecting (${wsReconnectAttempt}/5)...`
+                      : !wsConnected && code === 'DESK'
+                        ? 'PRACTICE DESK'
+                        : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
+                </Text>
+              </Pressable>
+              {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (
+                <View style={styles.landscapePromptDock}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    {currentPrompt.visualClue && (
+                      <AnimalSilhouetteSvg
+                        iconId={currentPrompt.visualClue.iconId}
+                        size={16}
+                      />
+                    )}
+                    <Text style={styles.landscapePromptMeta} numberOfLines={1}>
+                      {CATEGORY_META[currentPrompt.category].label.toUpperCase()} · {Math.round(totalTurnMs / 1000)}s
+                    </Text>
+                  </View>
+                  <Text style={styles.landscapePromptText} numberOfLines={1}>
+                    {currentPrompt.text}
+                  </Text>
+                </View>
               )}
-            </Pressable>
-          </View>
+              {matchStatus === 'waiting' && isHost && seats.length < 10 && (
+                <Pressable
+                  onPress={handleAddSeat}
+                  style={[styles.floatBtn, styles.floatPill, styles.floatAdd]}
+                >
+                  <Text style={styles.floatAddText}>+ Seat ({seats.length}/10)</Text>
+                </Pressable>
+              )}
+              <View style={styles.floatingRightGroup}>
+                {isDesktopWeb && (
+                  <Pressable
+                    onPress={() => handleToggleProjectorMode(true)}
+                    style={({ pressed }) => [
+                      styles.floatBtn,
+                      styles.floatPill,
+                      styles.floatProjectorBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.floatProjectorText}>Projector View</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => setShowStandingsDrawer((v) => !v)}
+                  style={[
+                    styles.floatBtn,
+                    styles.floatPill,
+                    primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnDark,
+                    { flexDirection: 'row', gap: 4 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.floatBtnText,
+                      primaryBotSeat && primaryBotId === 'loki' && styles.floatBtnTextDark,
+                    ]}
+                  >
+                    {showStandingsDrawer ? 'Hide' : 'Standings'}
+                  </Text>
+                  {showStandingsDrawer ? (
+                    <ChevronUpIcon
+                      size={13}
+                      color={primaryBotSeat && primaryBotId === 'loki' ? '#f5d87a' : COLORS.ink}
+                    />
+                  ) : (
+                    <ChevronDownIcon
+                      size={13}
+                      color={primaryBotSeat && primaryBotId === 'loki' ? '#f5d87a' : COLORS.ink}
+                    />
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          )}
 
           {/* Compact Rival Dossier Strip (clears floating pills on top and reaction rail on right) */}
-          {primaryBotSeat && (!isLandscape || isDesktopWeb) && (
+          {!isProjectorMode && primaryBotSeat && (!isLandscape || isDesktopWeb) && (
             <View style={styles.botDeskSlot}>
               <BotDeskSidePanel
                 bot={primaryBotId}
@@ -2273,7 +2360,7 @@ export default function CircleBoardScreen() {
               />
             </View>
           )}
-          {primaryBotSeat && isLandscape && !isDesktopWeb && (
+          {!isProjectorMode && primaryBotSeat && isLandscape && !isDesktopWeb && (
             <View style={styles.landscapeBotSlot} pointerEvents="none">
               <BotDeskSidePanel
                 bot={primaryBotId}
@@ -2310,7 +2397,8 @@ export default function CircleBoardScreen() {
           <View
             style={[
               styles.arena,
-              primaryBotSeat && (!isLandscape || isDesktopWeb) && styles.arenaWithBot,
+              !isProjectorMode && primaryBotSeat && (!isLandscape || isDesktopWeb) && styles.arenaWithBot,
+              isProjectorMode && styles.arenaProjector,
               isTightVertical && { marginTop: 2, marginBottom: 4 },
             ]}
             onLayout={(e) => {
@@ -2412,10 +2500,48 @@ export default function CircleBoardScreen() {
 
           {/* Live SVG Chalk Reactions */}
           <ChalkReactionOverlay bursts={reactions} />
-          {matchStatus === 'playing' && <ChalkReactionBar onReact={handleSendReaction} />}
+          {!isProjectorMode && matchStatus === 'playing' && (
+            <ChalkReactionBar onReact={handleSendReaction} />
+          )}
+
+          {/* Classroom/Streamer Projector Live Standings & Drawn Strip */}
+          {isProjectorMode && matchStatus === 'playing' && (
+            <View style={styles.projectorBottomStrip}>
+              <View style={styles.projectorStandingsRow}>
+                {standings.slice(0, 4).map((entry, idx) => {
+                  const seat = seats.find((s) => s.playerId === entry.playerId);
+                  return (
+                    <View
+                      key={entry.playerId}
+                      style={[
+                        styles.projectorLeaderChip,
+                        idx === 0 && styles.projectorLeaderChipFirst,
+                      ]}
+                    >
+                      <Text style={styles.projectorLeaderRank}>#{idx + 1}</Text>
+                      <Text style={styles.projectorLeaderName} numberOfLines={1}>
+                        {seat?.username ?? entry.playerId}
+                      </Text>
+                      <Text style={styles.projectorLeaderPts}>{entry.points} pts</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              {drawnHistory.length > 0 && (
+                <Text style={styles.projectorRecentWords} numberOfLines={1}>
+                  Recent:{' '}
+                  {drawnHistory
+                    .slice(-4)
+                    .map((d) => d.word)
+                    .join(' · ')}
+                </Text>
+              )}
+            </View>
+          )}
         </View>
 
-        {/* CONTROLS RAIL: Waiting Lobby Start OR Split-Thumb Landscape / Portrait / Desktop Web Dock */}
+        {/* CONTROLS RAIL: Hidden completely in Classroom/Streamer Projector Mode */}
+        {!isProjectorMode && (
         <View
           style={[
             styles.sideRail,
@@ -2437,15 +2563,25 @@ export default function CircleBoardScreen() {
                     Code #{code} · {mode === 'sequence' ? 'Sequence' : 'Random'} turns · Late joiners spectate
                   </Text>
                 </View>
-                <Pressable
-                  onPress={() => {
-                    hapticSelect();
-                    setShowQrDrawer(true);
-                  }}
-                  style={styles.qrChipBtn}
-                >
-                  <Text style={styles.qrChipText}>QR Invite</Text>
-                </Pressable>
+                <View style={styles.lobbyActionBtns}>
+                  {isDesktopWeb && (
+                    <Pressable
+                      onPress={() => handleToggleProjectorMode(true)}
+                      style={({ pressed }) => [styles.projectorChipBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.projectorChipText}>Projector View</Text>
+                    </Pressable>
+                  )}
+                  <Pressable
+                    onPress={() => {
+                      hapticSelect();
+                      setShowQrDrawer(true);
+                    }}
+                    style={styles.qrChipBtn}
+                  >
+                    <Text style={styles.qrChipText}>QR Invite</Text>
+                  </Pressable>
+                </View>
               </View>
 
               {/* Host Controls: swap categories, toggle turn mode, bot difficulty, remove seats */}
@@ -2707,6 +2843,7 @@ export default function CircleBoardScreen() {
             </>
           )}
         </View>
+        )}
       </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -3314,6 +3451,212 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: 0.2,
+  },
+  floatingRightGroup: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  floatProjectorBtn: {
+    backgroundColor: COLORS.chalkBg,
+    borderColor: COLORS.brass,
+  },
+  floatProjectorText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: '#f4e6b4',
+  },
+  lobbyActionBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  projectorChipBtn: {
+    backgroundColor: 'rgba(244, 230, 180, 0.16)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  projectorChipText: {
+    color: '#f4e6b4',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  rootProjector: {
+    padding: 12,
+  },
+  boardCardProjector: {
+    borderWidth: 3,
+    borderColor: COLORS.brassDark,
+  },
+  arenaProjector: {
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  projectorTopBar: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    zIndex: 25,
+  },
+  projectorPromptCard: {
+    flex: 1,
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 3,
+    borderColor: COLORS.brass,
+    borderRadius: 18,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    justifyContent: 'center',
+    gap: 6,
+  },
+  projectorPromptMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  projectorPromptCat: {
+    color: '#f4e6b4',
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 1.4,
+  },
+  projectorPromptPool: {
+    color: COLORS.chalkDim,
+    fontSize: 12,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  projectorPromptText: {
+    color: COLORS.chalkText,
+    fontSize: 28,
+    fontWeight: '900',
+    lineHeight: 34,
+  },
+  projectorJoinStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: 'rgba(255, 250, 238, 0.97)',
+    borderWidth: 3,
+    borderColor: COLORS.ink,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  projectorJoinMeta: {
+    gap: 3,
+    minWidth: 160,
+    maxWidth: 220,
+  },
+  projectorLiveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  projectorLiveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 99,
+    backgroundColor: '#2ba84a',
+  },
+  projectorLiveText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.cloverDeep,
+    letterSpacing: 0.7,
+    fontVariant: ['tabular-nums'],
+  },
+  projectorCodeBig: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: COLORS.ink,
+    letterSpacing: 2,
+    lineHeight: 34,
+    fontVariant: ['tabular-nums'],
+  },
+  projectorJoinUrl: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.inkSoft,
+  },
+  exitProjectorBtn: {
+    marginTop: 4,
+    alignSelf: 'flex-start',
+    backgroundColor: '#efe2c8',
+    borderWidth: 1.5,
+    borderColor: COLORS.inkSoft,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  exitProjectorText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  projectorBottomStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+    backgroundColor: 'rgba(29, 50, 39, 0.94)',
+    borderTopWidth: 2,
+    borderTopColor: COLORS.brass,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    zIndex: 25,
+  },
+  projectorStandingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  projectorLeaderChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 253, 247, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 230, 180, 0.3)',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  projectorLeaderChipFirst: {
+    backgroundColor: 'rgba(213, 163, 66, 0.28)',
+    borderColor: COLORS.brass,
+  },
+  projectorLeaderRank: {
+    color: '#f4e6b4',
+    fontSize: 12,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  projectorLeaderName: {
+    color: COLORS.chalkText,
+    fontSize: 13,
+    fontWeight: '800',
+    maxWidth: 120,
+  },
+  projectorLeaderPts: {
+    color: '#f5d87a',
+    fontSize: 13,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  projectorRecentWords: {
+    color: COLORS.chalkDim,
+    fontSize: 12.5,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });
