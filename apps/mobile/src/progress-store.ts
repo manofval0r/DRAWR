@@ -1,11 +1,56 @@
 import {
+  EMPTY_DAILY_STREAK,
   EMPTY_PROGRESS_STATS,
+  grantStreakFreeze,
+  recordDailyCompletion,
   type CategoryId,
+  type DailyStreakState,
   type PlayerProgressStats,
 } from '@deepcut/shared';
 import type { StorageLike } from './profile';
 
 export const PROGRESS_STORAGE_KEY = 'deepcut.progress_stats.v1';
+export const DAILY_STREAK_STORAGE_KEY = 'deepcut.daily_streak.v1';
+
+export async function loadDailyStreak(storage: StorageLike): Promise<DailyStreakState> {
+  try {
+    const raw = await storage.getItem(DAILY_STREAK_STORAGE_KEY);
+    if (!raw) return { ...EMPTY_DAILY_STREAK };
+    const parsed = JSON.parse(raw) as Partial<DailyStreakState>;
+    return {
+      currentStreak: typeof parsed.currentStreak === 'number' ? Math.max(0, parsed.currentStreak) : 0,
+      bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, parsed.bestStreak) : 0,
+      lastCompletedDateKey:
+        typeof parsed.lastCompletedDateKey === 'string' ? parsed.lastCompletedDateKey : null,
+      freezesAvailable:
+        typeof parsed.freezesAvailable === 'number' ? Math.max(0, parsed.freezesAvailable) : 0,
+      lastFreezeUsedDateKey:
+        typeof parsed.lastFreezeUsedDateKey === 'string' ? parsed.lastFreezeUsedDateKey : null,
+    };
+  } catch {
+    return { ...EMPTY_DAILY_STREAK };
+  }
+}
+
+export async function recordDailyStreakRun(
+  storage: StorageLike,
+  dateKey: string,
+): Promise<{ state: DailyStreakState; extended: boolean; usedFreeze: boolean }> {
+  const curr = await loadDailyStreak(storage);
+  const { next, extended, usedFreeze } = recordDailyCompletion(curr, dateKey);
+  await storage.setItem(DAILY_STREAK_STORAGE_KEY, JSON.stringify(next));
+  return { state: next, extended, usedFreeze };
+}
+
+export async function earnStreakFreezeFromClover(
+  storage: StorageLike,
+  count = 1,
+): Promise<DailyStreakState> {
+  const curr = await loadDailyStreak(storage);
+  const next = grantStreakFreeze(curr, count);
+  await storage.setItem(DAILY_STREAK_STORAGE_KEY, JSON.stringify(next));
+  return next;
+}
 
 export async function loadProgressStats(
   storage: StorageLike,
@@ -54,5 +99,8 @@ export async function recordProgressEvent(
   };
 
   await storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(next));
+  if ((delta.fourLeafBloom ?? 0) > 0) {
+    await earnStreakFreezeFromClover(storage, delta.fourLeafBloom);
+  }
   return next;
 }
