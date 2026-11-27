@@ -275,8 +275,8 @@ export function DeskKeyboard({
               typingLocked
                 ? 'Spectating desk...'
                 : canSubmit
-                  ? 'Type your answer and press Enter...'
-                  : 'Pre-type your draft before your turn...'
+                  ? 'Type answer & press Enter...'
+                  : 'Pre-type draft for your turn...'
             }
             placeholderTextColor="#9eb5a6"
             autoFocus={!typingLocked}

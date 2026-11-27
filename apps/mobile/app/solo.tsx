@@ -1518,7 +1518,7 @@ export default function SoloAfterHoursScreen() {
                     </View>
                   </View>
                   <Text style={styles.soloDeckDescValor} numberOfLines={1}>
-                    Steady mentor & full wave timer
+                    Steady mentor, full timer
                   </Text>
                 </Pressable>
 
@@ -1547,7 +1547,7 @@ export default function SoloAfterHoursScreen() {
                     </View>
                   </View>
                   <Text style={styles.soloDeckDescLoki} numberOfLines={1}>
-                    Tighter clock, +25% on Obscure+
+                    Fast clock, +25% Obscure+
                   </Text>
                 </Pressable>
               </View>
