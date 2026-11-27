@@ -243,11 +243,7 @@ export function DeskKeyboard({
                 nativeEvt.which === 229;
               if (isIme) {
                 imeEnterGuardRef.current = true;
-                if (
-                  nativeEvt.key === 'Enter' ||
-                  nativeEvt.keyCode === 229 ||
-                  nativeEvt.which === 229
-                ) {
+                if (nativeEvt.key === 'Enter') {
                   e.preventDefault?.();
                 }
                 return;
