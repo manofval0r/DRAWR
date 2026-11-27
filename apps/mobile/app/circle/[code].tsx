@@ -341,9 +341,12 @@ export default function CircleBoardScreen() {
   const [seats, setSeats] = useState<PlayerSeat[]>([]);
   const [activePlayerId, setActivePlayerId] = useState<string>('');
   const [turnNonce, setTurnNonce] = useState<number>(0);
+  const [isValidating, setIsValidating] = useState(false);
+  const [missShakeTrigger, setMissShakeTrigger] = useState(0);
   const seatsRef = useRef<PlayerSeat[]>([]);
   const activePlayerIdRef = useRef<string>('');
   const turnNonceRef = useRef<number>(0);
+  const isValidatingRef = useRef(false);
   seatsRef.current = seats;
   activePlayerIdRef.current = activePlayerId;
   turnNonceRef.current = turnNonce;
@@ -1084,6 +1087,7 @@ export default function CircleBoardScreen() {
   useEffect(() => {
     if (matchStatus !== 'playing') return;
     const syncTick = () => {
+      if (isValidatingRef.current) return;
       const turnEnd = localTurnEndsAtRef.current;
       const graceEnd = localGraceEndsAtRef.current;
       if (turnEnd !== null && graceEnd !== null) {
@@ -1614,7 +1618,7 @@ export default function CircleBoardScreen() {
   };
 
   const handleSubmit = async (overrideText?: string) => {
-    if (!isYourTurn || !profile) return;
+    if (!isYourTurn || !profile || isValidatingRef.current) return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) {
       hapticNotify(Haptics.NotificationFeedbackType.Error);
@@ -1627,19 +1631,34 @@ export default function CircleBoardScreen() {
     }
 
     const submitTurnNonce = turnNonceRef.current;
+    let remoteUnreachable = false;
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match) {
-      const appSettings = await loadSettings(AsyncStorage);
-      const remote = await validateAnswerOnline(
-        {
-          questionId: currentPrompt.id,
-          text: raw,
-          usedKeys: Array.from(usedKeysRef.current),
-          playerName: profile.username,
-          remainingMs: remainingMs + graceRemainingMs,
-        },
-        appSettings.serverHost,
-      );
+      isValidatingRef.current = true;
+      setIsValidating(true);
+      const waitStart = Date.now();
+      let remote: Awaited<ReturnType<typeof validateAnswerOnline>> = null;
+      try {
+        const appSettings = await loadSettings(AsyncStorage);
+        remote = await validateAnswerOnline(
+          {
+            questionId: currentPrompt.id,
+            text: raw,
+            usedKeys: Array.from(usedKeysRef.current),
+            playerName: profile.username,
+            remainingMs: remainingMs + graceRemainingMs,
+          },
+          appSettings.serverHost,
+        );
+      } finally {
+        const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
+        if (localTurnEndsAtRef.current !== null && localGraceEndsAtRef.current !== null) {
+          localTurnEndsAtRef.current += pausedMs;
+          localGraceEndsAtRef.current += pausedMs;
+        }
+        isValidatingRef.current = false;
+        setIsValidating(false);
+      }
       // Guard against stale async validation resolving after turn expired or advanced
       if (
         activePlayerIdRef.current !== profile.playerId ||
@@ -1648,7 +1667,9 @@ export default function CircleBoardScreen() {
       ) {
         return;
       }
-      if (remote?.valid && remote.canonical) {
+      if (remote === null) {
+        remoteUnreachable = true;
+      } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
         match = {
@@ -1665,23 +1686,22 @@ export default function CircleBoardScreen() {
     }
 
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
-      // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!
+      // Non-destructive rejection: shake input, preserve draft so player can fix a typo fast
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
       lastMissedWordRef.current = raw;
       playerStreakRef.current = 0;
+      setMissShakeTrigger((n) => n + 1);
       if (!wsConnected && seats.some((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor')) {
         updateBotQuip('player_miss', { playerMissedWord: raw });
       }
-      setDraft('');
       setLifecycle((prev) => recordQuestionMiss(prev));
-      setSeats((prev) =>
-        prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
-      );
       showTimedRetryNotice(
         match
           ? `"${match.answer.canonical}" already drawn. Try another.`
-          : `"${raw}" did not match. Keep trying.`,
+          : remoteUnreachable
+            ? 'Judge unreachable — check connection or try another.'
+            : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }
@@ -2475,8 +2495,13 @@ export default function CircleBoardScreen() {
                         </View>
                       )}
                       <Text style={styles.poolBadge}>
-                        {currentPrompt.poolSize} · {lifecycle.validAnswers}/{lifecycle.maxAnswers}
-                        {lifecycle.extensionsUsed > 0 ? ` · +HOT` : ''} · {Math.round(totalTurnMs / 1000)}s
+                        {currentPrompt.poolSize === 'open'
+                          ? 'Any valid answer'
+                          : currentPrompt.poolSize === 'medium'
+                            ? 'Open + curated'
+                            : 'Tight list'}{' '}
+                        · {lifecycle.validAnswers}/{lifecycle.maxAnswers}
+                        {lifecycle.extensionsUsed > 0 ? ' · +HOT' : ''} · {Math.round(totalTurnMs / 1000)}s
                       </Text>
                     </View>
                   </View>
@@ -2577,6 +2602,8 @@ export default function CircleBoardScreen() {
                     useSystemKeyboard={useSystemKeyboard}
                     onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                     canSubmit={isYourTurn}
+                    isValidating={isValidating}
+                    missShakeTrigger={missShakeTrigger}
                     typingLocked={matchStatus !== 'playing'}
                     landscapeSplit={isLandscape && !isDesktopWeb}
                     desktopWeb={isDesktopWeb}

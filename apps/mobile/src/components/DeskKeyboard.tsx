@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,6 +9,13 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -70,6 +78,10 @@ interface DeskKeyboardProps {
   /** Optional casual-only Common/Clever hints (empty in Rescue Only / competitive mode) */
   suggestions?: AutocompleteSuggestion[];
   onSelectSuggestion?: (canonical: string) => void;
+  /** True while an online validation request is in flight (prevents double-submit and shows instant checking state) */
+  isValidating?: boolean;
+  /** Increment on rejected answer to trigger a crisp non-destructive horizontal shake on the input field */
+  missShakeTrigger?: number;
 }
 
 export function DeskKeyboard({
@@ -84,11 +96,36 @@ export function DeskKeyboard({
   desktopWeb = false,
   suggestions = [],
   onSelectSuggestion,
+  isValidating = false,
+  missShakeTrigger = 0,
 }: DeskKeyboardProps) {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const [showSplitNumbers, setShowSplitNumbers] = useState(windowHeight >= 415);
+  const [missFlash, setMissFlash] = useState(false);
+  const shakeX = useSharedValue(0);
   const splitKeyHitSlop = { top: 4, bottom: 4, left: 2, right: 2 } as const;
+
+  useEffect(() => {
+    if (missShakeTrigger <= 0) return;
+    setMissFlash(true);
+    const t = setTimeout(() => setMissFlash(false), 480);
+    if (!reduceMotion) {
+      shakeX.value = withSequence(
+        withTiming(-7, { duration: 42 }),
+        withTiming(7, { duration: 44 }),
+        withTiming(-5, { duration: 44 }),
+        withTiming(5, { duration: 44 }),
+        withTiming(0, { duration: 46 }),
+      );
+    }
+    return () => clearTimeout(t);
+  }, [missShakeTrigger, reduceMotion, shakeX]);
+
+  const inputShakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeX.value }],
+  }));
 
   // Viewport-adaptive sizing so 0% of the keyboard ever clips off the bottom on compact phones
   const isCompactHeight = windowHeight < 740;
@@ -127,7 +164,7 @@ export function DeskKeyboard({
   };
 
   const handleSubmit = () => {
-    if (!canSubmit || typingLocked) {
+    if (!canSubmit || typingLocked || isValidating) {
       hapticSelect();
       return;
     }
@@ -171,9 +208,13 @@ export function DeskKeyboard({
           </ScrollView>
         )}
 
-        <View style={styles.desktopInputRow}>
+        <Animated.View style={[styles.desktopInputRow, inputShakeStyle]}>
           <TextInput
-            style={[styles.desktopInput, canSubmit && styles.chalkFieldActive]}
+            style={[
+              styles.desktopInput,
+              canSubmit && styles.chalkFieldActive,
+              missFlash && styles.chalkFieldMiss,
+            ]}
             value={value}
             onChangeText={onChangeText}
             onSubmitEditing={handleSubmit}
@@ -188,22 +229,27 @@ export function DeskKeyboard({
             autoFocus={!typingLocked}
             autoCorrect={false}
             blurOnSubmit={false}
-            editable={!typingLocked}
+            editable={!typingLocked && !isValidating}
             disableFullscreenUI
             returnKeyType={canSubmit ? 'send' : 'done'}
           />
           <Pressable
             onPress={handleSubmit}
-            disabled={!canSubmit || typingLocked}
+            disabled={!canSubmit || typingLocked || isValidating}
             style={({ pressed }) => [
               styles.desktopDrawBtn,
               (!canSubmit || typingLocked) && styles.drawBtnLocked,
-              pressed && canSubmit && styles.pressed,
+              isValidating && styles.drawBtnValidating,
+              pressed && canSubmit && !isValidating && styles.pressed,
             ]}
           >
-            <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+            {isValidating ? (
+              <ActivityIndicator size="small" color="#fff9ef" />
+            ) : (
+              <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+            )}
           </Pressable>
-        </View>
+        </Animated.View>
 
         <Text style={styles.desktopHint}>
           Enter to DRAW! · Esc to clear · Alt+1 / 2 / 3 Reactions
@@ -262,12 +308,20 @@ export function DeskKeyboard({
 
         {/* Center Chalk Channel */}
         <View style={styles.splitCenter}>
-          <View style={[styles.chalkField, styles.splitChalkField, canSubmit && styles.chalkFieldActive]}>
+          <Animated.View
+            style={[
+              styles.chalkField,
+              styles.splitChalkField,
+              canSubmit && styles.chalkFieldActive,
+              missFlash && styles.chalkFieldMiss,
+              inputShakeStyle,
+            ]}
+          >
             <Text style={styles.chalkValue} numberOfLines={1}>
               {value || (canSubmit ? 'Type & tap DRAW!' : 'Pre-type draft...')}
             </Text>
             {!canSubmit && value.length > 0 && <Text style={styles.draftTag}>DRAFT</Text>}
-          </View>
+          </Animated.View>
 
           {!typingLocked && suggestions.length > 0 ? (
             <ScrollView
@@ -383,15 +437,20 @@ export function DeskKeyboard({
             <Pressable
               hitSlop={splitKeyHitSlop}
               onPress={handleSubmit}
-              disabled={!canSubmit || typingLocked}
+              disabled={!canSubmit || typingLocked || isValidating}
               style={({ pressed }) => [
                 styles.splitDrawBtn,
                 { height: splitKeyH },
                 (!canSubmit || typingLocked) && styles.drawBtnLocked,
-                pressed && canSubmit && styles.pressed,
+                isValidating && styles.drawBtnValidating,
+                pressed && canSubmit && !isValidating && styles.pressed,
               ]}
             >
-              <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+              {isValidating ? (
+                <ActivityIndicator size="small" color="#fff9ef" />
+              ) : (
+                <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+              )}
             </Pressable>
           </View>
         </View>
@@ -414,7 +473,15 @@ export function DeskKeyboard({
     >
       <View style={styles.inputRow}>
         {useSystemKeyboard ? (
-          <View style={[styles.systemInputWrap, { height: portraitInputH + 2 }, canSubmit && styles.chalkFieldActive]}>
+          <Animated.View
+            style={[
+              styles.systemInputWrap,
+              { height: portraitInputH + 2 },
+              canSubmit && styles.chalkFieldActive,
+              missFlash && styles.chalkFieldMiss,
+              inputShakeStyle,
+            ]}
+          >
             <TextInput
               style={styles.systemInput}
               value={value}
@@ -428,37 +495,47 @@ export function DeskKeyboard({
               autoComplete="off"
               autoCapitalize="words"
               blurOnSubmit={false}
-              editable={!typingLocked}
+              editable={!typingLocked && !isValidating}
               disableFullscreenUI
               returnKeyType={canSubmit ? 'send' : 'done'}
             />
-            {!typingLocked && value.length > 0 && (
+            {!typingLocked && !isValidating && value.length > 0 && (
               <Pressable
-                hitSlop={6}
+                hitSlop={8}
                 onPress={() => {
                   hapticSelect();
                   onChangeText('');
                 }}
                 accessibilityLabel="Clear answer"
+                accessibilityRole="button"
                 style={({ pressed }) => [styles.clearDraftBtn, pressed && styles.pressed]}
               >
                 <ClearDraftIcon size={13} color="#d6e3da" />
               </Pressable>
             )}
-          </View>
+          </Animated.View>
         ) : (
-          <View style={[styles.chalkField, { height: portraitInputH }, canSubmit && styles.chalkFieldActive]}>
+          <Animated.View
+            style={[
+              styles.chalkField,
+              { height: portraitInputH },
+              canSubmit && styles.chalkFieldActive,
+              missFlash && styles.chalkFieldMiss,
+              inputShakeStyle,
+            ]}
+          >
             <Text style={styles.chalkValue} numberOfLines={1}>
               {value || (canSubmit ? 'Your turn: type to draw!' : 'Pre-type early while waiting...')}
             </Text>
             {!canSubmit && value.length > 0 && <Text style={styles.draftTag}>DRAFT</Text>}
-          </View>
+          </Animated.View>
         )}
 
         <Pressable
           hitSlop={4}
           onPress={onToggleSystemKeyboard}
           accessibilityLabel={useSystemKeyboard ? 'Switch to desk tray keyboard' : 'Switch to system keyboard'}
+          accessibilityRole="button"
           style={({ pressed }) => [styles.modeBtn, { height: portraitInputH }, pressed && styles.pressed]}
         >
           <Text style={styles.modeBtnText}>{useSystemKeyboard ? 'Tray' : 'OS'}</Text>
@@ -467,15 +544,22 @@ export function DeskKeyboard({
         <Pressable
           hitSlop={4}
           onPress={handleSubmit}
-          disabled={!canSubmit || typingLocked}
+          disabled={!canSubmit || typingLocked || isValidating}
+          accessibilityRole="button"
+          accessibilityLabel={isValidating ? 'Checking answer' : canSubmit ? 'Submit answer' : 'Waiting for turn'}
           style={({ pressed }) => [
             styles.drawBtn,
             { height: portraitInputH },
             (!canSubmit || typingLocked) && styles.drawBtnLocked,
-            pressed && canSubmit && styles.pressed,
+            isValidating && styles.drawBtnValidating,
+            pressed && canSubmit && !isValidating && styles.pressed,
           ]}
         >
-          <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+          {isValidating ? (
+            <ActivityIndicator size="small" color="#fff9ef" />
+          ) : (
+            <Text style={styles.drawBtnText}>{canSubmit ? 'DRAW!' : 'WAIT'}</Text>
+          )}
         </Pressable>
       </View>
 
@@ -590,6 +674,10 @@ const styles = StyleSheet.create({
   chalkFieldActive: {
     borderColor: COLORS.brass,
   },
+  chalkFieldMiss: {
+    borderColor: '#e0533c',
+    backgroundColor: '#2d221f',
+  },
   systemInputWrap: {
     flex: 1,
     height: 44,
@@ -613,9 +701,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   clearDraftBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -664,6 +752,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#69533f',
     borderColor: '#8d735b',
     opacity: 0.72,
+  },
+  drawBtnValidating: {
+    backgroundColor: '#b97510',
+    borderColor: '#f6d687',
+    minWidth: 74,
   },
   drawBtnText: {
     color: '#fff9ef',

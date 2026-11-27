@@ -386,6 +386,14 @@ export default function SoloAfterHoursScreen() {
   const globalDrawsRef = useRef<Map<string, number>>(new Map());
   const runEventsRef = useRef<GhostEvent[]>([]);
   const expiredGuardRef = useRef(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [missShakeTrigger, setMissShakeTrigger] = useState(0);
+  const isValidatingRef = useRef(false);
+  const waveRef = useRef(wave);
+  const phaseStateRef = useRef(phaseState);
+  const soloStreakRef = useRef(0);
+  waveRef.current = wave;
+  phaseStateRef.current = phaseState;
 
   const currentPrompt =
     soloMode === 'daily'
@@ -406,7 +414,7 @@ export default function SoloAfterHoursScreen() {
   ) => {
     setValorSpeech(
       pickBotQuip({
-        bot: 'valor',
+        bot: soloBot,
         event,
         playerLastWord: opts?.playerLastWord,
         playerMissedWord: opts?.playerMissedWord,
@@ -443,9 +451,6 @@ export default function SoloAfterHoursScreen() {
         startBgm(s.bgmTrack);
       }
     });
-    return () => {
-      stopBgm();
-    };
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
@@ -453,6 +458,9 @@ export default function SoloAfterHoursScreen() {
         } catch {}
       }
     });
+    return () => {
+      stopBgm();
+    };
   }, []);
 
   const toggleSoloCategory = (cat: CategoryId) => {
@@ -514,6 +522,7 @@ export default function SoloAfterHoursScreen() {
       return;
     }
     const syncClock = () => {
+      if (isValidatingRef.current) return;
       const tEnd = turnEndsAtRef.current;
       const gEnd = graceEndsAtRef.current;
       if (tEnd === null || gEnd === null) return;
@@ -712,24 +721,49 @@ export default function SoloAfterHoursScreen() {
   };
 
   const handleSubmit = async (overrideText?: string) => {
-    if (phaseState !== 'playing') return;
+    if (phaseState !== 'playing' || isValidatingRef.current) return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) return;
 
+    const submitWave = waveRef.current;
+    let remoteUnreachable = false;
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match) {
-      const appSettings = await loadSettings(AsyncStorage);
-      const remote = await validateAnswerOnline(
-        {
-          questionId: currentPrompt.id,
-          text: raw,
-          usedKeys: Array.from(usedKeysRef.current),
-          playerName: profile?.username ?? 'You',
-          remainingMs,
-        },
-        appSettings.serverHost,
-      );
-      if (remote?.valid && remote.canonical) {
+      isValidatingRef.current = true;
+      setIsValidating(true);
+      const waitStart = Date.now();
+      let remote: Awaited<ReturnType<typeof validateAnswerOnline>> = null;
+      try {
+        const appSettings = await loadSettings(AsyncStorage);
+        remote = await validateAnswerOnline(
+          {
+            questionId: currentPrompt.id,
+            text: raw,
+            usedKeys: Array.from(usedKeysRef.current),
+            playerName: profile?.username ?? 'You',
+            remainingMs,
+          },
+          appSettings.serverHost,
+        );
+      } finally {
+        const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
+        if (turnEndsAtRef.current !== null && graceEndsAtRef.current !== null) {
+          turnEndsAtRef.current += pausedMs;
+          graceEndsAtRef.current += pausedMs;
+        }
+        isValidatingRef.current = false;
+        setIsValidating(false);
+      }
+      if (
+        waveRef.current !== submitWave ||
+        phaseStateRef.current !== 'playing' ||
+        expiredGuardRef.current
+      ) {
+        return;
+      }
+      if (remote === null) {
+        remoteUnreachable = true;
+      } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
         match = {
@@ -748,12 +782,15 @@ export default function SoloAfterHoursScreen() {
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
-      setDraft('');
+      soloStreakRef.current = 0;
+      setMissShakeTrigger((n) => n + 1);
       sayAsValor('player_miss', { playerMissedWord: raw });
       showTimedNotice(
         match
           ? `"${match.answer.canonical}" already drawn.`
-          : `"${raw}" did not match. Keep trying.`,
+          : remoteUnreachable
+            ? 'Judge unreachable — check connection or try another.'
+            : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }
@@ -772,11 +809,14 @@ export default function SoloAfterHoursScreen() {
     if (!canAcceptSoloTier(waveSpec, scored.tier)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
-      setDraft('');
+      soloStreakRef.current = 0;
+      setMissShakeTrigger((n) => n + 1);
       sayAsValor('player_miss', { playerMissedWord: match.answer.canonical });
       showTimedNotice('Boss Wave: Common words are locked out. Go rarer.');
       return;
     }
+
+    soloStreakRef.current += 1;
 
     usedKeysRef.current.add(match.canonicalKey);
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
@@ -1430,6 +1470,8 @@ export default function SoloAfterHoursScreen() {
                 useSystemKeyboard={useSystemKeyboard}
                 onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                 canSubmit
+                isValidating={isValidating}
+                missShakeTrigger={missShakeTrigger}
                 landscapeSplit={isLandscape && !isDesktopWeb}
                 desktopWeb={isDesktopWeb}
                 suggestions={suggestions}
