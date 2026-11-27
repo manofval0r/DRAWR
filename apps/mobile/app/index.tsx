@@ -1707,7 +1707,10 @@ export default function HomeDeskScreen() {
                     }}
                   />
                   <Text
-                    style={styles.heroWordmarkClean}
+                    style={[
+                      styles.heroWordmarkClean,
+                      width < 430 && styles.heroWordmarkCompact,
+                    ]}
                     numberOfLines={1}
                     adjustsFontSizeToFit
                     minimumFontScale={0.72}
@@ -3149,6 +3152,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.7,
     color: '#1f140d',
     flexShrink: 1,
+  },
+  heroWordmarkCompact: {
+    fontSize: 22.5,
+    letterSpacing: -0.5,
   },
   dailyStampBadge: {
     borderWidth: 1.6,
