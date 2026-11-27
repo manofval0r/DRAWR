@@ -5,7 +5,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -91,7 +90,6 @@ import {
 } from '../../src/server-client';
 import {
   DEFAULT_SAYONARA_MESSAGE,
-  PRODUCTION_WEB_ORIGIN,
   loadSettings,
   type TypingAssistMode,
 } from '../../src/settings';
@@ -104,6 +102,7 @@ import {
   isEditableEventTarget,
   matchDeskHotkey,
 } from '../../src/web-hotkeys';
+import { buildWebUrl, shareOrCopyText } from '../../src/web-share';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
   { id: 'bot_valor', name: 'Valor', ola: 1580 },
@@ -1880,27 +1879,16 @@ export default function CircleBoardScreen() {
   };
 
   const handleShareInvite = async () => {
-    const webUrl =
-      Platform.OS === 'web' && typeof window !== 'undefined'
-        ? `${window.location.origin}/c/${code}`
-        : `${PRODUCTION_WEB_ORIGIN}/c/${code}`;
-    if (
-      Platform.OS === 'web' &&
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard?.writeText
-    ) {
-      try {
-        await navigator.clipboard.writeText(webUrl);
-        setCopiedLink(true);
-        setTimeout(() => setCopiedLink(false), 2200);
-        return;
-      } catch {
-        // Fallback to Share below
-      }
-    }
-    await Share.share({
-      message: `Join my Deepcut Circle! Code: ${code} · ${webUrl}`,
+    const webUrl = buildWebUrl(`/c/${code}`);
+    const res = await shareOrCopyText({
+      title: `Deepcut Circle #${code}`,
+      text: `Join my Deepcut Circle! Code: ${code}`,
+      url: webUrl,
     });
+    if (res === 'copied') {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+    }
   };
 
   // Desktop Web physical keyboard shortcuts via shared hotkey router
@@ -2075,10 +2063,7 @@ export default function CircleBoardScreen() {
   const podiumOpen = Boolean(matchStatus === 'finished' && matchWinners);
   const bottomDrawerOpen = podiumOpen || showQrDrawer;
   const activeTheme = resolveActiveDeskTheme(locker);
-  const inviteUrl =
-    Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.location.origin}/c/${code}`
-      : `${PRODUCTION_WEB_ORIGIN}/c/${code}`;
+  const inviteUrl = buildWebUrl(`/c/${code}`);
   const shortJoinPath = inviteUrl.replace(/^https?:\/\//i, '');
   const connectedPlayerCount = seats.filter((s) => s.connected).length;
   const allCats = Object.keys(CATEGORY_META) as CategoryId[];

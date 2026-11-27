@@ -1,17 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import type { CategoryId } from '@deepcut/shared';
@@ -32,11 +31,13 @@ import {
 } from '../src/custom-packs';
 import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
 import { CATEGORY_META, COLORS } from '../src/theme';
+import { buildCustomPackImportUrl, shareOrCopyText } from '../src/web-share';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
 export default function CreatePackScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ import?: string }>();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height && width >= 560;
   const [packs, setPacks] = useState<CustomPromptPack[]>([]);
@@ -48,10 +49,61 @@ export default function CreatePackScreen() {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [importCode, setImportCode] = useState('');
   const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [sharedPackNotice, setSharedPackNotice] = useState<{ id: string; label: string } | null>(null);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handledImportParamRef = useRef<string | null>(null);
 
   useEffect(() => {
-    void loadCustomPacks().then(setPacks);
+    return () => {
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const rawImport = typeof params.import === 'string' ? params.import.trim() : '';
+
+    void loadCustomPacks().then(async (loaded) => {
+      if (!active) return;
+      setPacks(loaded);
+
+      if (!rawImport || handledImportParamRef.current === rawImport) return;
+      handledImportParamRef.current = rawImport;
+      setImportCode(rawImport);
+
+      const decoded = decodeCustomPackCode(rawImport);
+      if (!decoded) {
+        hapticNotify(Haptics.NotificationFeedbackType.Warning);
+        setImportNotice('Shared deck link is invalid or incomplete. Paste a full DCK1:... code.');
+        return;
+      }
+
+      const incomingCode = encodeCustomPackCode(decoded);
+      const duplicate = loaded.find(
+        (existing) =>
+          encodeCustomPackCode(existing) === incomingCode ||
+          (existing.title.trim().toLowerCase() === decoded.title.trim().toLowerCase() &&
+            existing.prompt.trim().toLowerCase() === decoded.prompt.trim().toLowerCase() &&
+            existing.category === decoded.category),
+      );
+      if (duplicate) {
+        setImportCode('');
+        setImportNotice(`"${duplicate.title}" is already saved on your desk.`);
+        return;
+      }
+
+      const updated = await saveCustomPack(decoded);
+      if (!active) return;
+      setPacks(updated);
+      setImportCode('');
+      setImportNotice(`Imported "${decoded.title}" (${decoded.answers.length} answers) from link.`);
+      hapticNotify(Haptics.NotificationFeedbackType.Success);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [params.import]);
 
   const parsedAnswers = useMemo(() => parseAnswerList(rawAnswers), [rawAnswers]);
 
@@ -87,9 +139,22 @@ export default function CreatePackScreen() {
   const handleSharePack = async (pack: CustomPromptPack) => {
     hapticSelect();
     const code = encodeCustomPackCode(pack);
-    await Share.share({
-      message: `Deepcut Custom Deck: "${pack.title}"\nPaste this code in Create Pack -> Import Deck Code:\n${code}`,
+    const importUrl = buildCustomPackImportUrl(code);
+    const res = await shareOrCopyText({
+      title: `Deepcut Deck: ${pack.title}`,
+      text: `Deepcut Custom Deck: "${pack.title}"\n1-click import: ${importUrl}\nDeck code: ${code}`,
+      url: importUrl,
     });
+    if (res === 'dismissed') return;
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    setSharedPackNotice({
+      id: pack.id,
+      label: res === 'copied' ? 'Copied deck link!' : 'Shared deck link!',
+    });
+    shareTimerRef.current = setTimeout(() => {
+      setSharedPackNotice(null);
+      shareTimerRef.current = null;
+    }, 2400);
   };
 
   const handleImportCode = async () => {
@@ -97,6 +162,19 @@ export default function CreatePackScreen() {
     if (!decoded) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       setImportNotice('Invalid deck code. Paste a full DCK1:... code.');
+      return;
+    }
+    const incomingCode = encodeCustomPackCode(decoded);
+    const duplicate = packs.find(
+      (existing) =>
+        encodeCustomPackCode(existing) === incomingCode ||
+        (existing.title.trim().toLowerCase() === decoded.title.trim().toLowerCase() &&
+          existing.prompt.trim().toLowerCase() === decoded.prompt.trim().toLowerCase() &&
+          existing.category === decoded.category),
+    );
+    if (duplicate) {
+      setImportCode('');
+      setImportNotice(`"${duplicate.title}" is already saved on your desk.`);
       return;
     }
     const updated = await saveCustomPack(decoded);
@@ -307,7 +385,9 @@ export default function CreatePackScreen() {
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <Pressable onPress={() => void handleSharePack(pack)}>
-                      <Text style={styles.shareCodeText}>Share Code</Text>
+                      <Text style={styles.shareCodeText}>
+                        {sharedPackNotice?.id === pack.id ? sharedPackNotice.label : 'Share Deck Link'}
+                      </Text>
                     </Pressable>
                     <Pressable onPress={() => handleDelete(pack.id)}>
                       <Text style={styles.deleteText}>Delete</Text>
