@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -65,7 +66,7 @@ export default function StudentDossierScreen() {
   const summary = summarizeMatchHistory(history);
   const activeTheme = resolveActiveDeskTheme(locker);
 
-  const commitName = async (overrideName?: string) => {
+  const commitName = useCallback(async (overrideName?: string) => {
     const current = profileRef.current;
     if (!current) return;
     const raw = overrideName ?? nameInputRef.current;
@@ -77,7 +78,35 @@ export default function StudentDossierScreen() {
     }
     setNameSavedBadge(true);
     setTimeout(() => setNameSavedBadge(false), 1600);
-  };
+  }, []);
+
+  const navigateBack = useCallback(() => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    void commitName().finally(() => {
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    });
+  }, [commitName, router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+      ) {
+        return;
+      }
+      navigateBack();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigateBack]);
 
   const handleNameChange = (text: string) => {
     setNameInput(text);
@@ -110,10 +139,9 @@ export default function StudentDossierScreen() {
       >
         <View style={styles.topRow}>
           <Pressable
-            onPress={() => {
-              if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-              void commitName().finally(() => router.back());
-            }}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={navigateBack}
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
           >
             <BackArrowIcon size={16} color={COLORS.ink} />
@@ -308,6 +336,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   pillBtn: {
@@ -321,6 +350,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   pillBtnText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
   heroCard: {
@@ -355,6 +385,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   shareBtnText: { color: COLORS.ink, fontSize: 13, fontWeight: '900' },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

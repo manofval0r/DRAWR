@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -43,6 +44,31 @@ export default function ProgressAndAchievementsScreen() {
     void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
+  const navigateBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+      ) {
+        return;
+      }
+      navigateBack();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigateBack]);
+
   const vp = profile?.ola ?? DEFAULT_STARTING_VP;
   const activeTheme = resolveActiveDeskTheme(locker);
   const vpProgress = getOlaRankProgress(vp);
@@ -57,7 +83,9 @@ export default function ProgressAndAchievementsScreen() {
       >
         <View style={styles.topRow}>
           <Pressable
-            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Back to Home Desk"
+            onPress={navigateBack}
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
           >
             <BackArrowIcon size={16} color={COLORS.ink} />
@@ -215,6 +243,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   lockerBtn: {
@@ -226,6 +255,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     paddingHorizontal: 12,
     paddingVertical: 7,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   lockerBtnText: { color: '#fffdf7', fontSize: 11.5, fontWeight: '900' },
   pillCount: {

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -80,6 +81,35 @@ export default function CategoryGalleryScreen() {
   const [selected, setSelected] = useState<CategoryId[]>(initialSelected);
   const [focused, setFocused] = useState<CategoryId>(initialSelected[0] ?? 'korea');
   const [inspectOpen, setInspectOpen] = useState(false);
+
+  const navigateBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+      ) {
+        return;
+      }
+      if (inspectOpen) {
+        setInspectOpen(false);
+      } else {
+        navigateBack();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectOpen, navigateBack]);
 
   const focusedPrompts = useMemo(
     () => getQuestionsForCategories([focused]),
@@ -169,7 +199,9 @@ export default function CategoryGalleryScreen() {
         <View style={[styles.previewCol, isLandscape && styles.previewColLandscape]}>
           <View style={styles.topRow}>
             <Pressable
-              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={navigateBack}
               style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
             >
               <BackArrowIcon size={16} color={COLORS.ink} />
@@ -392,6 +424,7 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   quickBtn: {
@@ -592,6 +625,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   launchText: { color: '#fffdf7', fontSize: 15, fontWeight: '900' },
   pressed: { transform: [{ scale: 0.97 }] },
