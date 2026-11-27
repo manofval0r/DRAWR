@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { IllustrativeSplash } from '../src/components/IllustrativeSplash';
 import { applyGlobalFontScaleGuard } from '../src/font-guard';
+import { installWebAudioUnlock } from '../src/sound';
 
 applyGlobalFontScaleGuard();
 
@@ -19,8 +20,35 @@ function shouldSkipWebSplash(): boolean {
   return path.startsWith('/c/') || path.startsWith('/circle/');
 }
 
+function registerWebServiceWorker(): void {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) return;
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+  if (!('serviceWorker' in navigator)) return;
+  const { protocol, hostname } = window.location;
+  const isAllowedOrigin =
+    protocol === 'https:' ||
+    (protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1'));
+  if (!isAllowedOrigin) return;
+
+  const register = () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {});
+  };
+  if (typeof document !== 'undefined' && document.readyState === 'complete') {
+    register();
+  } else {
+    window.addEventListener('load', register, { once: true });
+  }
+}
+
 export default function RootLayout() {
   const [showSplash, setShowSplash] = useState(() => !shouldSkipWebSplash());
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      installWebAudioUnlock();
+      registerWebServiceWorker();
+    }
+  }, []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

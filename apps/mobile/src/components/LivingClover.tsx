@@ -52,7 +52,7 @@ export function LivingClover({ leaves, size = 28 }: LivingCloverProps) {
       {angles.map((ang, i) => {
         const isGold = i >= 3;
         return (
-          <G key={ang} rotation={ang} origin="18, 19">
+          <G key={ang} rotation={ang} originX={18} originY={19}>
             <Path
               d="M18 19 C15 14, 10 9, 13.5 5.5 C15.8 3.5, 18 6.5, 18 8.2 C18 6.5, 20.2 3.5, 22.5 5.5 C26 9, 21 14, 18 19 Z"
               fill={isGold ? 'url(#cloverGold)' : 'url(#cloverGreen)'}

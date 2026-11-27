@@ -41,22 +41,32 @@ export interface StorageLike {
   setItem(key: string, value: string): Promise<void>;
 }
 
+function parseGuestProfileJson(raw: string): GuestProfile | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<GuestProfile>;
+    if (parsed.playerId && parsed.username && parsed.mascot) {
+      return {
+        playerId: parsed.playerId,
+        username: sanitizeUsername(parsed.username),
+        mascot: AVAILABLE_MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
+        ola:
+          typeof parsed.ola === 'number' && parsed.ola >= VP_FLOOR
+            ? parsed.ola
+            : DEFAULT_STARTING_VP,
+      };
+    }
+  } catch {
+    // Ignore malformed profile payloads
+  }
+  return null;
+}
+
 export async function loadGuestProfile(storage: StorageLike): Promise<GuestProfile> {
   try {
     const raw = await storage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<GuestProfile>;
-      if (parsed.playerId && parsed.username && parsed.mascot) {
-        return {
-          playerId: parsed.playerId,
-          username: sanitizeUsername(parsed.username),
-          mascot: AVAILABLE_MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
-          ola:
-            typeof parsed.ola === 'number' && parsed.ola >= VP_FLOOR
-              ? parsed.ola
-              : DEFAULT_STARTING_VP,
-        };
-      }
+      const parsed = parseGuestProfileJson(raw);
+      if (parsed) return parsed;
     }
   } catch {
     // Fall back to fresh guest profile
@@ -64,6 +74,31 @@ export async function loadGuestProfile(storage: StorageLike): Promise<GuestProfi
   const fresh = createDefaultProfile();
   await storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(fresh));
   return fresh;
+}
+
+/**
+ * Subscribes to cross-tab browser `storage` events for the guest profile on web
+ * so multiple open tabs stay in sync. Returns an unsubscribe cleanup function.
+ */
+export function subscribeGuestProfileSync(
+  onUpdate: (profile: GuestProfile) => void,
+): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => {};
+  }
+
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== PROFILE_STORAGE_KEY || !event.newValue) return;
+    const parsed = parseGuestProfileJson(event.newValue);
+    if (parsed) {
+      onUpdate(parsed);
+    }
+  };
+
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener('storage', handleStorage);
+  };
 }
 
 export async function saveGuestProfile(

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,6 +29,31 @@ export default function DrawnOnceLedgerScreen() {
     void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
+  const navigateBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+      ) {
+        return;
+      }
+      navigateBack();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigateBack]);
+
   const activeTheme = resolveActiveDeskTheme(locker);
 
   return (
@@ -38,7 +64,9 @@ export default function DrawnOnceLedgerScreen() {
       >
         <View style={styles.topRow}>
           <Pressable
-            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Back to Home Desk"
+            onPress={navigateBack}
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
           >
             <BackArrowIcon size={16} color={COLORS.ink} />
@@ -111,29 +139,39 @@ const styles = StyleSheet.create({
   wrap: { padding: 16, gap: 14, width: '100%', maxWidth: 960, alignSelf: 'center' },
   wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   dailyPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    minHeight: 44,
     backgroundColor: COLORS.chalkBg,
     borderWidth: 1.5,
     borderColor: COLORS.brass,
     borderRadius: 99,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   dailyPillText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
   bookCard: {
@@ -173,8 +211,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   entryCardLandscape: { width: '48.8%' },
-  entryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  word: { fontSize: 18, fontWeight: '900', color: COLORS.ink },
+  entryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  word: { fontSize: 18, fontWeight: '900', color: COLORS.ink, flexShrink: 1 },
   seal: {
     borderWidth: 1.8,
     borderColor: COLORS.rarity.drawn_once,
@@ -182,10 +220,18 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     paddingHorizontal: 7,
     paddingVertical: 2,
+    flexShrink: 0,
   },
   sealText: { color: COLORS.rarity.drawn_once, fontSize: 9.5, fontWeight: '900' },
   prompt: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkSoft },
-  entryFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  entryFoot: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: 2,
+  },
   catTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7 },
   catText: { fontSize: 11, fontWeight: '800', color: COLORS.ink },
   byText: { fontSize: 11, fontWeight: '800', color: COLORS.cloverDeep },

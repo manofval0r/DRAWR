@@ -55,7 +55,7 @@ export const DESK_WOOD_THEMES: DeskWoodTheme[] = [
     deskBg: '#c99b5e',
     deskActiveBg: '#b38142',
     grainColor: '#7a5426',
-    unlockHint: '1050 Ola or 1 Solo Wave',
+    unlockHint: '1050 VP or 1 Solo Wave',
     checkUnlocked: (ola, stats) => ola >= 1050 || stats.soloWavesCleared >= 1,
   },
   {
@@ -64,7 +64,7 @@ export const DESK_WOOD_THEMES: DeskWoodTheme[] = [
     deskBg: '#8c4b35',
     deskActiveBg: '#783c28',
     grainColor: '#4e2416',
-    unlockHint: 'Play Korea or 1250 Ola',
+    unlockHint: 'Play Korea or 1250 VP',
     checkUnlocked: (ola, stats) => ola >= 1250 || stats.categoriesPlayed.includes('korea'),
   },
   {
@@ -73,7 +73,7 @@ export const DESK_WOOD_THEMES: DeskWoodTheme[] = [
     deskBg: '#4c382c',
     deskActiveBg: '#3c2a20',
     grainColor: '#261a13',
-    unlockHint: '1500 Ola or 5 Obscure+',
+    unlockHint: '1500 VP or 5 Obscure+',
     checkUnlocked: (ola, stats) => ola >= 1500 || stats.obscureOrRarerCount >= 5,
   },
 ];
@@ -94,7 +94,7 @@ export const CLOCK_FACE_THEMES: ClockFaceTheme[] = [
     dialBg: '#27443a',
     rimColor: '#d9ae52',
     tickColor: '#f4f1e6',
-    unlockHint: '1100 Ola or 2 Solo Waves',
+    unlockHint: '1100 VP or 2 Solo Waves',
     checkUnlocked: (ola, stats) => ola >= 1100 || stats.soloWavesCleared >= 2,
   },
   {
@@ -103,7 +103,7 @@ export const CLOCK_FACE_THEMES: ClockFaceTheme[] = [
     dialBg: '#e1efe7',
     rimColor: '#9e2a3b',
     tickColor: '#223b32',
-    unlockHint: 'Play Korea or 1300 Ola',
+    unlockHint: 'Play Korea or 1300 VP',
     checkUnlocked: (ola, stats) => ola >= 1300 || stats.categoriesPlayed.includes('korea'),
   },
   {
@@ -112,7 +112,7 @@ export const CLOCK_FACE_THEMES: ClockFaceTheme[] = [
     dialBg: '#1e2736',
     rimColor: '#f0c65d',
     tickColor: '#f4e6b4',
-    unlockHint: '1650 Ola or 1 Drawn Once',
+    unlockHint: '1650 VP or 1 Drawn Once',
     checkUnlocked: (ola, stats) => ola >= 1650 || stats.drawnOnceCount >= 1,
   },
 ];
@@ -129,21 +129,21 @@ export const STAMP_INK_THEMES: StampInkTheme[] = [
     id: 'royal_cobalt',
     name: 'Royal Cobalt',
     color: '#2e64b8',
-    unlockHint: '1050 Ola or 3 Obscure+',
+    unlockHint: '1050 VP or 3 Obscure+',
     checkUnlocked: (ola, stats) => ola >= 1050 || stats.obscureOrRarerCount >= 3,
   },
   {
     id: 'emerald_clover',
     name: 'Clover Ink',
     color: '#2d7a47',
-    unlockHint: '4-Leaf Bloom or 1200 Ola',
+    unlockHint: '4-Leaf Bloom or 1200 VP',
     checkUnlocked: (ola, stats) => ola >= 1200 || stats.fourLeafBlooms >= 1,
   },
   {
     id: 'imperial_plum',
     name: 'Imperial Plum',
     color: '#7a3fa6',
-    unlockHint: '1500 Ola or 1 Drawn Once',
+    unlockHint: '1500 VP or 1 Drawn Once',
     checkUnlocked: (ola, stats) => ola >= 1500 || stats.drawnOnceCount >= 1,
   },
 ];

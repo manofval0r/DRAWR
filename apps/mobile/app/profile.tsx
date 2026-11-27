@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -65,7 +66,7 @@ export default function StudentDossierScreen() {
   const summary = summarizeMatchHistory(history);
   const activeTheme = resolveActiveDeskTheme(locker);
 
-  const commitName = async (overrideName?: string) => {
+  const commitName = useCallback(async (overrideName?: string) => {
     const current = profileRef.current;
     if (!current) return;
     const raw = overrideName ?? nameInputRef.current;
@@ -77,7 +78,35 @@ export default function StudentDossierScreen() {
     }
     setNameSavedBadge(true);
     setTimeout(() => setNameSavedBadge(false), 1600);
-  };
+  }, []);
+
+  const navigateBack = useCallback(() => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    void commitName().finally(() => {
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    });
+  }, [commitName, router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+      ) {
+        return;
+      }
+      navigateBack();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigateBack]);
 
   const handleNameChange = (text: string) => {
     setNameInput(text);
@@ -110,10 +139,9 @@ export default function StudentDossierScreen() {
       >
         <View style={styles.topRow}>
           <Pressable
-            onPress={() => {
-              if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-              void commitName().finally(() => router.back());
-            }}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={navigateBack}
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
           >
             <BackArrowIcon size={16} color={COLORS.ink} />
@@ -142,7 +170,7 @@ export default function StudentDossierScreen() {
             <View style={styles.heroCard}>
               <View style={styles.heroTop}>
                 <RankGlyph ola={vp} size={62} isActive />
-                <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <TextInput
                       value={nameInput}
@@ -238,7 +266,7 @@ export default function StudentDossierScreen() {
                 const badge = OUTCOME_LABELS[item.outcome];
                 return (
                   <View key={item.id} style={styles.histRow}>
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <View style={[styles.badge, { backgroundColor: badge.bg }]}>
                           <Text style={[styles.badgeText, { color: badge.color }]}>
@@ -288,31 +316,41 @@ const styles = StyleSheet.create({
   wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
   portraitStack: { gap: 12 },
   landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
-  landscapeColLeft: { flex: 0.95, gap: 12 },
-  landscapeColRight: { flex: 1.05, gap: 12 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  landscapeColLeft: { flex: 0.95, minWidth: 0, gap: 12 },
+  landscapeColRight: { flex: 1.05, minWidth: 0, gap: 12 },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   pillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    minHeight: 44,
     backgroundColor: COLORS.chalkBg,
     borderWidth: 1.5,
     borderColor: COLORS.brass,
     borderRadius: 99,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   pillBtnText: { color: '#f4e6b4', fontSize: 11.5, fontWeight: '900' },
   heroCard: {
@@ -329,6 +367,7 @@ const styles = StyleSheet.create({
     color: COLORS.chalkText,
     fontSize: 22,
     fontWeight: '900',
+    minWidth: 0,
     paddingVertical: 0,
   },
   rankSub: { color: COLORS.chalkDim, fontSize: 12, fontWeight: '700' },
@@ -340,15 +379,20 @@ const styles = StyleSheet.create({
   },
   olaFill: { height: '100%', backgroundColor: COLORS.brass, borderRadius: 99 },
   shareBtn: {
+    minHeight: 44,
     backgroundColor: COLORS.brass,
     borderRadius: 11,
-    paddingVertical: 9,
+    paddingVertical: 10,
     alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   shareBtnText: { color: COLORS.ink, fontSize: 13, fontWeight: '900' },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   statTile: {
-    width: '48.5%',
+    flexBasis: '46%',
+    flexGrow: 1,
+    minWidth: 110,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PROFILE_STORAGE_KEY,
   createDefaultProfile,
   loadGuestProfile,
   sanitizeUsername,
   saveGuestProfile,
+  subscribeGuestProfileSync,
+  type GuestProfile,
   type StorageLike,
 } from '../profile';
 import {
@@ -45,6 +48,7 @@ import { computeClockIntensityProfile } from '@deepcut/shared';
 import { loadMatchHistory, recordMatchHistory, summarizeMatchHistory } from '../match-history';
 import {
   getBgmTrack,
+  installWebAudioUnlock,
   isBgmEnabled,
   isBgmPlaying,
   isSoundEnabled,
@@ -89,6 +93,76 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(reloaded.username).toBe('Aisha_7');
     expect(reloaded.mascot).toBe('owl');
     expect(reloaded.ola).toBe(900);
+  });
+
+  it('syncs guest profile updates across browser tabs via window storage events', () => {
+    const originalWindow = globalThis.window;
+    const listeners = new Map<string, Set<(e: StorageEvent) => void>>();
+    const received: GuestProfile[] = [];
+
+    (globalThis as unknown as { window: unknown }).window = {
+      addEventListener(type: string, fn: (e: StorageEvent) => void) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: (e: StorageEvent) => void) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+
+    const emitStorage = (key: string | null, newValue: string | null) => {
+      for (const fn of listeners.get('storage') ?? []) {
+        fn({ key, newValue } as StorageEvent);
+      }
+    };
+
+    try {
+      const unsubscribe = subscribeGuestProfileSync((profile) => {
+        received.push(profile);
+      });
+      expect(listeners.get('storage')?.size).toBe(1);
+
+      // Unrelated key, null value, and invalid JSON are safely ignored
+      emitStorage('other.key', JSON.stringify({ playerId: 'x', username: 'X', mascot: 'owl', ola: 1300 }));
+      emitStorage(PROFILE_STORAGE_KEY, null);
+      emitStorage(PROFILE_STORAGE_KEY, '{not-json');
+      expect(received).toHaveLength(0);
+
+      // Valid update is sanitized and forwarded
+      emitStorage(
+        PROFILE_STORAGE_KEY,
+        JSON.stringify({
+          playerId: 'guest_sync_1',
+          username: '  Hana!!  ',
+          mascot: 'owl',
+          ola: 1425,
+        }),
+      );
+      expect(received).toEqual([
+        {
+          playerId: 'guest_sync_1',
+          username: 'Hana',
+          mascot: 'owl',
+          ola: 1425,
+        },
+      ]);
+
+      // Unsubscribe removes the listener cleanly
+      unsubscribe();
+      expect(listeners.get('storage')?.size).toBe(0);
+      emitStorage(
+        PROFILE_STORAGE_KEY,
+        JSON.stringify({
+          playerId: 'guest_sync_2',
+          username: 'AfterUnsub',
+          mascot: 'plane',
+          ola: 1500,
+        }),
+      );
+      expect(received).toHaveLength(1);
+    } finally {
+      (globalThis as unknown as { window: unknown }).window = originalWindow;
+    }
   });
 
   it('parses deep links and sanitizes room codes', () => {
@@ -217,6 +291,51 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(isSoundEnabled()).toBe(true);
     expect(() => playSound('rareStamp')).not.toThrow();
     expect(() => playSound('bell')).not.toThrow();
+  });
+
+  it('installs Web Audio unlock listeners idempotently and cleans up after resuming', async () => {
+    const originalWindow = globalThis.window;
+    const listeners = new Map<string, Set<EventListener>>();
+    let resumed = 0;
+
+    class MockAudioContext {
+      state: AudioContextState = 'suspended';
+      resume = async () => {
+        resumed += 1;
+        this.state = 'running';
+      };
+    }
+
+    (globalThis as unknown as { window: unknown }).window = {
+      AudioContext: MockAudioContext,
+      addEventListener(type: string, fn: EventListener) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: EventListener) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+
+    try {
+      installWebAudioUnlock();
+      installWebAudioUnlock(); // idempotent second call must not duplicate listeners
+
+      expect(listeners.get('pointerdown')?.size).toBe(1);
+      expect(listeners.get('keydown')?.size).toBe(1);
+      expect(listeners.get('touchstart')?.size).toBe(1);
+
+      const handler = [...listeners.get('pointerdown')!][0]!;
+      handler(new Event('pointerdown'));
+      await Promise.resolve();
+
+      expect(resumed).toBeGreaterThanOrEqual(1);
+      expect(listeners.get('pointerdown')?.size).toBe(0);
+      expect(listeners.get('keydown')?.size).toBe(0);
+      expect(listeners.get('touchstart')?.size).toBe(0);
+    } finally {
+      (globalThis as unknown as { window: unknown }).window = originalWindow;
+    }
   });
 
   it('persists Desk Locker theme choices and gates unlocks by Ola and progress stats', async () => {

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -104,6 +105,7 @@ export function DeskKeyboard({
   const reduceMotion = useReducedMotion();
   const [showSplitNumbers, setShowSplitNumbers] = useState(windowHeight >= 415);
   const [missFlash, setMissFlash] = useState(false);
+  const imeEnterGuardRef = useRef(false);
   const shakeX = useSharedValue(0);
   const splitKeyHitSlop = { top: 4, bottom: 4, left: 2, right: 2 } as const;
 
@@ -185,6 +187,9 @@ export function DeskKeyboard({
 
   // DESKTOP WEB MODE: Physical keyboard native chalk dock (no on-screen touch keys)
   if (desktopWeb) {
+    const canPressDraw = canSubmit && !typingLocked && !isValidating;
+    const isWeb = Platform.OS === 'web';
+
     return (
       <View style={[styles.desktopDock, canSubmit && styles.trayMyTurn]}>
         {!typingLocked && suggestions.length > 0 && (
@@ -198,7 +203,15 @@ export function DeskKeyboard({
               <Pressable
                 key={s.canonicalKey}
                 onPress={() => handlePickSuggestion(s.canonical)}
-                style={({ pressed }) => [styles.suggestPill, pressed && styles.pressed]}
+                style={(state) => {
+                  const hovered = Boolean((state as { hovered?: boolean }).hovered);
+                  return [
+                    styles.suggestPill,
+                    isWeb && styles.desktopPointer,
+                    hovered && styles.suggestPillHovered,
+                    state.pressed && styles.pressed,
+                  ];
+                }}
               >
                 <Text style={styles.suggestText} numberOfLines={1}>
                   {s.canonical}
@@ -217,7 +230,43 @@ export function DeskKeyboard({
             ]}
             value={value}
             onChangeText={onChangeText}
-            onSubmitEditing={handleSubmit}
+            onKeyPress={(e) => {
+              const nativeEvt = e.nativeEvent as unknown as {
+                key?: string;
+                isComposing?: boolean;
+                keyCode?: number;
+                which?: number;
+              };
+              const isIme =
+                Boolean(nativeEvt.isComposing) ||
+                nativeEvt.keyCode === 229 ||
+                nativeEvt.which === 229;
+              if (isIme) {
+                imeEnterGuardRef.current = true;
+                if (nativeEvt.key === 'Enter') {
+                  e.preventDefault?.();
+                }
+                return;
+              }
+              imeEnterGuardRef.current = false;
+            }}
+            onSubmitEditing={(e) => {
+              const nativeEvt = e.nativeEvent as unknown as {
+                isComposing?: boolean;
+                keyCode?: number;
+                which?: number;
+              };
+              if (
+                imeEnterGuardRef.current ||
+                nativeEvt?.isComposing ||
+                nativeEvt?.keyCode === 229 ||
+                nativeEvt?.which === 229
+              ) {
+                imeEnterGuardRef.current = false;
+                return;
+              }
+              handleSubmit();
+            }}
             placeholder={
               typingLocked
                 ? 'Spectating desk...'
@@ -235,13 +284,18 @@ export function DeskKeyboard({
           />
           <Pressable
             onPress={handleSubmit}
-            disabled={!canSubmit || typingLocked || isValidating}
-            style={({ pressed }) => [
-              styles.desktopDrawBtn,
-              (!canSubmit || typingLocked) && styles.drawBtnLocked,
-              isValidating && styles.drawBtnValidating,
-              pressed && canSubmit && !isValidating && styles.pressed,
-            ]}
+            disabled={!canPressDraw}
+            style={(state) => {
+              const hovered = Boolean((state as { hovered?: boolean }).hovered);
+              return [
+                styles.desktopDrawBtn,
+                isWeb && (canPressDraw ? styles.desktopPointer : styles.desktopDisabledCursor),
+                (!canSubmit || typingLocked) && styles.drawBtnLocked,
+                isValidating && styles.drawBtnValidating,
+                hovered && canPressDraw && styles.desktopDrawBtnHovered,
+                state.pressed && canPressDraw && styles.pressed,
+              ];
+            }}
           >
             {isValidating ? (
               <ActivityIndicator size="small" color="#fff9ef" />
@@ -975,6 +1029,20 @@ const styles = StyleSheet.create({
     borderColor: '#f0c975',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  desktopDrawBtnHovered: {
+    backgroundColor: '#d9452f',
+    borderColor: '#f8dc96',
+  },
+  desktopPointer: {
+    cursor: 'pointer',
+  },
+  desktopDisabledCursor: {
+    cursor: 'auto',
+  },
+  suggestPillHovered: {
+    backgroundColor: '#fff6de',
+    borderColor: '#e2b659',
   },
   desktopHint: {
     fontSize: 11,

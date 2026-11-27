@@ -57,6 +57,7 @@ export function isBgmPlaying(): boolean {
 
 // --- Web Audio API Synthesizer (zero latency in browser) ---
 let webAudioCtx: AudioContext | null = null;
+let webAudioUnlockInstalled = false;
 
 function getWebAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -72,6 +73,51 @@ function getWebAudioContext(): AudioContext | null {
     void webAudioCtx.resume().catch(() => {});
   }
   return webAudioCtx;
+}
+
+/**
+ * Installs idempotent one-time passive gesture listeners on web so browsers
+ * (Chrome, Safari, Firefox) create and resume the Web AudioContext cleanly
+ * on the first user interaction.
+ */
+export function installWebAudioUnlock(): void {
+  if (webAudioUnlockInstalled) return;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+
+  webAudioUnlockInstalled = true;
+  const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+
+  const cleanup = () => {
+    for (const evt of events) {
+      window.removeEventListener(evt, unlock);
+    }
+  };
+
+  const unlock = () => {
+    try {
+      const ctx = getWebAudioContext();
+      if (!ctx) {
+        cleanup();
+        return;
+      }
+      if (ctx.state === 'running') {
+        cleanup();
+      } else if (ctx.state === 'suspended') {
+        void ctx
+          .resume()
+          .then(() => {
+            if (ctx.state === 'running') cleanup();
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Never interrupt interaction on restricted audio devices
+    }
+  };
+
+  for (const evt of events) {
+    window.addEventListener(evt, unlock, { passive: true });
+  }
 }
 
 const STREAK_PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5] as const;
