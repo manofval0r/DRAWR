@@ -5,7 +5,7 @@ import type {
   GlobalOlaEntry,
   RarityTier,
 } from '@deepcut/shared';
-import { detectLiveLanServerHost } from './settings';
+import { PRODUCTION_EDGE_HOST, detectLiveLanServerHost } from './settings';
 
 export function sanitizeRoomCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -50,10 +50,24 @@ export function getServerBaseUrls(hostOverride?: string): { http: string; ws: st
   };
 }
 
+export function getServerCandidates(
+  hostOverride?: string,
+): Array<{ http: string; ws: string; host: string }> {
+  const primary = getServerBaseUrls(hostOverride);
+  const edge = getServerBaseUrls(PRODUCTION_EDGE_HOST);
+  return primary.http === edge.http ? [primary] : [primary, edge];
+}
+
+export function getServerWsCandidates(hostOverride?: string): string[] {
+  return getServerCandidates(hostOverride).map((c) => c.ws);
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs = 3200,
+  timeoutMs = 5200,
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -64,25 +78,70 @@ async function fetchWithTimeout(
   }
 }
 
+export interface ResilientFetchOptions {
+  hostOverride?: string;
+  timeoutMs?: number;
+  retries?: number;
+  retryBaseDelayMs?: number;
+}
+
+/**
+ * Cold-start & mobile-radio resilient fetch:
+ * - Retries transient network / timeout / 5xx failures with jittered backoff so a waking
+ *   Cloudflare Worker or cellular handshake never causes a false "offline" state.
+ * - Automatically falls back to PRODUCTION_EDGE_HOST if a configured dev/LAN host is unreachable.
+ */
+async function fetchResilient(
+  path: string,
+  init: RequestInit = {},
+  opts: ResilientFetchOptions = {},
+): Promise<{ res: Response; host: string } | null> {
+  const { hostOverride, timeoutMs = 5200, retries = 1, retryBaseDelayMs = 380 } = opts;
+  const candidates = getServerCandidates(hostOverride);
+
+  for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+    const candidate = candidates[cIdx]!;
+    // Give primary host `retries + 1` attempts; fallback candidate gets 1 clean attempt
+    const maxAttempts = cIdx === 0 ? retries + 1 : 1;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const attemptTimeout = attempt === 0 ? timeoutMs : timeoutMs + 1400;
+      try {
+        const res = await fetchWithTimeout(`${candidate.http}${path}`, init, attemptTimeout);
+        if (res.status >= 500 || res.status === 408 || res.status === 429) {
+          if (attempt + 1 < maxAttempts) {
+            await sleep(retryBaseDelayMs * Math.pow(1.8, attempt) + Math.floor(Math.random() * 160));
+            continue;
+          }
+          break;
+        }
+        return { res, host: candidate.host };
+      } catch {
+        if (attempt + 1 < maxAttempts) {
+          await sleep(retryBaseDelayMs * Math.pow(1.8, attempt) + Math.floor(Math.random() * 160));
+          continue;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export async function checkServerHealth(
   hostOverride?: string,
+  opts?: Pick<ResilientFetchOptions, 'timeoutMs' | 'retries' | 'retryBaseDelayMs'>,
 ): Promise<{ ok: boolean; host: string; runtime?: string }> {
-  const { http, host } = getServerBaseUrls(hostOverride);
-  try {
-    const res = await fetchWithTimeout(`${http}/health`, {}, 2500);
-    if (!res.ok) return { ok: false, host };
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; runtime?: string };
-    return { ok: Boolean(data.ok), host, runtime: data.runtime };
-  } catch {
-    return { ok: false, host };
-  }
+  const primary = getServerBaseUrls(hostOverride);
+  const hit = await fetchResilient('/health', {}, { hostOverride, timeoutMs: 5200, retries: 1, ...opts });
+  if (!hit || !hit.res.ok) return { ok: false, host: primary.host };
+  const data = (await hit.res.json().catch(() => ({}))) as { ok?: boolean; runtime?: string };
+  return { ok: Boolean(data.ok), host: hit.host, runtime: data.runtime };
 }
 
 export async function fetchPublicCircles(hostOverride?: string): Promise<CircleSummary[]> {
-  const { http } = getServerBaseUrls(hostOverride);
-  const res = await fetchWithTimeout(`${http}/circles`, {}, 3000);
-  if (!res.ok) return [];
-  const data = (await res.json()) as { circles?: CircleSummary[] };
+  const hit = await fetchResilient('/circles', {}, { hostOverride, timeoutMs: 5200, retries: 1 });
+  if (!hit || !hit.res.ok) return [];
+  const data = (await hit.res.json().catch(() => ({}))) as { circles?: CircleSummary[] };
   return data.circles ?? [];
 }
 
@@ -90,66 +149,58 @@ export async function createCircleOnServer(
   config: Partial<CircleConfig>,
   hostOverride?: string,
 ): Promise<{ code: string; config: CircleConfig }> {
-  const { http } = getServerBaseUrls(hostOverride);
-  const res = await fetchWithTimeout(
-    `${http}/circles`,
+  const hit = await fetchResilient(
+    '/circles',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
     },
-    3200,
+    { hostOverride, timeoutMs: 5500, retries: 1 },
   );
-  if (!res.ok) {
+  if (!hit || !hit.res.ok) {
     throw new Error('Could not create Circle');
   }
-  return (await res.json()) as { code: string; config: CircleConfig };
+  return (await hit.res.json()) as { code: string; config: CircleConfig };
 }
 
 export async function fetchDailyLeaderboard(
   dateKey: string,
   hostOverride?: string,
 ): Promise<{ dateKey: string; entries: DailyLeaderboardEntry[]; live: boolean }> {
-  const { http } = getServerBaseUrls(hostOverride);
-  try {
-    const res = await fetchWithTimeout(
-      `${http}/daily-leaderboard?date=${encodeURIComponent(dateKey)}`,
-      {},
-      3000,
-    );
-    if (!res.ok) return { dateKey, entries: [], live: false };
-    const data = (await res.json()) as { dateKey?: string; entries?: DailyLeaderboardEntry[] };
-    return {
-      dateKey: data.dateKey ?? dateKey,
-      entries: data.entries ?? [],
-      live: true,
-    };
-  } catch {
-    return { dateKey, entries: [], live: false };
-  }
+  const hit = await fetchResilient(
+    `/daily-leaderboard?date=${encodeURIComponent(dateKey)}`,
+    {},
+    { hostOverride, timeoutMs: 5000, retries: 1 },
+  );
+  if (!hit || !hit.res.ok) return { dateKey, entries: [], live: false };
+  const data = (await hit.res.json().catch(() => ({}))) as {
+    dateKey?: string;
+    entries?: DailyLeaderboardEntry[];
+  };
+  return {
+    dateKey: data.dateKey ?? dateKey,
+    entries: data.entries ?? [],
+    live: true,
+  };
 }
 
 export async function submitDailyScore(
   entry: Omit<DailyLeaderboardEntry, 'submittedAt'>,
   hostOverride?: string,
 ): Promise<DailyLeaderboardEntry[] | null> {
-  const { http } = getServerBaseUrls(hostOverride);
-  try {
-    const res = await fetchWithTimeout(
-      `${http}/daily-leaderboard`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry),
-      },
-      3200,
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as { entries?: DailyLeaderboardEntry[] };
-    return data.entries ?? [];
-  } catch {
-    return null;
-  }
+  const hit = await fetchResilient(
+    '/daily-leaderboard',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    },
+    { hostOverride, timeoutMs: 5200, retries: 1 },
+  );
+  if (!hit || !hit.res.ok) return null;
+  const data = (await hit.res.json().catch(() => ({}))) as { entries?: DailyLeaderboardEntry[] };
+  return data.entries ?? [];
 }
 
 export async function validateAnswerOnline(
@@ -170,69 +221,48 @@ export async function validateAnswerOnline(
   points?: number;
   reason?: string;
 } | null> {
-  const EDGE_CLOUD_HTTP = 'https://deepcut-server.drawr-edge.workers.dev';
-  const { http } = getServerBaseUrls(hostOverride);
-  const candidates = http === EDGE_CLOUD_HTTP ? [http] : [http, EDGE_CLOUD_HTTP];
-
-  for (const baseUrl of candidates) {
-    try {
-      const res = await fetchWithTimeout(
-        `${baseUrl}/validate`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(input),
-        },
-        7000,
-      );
-      if (!res.ok) continue;
-      return (await res.json()) as {
-        valid: boolean;
-        canonical?: string;
-        canonicalKey?: string;
-        baseRarityScore?: number;
-        tier?: RarityTier;
-        points?: number;
-        reason?: string;
-      };
-    } catch {
-      // Try next candidate (e.g., Edge Cloud fallback when LAN server is unreachable)
-    }
-  }
-  return null;
+  const hit = await fetchResilient(
+    '/validate',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+    { hostOverride, timeoutMs: 7000, retries: 1, retryBaseDelayMs: 250 },
+  );
+  if (!hit || !hit.res.ok) return null;
+  return (await hit.res.json()) as {
+    valid: boolean;
+    canonical?: string;
+    canonicalKey?: string;
+    baseRarityScore?: number;
+    tier?: RarityTier;
+    points?: number;
+    reason?: string;
+  };
 }
 
 export async function fetchGlobalOlaLeaderboard(
   hostOverride?: string,
 ): Promise<{ entries: GlobalOlaEntry[]; live: boolean }> {
-  const { http } = getServerBaseUrls(hostOverride);
-  try {
-    const res = await fetchWithTimeout(`${http}/ola-leaderboard`, {}, 3000);
-    if (!res.ok) return { entries: [], live: false };
-    const data = (await res.json()) as { entries?: GlobalOlaEntry[] };
-    return { entries: data.entries ?? [], live: true };
-  } catch {
-    return { entries: [], live: false };
-  }
+  const hit = await fetchResilient('/ola-leaderboard', {}, { hostOverride, timeoutMs: 5000, retries: 1 });
+  if (!hit || !hit.res.ok) return { entries: [], live: false };
+  const data = (await hit.res.json().catch(() => ({}))) as { entries?: GlobalOlaEntry[] };
+  return { entries: data.entries ?? [], live: true };
 }
 
 export async function syncGlobalOlaStanding(
   entry: Omit<GlobalOlaEntry, 'updatedAt'>,
   hostOverride?: string,
 ): Promise<boolean> {
-  const { http } = getServerBaseUrls(hostOverride);
-  try {
-    const res = await fetchWithTimeout(
-      `${http}/ola-leaderboard`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry),
-      },
-      2500,
-    );
-    return res.ok;
-  } catch {
-    return false;
-  }
+  const hit = await fetchResilient(
+    '/ola-leaderboard',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    },
+    { hostOverride, timeoutMs: 4500, retries: 1 },
+  );
+  return Boolean(hit?.res.ok);
 }
