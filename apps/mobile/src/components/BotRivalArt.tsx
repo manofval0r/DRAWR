@@ -162,23 +162,25 @@ export function BotDossierCard({
           >
             {isLoki ? 'Loki' : 'Valor'}
           </Text>
-          <View
-            style={[
-              styles.dossierPill,
-              isLoki ? styles.dossierPillLoki : styles.dossierPillValor,
-            ]}
-          >
-            {isLoki && <ClockSiphonGlyph size={9} color="#f6d57a" />}
-            <Text
+            <View
               style={[
-                styles.dossierPillText,
-                isLoki ? styles.dossierPillTextLoki : styles.dossierPillTextValor,
+                styles.dossierPill,
+                isLoki ? styles.dossierPillLoki : styles.dossierPillValor,
               ]}
-              numberOfLines={1}
             >
-              {isLoki ? '1950 VP · 1.35×' : 'CHILL · 1.0×'}
-            </Text>
-          </View>
+              {isLoki && <ClockSiphonGlyph size={8} color="#f6d57a" />}
+              <Text
+                style={[
+                  styles.dossierPillText,
+                  isLoki ? styles.dossierPillTextLoki : styles.dossierPillTextValor,
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
+                {isLoki ? '1950 VP · 1.35×' : 'CHILL · 1.0×'}
+              </Text>
+            </View>
         </View>
       </View>
 
@@ -509,7 +511,7 @@ const styles = StyleSheet.create({
   dossierTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   dossierMeta: {
     flex: 1,
@@ -517,7 +519,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   dossierName: {
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: '900',
     letterSpacing: -0.3,
   },
@@ -529,10 +531,11 @@ const styles = StyleSheet.create({
   },
   dossierPill: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
+    gap: 2,
+    paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
@@ -546,9 +549,10 @@ const styles = StyleSheet.create({
     borderColor: '#c56b32',
   },
   dossierPillText: {
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '900',
-    letterSpacing: 0.4,
+    letterSpacing: 0.15,
+    flexShrink: 1,
   },
   dossierPillTextValor: {
     color: '#1f4f35',
