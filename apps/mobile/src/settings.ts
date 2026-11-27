@@ -91,7 +91,10 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppSettings>;
       let host = parsed.serverHost?.trim() || liveDefault;
-      if (PRIVATE_IP_RE.test(host) && PRIVATE_IP_RE.test(liveDefault) && host !== liveDefault) {
+      if (PRIVATE_IP_RE.test(host) && !PRIVATE_IP_RE.test(liveDefault)) {
+        // Standalone build (no local Metro hostUri): clear stale dev LAN IP so app never boots offline
+        host = PRODUCTION_EDGE_HOST;
+      } else if (PRIVATE_IP_RE.test(host) && PRIVATE_IP_RE.test(liveDefault) && host !== liveDefault) {
         host = liveDefault;
       }
       if (
