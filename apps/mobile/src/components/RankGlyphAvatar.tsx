@@ -94,7 +94,7 @@ export function RankGlyph({
 
       {/* Rank 1: Doodler — yellow #2 pencil tucked behind ear */}
       {rank.id === 'doodler' && (
-        <G rotation={-26} origin="34, 15">
+        <G rotation={-26} originX={34} originY={15}>
           <Rect x={30} y={8} width={4.2} height={15} rx={1} fill="#f2c43d" stroke={COLORS.ink} strokeWidth={1.3} />
           <Polygon points="30,23 34.2,23 32.1,26.8" fill="#f3dec0" stroke={COLORS.ink} strokeWidth={1} />
           <Rect x={30} y={6.5} width={4.2} height={2.5} rx={0.8} fill="#e89494" stroke={COLORS.ink} strokeWidth={1} />

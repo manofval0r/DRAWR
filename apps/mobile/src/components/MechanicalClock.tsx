@@ -352,7 +352,8 @@ export function MechanicalClock({
             strokeDasharray={`${circumference}`}
             strokeDashoffset={isWaiting ? 0 : dashOffset}
             rotation={-90}
-            origin="78, 78"
+            originX={78}
+            originY={78}
           />
           {/* 12 classic ticks (12 o'clock bold finish marker for full 360 sweep) */}
           <G stroke={tickColor} strokeLinecap="round" opacity={0.75}>
