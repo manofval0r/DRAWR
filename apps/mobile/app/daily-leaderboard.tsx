@@ -156,33 +156,59 @@ export default function DailyLeaderboardScreen() {
               <Text style={styles.sub}>
                 Same 5 deterministic prompts worldwide. Highest rarity score wins; clovers left break ties.
               </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.dateStrip}
-              >
-                {archiveDates.map((d) => {
-                  const active = d.dateKey === selectedDateKey;
-                  return (
-                    <Pressable
-                      key={d.dateKey}
-                      onPress={() => {
-                        hapticSelect();
-                        setSelectedDateKey(d.dateKey);
-                      }}
-                      style={({ pressed }) => [
-                        styles.datePill,
-                        active && styles.datePillActive,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={[styles.datePillText, active && styles.datePillTextActive]}>
-                        {d.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              {isLandscape ? (
+                <View style={styles.dateStripWrap}>
+                  {archiveDates.map((d) => {
+                    const active = d.dateKey === selectedDateKey;
+                    return (
+                      <Pressable
+                        key={d.dateKey}
+                        onPress={() => {
+                          hapticSelect();
+                          setSelectedDateKey(d.dateKey);
+                        }}
+                        style={({ pressed }) => [
+                          styles.datePill,
+                          active && styles.datePillActive,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={[styles.datePillText, active && styles.datePillTextActive]}>
+                          {d.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.dateStrip}
+                >
+                  {archiveDates.map((d) => {
+                    const active = d.dateKey === selectedDateKey;
+                    return (
+                      <Pressable
+                        key={d.dateKey}
+                        onPress={() => {
+                          hapticSelect();
+                          setSelectedDateKey(d.dateKey);
+                        }}
+                        style={({ pressed }) => [
+                          styles.datePill,
+                          active && styles.datePillActive,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={[styles.datePillText, active && styles.datePillTextActive]}>
+                          {d.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
               <View style={styles.statusRow}>
                 <View style={[styles.statusDot, { backgroundColor: live ? '#3ec46d' : '#d98a1c' }]} />
                 <Text style={styles.statusText}>
@@ -306,7 +332,8 @@ export default function DailyLeaderboardScreen() {
                         {item.username} {isMe ? '(You)' : ''}
                       </Text>
                       <Text style={styles.rowMeta}>
-                        {item.ola} VP · {item.leavesLeft} leaves
+                        {item.ola} VP · {item.leavesLeft}{' '}
+                        {item.leavesLeft === 1 ? 'leaf' : 'leaves'}
                         {item.drawnOnceCount > 0 ? ` · ${item.drawnOnceCount} Drawn Once` : ''}
                       </Text>
                     </View>
@@ -429,6 +456,13 @@ const styles = StyleSheet.create({
   playBtnText: { color: '#fffdf7', fontSize: 14, fontWeight: '900' },
   dateStrip: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 2,
+  },
+  dateStripWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 2,
