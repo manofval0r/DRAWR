@@ -18,6 +18,7 @@ import Svg, {
   Path,
   Polygon,
   Stop,
+  Text as SvgText,
 } from 'react-native-svg';
 import { COLORS } from '../theme';
 import { LivingClover } from './LivingClover';
@@ -32,12 +33,11 @@ interface IllustrativeSplashProps {
 const CLOCK_TICKS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330] as const;
 
 /**
- * Archival Scholar Desk Splash Screen:
- * - Pre-renders `home_scholar_desk.jpg` beneath a warm study vignette so transitioning
- *   to Home has zero flash or texture pop-in.
- * - Renders all circular medallion shadows inside SVG space (never on a square View with
- *   Android `elevation`), eliminating rectangular drop-shadow artifacts across all platforms.
- * - Tap anywhere to enter immediately; auto-dismisses smoothly after 1.45s.
+ * Wayward Archival Compass-Chronometer Splash Screen:
+ * - Pre-renders `home_scholar_desk.jpg` beneath a warm study vignette for a zero-flash Home handoff.
+ * - Engraved 4-point brass compass rose + 12-tick pocket chronometer (all shadows drawn in SVG space
+ *   to prevent rectangular Android/Web elevation boxes).
+ * - Asymmetric Emil-style motion: enters from scale(0.95) in 240ms ease-out; exits faster in 180ms.
  */
 export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
   const reducedMotion = useReducedMotion();
@@ -46,29 +46,32 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
   const containerOpacity = useSharedValue(1);
   const cardScale = useSharedValue(reducedMotion ? 1 : 0.95);
   const cardOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const handRotation = useSharedValue(reducedMotion ? 42 : -68);
-  const minuteRotation = useSharedValue(reducedMotion ? -24 : -130);
-  const sealScale = useSharedValue(reducedMotion ? 1 : 1.38);
+  const handRotation = useSharedValue(reducedMotion ? 38 : -64);
+  const minuteRotation = useSharedValue(reducedMotion ? -32 : -136);
+  const sealScale = useSharedValue(reducedMotion ? 1 : 1.24);
   const sealOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   const finishNow = () => {
     if (dismissed) return;
     setDismissed(true);
     containerOpacity.value = withTiming(0, {
-      duration: 240,
-      easing: Easing.out(Easing.cubic),
+      duration: 180,
+      easing: Easing.bezier(0.23, 1, 0.32, 1),
     });
-    setTimeout(onFinished, 250);
+    setTimeout(onFinished, 190);
   };
 
   useEffect(() => {
     if (!reducedMotion) {
-      cardOpacity.value = withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) });
-      cardScale.value = withSpring(1, { damping: 18, stiffness: 210 });
-      handRotation.value = withDelay(110, withSpring(42, { damping: 13, stiffness: 150 }));
-      minuteRotation.value = withDelay(90, withSpring(-24, { damping: 16, stiffness: 140 }));
-      sealOpacity.value = withDelay(340, withTiming(1, { duration: 150 }));
-      sealScale.value = withDelay(340, withSpring(1, { damping: 12, stiffness: 220 }));
+      cardOpacity.value = withTiming(1, {
+        duration: 240,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+      });
+      cardScale.value = withSpring(1, { damping: 18, stiffness: 220 });
+      handRotation.value = withDelay(80, withSpring(38, { damping: 14, stiffness: 165 }));
+      minuteRotation.value = withDelay(60, withSpring(-32, { damping: 16, stiffness: 150 }));
+      sealOpacity.value = withDelay(220, withTiming(1, { duration: 140 }));
+      sealScale.value = withDelay(220, withSpring(1, { damping: 13, stiffness: 230 }));
     }
 
     const timer = setTimeout(finishNow, 1450);
@@ -104,7 +107,7 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
         style={styles.pressFill}
         onPress={finishNow}
         accessibilityRole="button"
-        accessibilityLabel="Enter Deepcut desk"
+        accessibilityLabel="Enter Wayward desk"
       >
         {/* Real painted scholar desk backdrop + warm study glaze for seamless Home handoff */}
         <Image source={HOME_DESK_BG} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -119,7 +122,7 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
             <View style={[styles.cornerPin, styles.pinBL]} />
             <View style={[styles.cornerPin, styles.pinBR]} />
 
-            {/* Circular Wax Seal Stamp */}
+            {/* Circular Crimson Wax Seal Stamp */}
             <Animated.View style={[styles.waxSeal, sealStyle]}>
               <View style={styles.waxSealInner}>
                 <Text style={styles.waxSealText}>DRAWN</Text>
@@ -127,76 +130,133 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
               </View>
             </Animated.View>
 
-            {/* True Circular Brass Pocket Chronometer (shadow drawn inside SVG — zero square box!) */}
+            {/* Circular Brass Compass-Chronometer (all shadows drawn in SVG — zero square box) */}
             <View style={styles.chronometerWrap}>
-              <Svg width={156} height={156} viewBox="0 0 156 156">
+              <Svg width={160} height={160} viewBox="0 0 160 160">
                 <Defs>
-                  <LinearGradient id="brassRim" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#f0ca6d" />
+                  <LinearGradient id="waywardBrassRim" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0%" stopColor="#f2ce73" />
                     <Stop offset="50%" stopColor="#d5a342" />
-                    <Stop offset="100%" stopColor="#8e6419" />
+                    <Stop offset="100%" stopColor="#8c6218" />
                   </LinearGradient>
-                  <LinearGradient id="enamelDial" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0%" stopColor="#fffbf0" />
-                    <Stop offset="100%" stopColor="#efe3cc" />
+                  <LinearGradient id="waywardEnamelDial" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor="#fffcf2" />
+                    <Stop offset="100%" stopColor="#efe2ca" />
                   </LinearGradient>
                 </Defs>
 
                 {/* Soft circular contact shadow inside SVG coordinate space */}
-                <Circle cx={78} cy={83} r={67} fill="rgba(28, 18, 10, 0.22)" />
+                <Circle cx={80} cy={85} r={68} fill="rgba(26, 17, 10, 0.22)" />
 
-                {/* Crown loop at 12 o'clock */}
+                {/* Pocket-compass crown ring at 12 o'clock */}
                 <Circle
-                  cx={78}
-                  cy={8}
+                  cx={80}
+                  cy={9}
                   r={5.5}
                   fill="none"
-                  stroke="#8e6419"
+                  stroke="#8c6218"
                   strokeWidth={2.4}
                 />
 
-                {/* Outer burnished brass bezel + enamel dial */}
+                {/* Outer burnished brass bezel + warm enamel dial */}
                 <Circle
-                  cx={78}
-                  cy={78}
-                  r={65}
-                  fill="url(#enamelDial)"
-                  stroke="url(#brassRim)"
+                  cx={80}
+                  cy={80}
+                  r={66}
+                  fill="url(#waywardEnamelDial)"
+                  stroke="url(#waywardBrassRim)"
                   strokeWidth={7.5}
                 />
                 <Circle
-                  cx={78}
-                  cy={78}
-                  r={58}
+                  cx={80}
+                  cy={80}
+                  r={59}
                   fill="none"
                   stroke="rgba(142, 100, 25, 0.45)"
                   strokeWidth={1.2}
                 />
                 <Circle
-                  cx={78}
-                  cy={78}
-                  r={49}
+                  cx={80}
+                  cy={80}
+                  r={46}
                   fill="none"
-                  stroke="rgba(34, 48, 62, 0.16)"
-                  strokeWidth={1.3}
+                  stroke="rgba(34, 48, 62, 0.14)"
+                  strokeWidth={1.2}
                   strokeDasharray="3 4"
                 />
 
-                {/* 12 precision engraved dial ticks */}
+                {/* Engraved 4-point Wayward compass rose watermark */}
+                <Polygon
+                  points="80,44 85,75 116,80 85,85 80,116 75,85 44,80 75,75"
+                  fill="rgba(213, 163, 66, 0.16)"
+                  stroke="rgba(142, 100, 25, 0.28)"
+                  strokeWidth={1}
+                />
+                <Polygon
+                  points="80,56 83,77 104,80 83,83 80,104 77,83 56,80 77,77"
+                  fill="rgba(34, 48, 62, 0.08)"
+                />
+
+                {/* Subtle engraved cardinal compass points */}
+                <SvgText
+                  x={80}
+                  y={36}
+                  textAnchor="middle"
+                  fontSize="8.5"
+                  fontWeight="900"
+                  fill={COLORS.rarity.drawn_once}
+                >
+                  N
+                </SvgText>
+                <SvgText
+                  x={128}
+                  y={83}
+                  textAnchor="middle"
+                  fontSize="7.5"
+                  fontWeight="800"
+                  fill={COLORS.inkSoft}
+                  opacity={0.7}
+                >
+                  E
+                </SvgText>
+                <SvgText
+                  x={80}
+                  y={131}
+                  textAnchor="middle"
+                  fontSize="7.5"
+                  fontWeight="800"
+                  fill={COLORS.inkSoft}
+                  opacity={0.7}
+                >
+                  S
+                </SvgText>
+                <SvgText
+                  x={32}
+                  y={83}
+                  textAnchor="middle"
+                  fontSize="7.5"
+                  fontWeight="800"
+                  fill={COLORS.inkSoft}
+                  opacity={0.7}
+                >
+                  W
+                </SvgText>
+
+                {/* 12 precision engraved chronometer ticks */}
                 {CLOCK_TICKS.map((deg) => {
                   const isCardinal = deg % 90 === 0;
                   const isTwelve = deg === 0;
                   return (
-                    <G key={deg} rotation={deg} originX={78} originY={78}>
+                    <G key={deg} rotation={deg} originX={80} originY={80}>
                       <Line
-                        x1={78}
-                        y1={isCardinal ? 22 : 24}
-                        x2={78}
-                        y2={isTwelve ? 33 : isCardinal ? 31 : 28.5}
+                        x1={80}
+                        y1={isCardinal ? 19 : 21}
+                        x2={80}
+                        y2={isTwelve ? 26 : isCardinal ? 25 : 25.5}
                         stroke={isTwelve ? COLORS.rarity.drawn_once : COLORS.ink}
-                        strokeWidth={isTwelve ? 3.2 : isCardinal ? 2.2 : 1.3}
+                        strokeWidth={isTwelve ? 2.8 : isCardinal ? 2 : 1.2}
                         strokeLinecap="round"
-                        opacity={isCardinal ? 0.9 : 0.45}
+                        opacity={isCardinal ? 0.85 : 0.42}
                       />
                     </G>
                   );
@@ -205,40 +265,46 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
 
               {/* Secondary Brass Counter-Hand */}
               <Animated.View pointerEvents="none" style={[styles.handLayer, minuteStyle]}>
-                <Svg width={156} height={156} viewBox="0 0 156 156">
+                <Svg width={160} height={160} viewBox="0 0 160 160">
                   <Path
-                    d="M78 86 L78 39"
+                    d="M80 90 L80 42"
                     stroke={COLORS.brassDark}
-                    strokeWidth={3.4}
+                    strokeWidth={3.2}
                     strokeLinecap="round"
                   />
                 </Svg>
               </Animated.View>
 
-              {/* Primary Sweeping Crimson-Tipped Escapement Hand */}
+              {/* Primary Sweeping Wayward Compass-Needle Hand */}
               <Animated.View pointerEvents="none" style={[styles.handLayer, handStyle]}>
-                <Svg width={156} height={156} viewBox="0 0 156 156">
+                <Svg width={160} height={160} viewBox="0 0 160 160">
                   <Path
-                    d="M78 90 L78 30"
+                    d="M80 98 L80 32"
                     stroke={COLORS.ink}
-                    strokeWidth={4.6}
+                    strokeWidth={4.4}
                     strokeLinecap="round"
                   />
                   <Polygon
-                    points="78,18 71.5,33 84.5,33"
+                    points="80,20 73.5,35 86.5,35"
                     fill={COLORS.rarity.drawn_once}
                     stroke={COLORS.ink}
-                    strokeWidth={1.4}
+                    strokeWidth={1.35}
+                  />
+                  <Polygon
+                    points="80,104 76.5,93 83.5,93"
+                    fill={COLORS.brass}
+                    stroke={COLORS.ink}
+                    strokeWidth={1.1}
                   />
                   <Circle
-                    cx={78}
-                    cy={78}
+                    cx={80}
+                    cy={80}
                     r={7.5}
                     fill={COLORS.brass}
                     stroke={COLORS.ink}
                     strokeWidth={2}
                   />
-                  <Circle cx={78} cy={78} r={2.4} fill={COLORS.ink} />
+                  <Circle cx={80} cy={80} r={2.3} fill={COLORS.ink} />
                 </Svg>
               </Animated.View>
 
@@ -250,13 +316,13 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
 
             {/* Crisp Tabletop Wordmark & Tagline */}
             <View style={styles.wordmarkGroup}>
-              <Text style={styles.wordmark}>DEEPCUT</Text>
+              <Text style={styles.wordmark}>WAYWARD</Text>
               <View style={styles.brassDividerRow}>
                 <View style={styles.brassDividerLine} />
                 <View style={styles.brassDiamond} />
                 <View style={styles.brassDividerLine} />
               </View>
-              <Text style={styles.tagline}>Rare words beat safe ones.</Text>
+              <Text style={styles.tagline}>Off the beaten path. Beat the clock.</Text>
             </View>
           </View>
         </Animated.View>
@@ -361,15 +427,15 @@ const styles = StyleSheet.create({
     lineHeight: 9.5,
   },
   chronometerWrap: {
-    width: 156,
-    height: 156,
+    width: 160,
+    height: 160,
     alignItems: 'center',
     justifyContent: 'center',
   },
   handLayer: {
     position: 'absolute',
-    width: 156,
-    height: 156,
+    width: 160,
+    height: 160,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -384,9 +450,9 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     color: COLORS.ink,
-    fontSize: 34,
+    fontSize: 33,
     fontWeight: '900',
-    letterSpacing: 3.2,
+    letterSpacing: 3.4,
   },
   brassDividerRow: {
     flexDirection: 'row',
@@ -407,9 +473,9 @@ const styles = StyleSheet.create({
   },
   tagline: {
     color: COLORS.inkSoft,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '800',
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
     textAlign: 'center',
   },
   skipWhisper: {
