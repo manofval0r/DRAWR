@@ -1304,12 +1304,12 @@ export default function SoloAfterHoursScreen() {
               styles.soloStage,
               !isLandscape && !isDesktopWeb && styles.soloStagePortrait,
               isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape,
-              isTightVertical && { gap: 4, paddingTop: 94, paddingBottom: 6 },
+              isTightVertical && { gap: 8, paddingVertical: 4 },
             ]}
           >
             {/* Center Brass Clock — unobstructed sweep */}
             <MechanicalClock
-              targetAngleDeg={180}
+              targetAngleDeg={!isDesktopWeb ? 90 : 180}
               remainingMs={remainingMs}
               totalTurnMs={totalTurnMs}
               graceRemainingMs={graceRemainingMs}
@@ -1319,9 +1319,9 @@ export default function SoloAfterHoursScreen() {
               isWaiting={phaseState !== 'playing'}
               size={
                 isTightVertical
-                  ? 86
+                  ? 94
                   : !isDesktopWeb && !isLandscape
-                    ? 106
+                    ? 114
                     : isLandscape && !isDesktopWeb
                       ? 118
                       : 138
@@ -1335,10 +1335,10 @@ export default function SoloAfterHoursScreen() {
 
             {/* Your Seat + Living Clover (never clipped behind stickers) */}
             <View style={styles.mySeat}>
-              <LivingClover leaves={leaves} size={isTightVertical || (!isDesktopWeb && !isLandscape) ? 20 : 28} />
+              <LivingClover leaves={leaves} size={isTightVertical ? 22 : 26} />
               <RankGlyph
                 ola={profile?.ola ?? 1000}
-                size={isTightVertical ? 32 : !isDesktopWeb && !isLandscape ? 36 : 44}
+                size={isTightVertical ? 34 : 42}
                 isActive={phaseState === 'playing'}
               />
               <Text style={styles.myName} maxFontSizeMultiplier={1.15} numberOfLines={1}>
@@ -1757,9 +1757,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   soloStagePortrait: {
-    justifyContent: 'space-between',
-    paddingTop: 108,
-    paddingBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    paddingTop: 6,
+    paddingBottom: 14,
+    paddingHorizontal: 14,
   },
   valorDeskSlot: {
     marginTop: 0,
