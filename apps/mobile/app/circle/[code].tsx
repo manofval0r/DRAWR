@@ -2163,7 +2163,7 @@ export default function CircleBoardScreen() {
         <View style={[styles.boardCard, isProjectorMode && styles.boardCardProjector]}>
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
-            categories={categories}
+            categories={isProjectorMode ? [currentPrompt.category] : categories}
             showStickers={matchStatus === 'waiting' && (!isLandscape || isDesktopWeb)}
           />
           <UrgencyVignette
@@ -3478,8 +3478,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.brassDark,
   },
   arenaProjector: {
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: 24,
+    marginBottom: 38,
   },
   projectorTopBar: {
     flexDirection: 'row',
