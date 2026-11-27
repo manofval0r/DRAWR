@@ -56,6 +56,7 @@ import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnH
 import { LivingClover } from '../src/components/LivingClover';
 import { MatchOverIllustration } from '../src/components/MatchOverIllustration';
 import { MechanicalClock, type ClockRarityStamp } from '../src/components/MechanicalClock';
+import { UrgencyVignette } from '../src/components/UrgencyVignette';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
@@ -85,7 +86,8 @@ import {
   loadSettings,
   type TypingAssistMode,
 } from '../src/settings';
-import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
+import { useClockIntensity } from '../src/clock-intensity';
+import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 import { useAdaptiveKeyboardLift, useKeyboardInset } from '../src/useKeyboardInset';
 
@@ -543,16 +545,14 @@ export default function SoloAfterHoursScreen() {
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
-  useEffect(() => {
-    if (phaseState !== 'playing') return;
-    if (remainingMs > 0 && remainingMs <= 3500) {
-      const sec = Math.ceil(remainingMs / 1000);
-      if (sec !== lastUrgentSecRef.current) {
-        lastUrgentSecRef.current = sec;
-        playSound('urgentTick');
-      }
-    }
-  }, [phaseState, remainingMs]);
+  const intensity = useClockIntensity({
+    active: phaseState === 'playing',
+    isMyTurn: true,
+    remainingMs,
+    totalTurnMs,
+    graceRemainingMs,
+    isPaused: isValidating,
+  });
 
   const finishSoloRun = async (finalScore: number, clearedWaves: number, dOnce: number) => {
     setPhaseState('ended');
@@ -820,8 +820,20 @@ export default function SoloAfterHoursScreen() {
 
     usedKeysRef.current.add(match.canonicalKey);
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
-    playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
-    triggerClockRarityStamp(scored.tier, match.answer.canonical, scored.points);
+    if (scored.isBuzzerBeater) {
+      playSound('buzzerBeater');
+      hapticNotify(Haptics.NotificationFeedbackType.Success);
+    } else if (scored.leavesInkMark) {
+      playSound('rareStamp');
+    } else {
+      playAcceptChime(soloStreakRef.current);
+    }
+    triggerClockRarityStamp(
+      scored.tier,
+      match.answer.canonical,
+      scored.points,
+      scored.isBuzzerBeater ? 'BUZZER BEATER!' : undefined,
+    );
     setDrawnHistory((prev) => [
       ...prev,
       {
@@ -1034,6 +1046,11 @@ export default function SoloAfterHoursScreen() {
       >
         {/* Classroom Tabletop */}
         <View style={styles.boardCard}>
+          <UrgencyVignette
+            color={intensity.vignetteColor}
+            maxOpacity={intensity.vignetteMaxOpacity}
+            beatNonce={intensity.beatNonce}
+          />
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={soloMode === 'daily' ? [currentPrompt.category] : selectedCats}
@@ -1169,6 +1186,7 @@ export default function SoloAfterHoursScreen() {
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
               rarityStamp={clockRarityStamp}
+              beatNonce={intensity.beatNonce}
             />
 
             {/* Your Seat + Living Clover */}

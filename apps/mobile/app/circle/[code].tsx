@@ -61,6 +61,7 @@ import {
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
 import { MechanicalClock, type ClockRarityStamp } from '../../src/components/MechanicalClock';
+import { UrgencyVignette } from '../../src/components/UrgencyVignette';
 import { PostMatchActions, PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
@@ -94,7 +95,8 @@ import {
   loadSettings,
   type TypingAssistMode,
 } from '../../src/settings';
-import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
+import { useClockIntensity } from '../../src/clock-intensity';
+import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 import { useAdaptiveKeyboardLift, useKeyboardInset } from '../../src/useKeyboardInset';
 
@@ -1046,6 +1048,8 @@ export default function CircleBoardScreen() {
           siphon.vpBonusMultiplier,
         );
         if (siphon.active) {
+          playSound('clockSiphon');
+          hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
           updateBotQuip('clock_shrink', {
             bot: 'loki',
             playerLeading: (mySeat?.points ?? 0) >= lokiSeat.points,
@@ -1122,19 +1126,14 @@ export default function CircleBoardScreen() {
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
-  // Brass urgent ticks during final 3 seconds
-  useEffect(() => {
-    if (matchStatus !== 'playing') return;
-    if (remainingMs > 0 && remainingMs <= 3500) {
-      const sec = Math.ceil(remainingMs / 1000);
-      if (sec !== lastUrgentSecRef.current) {
-        lastUrgentSecRef.current = sec;
-        playSound('urgentTick');
-      }
-    } else if (remainingMs > 3500) {
-      lastUrgentSecRef.current = -1;
-    }
-  }, [matchStatus, remainingMs]);
+  const intensity = useClockIntensity({
+    active: matchStatus === 'playing',
+    isMyTurn: isYourTurn,
+    remainingMs,
+    totalTurnMs,
+    graceRemainingMs,
+    isPaused: isValidating,
+  });
 
   // ONLY when grace fully expires -> wild dual-hand spin & lose clover leaf! (local mode only; server handles live WS timeouts)
   useEffect(() => {
@@ -1465,7 +1464,16 @@ export default function CircleBoardScreen() {
 
     lbRef.current.addPoints(playerId, scored.points);
     const player = seats.find((s) => s.playerId === playerId);
-    playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
+    if (scored.isBuzzerBeater && playerId === profile?.playerId) {
+      playSound('buzzerBeater');
+      hapticNotify(Haptics.NotificationFeedbackType.Success);
+    } else if (scored.leavesInkMark) {
+      playSound('rareStamp');
+    } else if (playerId === profile?.playerId) {
+      playAcceptChime(playerStreakRef.current + 1);
+    } else {
+      playSound('accept');
+    }
     setDrawnHistory((prev) => [
       ...prev,
       {
@@ -2080,7 +2088,12 @@ export default function CircleBoardScreen() {
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={categories}
-            showStickers={!isLandscape || isDesktopWeb}
+            showStickers={matchStatus === 'waiting' && (!isLandscape || isDesktopWeb)}
+          />
+          <UrgencyVignette
+            color={intensity.vignetteColor}
+            maxOpacity={intensity.vignetteMaxOpacity}
+            beatNonce={intensity.beatNonce}
           />
 
           {/* Quiet floating corner controls (harmonized with Valor/Loki integrated desk inlay) */}
@@ -2112,7 +2125,9 @@ export default function CircleBoardScreen() {
                   ? 'Invite Link Copied!'
                   : wsReconnecting
                     ? `#${code} · Reconnecting (${wsReconnectAttempt}/5)...`
-                    : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
+                    : !wsConnected && code === 'DESK'
+                      ? 'PRACTICE DESK'
+                      : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
               </Text>
             </Pressable>
             {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (
@@ -2253,6 +2268,7 @@ export default function CircleBoardScreen() {
               isWaiting={matchStatus !== 'playing'}
               size={clockDiameter}
               dialBg={activeTheme.clock.dialBg}
+              beatNonce={intensity.beatNonce}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
               rarityStamp={clockRarityStamp}

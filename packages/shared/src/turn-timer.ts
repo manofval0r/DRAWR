@@ -99,3 +99,84 @@ export function getClockUrgencyPhase(
   if (remainingMs <= totalTurnMs * 0.25) return 'warning';
   return 'calm';
 }
+
+export type ClockIntensityLevel = 'idle' | 'steady' | 'rising' | 'adrenaline' | 'grace';
+
+export interface ClockIntensityProfile {
+  level: ClockIntensityLevel;
+  tickIntervalMs: number;
+  heartbeatActive: boolean;
+  vignetteColor: string;
+  vignetteMaxOpacity: number;
+}
+
+/**
+ * 4-phase psychoacoustic intensity curve mapped to remaining turn time:
+ * steady (100%->50%, 1000ms) -> rising (50%->25%, 650ms + lub-dub)
+ * -> adrenaline (<=25% or <=5s, 360ms + lub-dub + double haptic) -> grace (250ms).
+ */
+export function computeClockIntensityProfile(input: {
+  active: boolean;
+  remainingMs: number;
+  totalTurnMs: number;
+  graceRemainingMs: number;
+}): ClockIntensityProfile {
+  if (!input.active || input.totalTurnMs <= 0) {
+    return {
+      level: 'idle',
+      tickIntervalMs: 0,
+      heartbeatActive: false,
+      vignetteColor: 'transparent',
+      vignetteMaxOpacity: 0,
+    };
+  }
+
+  if (input.remainingMs <= 0) {
+    if (input.graceRemainingMs > 0) {
+      return {
+        level: 'grace',
+        tickIntervalMs: 250,
+        heartbeatActive: true,
+        vignetteColor: '#c53a27',
+        vignetteMaxOpacity: 0.48,
+      };
+    }
+    return {
+      level: 'idle',
+      tickIntervalMs: 0,
+      heartbeatActive: false,
+      vignetteColor: 'transparent',
+      vignetteMaxOpacity: 0,
+    };
+  }
+
+  const ratio = Math.max(0, Math.min(1, input.remainingMs / input.totalTurnMs));
+
+  if (ratio <= 0.25 || input.remainingMs <= 5_000) {
+    return {
+      level: 'adrenaline',
+      tickIntervalMs: 360,
+      heartbeatActive: true,
+      vignetteColor: '#c53a27',
+      vignetteMaxOpacity: 0.34,
+    };
+  }
+
+  if (ratio <= 0.5) {
+    return {
+      level: 'rising',
+      tickIntervalMs: 650,
+      heartbeatActive: true,
+      vignetteColor: '#d98a1c',
+      vignetteMaxOpacity: 0.18,
+    };
+  }
+
+  return {
+    level: 'steady',
+    tickIntervalMs: 1000,
+    heartbeatActive: false,
+    vignetteColor: 'transparent',
+    vignetteMaxOpacity: 0,
+  };
+}

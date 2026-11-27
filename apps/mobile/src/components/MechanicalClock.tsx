@@ -53,6 +53,8 @@ interface MechanicalClockProps {
   tickColor?: string;
   /** Distinct non-common rarity stamp anchored right over the brass clock face */
   rarityStamp?: ClockRarityStamp | null;
+  /** Incremented on each heartbeat pulse from useClockIntensity to sync dial throb & micro-tremor */
+  beatNonce?: number;
 }
 
 function StampTierEmblem({ tier, size }: { tier: ClockRarityStamp['tier']; size: number }) {
@@ -120,6 +122,7 @@ export function MechanicalClock({
   rimColor = COLORS.brass,
   tickColor = COLORS.ink,
   rarityStamp = null,
+  beatNonce = 0,
 }: MechanicalClockProps) {
   const reduceMotion = useReducedMotion();
   const longHandDeg = useSharedValue(targetAngleDeg);
@@ -166,11 +169,32 @@ export function MechanicalClock({
     });
   }, [remainingMs, totalTurnMs, isWaiting, phase, shortHandDeg]);
 
-  // Clear tactile warning cues BEFORE time expires (warning -> 3..2..1 urgent -> grace)
+  // Sync dial throb & micro-tremor to heartbeat beats (respects reduceMotion)
+  useEffect(() => {
+    if (isWaiting || beatNonce <= 0 || reduceMotion) return;
+    if (phase === 'urgent' || phase === 'grace') {
+      dialPulse.value = withSequence(
+        withTiming(1.06, { duration: 85 }),
+        withTiming(1, { duration: 150 }),
+      );
+      clockShake.value = withSequence(
+        withTiming(-1.8, { duration: 45 }),
+        withTiming(1.8, { duration: 45 }),
+        withTiming(0, { duration: 50 }),
+      );
+    } else if (phase === 'warning') {
+      dialPulse.value = withSequence(
+        withTiming(1.028, { duration: 95 }),
+        withTiming(1, { duration: 180 }),
+      );
+    }
+  }, [beatNonce, clockShake, dialPulse, isWaiting, phase, reduceMotion]);
+
+  // Clear tactile warning cues BEFORE time expires (only fires haptics when external beatNonce is unused)
   useEffect(() => {
     if (isWaiting) return;
 
-    if (phase === 'warning' && lastPhaseRef.current === 'calm') {
+    if (phase === 'warning' && lastPhaseRef.current === 'calm' && beatNonce === 0) {
       void Haptics.selectionAsync();
     }
 
@@ -178,11 +202,15 @@ export function MechanicalClock({
       const sec = Math.ceil(remainingMs / 1000);
       if (sec !== lastUrgentSecRef.current && sec > 0) {
         lastUrgentSecRef.current = sec;
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        dialPulse.value = withSequence(
-          withTiming(1.04, { duration: 90 }),
-          withTiming(1, { duration: 160 }),
-        );
+        if (beatNonce === 0) {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        }
+        if (!reduceMotion && beatNonce === 0) {
+          dialPulse.value = withSequence(
+            withTiming(1.04, { duration: 90 }),
+            withTiming(1, { duration: 160 }),
+          );
+        }
       }
     } else {
       lastUrgentSecRef.current = null;
@@ -190,14 +218,16 @@ export function MechanicalClock({
 
     if (phase === 'grace' && lastPhaseRef.current !== 'grace') {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      dialPulse.value = withSequence(
-        withTiming(1.06, { duration: 110 }),
-        withTiming(1, { duration: 180 }),
-      );
+      if (!reduceMotion) {
+        dialPulse.value = withSequence(
+          withTiming(1.07, { duration: 100 }),
+          withTiming(1, { duration: 160 }),
+        );
+      }
     }
 
     lastPhaseRef.current = phase;
-  }, [phase, remainingMs, isWaiting, dialPulse]);
+  }, [phase, remainingMs, isWaiting, dialPulse, beatNonce, reduceMotion]);
 
   // Dramatic wild-spin ONLY after grace expires or invalid answer loses a leaf
   useEffect(() => {
@@ -280,7 +310,7 @@ export function MechanicalClock({
   const pillText = isWaiting
     ? 'WAITING'
     : phase === 'grace'
-      ? `GRACE ${(graceRemainingMs / 1000).toFixed(1)}s`
+      ? `LAST SEC ${(graceRemainingMs / 1000).toFixed(1)}s`
       : phase === 'expired'
         ? 'TIME UP!'
         : `${Math.ceil(remainingMs / 1000)}s${hasBonusTime ? ' +3' : ''}`;
