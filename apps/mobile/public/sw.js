@@ -1,5 +1,5 @@
 const CACHE_NAME = 'deepcut-offline-v1';
-const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon.png'];
+const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,6 +45,7 @@ function isStaticAsset(pathname) {
   return (
     pathname.startsWith('/assets/') ||
     pathname === '/icon.png' ||
+    pathname === '/icon-192.png' ||
     pathname === '/favicon.png' ||
     pathname === '/manifest.webmanifest'
   );
@@ -60,10 +61,12 @@ self.addEventListener('fetch', (event) => {
 
   const accept = request.headers.get('accept') || '';
   if (request.mode === 'navigate' || accept.includes('text/html')) {
+    const isDynamicRoomRoute =
+      url.pathname.startsWith('/circle/') || url.pathname.startsWith('/c/');
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
+          if (response && response.ok && response.type === 'basic' && !isDynamicRoomRoute) {
             const copy = response.clone();
             void caches.open(CACHE_NAME).then((cache) => {
               cache.put(request, copy);
@@ -72,7 +75,8 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(async () => {
-          const cached = (await caches.match(request)) || (await caches.match('/'));
+          const cached =
+            (!isDynamicRoomRoute && (await caches.match(request))) || (await caches.match('/'));
           return cached || Response.error();
         }),
     );
