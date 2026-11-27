@@ -65,7 +65,7 @@ const COMING_SOON_PACKS = [
 export default function CategoryGalleryScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
-  const isLandscape = width > height;
+  const isLandscape = width > height && width >= 560;
   const params = useLocalSearchParams<{ target?: 'solo' | 'circle'; cats?: string }>();
 
   const target = params.target === 'circle' ? 'circle' : 'solo';
@@ -130,7 +130,7 @@ export default function CategoryGalleryScreen() {
             {focusedPrompts.length} prompts · {totalFocusedAnswers}+ verified answers
           </Text>
         </View>
-        <Pressable onPress={() => setInspectOpen(false)}>
+        <Pressable hitSlop={8} onPress={() => setInspectOpen(false)}>
           <Text style={{ fontSize: 13.5, fontWeight: '800', color: COLORS.clover }}>Done</Text>
         </Pressable>
       </View>
@@ -177,6 +177,7 @@ export default function CategoryGalleryScreen() {
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
               <Pressable
+                hitSlop={4}
                 onPress={() => {
                   hapticSelect();
                   setSelected([focused]);
@@ -186,6 +187,7 @@ export default function CategoryGalleryScreen() {
                 <Text style={styles.quickBtnText}>1 Solo</Text>
               </Pressable>
               <Pressable
+                hitSlop={4}
                 onPress={() => {
                   hapticSelect();
                   setSelected(ALL_CATEGORIES);
@@ -279,7 +281,7 @@ export default function CategoryGalleryScreen() {
                       </Text>
                     </View>
 
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={styles.catTitleRow}>
                         <Text style={styles.catTitle}>{meta.label}</Text>
                         {NEW_CATEGORIES.has(cat) && (
@@ -308,7 +310,7 @@ export default function CategoryGalleryScreen() {
               }}
               style={({ pressed }) => [styles.customBuilderCard, pressed && styles.pressed]}
             >
-              <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text style={styles.customBuilderKicker}>CREATE YOUR OWN</Text>
                 <Text style={styles.customBuilderTitle}>Custom Prompt Deck Builder</Text>
                 <Text style={styles.customBuilderSub}>
@@ -361,34 +363,46 @@ export default function CategoryGalleryScreen() {
 
 const styles = StyleSheet.create({
   deskBg: { flex: 1, backgroundColor: COLORS.woodMid },
-  root: { flex: 1, padding: 12, gap: 12 },
+  root: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1020,
+    alignSelf: 'center',
+    padding: 12,
+    gap: 12,
+  },
   rootLandscape: { flexDirection: 'row' },
-  previewCol: { gap: 8 },
+  previewCol: { gap: 8, minWidth: 0 },
   previewColLandscape: { width: '44%' },
   topRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,
     borderRadius: 11,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   quickBtn: {
+    minHeight: 36,
+    justifyContent: 'center',
     backgroundColor: COLORS.boardPaper,
     borderWidth: 1.8,
     borderColor: COLORS.ink,
     borderRadius: 99,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   quickBtnText: { fontSize: 11, fontWeight: '900', color: COLORS.ink },
   countPill: {
@@ -448,7 +462,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 18,
   },
-  listCol: { flex: 1, gap: 10 },
+  listCol: { flex: 1, minWidth: 0, gap: 10 },
   listScroll: { gap: 10, paddingBottom: 8 },
   heading: { fontSize: 22, fontWeight: '900', color: '#23170d', letterSpacing: -0.4 },
   sub: { fontSize: 12.5, fontWeight: '700', color: '#4e3118', marginTop: -6 },
@@ -476,7 +490,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swatchLetter: { fontSize: 13, fontWeight: '900' },
-  catTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  catTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   catTitle: { fontSize: 14.5, fontWeight: '900', color: COLORS.ink },
   newPill: {
     backgroundColor: COLORS.rarity.drawn_once,
@@ -542,6 +556,7 @@ const styles = StyleSheet.create({
   },
   comingSoonHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -567,6 +582,7 @@ const styles = StyleSheet.create({
   },
   teaserText: { fontSize: 11, fontWeight: '800', color: COLORS.inkSoft },
   launchBtn: {
+    minHeight: 48,
     backgroundColor: COLORS.clover,
     borderWidth: 2.5,
     borderColor: COLORS.ink,

@@ -119,7 +119,7 @@ export default function ProgressAndAchievementsScreen() {
               <View style={[styles.rankSide, { opacity: 0.72 }]}>
                 <RankGlyph ola={vpProgress.nextRank.minOla} size={46} />
                 <Text style={styles.rankSideName}>{vpProgress.nextRank.label}</Text>
-                <Text style={styles.rankSideVal}>{vpProgress.nextRank.minOla}+</Text>
+                <Text style={styles.rankSideVal}>{vpProgress.nextRank.minVp}+ VP</Text>
               </View>
             )}
           </View>
@@ -160,7 +160,7 @@ export default function ProgressAndAchievementsScreen() {
                   )}
                 </View>
 
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                   <View style={styles.achHead}>
                     <Text style={styles.achTitle}>{a.title}</Text>
                     <Text style={styles.achFrac}>
@@ -194,29 +194,38 @@ const styles = StyleSheet.create({
   wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
   portraitStack: { gap: 14 },
   landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
-  landscapeColLeft: { flex: 0.95 },
-  landscapeColRight: { flex: 1.05 },
+  landscapeColLeft: { flex: 0.95, minWidth: 0 },
+  landscapeColRight: { flex: 1.05, minWidth: 0 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   lockerBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: COLORS.clover,
     borderWidth: 2,
     borderColor: COLORS.ink,
     borderRadius: 99,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   lockerBtnText: { color: '#fffdf7', fontSize: 11.5, fontWeight: '900' },
   pillCount: {
@@ -248,10 +257,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 12,
   },
-  rankSide: { alignItems: 'center', width: 72 },
-  rankSideName: { fontSize: 11, fontWeight: '900', color: COLORS.ink, marginTop: 2 },
+  rankSide: { alignItems: 'center', width: 68 },
+  rankSideName: { fontSize: 11, fontWeight: '900', color: COLORS.ink, marginTop: 2, textAlign: 'center' },
   rankSideVal: { fontSize: 10, fontWeight: '800', color: COLORS.inkSoft },
-  barWrap: { flex: 1, gap: 6 },
+  barWrap: { flex: 1, minWidth: 0, gap: 6 },
   barCaption: { fontSize: 11.5, fontWeight: '900', color: COLORS.ink, textAlign: 'center' },
   barTrack: {
     height: 10,
@@ -308,8 +317,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.clover,
     borderColor: COLORS.cloverDeep,
   },
-  achHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  achTitle: { fontSize: 14, fontWeight: '900', color: COLORS.ink },
+  achHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  achTitle: { fontSize: 14, fontWeight: '900', color: COLORS.ink, flexShrink: 1 },
   achFrac: { fontSize: 11.5, fontWeight: '900', color: COLORS.inkSoft },
   achDesc: { fontSize: 11.5, fontWeight: '600', color: COLORS.inkSoft },
   achTrack: {

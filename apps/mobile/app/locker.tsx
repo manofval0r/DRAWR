@@ -34,6 +34,8 @@ import { loadProgressStats } from '../src/progress-store';
 import { playSound } from '../src/sound';
 import { COLORS } from '../src/theme';
 
+const formatUnlockHint = (hint: string) => hint.replace(/\bOla\b/g, 'VP');
+
 export default function DeskLockerScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
@@ -99,7 +101,9 @@ export default function DeskLockerScreen() {
               />
               <View style={styles.previewMeta}>
                 <RankGlyph ola={ola} size={46} isActive />
-                <Text style={styles.previewName}>{profile?.username ?? 'You'}</Text>
+                <Text style={styles.previewName} numberOfLines={1}>
+                  {profile?.username ?? 'You'}
+                </Text>
                 <View style={[styles.stampChip, { borderColor: activeTheme.ink.color }]}>
                   <Text style={[styles.stampChipText, { color: activeTheme.ink.color }]}>
                     DRAWN ONCE
@@ -137,7 +141,9 @@ export default function DeskLockerScreen() {
                     {equipped && <CheckMarkIcon size={14} color="#fffdf7" />}
                   </View>
                   <Text style={styles.itemName}>{w.name}</Text>
-                  <Text style={styles.itemHint}>{unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : w.unlockHint}</Text>
+                  <Text style={styles.itemHint}>
+                    {unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : formatUnlockHint(w.unlockHint)}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -172,7 +178,9 @@ export default function DeskLockerScreen() {
                     {equipped && <CheckMarkIcon size={13} color={c.tickColor} />}
                   </View>
                   <Text style={styles.itemName}>{c.name}</Text>
-                  <Text style={styles.itemHint}>{unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : c.unlockHint}</Text>
+                  <Text style={styles.itemHint}>
+                    {unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : formatUnlockHint(c.unlockHint)}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -202,7 +210,9 @@ export default function DeskLockerScreen() {
                     {equipped && <CheckMarkIcon size={14} color="#fffdf7" />}
                   </View>
                   <Text style={styles.itemName}>{ink.name}</Text>
-                  <Text style={styles.itemHint}>{unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : ink.unlockHint}</Text>
+                  <Text style={styles.itemHint}>
+                    {unlocked ? (equipped ? 'Equipped' : 'Tap to equip') : formatUnlockHint(ink.unlockHint)}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -221,19 +231,26 @@ const styles = StyleSheet.create({
   wrapLandscape: { paddingHorizontal: 22, paddingVertical: 12 },
   portraitStack: { gap: 14 },
   landscapeGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
-  landscapeColLeft: { flex: 0.85 },
-  landscapeColRight: { flex: 1.15, gap: 14 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  landscapeColLeft: { flex: 0.85, minWidth: 0 },
+  landscapeColRight: { flex: 1.15, minWidth: 0, gap: 14 },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
     backgroundColor: COLORS.boardPaper,
     borderWidth: 2,
     borderColor: COLORS.ink,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
   backText: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   pillTitle: {
@@ -274,11 +291,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
+    gap: 10,
     overflow: 'hidden',
   },
   previewMeta: {
     alignItems: 'center',
     gap: 5,
+    flexShrink: 1,
+    minWidth: 0,
   },
   previewName: {
     fontSize: 13,
@@ -323,7 +343,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemTile: {
-    width: '48%',
+    flexBasis: '46%',
+    flexGrow: 1,
+    minWidth: 120,
+    minHeight: 44,
     backgroundColor: '#fffdf8',
     borderWidth: 2,
     borderColor: '#d4c5aa',
