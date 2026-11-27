@@ -84,7 +84,7 @@ import { recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-hist
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import {
-  getServerBaseUrls,
+  getServerWsCandidates,
   syncGlobalOlaStanding,
   validateAnswerOnline,
 } from '../../src/server-client';
@@ -295,6 +295,7 @@ export default function CircleBoardScreen() {
   const [wsReconnectAttempt, setWsReconnectAttempt] = useState(0);
   const manualDisconnectRef = useRef(false);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wsCleanupRef = useRef<(() => void) | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [customSayonaraMessage, setCustomSayonaraMessage] = useState(DEFAULT_SAYONARA_MESSAGE);
   const [sayonaraBanner, setSayonaraBanner] = useState<string | null>(null);
@@ -574,16 +575,25 @@ export default function CircleBoardScreen() {
       // Connect live WebSocket using configured server host if not in offline practice sandbox
       if (params.practice !== '1') {
         manualDisconnectRef.current = false;
-        let wasEverConnected = false;
         let attempt = 0;
+        let wsCandidates: string[] = [];
+        let activeWsIndex = 0;
+        let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+
+        const clearKeepalive = () => {
+          if (keepaliveTimer) {
+            clearInterval(keepaliveTimer);
+            keepaliveTimer = null;
+          }
+        };
 
         const openSocket = (wsBaseUrl: string) => {
           if (manualDisconnectRef.current) return;
+          clearKeepalive();
           try {
             const socket = new WebSocket(`${wsBaseUrl}/?code=${code}`);
             wsRef.current = socket;
             socket.onopen = () => {
-              wasEverConnected = true;
               attempt = 0;
               setWsConnected(true);
               setWsReconnecting(false);
@@ -596,16 +606,33 @@ export default function CircleBoardScreen() {
                   mascot: p.mascot,
                 }),
               );
+              clearKeepalive();
+              keepaliveTimer = setInterval(() => {
+                if (socket.readyState === WebSocket.OPEN) {
+                  try {
+                    socket.send('ping');
+                  } catch {
+                    // ignore transient send error
+                  }
+                }
+              }, 24_000);
             };
             socket.onclose = () => {
+              clearKeepalive();
               setWsConnected(false);
-              if (!manualDisconnectRef.current && wasEverConnected && attempt < 5) {
+              // Retry BOTH initial cold-start handshake drops AND mid-session disconnects (up to 6 attempts)
+              if (!manualDisconnectRef.current && attempt < 6) {
                 attempt += 1;
                 setWsReconnecting(true);
                 setWsReconnectAttempt(attempt);
-                const delayMs = Math.min(12_000, 1200 * Math.pow(2, attempt - 1));
+                // If primary LAN host failed on first attempt, step over to Edge Cloud candidate
+                if (wsCandidates.length > 1 && attempt >= 2) {
+                  activeWsIndex = (activeWsIndex + 1) % wsCandidates.length;
+                }
+                const nextWsUrl = wsCandidates[activeWsIndex] ?? wsBaseUrl;
+                const delayMs = Math.min(10_000, 650 * Math.pow(1.85, attempt - 1)) + Math.floor(Math.random() * 180);
                 reconnectTimerRef.current = setTimeout(() => {
-                  openSocket(wsBaseUrl);
+                  openSocket(nextWsUrl);
                 }, delayMs);
               } else {
                 setWsReconnecting(false);
@@ -615,6 +642,7 @@ export default function CircleBoardScreen() {
               setWsConnected(false);
             };
             socket.onmessage = (evt) => {
+              if (evt.data === 'pong') return;
               try {
                 const data = JSON.parse(String(evt.data));
                 if (data.type === 'room_state' && data.snapshot) {
@@ -790,14 +818,46 @@ export default function CircleBoardScreen() {
         };
 
         void loadSettings(AsyncStorage).then((appSettings) => {
-          const { ws } = getServerBaseUrls(appSettings.serverHost);
-          openSocket(ws);
+          wsCandidates = getServerWsCandidates(appSettings.serverHost);
+          activeWsIndex = 0;
+          openSocket(wsCandidates[0]!);
         });
+
+        const wakeReconnect = () => {
+          if (manualDisconnectRef.current || wsCandidates.length === 0) return;
+          const curState = wsRef.current?.readyState;
+          if (curState !== WebSocket.OPEN && curState !== WebSocket.CONNECTING) {
+            if (reconnectTimerRef.current) {
+              clearTimeout(reconnectTimerRef.current);
+              reconnectTimerRef.current = null;
+            }
+            attempt = 0;
+            openSocket(wsCandidates[activeWsIndex] ?? wsCandidates[0]!);
+          }
+        };
+
+        const appSub = AppState.addEventListener('change', (nextState) => {
+          if (nextState === 'active') wakeReconnect();
+        });
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.addEventListener('online', wakeReconnect);
+        }
+
+        const prevCleanup = () => {
+          appSub.remove();
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            window.removeEventListener('online', wakeReconnect);
+          }
+          clearKeepalive();
+        };
+        wsCleanupRef.current = prevCleanup;
       }
     });
 
     return () => {
       manualDisconnectRef.current = true;
+      wsCleanupRef.current?.();
+      wsCleanupRef.current = null;
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;

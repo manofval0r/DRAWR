@@ -48,7 +48,7 @@ import {
   type SoloGhostRun,
   type VisualClue,
 } from '@deepcut/shared';
-import { BotDeskSidePanel } from '../src/components/BotRivalArt';
+import { BotDeskSidePanel, BotPortraitAvatar } from '../src/components/BotRivalArt';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { DeskKeyboard } from '../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
@@ -536,6 +536,10 @@ export default function SoloAfterHoursScreen() {
     expiredGuardRef.current = false;
 
     const w1 = getSoloWaveSpec(1, 0, firstPrompt.poolSize);
+    const w1DurationMs =
+      selectedMode === 'endless' && soloBot === 'loki'
+        ? Math.max(8_000, w1.baseDurationMs - 1_500)
+        : w1.baseDurationMs;
     setWave(1);
     setLeaves(3);
     setWavePoints(0);
@@ -551,11 +555,14 @@ export default function SoloAfterHoursScreen() {
     setDrawnHistory([]);
     setDraft('');
     const now = Date.now();
-    turnEndsAtRef.current = now + w1.baseDurationMs;
-    graceEndsAtRef.current = now + w1.baseDurationMs + 2_000;
-    setTotalTurnMs(w1.baseDurationMs);
-    setRemainingMs(w1.baseDurationMs);
+    turnEndsAtRef.current = now + w1DurationMs;
+    graceEndsAtRef.current = now + w1DurationMs + 2_000;
+    setTotalTurnMs(w1DurationMs);
+    setRemainingMs(w1DurationMs);
     setGraceRemainingMs(2_000);
+    if (selectedMode === 'endless' && soloBot === 'loki') {
+      playSound('clockSiphon');
+    }
     sayAsValor('match_start');
     setPhaseState('playing');
   };
@@ -749,16 +756,20 @@ export default function SoloAfterHoursScreen() {
       }
     }
     const spec = getSoloWaveSpec(nextW, nextBanked, nextPrompt.poolSize);
+    const waveDurationMs =
+      soloMode === 'endless' && soloBot === 'loki'
+        ? Math.max(8_000, spec.baseDurationMs - 1_500)
+        : spec.baseDurationMs;
     setWave(nextW);
     setBankedMs(nextBanked);
     setWavePoints(0);
     setWaveAnswers(0);
     setLeaves(currentLeaves);
     const now = Date.now();
-    turnEndsAtRef.current = now + spec.baseDurationMs;
-    graceEndsAtRef.current = now + spec.baseDurationMs + 2_000;
-    setTotalTurnMs(spec.baseDurationMs);
-    setRemainingMs(spec.baseDurationMs);
+    turnEndsAtRef.current = now + waveDurationMs;
+    graceEndsAtRef.current = now + waveDurationMs + 2_000;
+    setTotalTurnMs(waveDurationMs);
+    setRemainingMs(waveDurationMs);
     setGraceRemainingMs(2_000);
   };
 
@@ -864,6 +875,13 @@ export default function SoloAfterHoursScreen() {
       return;
     }
 
+    const isObscurePlus =
+      scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
+    const awardedPoints =
+      soloMode === 'endless' && soloBot === 'loki' && isObscurePlus
+        ? Math.ceil(scored.points * 1.25)
+        : scored.points;
+
     soloStreakRef.current += 1;
 
     usedKeysRef.current.add(match.canonicalKey);
@@ -879,8 +897,12 @@ export default function SoloAfterHoursScreen() {
     triggerClockRarityStamp(
       scored.tier,
       match.answer.canonical,
-      scored.points,
-      scored.isBuzzerBeater ? 'BUZZER BEATER!' : undefined,
+      awardedPoints,
+      scored.isBuzzerBeater
+        ? 'BUZZER BEATER!'
+        : awardedPoints > scored.points
+          ? 'LOKI 1.25×!'
+          : undefined,
     );
     setDrawnHistory((prev) => [
       ...prev,
@@ -888,7 +910,7 @@ export default function SoloAfterHoursScreen() {
         id: `${match.canonicalKey}-${Date.now()}`,
         word: match.answer.canonical,
         tier: scored.tier,
-        points: scored.points,
+        points: awardedPoints,
         playerName: profile?.username ?? 'You',
       },
     ]);
@@ -905,11 +927,8 @@ export default function SoloAfterHoursScreen() {
       elapsedMs: Math.max(0, totalTurnMs - remainingMs),
       word: match.answer.canonical,
       tier: scored.tier,
-      points: scored.points,
+      points: awardedPoints,
     });
-
-    const isObscurePlus =
-      scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
 
     void recordProgressEvent(AsyncStorage, {
       categoryPlayed: currentPrompt.category,
@@ -931,9 +950,9 @@ export default function SoloAfterHoursScreen() {
       setPhantomCount((c) => c + 1);
     }
 
-    const nextWavePts = wavePoints + scored.points;
+    const nextWavePts = wavePoints + awardedPoints;
     const nextWaveAns = waveAnswers + 1;
-    const nextTotal = totalPoints + scored.points;
+    const nextTotal = totalPoints + awardedPoints;
     setWavePoints(nextWavePts);
     setWaveAnswers(nextWaveAns);
     setTotalPoints(nextTotal);
@@ -1256,25 +1275,40 @@ export default function SoloAfterHoursScreen() {
             </Pressable>
           </View>
 
-          {/* Compact Opposing Seat Rival Strip (zero dead void, includes Past-You ghost pace chip) */}
+          {/* Tactile Stacked Solo Playing Deck (Valor Study Deck vs Loki Siphon Deck) */}
           {(!isLandscape || isDesktopWeb) ? (
             <View style={styles.valorDeskSlot}>
               <BotDeskSidePanel
                 bot={soloBot}
                 name={BOT_PERSONAS[soloBot].name}
-                title={soloBot === 'loki' ? 'Solo Desk Challenger' : 'Solo Desk Mentor'}
+                title={soloBot === 'loki' ? 'Trickster Dealer' : 'Scholar Dealer'}
                 speechText={valorSpeech}
                 isThinking={phaseState === 'playing' && waveSpec.isBossWave}
                 siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
                 compact={!isDesktopWeb}
                 integrated
+                soloDeck
+                deckMetaLabel={
+                  phaseState === 'playing'
+                    ? soloMode === 'daily'
+                      ? `CARD ${wave}/5`
+                      : `WAVE ${wave}`
+                    : `${filteredPool.length} CARDS`
+                }
+                deckRuleLabel={
+                  soloMode === 'daily'
+                    ? 'DAILY STANDARD'
+                    : soloBot === 'loki'
+                      ? '-1.5s · 1.25× RARE'
+                      : 'FULL CLOCK'
+                }
                 ultraCompact={isTightVertical}
                 topClearance={44}
                 paceBadge={
                   ghostEvt
                     ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
                     : ghost
-                      ? `Best ${ghost.bestScore} pts`
+                      ? `Best ${ghost.bestScore}p`
                       : 'First Run'
                 }
               />
@@ -1288,11 +1322,20 @@ export default function SoloAfterHoursScreen() {
                 isThinking={phaseState === 'playing' && waveSpec.isBossWave}
                 siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
                 landscapeStrip
+                soloDeck
+                deckMetaLabel={soloMode === 'daily' ? `CARD ${wave}/5` : `WAVE ${wave}`}
+                deckRuleLabel={
+                  soloMode === 'daily'
+                    ? 'DAILY STANDARD'
+                    : soloBot === 'loki'
+                      ? '-1.5s · 1.25× RARE'
+                      : 'FULL CLOCK'
+                }
                 paceBadge={
                   ghostEvt
                     ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
                     : ghost
-                      ? `Best ${ghost.bestScore} pts`
+                      ? `Best ${ghost.bestScore}p`
                       : 'First Run'
                 }
               />
@@ -1425,19 +1468,6 @@ export default function SoloAfterHoursScreen() {
                   <Pressable
                     onPress={() => {
                       hapticSelect();
-                      const next = soloBot === 'valor' ? 'loki' : 'valor';
-                      setSoloBot(next);
-                      setValorSpeech(pickBotQuip({ bot: next, event: 'match_start' }));
-                    }}
-                    style={styles.galleryBtn}
-                  >
-                    <Text style={styles.galleryBtnText}>
-                      Desk: {soloBot === 'loki' ? 'Loki' : 'Valor'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      hapticSelect();
                       setShowCatDrawer(true);
                     }}
                     style={styles.galleryBtn}
@@ -1459,6 +1489,67 @@ export default function SoloAfterHoursScreen() {
                     <Text style={styles.galleryBtnText}>Art</Text>
                   </Pressable>
                 </View>
+              </View>
+
+              {/* Tactile 2-Card Solo Dealer Deck Selector */}
+              <View style={styles.soloDeckPickerRow}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    setSoloBot('valor');
+                    setValorSpeech(pickBotQuip({ bot: 'valor', event: 'match_start' }));
+                  }}
+                  style={({ pressed }) => [
+                    styles.soloDeckChoice,
+                    styles.soloDeckChoiceValor,
+                    soloBot === 'valor' && styles.soloDeckChoiceValorActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.soloDeckChoiceHead}>
+                    <BotPortraitAvatar bot="valor" size={34} active={soloBot === 'valor'} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.soloDeckNameValor} numberOfLines={1}>
+                        Valor Deck
+                      </Text>
+                      <Text style={styles.soloDeckTagValor} numberOfLines={1}>
+                        FULL CLOCK · 1.0×
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.soloDeckDescValor} numberOfLines={1}>
+                    Steady mentor, full timer
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    hapticSelect();
+                    setSoloBot('loki');
+                    setValorSpeech(pickBotQuip({ bot: 'loki', event: 'match_start' }));
+                  }}
+                  style={({ pressed }) => [
+                    styles.soloDeckChoice,
+                    styles.soloDeckChoiceLoki,
+                    soloBot === 'loki' && styles.soloDeckChoiceLokiActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.soloDeckChoiceHead}>
+                    <BotPortraitAvatar bot="loki" size={34} active={soloBot === 'loki'} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.soloDeckNameLoki} numberOfLines={1}>
+                        Loki Deck
+                      </Text>
+                      <Text style={styles.soloDeckTagLoki} numberOfLines={1}>
+                        -1.5s · 1.25× RARE
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.soloDeckDescLoki} numberOfLines={1}>
+                    Fast clock, +25% Obscure+
+                  </Text>
+                </Pressable>
               </View>
 
               {ghostTargetScore !== null && (
@@ -2129,6 +2220,75 @@ const styles = StyleSheet.create({
   },
   landscapeGhostBeaten: {
     color: '#7ef0ab',
+  },
+  soloDeckPickerRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  soloDeckChoice: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1.8,
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    gap: 5,
+  },
+  soloDeckChoiceValor: {
+    backgroundColor: 'rgba(248, 242, 228, 0.92)',
+    borderColor: 'rgba(202, 181, 135, 0.55)',
+    opacity: 0.78,
+  },
+  soloDeckChoiceValorActive: {
+    backgroundColor: '#fbf6ea',
+    borderColor: '#58bc6f',
+    opacity: 1,
+  },
+  soloDeckChoiceLoki: {
+    backgroundColor: 'rgba(24, 28, 34, 0.88)',
+    borderColor: 'rgba(213, 163, 66, 0.35)',
+    opacity: 0.78,
+  },
+  soloDeckChoiceLokiActive: {
+    backgroundColor: '#171b21',
+    borderColor: '#f0c65d',
+    opacity: 1,
+  },
+  soloDeckChoiceHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  soloDeckNameValor: {
+    color: '#1b3a29',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  soloDeckNameLoki: {
+    color: '#f7f1e3',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  soloDeckTagValor: {
+    color: '#25633a',
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  soloDeckTagLoki: {
+    color: '#f6d57a',
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  soloDeckDescValor: {
+    color: '#465c4e',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  soloDeckDescLoki: {
+    color: '#cfc3ae',
+    fontSize: 10,
+    fontWeight: '700',
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });

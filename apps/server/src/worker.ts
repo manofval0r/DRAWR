@@ -14,7 +14,11 @@ import {
 } from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
 import { createTieredFallback } from './llm-fallback';
-import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
+import {
+  LobbyDirectoryStore,
+  generateRoomCode,
+  type DirectoryEntry,
+} from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
 import {
   AnswerValidator,
@@ -509,8 +513,26 @@ export default {
 
 export class LobbyDirectoryDO {
   private store = new LobbyDirectoryStore();
+  private hydrated = false;
+
+  constructor(private state?: DurableObjectState) {}
+
+  private async ensureHydrated(): Promise<void> {
+    if (this.hydrated) return;
+    this.hydrated = true;
+    const saved = await this.state?.storage?.get?.<DirectoryEntry[]>('rooms');
+    if (saved) {
+      this.store.hydrateEntries(saved);
+    }
+  }
+
+  private async persist(): Promise<void> {
+    this.store.pruneStale();
+    await this.state?.storage?.put?.('rooms', this.store.exportEntries());
+  }
 
   async fetch(request: Request): Promise<Response> {
+    await this.ensureHydrated();
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/circles') {
       return Response.json({ circles: this.store.listPublic() });
@@ -519,7 +541,10 @@ export class LobbyDirectoryDO {
       const entry = (await request.json().catch(() => null)) as Parameters<
         LobbyDirectoryStore['upsert']
       >[0] | null;
-      if (entry?.code) this.store.upsert(entry);
+      if (entry?.code) {
+        this.store.upsert(entry);
+        await this.persist();
+      }
       return Response.json({ ok: true });
     }
     if (request.method === 'POST' && url.pathname === '/circles') {
@@ -548,6 +573,7 @@ export class LobbyDirectoryDO {
         maxPlayers: config.maxPlayers,
         status: 'waiting',
       });
+      await this.persist();
       return Response.json({ code, config }, { status: 201 });
     }
     return new Response('Method not allowed', { status: 405 });
@@ -560,11 +586,28 @@ export class CircleRoomDO {
   private engine: CircleRoomEngine | null = null;
   private sockets = new Map<WebSocket, string>();
   private pendingConfig: CircleConfig | null = null;
+  private configHydrated = false;
 
   constructor(
     private state: DurableObjectState,
     private env: Env,
-  ) {}
+  ) {
+    if (
+      typeof WebSocketRequestResponsePair !== 'undefined' &&
+      typeof this.state?.setWebSocketAutoResponse === 'function'
+    ) {
+      this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    }
+  }
+
+  private async ensureStoredConfig(): Promise<void> {
+    if (this.configHydrated) return;
+    this.configHydrated = true;
+    if (!this.pendingConfig) {
+      const saved = await this.state.storage?.get?.<CircleConfig>('config');
+      if (saved) this.pendingConfig = saved;
+    }
+  }
 
   private ensureEngine(code: string, config?: CircleConfig): CircleRoomEngine {
     if (!this.engine) {
@@ -678,6 +721,8 @@ export class CircleRoomDO {
       const cfg = (await request.json().catch(() => null)) as CircleConfig | null;
       if (cfg && !this.engine) {
         this.pendingConfig = cfg;
+        this.configHydrated = true;
+        await this.state.storage?.put?.('config', cfg);
         this.ensureEngine(cfg.code, cfg);
       }
       return Response.json({ ok: true });
@@ -686,6 +731,7 @@ export class CircleRoomDO {
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }
+    await this.ensureStoredConfig();
     const code = (url.searchParams.get('code') ?? 'K7M2').toUpperCase();
     const engine = this.ensureEngine(code);
 
@@ -694,6 +740,14 @@ export class CircleRoomDO {
     server.accept();
 
     server.addEventListener('message', async (evt) => {
+      if (evt.data === 'ping') {
+        try {
+          server.send('pong');
+        } catch {
+          // ignore
+        }
+        return;
+      }
       try {
         const msg = JSON.parse(String(evt.data)) as ClientMessage;
         if (msg.type === 'join') {
@@ -795,7 +849,9 @@ export class CircleRoomDO {
           if (playerId) {
             const res = engine.updateConfig(playerId, msg.config);
             if (res.ok) {
-              this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+              const snap = engine.getSnapshot();
+              await this.state.storage?.put?.('config', snap.config);
+              this.broadcast({ type: 'room_state', snapshot: snap });
               await this.syncLobby();
             }
           }
@@ -827,12 +883,18 @@ declare global {
     get(id: unknown): { fetch(req: Request): Promise<Response> };
   }
   interface DurableObjectStorage {
+    get?<T = unknown>(key: string): Promise<T | undefined>;
+    put?<T = unknown>(key: string, value: T): Promise<void>;
     setAlarm(scheduledTime: number | Date): Promise<void>;
     deleteAlarm(): Promise<void>;
+  }
+  class WebSocketRequestResponsePair {
+    constructor(request: string, response: string);
   }
   interface DurableObjectState {
     id: unknown;
     storage?: DurableObjectStorage;
+    setWebSocketAutoResponse?(pair: WebSocketRequestResponsePair): void;
   }
   interface D1PreparedStatement {
     bind(...values: unknown[]): D1PreparedStatement;

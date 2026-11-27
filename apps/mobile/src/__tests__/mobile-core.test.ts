@@ -10,13 +10,16 @@ import {
   type StorageLike,
 } from '../profile';
 import {
+  checkServerHealth,
   getServerBaseUrls,
+  getServerWsCandidates,
   parseCircleDeepLink,
   sanitizeRoomCode,
 } from '../server-client';
 import { computeCrewPositions, rotateSeatsForViewer } from '../crew-layout';
 import {
   DEFAULT_SAYONARA_MESSAGE,
+  PRODUCTION_EDGE_HOST,
   SETTINGS_STORAGE_KEY,
   loadSettings,
   saveSettings,
@@ -675,5 +678,68 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(grace.level).toBe('grace');
     expect(grace.tickIntervalMs).toBe(250);
     expect(grace.vignetteMaxOpacity).toBeGreaterThan(adrenaline.vignetteMaxOpacity);
+  });
+
+  it('auto-clears stale private LAN serverHost on standalone builds without Metro', async () => {
+    const storage = createMemoryStorage();
+    await storage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ serverHost: '192.168.1.176:8787', soundEnabled: true }),
+    );
+    const loaded = await loadSettings(storage);
+    expect(loaded.serverHost).toBe(PRODUCTION_EDGE_HOST);
+  });
+
+  it('retries cold-start timeouts and falls back to Edge Cloud when LAN host fails', async () => {
+    const origFetch = globalThis.fetch;
+    const calls: string[] = [];
+    try {
+      // Scenario 1: Primary Edge host fails once (cold-start network blip), succeeds on automatic retry
+      let count = 0;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        calls.push(String(input));
+        count += 1;
+        if (count === 1) throw new Error('Network request failed');
+        return new Response(JSON.stringify({ ok: true, runtime: 'cloudflare-workers' }), {
+          status: 200,
+        });
+      }) as typeof fetch;
+
+      const recovered = await checkServerHealth(PRODUCTION_EDGE_HOST, {
+        timeoutMs: 200,
+        retries: 1,
+        retryBaseDelayMs: 5,
+      });
+      expect(recovered.ok).toBe(true);
+      expect(recovered.host).toBe(PRODUCTION_EDGE_HOST);
+      expect(calls).toHaveLength(2);
+
+      // Scenario 2: Dead LAN host exhausts retries and transparently falls back to Edge Cloud
+      calls.length = 0;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.includes('192.168.1.50')) {
+          throw new Error('AbortError');
+        }
+        return new Response(JSON.stringify({ ok: true, runtime: 'cloudflare-workers' }), {
+          status: 200,
+        });
+      }) as typeof fetch;
+
+      const fallback = await checkServerHealth('192.168.1.50:8787', {
+        timeoutMs: 200,
+        retries: 1,
+        retryBaseDelayMs: 5,
+      });
+      expect(fallback.ok).toBe(true);
+      expect(fallback.host).toBe(PRODUCTION_EDGE_HOST);
+      expect(getServerWsCandidates('192.168.1.50:8787')).toEqual([
+        'ws://192.168.1.50:8787',
+        `wss://${PRODUCTION_EDGE_HOST}`,
+      ]);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });
