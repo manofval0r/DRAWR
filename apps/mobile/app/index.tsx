@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Image,
   Platform,
   Pressable,
@@ -260,18 +261,35 @@ export default function HomeDeskScreen() {
   const [sparMode, setSparMode] = useState<TurnMode>('sequence');
   const [sparCats, setSparCats] = useState<CategoryId[]>(CORE_MIX_CATEGORIES);
 
-  const probeServer = async (hostOverride?: string) => {
-    setServerStatus('checking');
-    const health = await checkServerHealth(hostOverride);
-    setServerHostLabel(health.host);
-    setServerStatus(health.ok ? 'live' : 'offline');
-    if (health.ok) {
-      const list = await fetchPublicCircles(hostOverride).catch(() => []);
-      setPublicCircles(list);
-    } else {
-      setPublicCircles([]);
-    }
-  };
+  const probeInFlightRef = useRef(false);
+  const serverStatusRef = useRef<'checking' | 'live' | 'offline'>('checking');
+  serverStatusRef.current = serverStatus;
+
+  const probeServer = useCallback(
+    async (hostOverride?: string, opts?: { silent?: boolean }) => {
+      if (probeInFlightRef.current) return;
+      probeInFlightRef.current = true;
+      // Never flicker back to "checking" when doing background focus/wake/heal checks while already live
+      if (!opts?.silent && serverStatusRef.current !== 'live') {
+        setServerStatus('checking');
+      }
+      try {
+        const health = await checkServerHealth(hostOverride);
+        setServerHostLabel(health.host);
+        if (health.ok) {
+          setServerStatus('live');
+          const list = await fetchPublicCircles(health.host).catch(() => null);
+          if (list !== null) setPublicCircles(list);
+        } else if (serverStatusRef.current !== 'live' || !opts?.silent) {
+          setServerStatus('offline');
+          if (!opts?.silent) setPublicCircles([]);
+        }
+      } finally {
+        probeInFlightRef.current = false;
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then((p) => {
@@ -310,6 +328,54 @@ export default function HomeDeskScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void probeServer(settingsRef.current.serverHost, { silent: true });
+      }
+    });
+    const onOnline = () => {
+      void probeServer(settingsRef.current.serverHost, { silent: true });
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('online', onOnline);
+    }
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', onOnline);
+      }
+    };
+  }, [probeServer]);
+
+  // Automatic silent self-heal loop whenever serverStatus lands in 'offline' so user NEVER has to tap Retry
+  useEffect(() => {
+    if (serverStatus !== 'offline') return;
+    let cancelled = false;
+    let step = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const delays = [3500, 7000, 14000, 25000];
+
+    const scheduleHeal = () => {
+      if (cancelled) return;
+      const delay = delays[Math.min(step, delays.length - 1)]!;
+      step += 1;
+      timer = setTimeout(async () => {
+        if (cancelled) return;
+        await probeServer(settingsRef.current.serverHost, { silent: true });
+        if (!cancelled && serverStatusRef.current === 'offline') {
+          scheduleHeal();
+        }
+      }, delay);
+    };
+    scheduleHeal();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [serverStatus, probeServer]);
+
   useFocusEffect(
     useCallback(() => {
       void loadGuestProfile(AsyncStorage).then((p) => {
@@ -323,9 +389,10 @@ export default function HomeDeskScreen() {
         setSoundEnabled(s.soundEnabled);
         setBgmEnabled(s.bgmEnabled);
         setBgmTrack(s.bgmTrack);
+        void probeServer(s.serverHost, { silent: true });
       });
       void loadLockerSelection(AsyncStorage).then(setLocker);
-    }, []),
+    }, [probeServer]),
   );
 
   const commitUsername = async () => {
