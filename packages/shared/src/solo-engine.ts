@@ -176,9 +176,185 @@ export function formatDailyShareCard(input: {
 }): string {
   const leafCount = Math.max(0, Math.min(5, input.leavesLeft));
   return [
-    `Deepcut Daily Chalkboard | ${input.dateKey}`,
+    `Wayward Daily Chalkboard | ${input.dateKey}`,
     `Clovers left: ${leafCount} | Score: ${input.totalPoints} pts`,
     `Drawn Once: ${input.drawnOnceCount} | Phantom: ${input.phantomCount}`,
     `Rare words beat safe ones.`,
   ].join('\n');
+}
+
+// --- Daily Chalkboard Streak & 4-Leaf Clover Freeze ---
+export const MAX_STREAK_FREEZES = 3;
+
+export interface DailyStreakState {
+  currentStreak: number;
+  bestStreak: number;
+  lastCompletedDateKey: string | null;
+  freezesAvailable: number;
+  lastFreezeUsedDateKey?: string | null;
+}
+
+export const EMPTY_DAILY_STREAK: DailyStreakState = {
+  currentStreak: 0,
+  bestStreak: 0,
+  lastCompletedDateKey: null,
+  freezesAvailable: 0,
+  lastFreezeUsedDateKey: null,
+};
+
+function parseUtcDateKeyMs(dateKey: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return Date.UTC(y, m - 1, d);
+}
+
+export function diffUtcCalendarDays(earlierDateKey: string, laterDateKey: string): number {
+  const a = parseUtcDateKeyMs(earlierDateKey);
+  const b = parseUtcDateKeyMs(laterDateKey);
+  if (a === null || b === null) return 999;
+  return Math.round((b - a) / 86_400_000);
+}
+
+export function grantStreakFreeze(state: DailyStreakState, count = 1): DailyStreakState {
+  const add = Math.max(0, Math.floor(count));
+  return {
+    ...state,
+    freezesAvailable: Math.min(MAX_STREAK_FREEZES, Math.max(0, state.freezesAvailable) + add),
+  };
+}
+
+export function recordDailyCompletion(
+  state: DailyStreakState,
+  dateKey: string,
+): { next: DailyStreakState; extended: boolean; usedFreeze: boolean } {
+  const prevDate = state.lastCompletedDateKey;
+  if (!prevDate) {
+    const next: DailyStreakState = {
+      ...state,
+      currentStreak: 1,
+      bestStreak: Math.max(state.bestStreak, 1),
+      lastCompletedDateKey: dateKey,
+    };
+    return { next, extended: true, usedFreeze: false };
+  }
+
+  const gap = diffUtcCalendarDays(prevDate, dateKey);
+  if (gap <= 0) {
+    return { next: state, extended: false, usedFreeze: false };
+  }
+  if (gap === 1) {
+    const nextStreak = Math.max(1, state.currentStreak) + 1;
+    const next: DailyStreakState = {
+      ...state,
+      currentStreak: nextStreak,
+      bestStreak: Math.max(state.bestStreak, nextStreak),
+      lastCompletedDateKey: dateKey,
+    };
+    return { next, extended: true, usedFreeze: false };
+  }
+  if (gap === 2 && state.freezesAvailable > 0 && state.currentStreak > 0) {
+    const nextStreak = state.currentStreak + 1;
+    const next: DailyStreakState = {
+      ...state,
+      currentStreak: nextStreak,
+      bestStreak: Math.max(state.bestStreak, nextStreak),
+      lastCompletedDateKey: dateKey,
+      freezesAvailable: Math.max(0, state.freezesAvailable - 1),
+      lastFreezeUsedDateKey: dateKey,
+    };
+    return { next, extended: true, usedFreeze: true };
+  }
+
+  const next: DailyStreakState = {
+    ...state,
+    currentStreak: 1,
+    bestStreak: Math.max(state.bestStreak, 1),
+    lastCompletedDateKey: dateKey,
+  };
+  return { next, extended: true, usedFreeze: false };
+}
+
+export function getEffectiveDailyStreak(
+  state: DailyStreakState,
+  todayDateKey: string,
+): { activeStreak: number; protectedByFreeze: boolean; completedToday: boolean } {
+  if (!state.lastCompletedDateKey || state.currentStreak <= 0) {
+    return { activeStreak: 0, protectedByFreeze: false, completedToday: false };
+  }
+  const gap = diffUtcCalendarDays(state.lastCompletedDateKey, todayDateKey);
+  if (gap <= 0) {
+    return { activeStreak: state.currentStreak, protectedByFreeze: false, completedToday: true };
+  }
+  if (gap === 1) {
+    return { activeStreak: state.currentStreak, protectedByFreeze: false, completedToday: false };
+  }
+  if (gap === 2 && state.freezesAvailable > 0) {
+    return { activeStreak: state.currentStreak, protectedByFreeze: true, completedToday: false };
+  }
+  return { activeStreak: 0, protectedByFreeze: false, completedToday: false };
+}
+
+// --- Boss-Wave Desk Relics (Solo Endless Meta-Juice) ---
+export type SoloDeskRelicId =
+  | 'brass_paperweight'
+  | 'wax_magnifier'
+  | 'secondhand_spring'
+  | 'lucky_press';
+
+export interface SoloDeskRelic {
+  id: SoloDeskRelicId;
+  name: string;
+  tag: string;
+  description: string;
+  repeatable?: boolean;
+}
+
+export const SOLO_DESK_RELICS: readonly SoloDeskRelic[] = [
+  {
+    id: 'brass_paperweight',
+    name: 'Brass Paperweight',
+    tag: '+2s GRACE',
+    description: 'Extends every wave buzzer grace window by +2 seconds.',
+  },
+  {
+    id: 'wax_magnifier',
+    name: 'Wax Magnifier',
+    tag: '+25% RARE',
+    description: 'Boosts Obscure, Phantom & Drawn Once points by +25%.',
+  },
+  {
+    id: 'secondhand_spring',
+    name: 'Secondhand Spring',
+    tag: '+2.5s BANK',
+    description: 'Adds +2.5s extra banked time whenever you clear a wave.',
+  },
+  {
+    id: 'lucky_press',
+    name: 'Lucky Press',
+    tag: '+1 CLOVER',
+    description: 'Instantly blooms +1 Clover Leaf (up to 4-Leaf Gold).',
+    repeatable: true,
+  },
+] as const;
+
+export function pickBossRelicChoices(
+  ownedPassiveRelics: readonly SoloDeskRelicId[],
+  seed = 1,
+  count = 3,
+): SoloDeskRelic[] {
+  const owned = new Set(ownedPassiveRelics);
+  const available = SOLO_DESK_RELICS.filter((r) => r.repeatable || !owned.has(r.id));
+  if (available.length <= count) return [...available];
+
+  const pool = [...available];
+  const picked: SoloDeskRelic[] = [];
+  let h = Math.abs(Math.floor(seed)) + 17;
+  while (picked.length < count && pool.length > 0) {
+    h = Math.imul(h ^ 0x9e3779b9, 0x85ebca6b);
+    const idx = Math.abs(h) % pool.length;
+    const item = pool.splice(idx, 1)[0];
+    if (item) picked.push(item);
+  }
+  return picked;
 }

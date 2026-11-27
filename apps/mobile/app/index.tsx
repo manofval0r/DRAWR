@@ -19,12 +19,15 @@ import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import {
   ALL_QUESTION_PACKS,
   DEFAULT_STARTING_VP,
+  EMPTY_DAILY_STREAK,
+  getEffectiveDailyStreak,
   getOlaRank,
   getOlaRankProgress,
   VP_RANKS,
   type BotPersonaId,
   type CategoryId,
   type CircleSummary,
+  type DailyStreakState,
   type TurnMode,
 } from '@deepcut/shared';
 import { HowToPlayDrawer } from '../src/components/HowToPlayDrawer';
@@ -58,6 +61,7 @@ import {
   saveGuestProfile,
   type GuestProfile,
 } from '../src/profile';
+import { loadDailyStreak } from '../src/progress-store';
 import {
   checkServerHealth,
   createCircleOnServer,
@@ -235,6 +239,7 @@ export default function HomeDeskScreen() {
   >('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [locker, setLocker] = useState<LockerSelection>(DEFAULT_LOCKER);
+  const [dailyStreak, setDailyStreak] = useState<DailyStreakState>(EMPTY_DAILY_STREAK);
   const [otaState, setOtaState] = useState<OtaUpdateState>(() => {
     const meta = getOtaMetadata();
     return {
@@ -306,6 +311,7 @@ export default function HomeDeskScreen() {
       void probeServer(s.serverHost);
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
+    void loadDailyStreak(AsyncStorage).then(setDailyStreak);
     void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
       if (!seen) {
         void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
@@ -392,6 +398,7 @@ export default function HomeDeskScreen() {
         void probeServer(s.serverHost, { silent: true });
       });
       void loadLockerSelection(AsyncStorage).then(setLocker);
+    void loadDailyStreak(AsyncStorage).then(setDailyStreak);
     }, [probeServer]),
   );
 
@@ -1623,7 +1630,7 @@ export default function HomeDeskScreen() {
                 hitSlop={6}
                 disabled={installing}
                 accessibilityRole="button"
-                accessibilityLabel="Install Deepcut App"
+                accessibilityLabel="Install Wayward App"
                 onPress={() => {
                   hapticSelect();
                   void promptInstall();
@@ -1643,7 +1650,7 @@ export default function HomeDeskScreen() {
             <Pressable
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="How Deepcut Works"
+              accessibilityLabel="How Wayward Works"
               onPress={() => {
                 hapticSelect();
                 setActiveDrawer('rules');
@@ -1700,13 +1707,16 @@ export default function HomeDeskScreen() {
                     }}
                   />
                   <Text
-                    style={styles.heroWordmarkClean}
+                    style={[
+                      styles.heroWordmarkClean,
+                      width < 430 && styles.heroWordmarkCompact,
+                    ]}
                     numberOfLines={1}
                     adjustsFontSizeToFit
                     minimumFontScale={0.72}
                     maxFontSizeMultiplier={1.08}
                   >
-                    Deepcut
+                    Wayward
                   </Text>
                 </View>
                 <Pressable
@@ -1714,7 +1724,18 @@ export default function HomeDeskScreen() {
                   style={({ pressed }) => [styles.dailyStampBadge, pressed && styles.pressed]}
                 >
                   <Text style={styles.dailyStampText} maxFontSizeMultiplier={1.05} numberOfLines={1}>
-                    DAILY OPEN
+                    {(() => {
+                      const today = new Date().toISOString().slice(0, 10);
+                      const eff = getEffectiveDailyStreak(dailyStreak, today);
+                      if (eff.activeStreak > 0) {
+                        const shield =
+                          dailyStreak.freezesAvailable > 0
+                            ? ` · ${dailyStreak.freezesAvailable}F`
+                            : '';
+                        return `${eff.activeStreak}D STREAK${shield}`;
+                      }
+                      return 'DAILY OPEN';
+                    })()}
                   </Text>
                 </Pressable>
               </View>
@@ -3131,6 +3152,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.7,
     color: '#1f140d',
     flexShrink: 1,
+  },
+  heroWordmarkCompact: {
+    fontSize: 22.5,
+    letterSpacing: -0.5,
   },
   dailyStampBadge: {
     borderWidth: 1.6,

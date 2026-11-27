@@ -1941,8 +1941,8 @@ export default function CircleBoardScreen() {
   const handleShareInvite = async () => {
     const webUrl = buildWebUrl(`/c/${code}`);
     const res = await shareOrCopyText({
-      title: `Deepcut Circle #${code}`,
-      text: `Join my Deepcut Circle! Code: ${code}`,
+      title: `Wayward Circle #${code}`,
+      text: `Join my Wayward Circle! Code: ${code}`,
       url: webUrl,
     });
     if (res === 'copied') {

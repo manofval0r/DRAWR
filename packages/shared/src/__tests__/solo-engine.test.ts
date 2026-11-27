@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_QUESTION_PACKS } from '../packs';
 import {
+  EMPTY_DAILY_STREAK,
   canAcceptSoloTier,
   computeBankedMs,
   computeSoloAnswerRefillMs,
   computeSoloOlaUpdate,
   formatDailyShareCard,
   getDailyChalkboardPrompts,
+  getEffectiveDailyStreak,
   getGhostEventAtTime,
   getSoloWaveSpec,
+  grantStreakFreeze,
+  pickBossRelicChoices,
+  recordDailyCompletion,
   type SoloGhostRun,
 } from '../solo-engine';
 
@@ -117,8 +122,54 @@ describe('Solo Mode ("After Hours") engine', () => {
       drawnOnceCount: 1,
       phantomCount: 2,
     });
-    expect(card).toContain('Deepcut Daily Chalkboard');
+    expect(card).toContain('Wayward Daily Chalkboard');
     expect(card).toContain('2026-11-20');
     expect(card).toContain('118 pts');
+  });
+
+  it('tracks Daily Chalkboard streaks and spends a 4-Leaf Freeze shield on a 1-day miss', () => {
+    const day1 = recordDailyCompletion(EMPTY_DAILY_STREAK, '2026-11-20');
+    expect(day1.next.currentStreak).toBe(1);
+    expect(day1.extended).toBe(true);
+
+    // Same-day replay is idempotent
+    const sameDay = recordDailyCompletion(day1.next, '2026-11-20');
+    expect(sameDay.extended).toBe(false);
+    expect(sameDay.next.currentStreak).toBe(1);
+
+    // Consecutive day extends streak
+    const day2 = recordDailyCompletion(day1.next, '2026-11-21');
+    expect(day2.next.currentStreak).toBe(2);
+
+    // Grant a 4-Leaf Freeze, skip Nov 22, play Nov 23 -> streak protected & freeze consumed
+    const shielded = grantStreakFreeze(day2.next, 1);
+    expect(getEffectiveDailyStreak(shielded, '2026-11-23')).toEqual({
+      activeStreak: 2,
+      protectedByFreeze: true,
+      completedToday: false,
+    });
+    const day4 = recordDailyCompletion(shielded, '2026-11-23');
+    expect(day4.usedFreeze).toBe(true);
+    expect(day4.next.currentStreak).toBe(3);
+    expect(day4.next.freezesAvailable).toBe(0);
+
+    // Missing 2+ days with no freezes resets streak to 1 on next play
+    const reset = recordDailyCompletion(day4.next, '2026-11-26');
+    expect(reset.usedFreeze).toBe(false);
+    expect(reset.next.currentStreak).toBe(1);
+    expect(reset.next.bestStreak).toBe(3);
+  });
+
+  it('picks distinct Boss-Wave Desk Relics excluding already-owned passives', () => {
+    const firstChoices = pickBossRelicChoices([], 5, 3);
+    expect(firstChoices).toHaveLength(3);
+    expect(new Set(firstChoices.map((r) => r.id)).size).toBe(3);
+
+    const lateChoices = pickBossRelicChoices(
+      ['brass_paperweight', 'wax_magnifier', 'secondhand_spring'],
+      10,
+      3,
+    );
+    expect(lateChoices.map((r) => r.id)).toEqual(['lucky_press']);
   });
 });

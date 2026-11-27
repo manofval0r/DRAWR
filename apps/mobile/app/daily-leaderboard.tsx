@@ -10,14 +10,15 @@ import {
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DailyLeaderboardEntry, GlobalOlaEntry } from '@deepcut/shared';
-import { getOlaRank } from '@deepcut/shared';
+import type { DailyLeaderboardEntry, DailyStreakState, GlobalOlaEntry } from '@deepcut/shared';
+import { EMPTY_DAILY_STREAK, getEffectiveDailyStreak, getOlaRank } from '@deepcut/shared';
 import { LivingClover } from '../src/components/LivingClover';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, ForwardArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { hapticSelect } from '../src/haptics';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { loadGuestProfile, type GuestProfile } from '../src/profile';
+import { loadDailyStreak } from '../src/progress-store';
 import { fetchDailyLeaderboard, fetchGlobalOlaLeaderboard } from '../src/server-client';
 import { loadSettings } from '../src/settings';
 import { COLORS } from '../src/theme';
@@ -43,6 +44,7 @@ export default function DailyLeaderboardScreen() {
   const [tab, setTab] = useState<'daily' | 'ola'>('daily');
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
+  const [streakState, setStreakState] = useState<DailyStreakState>(EMPTY_DAILY_STREAK);
   const [entries, setEntries] = useState<DailyLeaderboardEntry[]>([]);
   const [olaEntries, setOlaEntries] = useState<GlobalOlaEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,8 +74,14 @@ export default function DailyLeaderboardScreen() {
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadLockerSelection(AsyncStorage).then(setLocker);
+    void loadDailyStreak(AsyncStorage).then(setStreakState);
     void refresh();
   }, [refresh]);
+
+  const effectiveStreak = useMemo(
+    () => getEffectiveDailyStreak(streakState, todayKey),
+    [streakState, todayKey],
+  );
 
   const activeTheme = resolveActiveDeskTheme(locker);
   const topThree = entries.slice(0, 3);
@@ -91,8 +99,8 @@ export default function DailyLeaderboardScreen() {
       challenger: entry.username,
     });
     const res = await shareOrCopyText({
-      title: `Deepcut Daily Challenge (${selectedDateKey})`,
-      text: `Can you beat ${entry.username}'s ${entry.score} pts on the Deepcut Daily Chalkboard (${selectedDateKey})?`,
+      title: `Wayward Daily Challenge (${selectedDateKey})`,
+      text: `Can you beat ${entry.username}'s ${entry.score} pts on the Wayward Daily Chalkboard (${selectedDateKey})?`,
       url: challengeUrl,
     });
     if (res === 'dismissed') return;
@@ -156,6 +164,18 @@ export default function DailyLeaderboardScreen() {
               <Text style={styles.sub}>
                 Same 5 deterministic prompts worldwide. Highest rarity score wins; clovers left break ties.
               </Text>
+              <View style={styles.streakRibbon}>
+                <Text style={styles.streakRibbonText}>
+                  {effectiveStreak.activeStreak > 0
+                    ? `${effectiveStreak.activeStreak}-Day Streak${effectiveStreak.protectedByFreeze ? ' (Freeze Active)' : ''}`
+                    : 'Start a Daily Streak today'}
+                </Text>
+                <Text style={styles.streakFreezeText}>
+                  {streakState.freezesAvailable > 0
+                    ? `${streakState.freezesAvailable} Clover ${streakState.freezesAvailable === 1 ? 'Freeze' : 'Freezes'}`
+                    : 'Bloom 4-Leaf Clover for Freeze'}
+                </Text>
+              </View>
               {isLandscape ? (
                 <View style={styles.dateStripWrap}>
                   {archiveDates.map((d) => {
@@ -454,6 +474,28 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   playBtnText: { color: '#fffdf7', fontSize: 14, fontWeight: '900' },
+  streakRibbon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: 'rgba(244, 230, 180, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(213, 163, 66, 0.45)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  streakRibbonText: {
+    color: '#f8e6b0',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  streakFreezeText: {
+    color: '#9ee6b3',
+    fontSize: 11,
+    fontWeight: '800',
+  },
   dateStrip: {
     flexDirection: 'row',
     alignItems: 'center',
