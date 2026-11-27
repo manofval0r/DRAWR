@@ -88,6 +88,10 @@ import {
   stopBgm,
 } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
+import { useWebInstall } from '../src/useWebInstall';
+
+const isWebHovered = (state: { pressed: boolean; hovered?: boolean }) =>
+  Platform.OS === 'web' && Boolean(state.hovered);
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 const HOME_SCHOLAR_DESK_BG = require('../assets/desks/home_scholar_desk.jpg');
@@ -218,6 +222,7 @@ export default function HomeDeskScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
+  const { canInstall, installing, promptInstall } = useWebInstall();
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [nameInput, setNameInput] = useState('');
@@ -1502,7 +1507,11 @@ export default function HomeDeskScreen() {
                 hapticSelect();
                 setActiveDrawer('menu');
               }}
-              style={({ pressed }) => [styles.circleNavBtn, pressed && styles.pressed]}
+              style={(state) => [
+                styles.circleNavBtn,
+                isWebHovered(state) && styles.webHovered,
+                state.pressed && styles.pressed,
+              ]}
             >
               <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -1522,10 +1531,14 @@ export default function HomeDeskScreen() {
                   hapticSelect();
                   setActiveDrawer('ranks');
                 }}
-                style={({ pressed }) => [styles.playerPill, pressed && styles.pressed]}
+                style={(state) => [
+                  styles.playerPill,
+                  isWebHovered(state) && styles.webHovered,
+                  state.pressed && styles.pressed,
+                ]}
               >
                 <RankGlyph ola={profile.ola} size={30} />
-                <View style={{ maxWidth: 165 }}>
+                <View style={styles.playerPillTextWrap}>
                   <Text style={styles.playerPillName} numberOfLines={1}>
                     {profile.username}
                   </Text>
@@ -1538,6 +1551,28 @@ export default function HomeDeskScreen() {
           </View>
 
           <View style={styles.topBarRight}>
+            {Platform.OS === 'web' && canInstall && (
+              <Pressable
+                hitSlop={6}
+                disabled={installing}
+                accessibilityRole="button"
+                accessibilityLabel="Install Deepcut App"
+                onPress={() => {
+                  hapticSelect();
+                  void promptInstall();
+                }}
+                style={(state) => [
+                  styles.installPillBtn,
+                  installing && styles.installPillBtnBusy,
+                  isWebHovered(state) && styles.installPillBtnHover,
+                  state.pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.installPillText} numberOfLines={1}>
+                  {installing ? 'Installing...' : 'Install App'}
+                </Text>
+              </Pressable>
+            )}
             <Pressable
               hitSlop={8}
               accessibilityRole="button"
@@ -1546,7 +1581,11 @@ export default function HomeDeskScreen() {
                 hapticSelect();
                 setActiveDrawer('rules');
               }}
-              style={({ pressed }) => [styles.circleNavBtn, pressed && styles.pressed]}
+              style={(state) => [
+                styles.circleNavBtn,
+                isWebHovered(state) && styles.webHovered,
+                state.pressed && styles.pressed,
+              ]}
             >
               <Text style={styles.rulesGlyph}>?</Text>
             </Pressable>
@@ -1558,7 +1597,11 @@ export default function HomeDeskScreen() {
                 hapticSelect();
                 setActiveDrawer('settings');
               }}
-              style={({ pressed }) => [styles.circleNavBtn, pressed && styles.pressed]}
+              style={(state) => [
+                styles.circleNavBtn,
+                isWebHovered(state) && styles.webHovered,
+                state.pressed && styles.pressed,
+              ]}
             >
               <GearIcon size={18} color={COLORS.ink} />
             </Pressable>
@@ -1628,7 +1671,11 @@ export default function HomeDeskScreen() {
                     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
                     setActiveDrawer('create');
                   }}
-                  style={({ pressed }) => [styles.hostBtnClean, pressed && styles.pressed]}
+                  style={(state) => [
+                    styles.hostBtnClean,
+                    isWebHovered(state) && styles.webHovered,
+                    state.pressed && styles.pressed,
+                  ]}
                 >
                   <Text style={styles.hostBtnText}>Host a Circle</Text>
                   <ForwardArrowIcon size={16} color="#fff9f0" />
@@ -1653,7 +1700,11 @@ export default function HomeDeskScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Join Circle by code"
                     onPress={handleJoinCode}
-                    style={({ pressed }) => [styles.sitBtnClean, pressed && styles.pressed]}
+                    style={(state) => [
+                      styles.sitBtnClean,
+                      isWebHovered(state) && styles.webHovered,
+                      state.pressed && styles.pressed,
+                    ]}
                   >
                     <Text style={styles.sitBtnText}>Sit</Text>
                   </Pressable>
@@ -1750,7 +1801,7 @@ export default function HomeDeskScreen() {
                 </View>
 
                 <View style={styles.soloFooterStrip}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.soloFooterTitle}>After Hours · Solo Run</Text>
                     <Text style={styles.soloFooterSub}>
                       Beat the Bell waves &amp; Daily Chalkboard
@@ -1761,7 +1812,11 @@ export default function HomeDeskScreen() {
                       hapticImpact(Haptics.ImpactFeedbackStyle.Light);
                       router.push('/solo');
                     }}
-                    style={({ pressed }) => [styles.playSoloBtn, pressed && styles.pressed]}
+                    style={(state) => [
+                      styles.playSoloBtn,
+                      isWebHovered(state) && styles.webHovered,
+                      state.pressed && styles.pressed,
+                    ]}
                   >
                     <Text style={styles.playSoloBtnText}>Play Solo</Text>
                     <ForwardArrowIcon size={14} color="#f8f4ea" />
@@ -1841,7 +1896,7 @@ export default function HomeDeskScreen() {
                         }
                         style={({ pressed }) => [styles.tableCardClean, pressed && styles.pressed]}
                       >
-                        <View style={{ flex: 1 }}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={styles.tableCardName} numberOfLines={1}>
                             {c.title}
                           </Text>
@@ -1902,7 +1957,7 @@ export default function HomeDeskScreen() {
                 </View>
 
                 <View style={styles.curatedBoardsFoot}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.curatedBoardsTitle}>Browse &amp; Build Decks</Text>
                     <Text style={styles.curatedBoardsSub}>
                       Nigeria, Animals, Hardware, Software, History, English + Custom
@@ -1931,6 +1986,9 @@ const styles = StyleSheet.create({
   content: {
     padding: 18,
     gap: 22,
+    width: '100%',
+    maxWidth: 1060,
+    alignSelf: 'center',
   },
   contentLandscape: {
     flexDirection: 'row',
@@ -2701,6 +2759,7 @@ const styles = StyleSheet.create({
   },
   botCard: {
     flex: 1,
+    minWidth: 0,
     minHeight: 102,
     borderWidth: 2,
     borderRadius: 16,
@@ -2857,18 +2916,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
   topBarLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     flex: 1,
+    minWidth: 0,
   },
   topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
+  },
+  installPillBtn: {
+    height: 38,
+    paddingHorizontal: 11,
+    borderRadius: 99,
+    backgroundColor: 'rgba(28, 39, 34, 0.92)',
+    borderWidth: 1.5,
+    borderColor: COLORS.brass,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  installPillBtnHover: {
+    backgroundColor: 'rgba(37, 54, 46, 0.96)',
+    borderColor: '#f5d87a',
+  },
+  installPillBtnBusy: {
+    opacity: 0.72,
+  },
+  installPillText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: '#f5d87a',
+    letterSpacing: 0.2,
   },
   circleNavBtn: {
     width: 38,
@@ -2879,28 +2970,38 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(58, 40, 25, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
     shadowColor: '#000',
     shadowOpacity: 0.2,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   playerPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
+    flexShrink: 1,
+    minWidth: 0,
     backgroundColor: 'rgba(248, 243, 232, 0.95)',
     borderWidth: 1.5,
     borderColor: 'rgba(58, 40, 25, 0.22)',
     borderRadius: 99,
     paddingVertical: 4,
     paddingLeft: 5,
-    paddingRight: 13,
+    paddingRight: 11,
     shadowColor: '#000',
     shadowOpacity: 0.18,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  playerPillTextWrap: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: 165,
   },
   playerPillName: {
     fontSize: 13,
@@ -2993,6 +3094,8 @@ const styles = StyleSheet.create({
   },
   hostBtnClean: {
     flex: 1.15,
+    minWidth: 0,
+    minHeight: 44,
     height: 44,
     borderRadius: 14,
     backgroundColor: '#8f221b',
@@ -3005,6 +3108,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   hostBtnText: {
     fontSize: 14,
@@ -3013,6 +3117,8 @@ const styles = StyleSheet.create({
   },
   joinInlineBox: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -3022,7 +3128,7 @@ const styles = StyleSheet.create({
   },
   joinInlineInput: {
     flex: 1,
-    minWidth: 56,
+    minWidth: 0,
     fontSize: 13.5,
     fontWeight: '700',
     color: COLORS.ink,
@@ -3036,18 +3142,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cloverDeep,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   pinnedHeaderWrap: {
+    width: '100%',
+    maxWidth: 1060,
+    alignSelf: 'center',
     paddingHorizontal: 14,
     paddingTop: 6,
     paddingBottom: 6,
     zIndex: 15,
   },
   pinnedHeaderLandscape: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 1080,
-    paddingHorizontal: 18,
+    paddingHorizontal: 22,
   },
   customizeBoardsBtn: {
     alignSelf: 'flex-start',
@@ -3231,13 +3339,15 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   playSoloBtn: {
-    height: 36,
+    minHeight: 40,
     paddingHorizontal: 13,
     borderRadius: 11,
     backgroundColor: COLORS.cloverDeep,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    flexShrink: 0,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   playSoloBtnText: {
     fontSize: 12.5,
@@ -3609,6 +3719,9 @@ const styles = StyleSheet.create({
     borderColor: '#d9cbb3',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  webHovered: {
+    opacity: 0.92,
   },
   pressed: {
     transform: [{ scale: 0.97 }],
