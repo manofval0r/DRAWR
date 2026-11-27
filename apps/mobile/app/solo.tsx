@@ -56,6 +56,7 @@ import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnH
 import { LivingClover } from '../src/components/LivingClover';
 import { MatchOverIllustration } from '../src/components/MatchOverIllustration';
 import { MechanicalClock, type ClockRarityStamp } from '../src/components/MechanicalClock';
+import { UrgencyVignette } from '../src/components/UrgencyVignette';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import {
@@ -85,7 +86,8 @@ import {
   loadSettings,
   type TypingAssistMode,
 } from '../src/settings';
-import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
+import { useClockIntensity } from '../src/clock-intensity';
+import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 import { useAdaptiveKeyboardLift, useKeyboardInset } from '../src/useKeyboardInset';
 
@@ -337,7 +339,6 @@ export default function SoloAfterHoursScreen() {
   const [clockRarityStamp, setClockRarityStamp] = useState<ClockRarityStamp | null>(null);
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
-  const lastUrgentSecRef = useRef<number>(-1);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rarityStampTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -386,6 +387,14 @@ export default function SoloAfterHoursScreen() {
   const globalDrawsRef = useRef<Map<string, number>>(new Map());
   const runEventsRef = useRef<GhostEvent[]>([]);
   const expiredGuardRef = useRef(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [missShakeTrigger, setMissShakeTrigger] = useState(0);
+  const isValidatingRef = useRef(false);
+  const waveRef = useRef(wave);
+  const phaseStateRef = useRef(phaseState);
+  const soloStreakRef = useRef(0);
+  waveRef.current = wave;
+  phaseStateRef.current = phaseState;
 
   const currentPrompt =
     soloMode === 'daily'
@@ -406,7 +415,7 @@ export default function SoloAfterHoursScreen() {
   ) => {
     setValorSpeech(
       pickBotQuip({
-        bot: 'valor',
+        bot: soloBot,
         event,
         playerLastWord: opts?.playerLastWord,
         playerMissedWord: opts?.playerMissedWord,
@@ -443,9 +452,6 @@ export default function SoloAfterHoursScreen() {
         startBgm(s.bgmTrack);
       }
     });
-    return () => {
-      stopBgm();
-    };
     void AsyncStorage.getItem(GHOST_STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
@@ -453,6 +459,9 @@ export default function SoloAfterHoursScreen() {
         } catch {}
       }
     });
+    return () => {
+      stopBgm();
+    };
   }, []);
 
   const toggleSoloCategory = (cat: CategoryId) => {
@@ -495,7 +504,6 @@ export default function SoloAfterHoursScreen() {
     setClockRarityStamp(null);
     setSayonaraBanner(null);
     setDrawnHistory([]);
-    lastUrgentSecRef.current = -1;
     setDraft('');
     const now = Date.now();
     turnEndsAtRef.current = now + w1.baseDurationMs;
@@ -514,6 +522,7 @@ export default function SoloAfterHoursScreen() {
       return;
     }
     const syncClock = () => {
+      if (isValidatingRef.current) return;
       const tEnd = turnEndsAtRef.current;
       const gEnd = graceEndsAtRef.current;
       if (tEnd === null || gEnd === null) return;
@@ -534,16 +543,14 @@ export default function SoloAfterHoursScreen() {
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
-  useEffect(() => {
-    if (phaseState !== 'playing') return;
-    if (remainingMs > 0 && remainingMs <= 3500) {
-      const sec = Math.ceil(remainingMs / 1000);
-      if (sec !== lastUrgentSecRef.current) {
-        lastUrgentSecRef.current = sec;
-        playSound('urgentTick');
-      }
-    }
-  }, [phaseState, remainingMs]);
+  const intensity = useClockIntensity({
+    active: phaseState === 'playing',
+    isMyTurn: true,
+    remainingMs,
+    totalTurnMs,
+    graceRemainingMs,
+    isPaused: isValidating,
+  });
 
   const finishSoloRun = async (finalScore: number, clearedWaves: number, dOnce: number) => {
     setPhaseState('ended');
@@ -681,7 +688,6 @@ export default function SoloAfterHoursScreen() {
 
     usedKeysRef.current.clear();
     setDrawnHistory([]);
-    lastUrgentSecRef.current = -1;
     expiredGuardRef.current = false;
     const nextW = wave + 1;
     let nextPrompt = dailyDeck[(nextW - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!;
@@ -712,24 +718,55 @@ export default function SoloAfterHoursScreen() {
   };
 
   const handleSubmit = async (overrideText?: string) => {
-    if (phaseState !== 'playing') return;
+    if (phaseState !== 'playing' || isValidatingRef.current) return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) return;
 
+    const submitWave = waveRef.current;
+    let remoteUnreachable = false;
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match) {
-      const appSettings = await loadSettings(AsyncStorage);
-      const remote = await validateAnswerOnline(
-        {
-          questionId: currentPrompt.id,
-          text: raw,
-          usedKeys: Array.from(usedKeysRef.current),
-          playerName: profile?.username ?? 'You',
-          remainingMs,
-        },
-        appSettings.serverHost,
-      );
-      if (remote?.valid && remote.canonical) {
+      isValidatingRef.current = true;
+      setIsValidating(true);
+      const waitStart = Date.now();
+      let remote: Awaited<ReturnType<typeof validateAnswerOnline>> = null;
+      try {
+        const appSettings = await loadSettings(AsyncStorage);
+        remote = await validateAnswerOnline(
+          {
+            questionId: currentPrompt.id,
+            text: raw,
+            usedKeys: Array.from(usedKeysRef.current),
+            playerName: profile?.username ?? 'You',
+            remainingMs,
+          },
+          appSettings.serverHost,
+        );
+      } finally {
+        const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
+        if (
+          waveRef.current === submitWave &&
+          phaseStateRef.current === 'playing' &&
+          !expiredGuardRef.current &&
+          turnEndsAtRef.current !== null &&
+          graceEndsAtRef.current !== null
+        ) {
+          turnEndsAtRef.current += pausedMs;
+          graceEndsAtRef.current += pausedMs;
+        }
+        isValidatingRef.current = false;
+        setIsValidating(false);
+      }
+      if (
+        waveRef.current !== submitWave ||
+        phaseStateRef.current !== 'playing' ||
+        expiredGuardRef.current
+      ) {
+        return;
+      }
+      if (remote === null) {
+        remoteUnreachable = true;
+      } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
         match = {
@@ -748,12 +785,15 @@ export default function SoloAfterHoursScreen() {
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
-      setDraft('');
+      soloStreakRef.current = 0;
+      setMissShakeTrigger((n) => n + 1);
       sayAsValor('player_miss', { playerMissedWord: raw });
       showTimedNotice(
         match
           ? `"${match.answer.canonical}" already drawn.`
-          : `"${raw}" did not match. Keep trying.`,
+          : remoteUnreachable
+            ? 'Judge unreachable — check connection or try another.'
+            : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }
@@ -772,16 +812,31 @@ export default function SoloAfterHoursScreen() {
     if (!canAcceptSoloTier(waveSpec, scored.tier)) {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
-      setDraft('');
+      soloStreakRef.current = 0;
+      setMissShakeTrigger((n) => n + 1);
       sayAsValor('player_miss', { playerMissedWord: match.answer.canonical });
       showTimedNotice('Boss Wave: Common words are locked out. Go rarer.');
       return;
     }
 
+    soloStreakRef.current += 1;
+
     usedKeysRef.current.add(match.canonicalKey);
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
-    playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
-    triggerClockRarityStamp(scored.tier, match.answer.canonical, scored.points);
+    if (scored.isBuzzerBeater) {
+      playSound('buzzerBeater');
+      hapticNotify(Haptics.NotificationFeedbackType.Success);
+    } else if (scored.leavesInkMark) {
+      playSound('rareStamp');
+    } else {
+      playAcceptChime(soloStreakRef.current);
+    }
+    triggerClockRarityStamp(
+      scored.tier,
+      match.answer.canonical,
+      scored.points,
+      scored.isBuzzerBeater ? 'BUZZER BEATER!' : undefined,
+    );
     setDrawnHistory((prev) => [
       ...prev,
       {
@@ -994,18 +1049,26 @@ export default function SoloAfterHoursScreen() {
       >
         {/* Classroom Tabletop */}
         <View style={styles.boardCard}>
+          <UrgencyVignette
+            color={intensity.vignetteColor}
+            maxOpacity={intensity.vignetteMaxOpacity}
+            beatNonce={intensity.beatNonce}
+          />
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={soloMode === 'daily' ? [currentPrompt.category] : selectedCats}
-            showStickers={!isLandscape || isDesktopWeb}
+            showStickers={phaseState !== 'playing' && (!isLandscape || isDesktopWeb)}
           />
 
           <View style={styles.floatingRow}>
             <Pressable
+              hitSlop={6}
+              accessibilityLabel="Back to Home"
+              accessibilityRole="button"
               onPress={() => router.back()}
               style={[styles.floatBtn, soloBot === 'loki' && styles.floatBtnDark]}
             >
-              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#86efac' : COLORS.ink} />
+              <BackArrowIcon size={16} color={soloBot === 'loki' ? '#f6d57a' : COLORS.ink} />
             </Pressable>
             <View
               style={[
@@ -1040,6 +1103,9 @@ export default function SoloAfterHoursScreen() {
               </View>
             )}
             <Pressable
+              hitSlop={6}
+              accessibilityLabel="View VP Progress"
+              accessibilityRole="button"
               onPress={() => router.push('/progress')}
               style={[
                 styles.floatBtn,
@@ -1048,14 +1114,14 @@ export default function SoloAfterHoursScreen() {
                 { marginLeft: 'auto' },
               ]}
             >
-              <TrophyIcon size={14} color={soloBot === 'loki' ? '#86efac' : COLORS.ink} />
+              <TrophyIcon size={14} color={soloBot === 'loki' ? '#f6d57a' : COLORS.ink} />
               <Text style={[styles.floatBtnText, soloBot === 'loki' && styles.floatBtnTextDark]}>
                 {olaProgress.currentOla} VP
               </Text>
             </Pressable>
           </View>
 
-          {/* Integrated Valor / Loki Desk-Surface Inlay harmonized with top floating pills */}
+          {/* Compact Opposing Seat Rival Strip (zero dead void, includes Past-You ghost pace chip) */}
           {(!isLandscape || isDesktopWeb) ? (
             <View style={styles.valorDeskSlot}>
               <BotDeskSidePanel
@@ -1068,7 +1134,14 @@ export default function SoloAfterHoursScreen() {
                 compact={!isDesktopWeb}
                 integrated
                 ultraCompact={isTightVertical}
-                topClearance={48}
+                topClearance={44}
+                paceBadge={
+                  ghostEvt
+                    ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
+                    : ghost
+                      ? `Best ${ghost.bestScore} pts`
+                      : 'First Run'
+                }
               />
             </View>
           ) : (
@@ -1080,6 +1153,13 @@ export default function SoloAfterHoursScreen() {
                 isThinking={phaseState === 'playing' && waveSpec.isBossWave}
                 siphonActive={soloBot === 'loki' && phaseState === 'playing' && waveSpec.isBossWave}
                 landscapeStrip
+                paceBadge={
+                  ghostEvt
+                    ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
+                    : ghost
+                      ? `Best ${ghost.bestScore} pts`
+                      : 'First Run'
+                }
               />
             </View>
           )}
@@ -1088,33 +1168,10 @@ export default function SoloAfterHoursScreen() {
             style={[
               styles.soloStage,
               isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape,
-              isTightVertical && { gap: 4, paddingVertical: 2 },
+              isTightVertical && { gap: 4, paddingVertical: 4 },
             ]}
           >
-            {/* Past-You Translucent Ghost Seat across the desk */}
-            <View style={styles.ghostSeat}>
-              <View style={{ opacity: 0.45 }}>
-                <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 32 : 42} />
-              </View>
-              <Text style={styles.ghostLabel} maxFontSizeMultiplier={1.08} numberOfLines={1}>
-                {isTightVertical
-                  ? ghost
-                    ? `Past · ${ghost.bestScore}`
-                    : 'Past You'
-                  : ghost
-                    ? `Past You (Best ${ghost.bestScore})`
-                    : 'Past You (First Run)'}
-              </Text>
-              {ghostEvt && !isTightVertical && (
-                <View style={styles.ghostSlip}>
-                  <Text style={styles.ghostSlipText} maxFontSizeMultiplier={1.08}>
-                    {ghostEvt.word} · +{ghostEvt.points}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* Center Brass Clock */}
+            {/* Center Brass Clock — unobstructed sweep */}
             <MechanicalClock
               targetAngleDeg={180}
               remainingMs={remainingMs}
@@ -1124,18 +1181,19 @@ export default function SoloAfterHoursScreen() {
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
-              size={isTightVertical ? 88 : isLandscape && !isDesktopWeb ? 114 : 132}
+              size={isTightVertical ? 96 : isLandscape && !isDesktopWeb ? 118 : 138}
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
               rarityStamp={clockRarityStamp}
+              beatNonce={intensity.beatNonce}
             />
 
-            {/* Your Seat + Living Clover */}
+            {/* Your Seat + Living Clover (never clipped behind stickers) */}
             <View style={styles.mySeat}>
               <LivingClover leaves={leaves} size={isTightVertical ? 22 : 28} />
               <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 34 : 44} isActive={phaseState === 'playing'} />
-              <Text style={styles.myName} maxFontSizeMultiplier={1.08} numberOfLines={1}>
+              <Text style={styles.myName} maxFontSizeMultiplier={1.15} numberOfLines={1}>
                 {profile?.username ?? 'You'}
               </Text>
             </View>
@@ -1430,6 +1488,8 @@ export default function SoloAfterHoursScreen() {
                 useSystemKeyboard={useSystemKeyboard}
                 onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                 canSubmit
+                isValidating={isValidating}
+                missShakeTrigger={missShakeTrigger}
                 landscapeSplit={isLandscape && !isDesktopWeb}
                 desktopWeb={isDesktopWeb}
                 suggestions={suggestions}
@@ -1502,11 +1562,11 @@ const styles = StyleSheet.create({
     zIndex: 18,
   },
   floatBtnDark: {
-    backgroundColor: 'rgba(6, 20, 14, 0.92)',
-    borderColor: 'rgba(74, 222, 128, 0.58)',
+    backgroundColor: 'rgba(25, 29, 34, 0.94)',
+    borderColor: 'rgba(213, 163, 66, 0.65)',
   },
   floatBtnTextDark: {
-    color: '#ecfdf5',
+    color: '#f6efe1',
   },
   sayonaraOverlay: {
     position: 'absolute',
@@ -1623,15 +1683,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
   },
-  ghostSeat: { alignItems: 'center', gap: 2 },
-  ghostLabel: { fontSize: 11, fontWeight: '800', color: COLORS.inkSoft },
-  ghostSlip: {
-    backgroundColor: 'rgba(32, 54, 42, 0.85)',
-    borderRadius: 7,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  ghostSlipText: { color: '#f4e6b4', fontSize: 10.5, fontWeight: '800' },
   mySeat: { alignItems: 'center', gap: 2 },
   myName: { fontSize: 12, fontWeight: '900', color: COLORS.ink },
   controlsCol: { gap: 7 },

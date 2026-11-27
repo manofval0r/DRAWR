@@ -41,6 +41,7 @@ import {
   type OtaUpdateState,
 } from '../ota-updates';
 import { encodeQrMatrix } from '../qr-matrix';
+import { computeClockIntensityProfile } from '@deepcut/shared';
 import { loadMatchHistory, recordMatchHistory, summarizeMatchHistory } from '../match-history';
 import {
   getBgmTrack,
@@ -502,5 +503,58 @@ describe('Mobile guest profile & deep-link helpers', () => {
     expect(updated.defaultSystemKeyboard).toBe(true);
     expect(updated.customSayonaraMessage).toBe('Catch you on the next bell!');
     expect(updated.bgmTrack).toBe('clock_sprint');
+  });
+
+  it('escalates clock intensity cleanly across steady -> rising -> adrenaline -> grace phases', () => {
+    const idle = computeClockIntensityProfile({
+      active: false,
+      remainingMs: 15_000,
+      totalTurnMs: 20_000,
+      graceRemainingMs: 2_000,
+    });
+    expect(idle.level).toBe('idle');
+    expect(idle.tickIntervalMs).toBe(0);
+
+    const steady = computeClockIntensityProfile({
+      active: true,
+      remainingMs: 16_000,
+      totalTurnMs: 20_000,
+      graceRemainingMs: 2_000,
+    });
+    expect(steady.level).toBe('steady');
+    expect(steady.tickIntervalMs).toBe(1000);
+    expect(steady.heartbeatActive).toBe(false);
+
+    const rising = computeClockIntensityProfile({
+      active: true,
+      remainingMs: 9_000,
+      totalTurnMs: 20_000,
+      graceRemainingMs: 2_000,
+    });
+    expect(rising.level).toBe('rising');
+    expect(rising.tickIntervalMs).toBe(650);
+    expect(rising.heartbeatActive).toBe(true);
+    expect(rising.vignetteMaxOpacity).toBeGreaterThan(0);
+
+    const adrenaline = computeClockIntensityProfile({
+      active: true,
+      remainingMs: 4_000,
+      totalTurnMs: 20_000,
+      graceRemainingMs: 2_000,
+    });
+    expect(adrenaline.level).toBe('adrenaline');
+    expect(adrenaline.tickIntervalMs).toBe(360);
+    expect(adrenaline.heartbeatActive).toBe(true);
+    expect(adrenaline.vignetteMaxOpacity).toBeGreaterThan(rising.vignetteMaxOpacity);
+
+    const grace = computeClockIntensityProfile({
+      active: true,
+      remainingMs: 0,
+      totalTurnMs: 20_000,
+      graceRemainingMs: 1_500,
+    });
+    expect(grace.level).toBe('grace');
+    expect(grace.tickIntervalMs).toBe(250);
+    expect(grace.vignetteMaxOpacity).toBeGreaterThan(adrenaline.vignetteMaxOpacity);
   });
 });

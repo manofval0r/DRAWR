@@ -234,4 +234,37 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(floorEntry?.ola).toBe(900);
     expect(floorEntry?.vp).toBe(900);
   });
+
+  it('rejects wildly forged leaderboard scores and VP payloads with 400', async () => {
+    const { env } = createMockEnv();
+
+    const badDaily = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/daily-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: 'attacker_01',
+          username: 'Cheater',
+          score: 999999,
+          vp: 1200,
+        }),
+      }),
+      env,
+    );
+    expect(badDaily.status).toBe(400);
+
+    const badOla = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: 'attacker_01',
+          username: 'Cheater',
+          vp: 999999,
+        }),
+      }),
+      env,
+    );
+    expect(badOla.status).toBe(400);
+  });
 });

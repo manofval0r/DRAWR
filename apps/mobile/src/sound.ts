@@ -1,17 +1,23 @@
 /**
  * Procedural Tabletop Sound Engine for Deepcut:
- * - Web: zero-latency Web Audio API synthesis (brass clock ticks, chalk key taps,
- *   wooden thud on miss, harmonic chime on accept, wax-seal stamp on Phantom/Drawn Once,
- *   warm classroom school bell on wave clear / timeout).
- * - iOS / Android Expo Go: generates tiny cached 16-bit mono WAV data URIs in pure TS
- *   and plays via `expo-audio` with zero external MP3 bloat.
+ * - Web: zero-latency Web Audio API synthesis (mechanical brass tick/tock escapement,
+ *   visceral sub-bass "lub-dub" heartbeat, rising urgency ticks, Loki clock-siphon snap,
+ *   pentatonic streak accept chimes, buzzer-beater relief triad, wax-seal stamp, school bell).
+ * - iOS / Android: synthesizes cached 16-bit mono WAV data URIs and plays via a fixed
+ *   pre-allocated `expo-audio` player pool (`seekTo(0); play()`) to prevent Android
+ *   AudioTrack exhaustion during fast typing and 240 BPM countdown escalation.
  */
 export type SoundEffect =
   | 'key'
   | 'tick'
+  | 'tock'
+  | 'heartbeat'
   | 'urgentTick'
   | 'wrong'
   | 'accept'
+  | 'acceptHigh'
+  | 'buzzerBeater'
+  | 'clockSiphon'
   | 'rareStamp'
   | 'bell'
   | 'reaction';
@@ -68,7 +74,9 @@ function getWebAudioContext(): AudioContext | null {
   return webAudioCtx;
 }
 
-function playWebEffect(effect: SoundEffect): void {
+const STREAK_PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5] as const;
+
+function playWebEffect(effect: SoundEffect, streak = 1): void {
   const ctx = getWebAudioContext();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -86,10 +94,10 @@ function playWebEffect(effect: SoundEffect): void {
     osc.type = type;
     osc.frequency.setValueAtTime(freqStart, now + delay);
     if (freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + delay + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(36, freqEnd), now + delay + duration);
     }
     gain.gain.setValueAtTime(0.0001, now + delay);
-    gain.gain.linearRampToValueAtTime(gainPeak, now + delay + 0.008);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + delay + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -99,24 +107,54 @@ function playWebEffect(effect: SoundEffect): void {
 
   switch (effect) {
     case 'key':
-      tone(620, 320, 0.032, 'triangle', 0.06);
+      tone(640, 310, 0.028, 'triangle', 0.06);
       break;
     case 'tick':
-      tone(1150, 740, 0.028, 'sine', 0.045);
+      // Crisp high brass escapement click
+      tone(1320, 760, 0.024, 'triangle', 0.055);
+      tone(2400, 1400, 0.012, 'sine', 0.025);
+      break;
+    case 'tock':
+      // Slightly deeper paired escapement tock
+      tone(920, 540, 0.028, 'triangle', 0.052);
+      tone(1750, 980, 0.012, 'sine', 0.02);
+      break;
+    case 'heartbeat':
+      // Visceral "lub-dub" pump-pump: warm low fundamental + audible phone-speaker overtone
+      tone(98, 46, 0.115, 'sine', 0.22, 0);
+      tone(196, 92, 0.085, 'triangle', 0.07, 0);
+      tone(128, 62, 0.09, 'sine', 0.16, 0.145);
+      tone(240, 118, 0.065, 'triangle', 0.055, 0.145);
       break;
     case 'urgentTick':
-      tone(1520, 980, 0.045, 'triangle', 0.09);
+      tone(1880, 1120, 0.038, 'triangle', 0.11);
+      tone(2850, 1900, 0.02, 'sine', 0.055);
+      break;
+    case 'clockSiphon':
+      // Metallic spring-rewind snap when Loki steals clock time
+      tone(940, 260, 0.19, 'sawtooth', 0.09);
+      tone(1420, 480, 0.14, 'triangle', 0.075, 0.03);
       break;
     case 'wrong':
       tone(190, 110, 0.14, 'sawtooth', 0.09);
       tone(140, 88, 0.14, 'triangle', 0.08, 0.03);
       break;
     case 'accept':
-      tone(523.25, 523.25, 0.12, 'triangle', 0.09);
-      tone(659.25, 659.25, 0.16, 'triangle', 0.09, 0.055);
+    case 'acceptHigh': {
+      const idx = Math.min(STREAK_PENTATONIC_HZ.length - 1, Math.max(0, streak - 1));
+      const root = effect === 'acceptHigh' ? STREAK_PENTATONIC_HZ[Math.min(5, Math.max(2, idx))]! : STREAK_PENTATONIC_HZ[idx]!;
+      tone(root, root, 0.11, 'triangle', 0.095);
+      tone(root * 1.25, root * 1.25, 0.16, 'triangle', 0.095, 0.05);
+      break;
+    }
+    case 'buzzerBeater':
+      // Dramatic last-second rescue chord
+      tone(140, 72, 0.14, 'sine', 0.18, 0);
+      tone(523.25, 523.25, 0.2, 'triangle', 0.11, 0.02);
+      tone(783.99, 783.99, 0.24, 'triangle', 0.11, 0.075);
+      tone(1046.5, 1046.5, 0.34, 'sine', 0.11, 0.13);
       break;
     case 'rareStamp':
-      // Wax seal thump + brass harmonic shimmer
       tone(160, 72, 0.16, 'sine', 0.16);
       tone(587.33, 587.33, 0.22, 'triangle', 0.1, 0.04);
       tone(880, 880, 0.28, 'sine', 0.1, 0.1);
@@ -133,7 +171,7 @@ function playWebEffect(effect: SoundEffect): void {
   }
 }
 
-// --- Native iOS / Android PCM WAV Synthesizer (via expo-audio) ---
+// --- Native iOS / Android PCM WAV Synthesizer + Fixed Player Pool (via expo-audio) ---
 const nativeWavCache = new Map<SoundEffect, string>();
 
 function encodeWavBase64(samples: Float32Array, sampleRate = 16000): string {
@@ -150,8 +188,8 @@ function encodeWavBase64(samples: Float32Array, sampleRate = 16000): string {
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
   view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // mono
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true);
@@ -178,30 +216,86 @@ function buildNativeWav(effect: SoundEffect): string {
   if (cached) return cached;
 
   const sr = 16000;
-  const spec: Record<SoundEffect, { dur: number; freqs: number[]; amp: number }> = {
-    key: { dur: 0.035, freqs: [520], amp: 0.25 },
-    tick: { dur: 0.03, freqs: [1050], amp: 0.2 },
-    urgentTick: { dur: 0.05, freqs: [1480], amp: 0.35 },
-    wrong: { dur: 0.14, freqs: [170, 125], amp: 0.32 },
-    accept: { dur: 0.16, freqs: [523, 659], amp: 0.3 },
-    rareStamp: { dur: 0.3, freqs: [587, 880, 1175], amp: 0.36 },
-    bell: { dur: 0.35, freqs: [784, 1568], amp: 0.34 },
-    reaction: { dur: 0.09, freqs: [740, 920], amp: 0.24 },
-  };
+  let samples: Float32Array;
 
-  const { dur, freqs, amp } = spec[effect];
-  const len = Math.floor(sr * dur);
-  const samples = new Float32Array(len);
-
-  for (let i = 0; i < len; i++) {
-    const t = i / sr;
-    const env = Math.min(1, t / 0.006) * Math.exp((-t / dur) * 5.2);
-    let val = 0;
-    for (let fIdx = 0; fIdx < freqs.length; fIdx++) {
-      const f = freqs[fIdx]!;
-      val += Math.sin(2 * Math.PI * f * t) / freqs.length;
+  if (effect === 'heartbeat') {
+    // Double-thump "lub-dub" (S1 at 0ms + S2 at 145ms) with warm 2nd harmonic for phone speakers
+    const dur = 0.27;
+    const len = Math.floor(sr * dur);
+    samples = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      let val = 0;
+      if (t < 0.12) {
+        const f = 98 * Math.exp(-t * 6.2);
+        const env = Math.min(1, t / 0.008) * Math.exp(-t * 28);
+        val += (Math.sin(2 * Math.PI * f * t) * 0.78 + Math.sin(4 * Math.PI * f * t) * 0.28) * env * 0.62;
+      }
+      if (t >= 0.145 && t < 0.255) {
+        const dt = t - 0.145;
+        const f = 132 * Math.exp(-dt * 6.8);
+        const env = Math.min(1, dt / 0.007) * Math.exp(-dt * 34);
+        val += (Math.sin(2 * Math.PI * f * dt) * 0.75 + Math.sin(4 * Math.PI * f * dt) * 0.25) * env * 0.48;
+      }
+      samples[i] = Math.max(-0.95, Math.min(0.95, val));
     }
-    samples[i] = val * env * amp;
+  } else if (effect === 'tick' || effect === 'tock' || effect === 'urgentTick') {
+    // Crisp percussive escapement click (damped resonant body + micro-click transient)
+    const dur = effect === 'urgentTick' ? 0.042 : 0.03;
+    const baseFreq = effect === 'urgentTick' ? 1960 : effect === 'tick' ? 1280 : 880;
+    const amp = effect === 'urgentTick' ? 0.44 : effect === 'tick' ? 0.28 : 0.25;
+    const len = Math.floor(sr * dur);
+    samples = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const clickEnv = Math.exp(-t * 240);
+      const bodyEnv = Math.min(1, t / 0.002) * Math.exp(-t * 110);
+      // Deterministic pseudo-noise click burst in first 3ms
+      const noise = Math.sin(i * 12.9898) * 43758.5453;
+      const frac = (noise - Math.floor(noise)) * 2 - 1;
+      const body = Math.sin(2 * Math.PI * baseFreq * t) + 0.35 * Math.sin(2 * Math.PI * baseFreq * 1.62 * t);
+      samples[i] = Math.max(-0.95, Math.min(0.95, (body * bodyEnv * 0.78 + frac * clickEnv * 0.45) * amp));
+    }
+  } else if (effect === 'clockSiphon') {
+    // Descending brass spring-rewind ratchet
+    const dur = 0.22;
+    const len = Math.floor(sr * dur);
+    samples = new Float32Array(len);
+    let phase = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const freq = 960 * Math.exp(-t * 5.8);
+      phase += (2 * Math.PI * freq) / sr;
+      const ratchet = 0.75 + 0.25 * Math.sin(2 * Math.PI * 38 * t);
+      const env = Math.min(1, t / 0.008) * Math.exp(-t * 11);
+      samples[i] = Math.max(-0.9, Math.min(0.9, Math.sin(phase) * ratchet * env * 0.4));
+    }
+  } else {
+    const spec: Record<
+      Exclude<SoundEffect, 'heartbeat' | 'tick' | 'tock' | 'urgentTick' | 'clockSiphon'>,
+      { dur: number; freqs: number[]; amp: number }
+    > = {
+      key: { dur: 0.032, freqs: [560, 840], amp: 0.24 },
+      wrong: { dur: 0.14, freqs: [175, 128], amp: 0.34 },
+      accept: { dur: 0.16, freqs: [523, 659], amp: 0.32 },
+      acceptHigh: { dur: 0.18, freqs: [784, 1046], amp: 0.34 },
+      buzzerBeater: { dur: 0.34, freqs: [523, 784, 1046], amp: 0.42 },
+      rareStamp: { dur: 0.3, freqs: [587, 880, 1175], amp: 0.38 },
+      bell: { dur: 0.36, freqs: [784, 1568], amp: 0.36 },
+      reaction: { dur: 0.09, freqs: [740, 920], amp: 0.24 },
+    };
+    const { dur, freqs, amp } = spec[effect];
+    const len = Math.floor(sr * dur);
+    samples = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const env = Math.min(1, t / 0.006) * Math.exp((-t / dur) * 5.2);
+      let val = 0;
+      for (let fIdx = 0; fIdx < freqs.length; fIdx++) {
+        val += Math.sin(2 * Math.PI * freqs[fIdx]! * t) / freqs.length;
+      }
+      samples[i] = val * env * amp;
+    }
   }
 
   const uri = encodeWavBase64(samples, sr);
@@ -209,9 +303,22 @@ function buildNativeWav(effect: SoundEffect): string {
   return uri;
 }
 
+interface NativeAudioPlayerLike {
+  play: () => void;
+  pause?: () => void;
+  release?: () => void;
+  seekTo?: (seconds: number) => void;
+  loop?: boolean;
+}
+
 let nativeAudioMod: {
-  createAudioPlayer?: (source: { uri: string }) => { play: () => void; release?: () => void };
+  createAudioPlayer?: (source: { uri: string }) => NativeAudioPlayerLike;
 } | null = null;
+
+// Fixed pre-allocated native player pool (prevents Android AudioTrack exhaustion)
+const nativePlayerPool = new Map<SoundEffect, NativeAudioPlayerLike[]>();
+const nativePoolCursor = new Map<SoundEffect, number>();
+const FAST_POLY_EFFECTS = new Set<SoundEffect>(['key', 'tick', 'tock', 'urgentTick', 'heartbeat']);
 
 function playNativeEffect(effect: SoundEffect): void {
   try {
@@ -220,16 +327,23 @@ function playNativeEffect(effect: SoundEffect): void {
       nativeAudioMod = require('expo-audio') as typeof nativeAudioMod;
     }
     if (!nativeAudioMod?.createAudioPlayer) return;
-    const uri = buildNativeWav(effect);
-    const player = nativeAudioMod.createAudioPlayer({ uri });
-    player.play();
-    setTimeout(() => {
-      try {
-        player.release?.();
-      } catch {
-        // ignore release errors
+
+    const poolSize = FAST_POLY_EFFECTS.has(effect) ? 2 : 1;
+    let pool = nativePlayerPool.get(effect);
+    if (!pool) {
+      const uri = buildNativeWav(effect);
+      pool = [];
+      for (let i = 0; i < poolSize; i++) {
+        pool.push(nativeAudioMod.createAudioPlayer({ uri }));
       }
-    }, 650);
+      nativePlayerPool.set(effect, pool);
+    }
+
+    const idx = (nativePoolCursor.get(effect) ?? 0) % pool.length;
+    nativePoolCursor.set(effect, idx + 1);
+    const player = pool[idx]!;
+    player.seekTo?.(0);
+    player.play();
   } catch {
     // Graceful no-op in tests or unsupported environments
   }
@@ -248,8 +362,24 @@ export function playSound(effect: SoundEffect): void {
   }
 }
 
+/**
+ * Plays a streak-escalating accept chime (climbs a pentatonic scale on web;
+ * steps up to a brighter harmonic chime on native once streak >= 3).
+ */
+export function playAcceptChime(streak = 1): void {
+  if (!soundEnabled) return;
+  try {
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      playWebEffect(streak >= 3 ? 'acceptHigh' : 'accept', streak);
+    } else if (typeof navigator !== 'undefined' && navigator.product === 'ReactNative') {
+      playNativeEffect(streak >= 3 ? 'acceptHigh' : 'accept');
+    }
+  } catch {
+    // Never interrupt gameplay
+  }
+}
+
 // --- Procedural Tabletop Ambient BGM Loop Controller ---
-// Soft, non-intrusive Web Audio chord & pulse patterns on web; safe state toggle on native.
 const BGM_PATTERNS: Record<
   BgmTrack,
   {
@@ -260,7 +390,6 @@ const BGM_PATTERNS: Record<
     wave: OscillatorType;
   }
 > = {
-  // Warm Rhodes-like study chords: Cmaj7 -> Am7 -> Fmaj7 -> G6
   study_desk: {
     stepMs: 2200,
     gainPeak: 0.026,
@@ -272,7 +401,6 @@ const BGM_PATTERNS: Record<
       [196.0, 246.94, 293.66, 329.63],
     ],
   },
-  // Gentle tabletop lo-fi chord groove with soft marimba-like pulse
   chalkboard_groove: {
     stepMs: 920,
     gainPeak: 0.024,
@@ -285,7 +413,6 @@ const BGM_PATTERNS: Record<
     ],
     pulseNote: [587.33, 523.25, 440.0, 493.88],
   },
-  // Crisp, focused tabletop clock sprint pulse
   clock_sprint: {
     stepMs: 560,
     gainPeak: 0.022,
@@ -348,7 +475,7 @@ function scheduleWebBgmStep(track: BgmTrack, stepIndex: number): void {
   }
 }
 
-let nativeBgmPlayer: { play: () => void; pause?: () => void; release?: () => void; loop?: boolean } | null = null;
+let nativeBgmPlayer: NativeAudioPlayerLike | null = null;
 const nativeBgmWavCache = new Map<BgmTrack, string>();
 
 function buildNativeBgmLoopWav(track: BgmTrack): string {
@@ -356,7 +483,7 @@ function buildNativeBgmLoopWav(track: BgmTrack): string {
   if (cached) return cached;
 
   const pattern = BGM_PATTERNS[track];
-  const sr = 12000; // Crisp 12kHz mono PCM with smooth zero-click loop boundaries
+  const sr = 12000;
   const stepSec = Math.min(1.4, Math.max(0.5, pattern.stepMs / 1000));
   const totalSec = stepSec * pattern.chords.length;
   const totalSamples = Math.floor(sr * totalSec);
@@ -457,12 +584,7 @@ export function startBgm(track?: BgmTrack): void {
       }
       if (nativeAudioMod?.createAudioPlayer) {
         const uri = buildNativeBgmLoopWav(activeBgmTrack);
-        const player = nativeAudioMod.createAudioPlayer({ uri }) as unknown as {
-          play: () => void;
-          pause?: () => void;
-          release?: () => void;
-          loop?: boolean;
-        };
+        const player = nativeAudioMod.createAudioPlayer({ uri });
         player.loop = true;
         player.play();
         nativeBgmPlayer = player;

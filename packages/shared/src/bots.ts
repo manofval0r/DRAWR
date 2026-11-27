@@ -266,29 +266,25 @@ export function pickBotQuip(input: PickBotQuipInput): string {
       case 'match_start':
         return chooseLine(
           [
-            'Fresh slate, steady breath. Take the clean lines first and build your rhythm.',
-            'Welcome to the Practice Desk. No rush — reach for the deeper cuts when you feel ready.',
-            'Good to share a desk with you. Let us see what rare ink turns up today.',
+            'Fresh slate. Take clean lines first and find your pace.',
+            'Welcome to the desk. Reach for deeper cuts when ready.',
+            'Good to share a desk. Let us see what rare ink shows up.',
           ],
           input.seed,
         );
       case 'player_common':
         return chooseLine(
           [
-            last
-              ? `"${last}" keeps the clover safe. Next turn, try one step further off the beaten path.`
-              : 'Safe pick — keeps your streak alive while you scan for rarer words.',
-            'Solid footing. Safe answers buy you breathing room for the big rarity swings.',
+            last ? `"${last}" keeps you safe. Go one step rarer next.` : 'Safe pick. Keeps your streak alive.',
+            'Solid footing. Now swing for a rarer cut.',
           ],
           input.seed,
         );
       case 'player_clever':
         return chooseLine(
           [
-            last
-              ? `Nice read with "${last}". That is the exact pace that climbs the board.`
-              : 'Clever pull — right in the sweet spot.',
-            'Clean recall. You are starting to find the quieter corners of the deck.',
+            last ? `Nice read with "${last}". Clean pace.` : 'Clever pull — right in the sweet spot.',
+            'Sharp recall. You are finding the quieter corners.',
           ],
           input.seed,
         );
@@ -296,150 +292,120 @@ export function pickBotQuip(input: PickBotQuipInput): string {
       case 'player_phantom':
         return chooseLine(
           [
-            last
-              ? `"${last}" was a genuine deep cut. That is desk-craft right there.`
-              : 'Outstanding pull — hardly anyone reaches for that one under a live clock.',
-            last
-              ? `I did not even have "${last}" on my scratchpad. Well played.`
-              : 'Rare ink on the board. Keep trusting that instinct.',
+            last ? `"${last}" is a genuine deep cut. Well played.` : 'Outstanding pull under a live clock.',
+            last ? `Did not even have "${last}" on my pad. Bravo.` : 'Rare ink on the board. Trust that instinct.',
           ],
           input.seed,
         );
       case 'player_miss':
         return chooseLine(
           [
-            missed
-              ? `"${missed}" was close in spirit — shake it off and grab the next clean match.`
-              : 'Happens to every sharp desk. Reset and focus on the next prompt.',
-            'No harm done. Slow the fingers by half a beat and let the word settle.',
+            missed ? `"${missed}" missed — tweak it or grab a clean match.` : 'Shake it off. Grab the next clean word.',
+            'No harm done. Steady breath and try again.',
           ],
           input.seed,
         );
       case 'player_timeout':
         return chooseLine(
           [
-            'Clock slipped away on that one. Bank an easy word early if the prompt feels tight.',
-            'Tough buzzer. Keep your next answer short and certain to steady the tempo.',
+            'Clock slipped away. Bank a quick word early if tight.',
+            'Tough buzzer. Keep the next answer short and certain.',
           ],
           input.seed,
         );
       case 'clock_shrink':
-        return 'No clock tricks on my desk — take your full turn and think clearly.';
+        return 'No clock tricks on my desk — take your full turn.';
       case 'bot_turn':
         return chooseLine(
           [
-            'I will take a modest line here and leave the deeper cuts open for you.',
-            'Let me jot down a steady answer so we keep the round moving.',
+            'Taking a modest line and leaving deeper cuts open.',
+            'Jotting a steady word to keep the round moving.',
           ],
           input.seed,
         );
       case 'player_win':
         return chooseLine(
           [
-            last
-              ? `Well earned — closing with "${last}" sealed the desk cleanly.`
-              : 'Great round. Your recall looked sharper every wave.',
-            'You owned the chalkboard today. Ready for Loki whenever you want more heat.',
+            last ? `Closing with "${last}" sealed it cleanly.` : 'Great round. Sharper every wave.',
+            'You owned the board. Ready for Loki when you want heat.',
           ],
           input.seed,
         );
       case 'bot_win':
         return chooseLine(
           [
-            'I edged this one out, mostly on patience. Run it back — you were right there.',
-            'Close desk. One rarer pull in the middle waves flips that entire result.',
+            'Edged that one on patience. Run it back.',
+            'Close desk. One rarer pull flips that whole match.',
           ],
           input.seed,
         );
       case 'practice_tip':
         return chooseLine(
           [
-            'Practice Desk tip: one Obscure word outscores three safe ones — mix safety with ambition.',
-            'Practice Desk tip: watch the category phrasing closely; aliases and shorthand count too.',
-            'Practice Desk tip: when you are ahead on leaves, swing for Phantom territory.',
+            'Tip: one Obscure word outscores three safe ones.',
+            'Tip: aliases and shorthand count too.',
+            'Tip: ahead on leaves? Swing for Phantom ink.',
           ],
           input.seed,
         );
     }
   }
 
-  // Loki — razor-sharp rival with dynamic memory callbacks, roasts, and begrudging respect
+  // Loki — razor-sharp rival with crisp, never-truncated taunts
   switch (input.event) {
     case 'match_start':
       return chooseLine(
         [
-          'Hope you stretched your thumbs. I do not leave common words on the table.',
-          'Welcome to my desk. Play safe and I outscore you; play fast and I steal your clock.',
-          'Valor was the warm-up. Let us see how your Valoran Points hold up under real pressure.',
+          'Stretch your thumbs. I never leave rare words behind.',
+          'Play safe and I outscore you. Get hot and I steal time.',
+          'Valor was warm-up. Let us test your nerves on my clock.',
         ],
         input.seed,
       );
     case 'player_common':
       return chooseLine(
         [
-          last
-            ? `"${last}"? Really? That is textbook front-page trivia. Dig deeper.`
-            : 'Play-it-safe trivia. Keep feeding me commons and I will lap you.',
-          leading && last
-            ? `Enjoying that lead with "${last}"? Try something the rest of the room has not memorized.`
-            : 'Safe ink buys survival, not respect.',
+          last ? `"${last}"? Textbook trivia. Dig deeper.` : 'Safe trivia. Keep that up and I will lap you.',
+          leading && last ? `Leading with "${last}"? Try something rare.` : 'Safe ink buys survival, not respect.',
         ],
         input.seed,
       );
     case 'player_clever':
       return chooseLine(
         [
-          last
-            ? `"${last}" — alright, you are awake. Let us turn the screws a little.`
-            : 'Not bad. Almost interesting.',
-          leading
-            ? 'Holding the lead with clever pulls? Cute. Watch the timer.'
-            : 'Better. Still chasing my dust, though.',
+          last ? `"${last}" — alright, you are awake.` : 'Not bad. Almost interesting.',
+          leading ? 'Holding the lead? Cute. Watch your clock.' : 'Better. Still chasing my dust.',
         ],
         input.seed,
       );
     case 'player_rare':
       return chooseLine(
         [
-          last
-            ? `Okay, "${last}" actually stung. Do not expect me to clap.`
-            : 'Sharp pull. Fine — you have my full attention now.',
-          leading && last
-            ? `"${last}" while ahead? Alright, respect. Now do it with less air on the clock.`
-            : 'Obscure ink. Good — I was getting bored.',
+          last ? `Okay, "${last}" stung. Do not expect applause.` : 'Sharp pull. You have my attention now.',
+          leading && last ? `"${last}" while ahead? Now do it faster.` : 'Obscure ink. Good — I was getting bored.',
         ],
         input.seed,
       );
     case 'player_phantom':
       return chooseLine(
         [
-          last
-            ? `"${last}"?! Where did you even pull that from? Fine — that was elite.`
-            : 'Phantom ink under my clock? I hate to admit it, that was surgical.',
-          last
-            ? `Alright, "${last}" earned a nod. Keep swinging like that and those bonus VPs are yours.`
-            : 'Begrudging respect. Most desks fold before they ever find a cut that deep.',
+          last ? `"${last}"?! Fine — that was surgical.` : 'Phantom ink under my clock? Respect.',
+          last ? `"${last}" earned a nod. Keep swinging.` : 'Begrudging respect. Most desks fold early.',
         ],
         input.seed,
       );
     case 'player_miss':
       return chooseLine(
         [
-          missed
-            ? `"${missed}"? Creative fiction, wrong chalkboard.`
-            : 'Swung for glory, hit pure chalk dust.',
-          missed
-            ? `Still thinking about "${missed}"? The timer does not grade on effort.`
-            : 'Missed it. Careful — your clover is looking nervous.',
+          missed ? `"${missed}"? Creative fiction, wrong board.` : 'Swung for glory, hit chalk dust.',
+          missed ? `Still thinking about "${missed}"? Clock is moving.` : 'Missed. Your clover looks nervous.',
         ],
         input.seed,
       );
     case 'player_timeout':
       return chooseLine(
         [
-          missed
-            ? `Froze right after "${missed}"? The brass clock waits for nobody.`
-            : 'Buzzer beat you. Speed is half the game on my side of the room.',
+          missed ? `Froze after "${missed}"? Brass waits for nobody.` : 'Buzzer beat you. Speed is half the game.',
           'Tick, tock, leaf gone. Type first, hesitate later.',
         ],
         input.seed,
@@ -447,44 +413,36 @@ export function pickBotQuip(input: PickBotQuipInput): string {
     case 'clock_shrink':
       return chooseLine(
         [
-          last
-            ? `Getting comfortable after "${last}"? Let me trim a few seconds off your clock.`
-            : 'You are playing too well — clock siphon engaged. Show me that speed now.',
-          leading
-            ? 'Leading me in rarity points? Cute. Let us see how you type with a shorter fuse.'
-            : 'Nice rhythm. Let us test it under a tighter brass spring.',
+          last ? `Too cozy after "${last}"? Trimming your clock.` : 'Too hot — clock siphon engaged. Type faster.',
+          leading ? 'Leading me? Let us see you on a shorter fuse.' : 'Nice rhythm. Testing it on a tighter spring.',
         ],
         input.seed,
       );
     case 'bot_turn':
       return chooseLine(
         [
-          'Already typed it before you finished reading the prompt.',
-          'Watch closely — this is how you pull rarity without breaking stride.',
+          'Typed it before you finished reading the prompt.',
+          'Watch how you pull rarity without breaking stride.',
         ],
         input.seed,
       );
     case 'player_win':
       return chooseLine(
         [
-          last
-            ? `Closing on "${last}"... fine. Take the rival VP bonus. Rematch whenever you dare.`
-            : 'You actually broke my clock. Take your bonus Valoran Points — you earned every one.',
-          'Alright, I will give it to you: you kept your nerve when the timer shrank. Well played.',
+          last ? `"${last}" sealed it. Take the VP bounty.` : 'You broke my clock. Take your bonus VPs.',
+          'Kept your nerve under a shrinking clock. Well played.',
         ],
         input.seed,
       );
     case 'bot_win':
       return chooseLine(
         [
-          missed
-            ? `The round turned the second you whiffed "${missed}". Come back sharper.`
-            : 'Too quick, too deep. Warm up with Valor if the clock feels heavy.',
-          'Desk cleared. Next time, bring more Phantoms and fewer safe guesses.',
+          missed ? `Turned right when you whiffed "${missed}".` : 'Too quick, too deep. Warm up with Valor.',
+          'Desk cleared. Bring more Phantoms next time.',
         ],
         input.seed,
       );
     case 'practice_tip':
-      return 'Want my 1.35x VP bounty? Out-score me in rarity and survive the clock siphon.';
+      return 'Want my 1.35x VP bounty? Survive the clock siphon.';
   }
 }

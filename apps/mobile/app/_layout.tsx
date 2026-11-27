@@ -9,7 +9,11 @@ import { applyGlobalFontScaleGuard } from '../src/font-guard';
 
 applyGlobalFontScaleGuard();
 
+// Ensure system appearance / font-scale reloads never replay the splash over an active screen
+let splashPlayedThisSession = false;
+
 function shouldSkipWebSplash(): boolean {
+  if (splashPlayedThisSession) return true;
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
   const path = window.location?.pathname ?? '';
   return path.startsWith('/c/') || path.startsWith('/circle/');
@@ -21,9 +25,16 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
-        {showSplash && <IllustrativeSplash onFinished={() => setShowSplash(false)} />}
+        {showSplash && (
+          <IllustrativeSplash
+            onFinished={() => {
+              splashPlayedThisSession = true;
+              setShowSplash(false);
+            }}
+          />
+        )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

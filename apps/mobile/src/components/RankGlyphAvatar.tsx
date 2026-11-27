@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import { getOlaRank, type PlayerSeat } from '@deepcut/shared';
 import { COLORS } from '../theme';
+import { BotPortraitAvatar } from './BotRivalArt';
 import { LivingClover } from './LivingClover';
 
 interface RankGlyphProps {
@@ -190,14 +191,22 @@ export function CrewSeatAvatar({
         )}
       </View>
 
-      {/* Rank-Evolving Glyphic Character */}
+      {/* Unified Bot Portrait for Valor/Loki, or Rank-Evolving Glyph for human players */}
       <View style={[styles.glyphWrap, isActive && styles.glyphActive]}>
-        <RankGlyph
-          ola={seat.ola ?? 1000}
-          size={avatarSize}
-          isActive={isActive}
-          eliminated={eliminated}
-        />
+        {seat.playerId === 'bot_loki' || seat.playerId === 'bot_valor' ? (
+          <BotPortraitAvatar
+            bot={seat.playerId === 'bot_loki' ? 'loki' : 'valor'}
+            size={avatarSize}
+            active={isActive}
+          />
+        ) : (
+          <RankGlyph
+            ola={seat.ola ?? 1000}
+            size={avatarSize}
+            isActive={isActive}
+            eliminated={eliminated}
+          />
+        )}
       </View>
 
       {/* Always-legible name + score pill (never clipped!) */}

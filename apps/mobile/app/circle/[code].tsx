@@ -61,6 +61,7 @@ import {
 import { DeskKeyboard } from '../../src/components/DeskKeyboard';
 import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
 import { MechanicalClock, type ClockRarityStamp } from '../../src/components/MechanicalClock';
+import { UrgencyVignette } from '../../src/components/UrgencyVignette';
 import { PostMatchActions, PostMatchPodium } from '../../src/components/PostMatchPodium';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
@@ -94,7 +95,8 @@ import {
   loadSettings,
   type TypingAssistMode,
 } from '../../src/settings';
-import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
+import { useClockIntensity } from '../../src/clock-intensity';
+import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 import { useAdaptiveKeyboardLift, useKeyboardInset } from '../../src/useKeyboardInset';
 
@@ -341,9 +343,12 @@ export default function CircleBoardScreen() {
   const [seats, setSeats] = useState<PlayerSeat[]>([]);
   const [activePlayerId, setActivePlayerId] = useState<string>('');
   const [turnNonce, setTurnNonce] = useState<number>(0);
+  const [isValidating, setIsValidating] = useState(false);
+  const [missShakeTrigger, setMissShakeTrigger] = useState(0);
   const seatsRef = useRef<PlayerSeat[]>([]);
   const activePlayerIdRef = useRef<string>('');
   const turnNonceRef = useRef<number>(0);
+  const isValidatingRef = useRef(false);
   seatsRef.current = seats;
   activePlayerIdRef.current = activePlayerId;
   turnNonceRef.current = turnNonce;
@@ -368,7 +373,6 @@ export default function CircleBoardScreen() {
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
   const [reactions, setReactions] = useState<ActiveReactionBurst[]>([]);
-  const lastUrgentSecRef = useRef<number>(-1);
   const lastPromptIdRef = useRef<string | null>(null);
   const questionNumberRef = useRef<number>(1);
 
@@ -955,7 +959,6 @@ export default function CircleBoardScreen() {
     setPromptIdx(0);
     usedKeysRef.current.clear();
     setDrawnHistory([]);
-    lastUrgentSecRef.current = -1;
     playerResponseTimesRef.current = [];
     playerStreakRef.current = 0;
     playerCategoriesRef.current.clear();
@@ -1043,6 +1046,8 @@ export default function CircleBoardScreen() {
           siphon.vpBonusMultiplier,
         );
         if (siphon.active) {
+          playSound('clockSiphon');
+          hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
           updateBotQuip('clock_shrink', {
             bot: 'loki',
             playerLeading: (mySeat?.points ?? 0) >= lokiSeat.points,
@@ -1084,6 +1089,7 @@ export default function CircleBoardScreen() {
   useEffect(() => {
     if (matchStatus !== 'playing') return;
     const syncTick = () => {
+      if (isValidatingRef.current) return;
       const turnEnd = localTurnEndsAtRef.current;
       const graceEnd = localGraceEndsAtRef.current;
       if (turnEnd !== null && graceEnd !== null) {
@@ -1118,19 +1124,14 @@ export default function CircleBoardScreen() {
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
-  // Brass urgent ticks during final 3 seconds
-  useEffect(() => {
-    if (matchStatus !== 'playing') return;
-    if (remainingMs > 0 && remainingMs <= 3500) {
-      const sec = Math.ceil(remainingMs / 1000);
-      if (sec !== lastUrgentSecRef.current) {
-        lastUrgentSecRef.current = sec;
-        playSound('urgentTick');
-      }
-    } else if (remainingMs > 3500) {
-      lastUrgentSecRef.current = -1;
-    }
-  }, [matchStatus, remainingMs]);
+  const intensity = useClockIntensity({
+    active: matchStatus === 'playing',
+    isMyTurn: isYourTurn,
+    remainingMs,
+    totalTurnMs,
+    graceRemainingMs,
+    isPaused: isValidating,
+  });
 
   // ONLY when grace fully expires -> wild dual-hand spin & lose clover leaf! (local mode only; server handles live WS timeouts)
   useEffect(() => {
@@ -1461,7 +1462,16 @@ export default function CircleBoardScreen() {
 
     lbRef.current.addPoints(playerId, scored.points);
     const player = seats.find((s) => s.playerId === playerId);
-    playSound(scored.leavesInkMark ? 'rareStamp' : 'accept');
+    if (scored.isBuzzerBeater && playerId === profile?.playerId) {
+      playSound('buzzerBeater');
+      hapticNotify(Haptics.NotificationFeedbackType.Success);
+    } else if (scored.leavesInkMark) {
+      playSound('rareStamp');
+    } else if (playerId === profile?.playerId) {
+      playAcceptChime(playerStreakRef.current + 1);
+    } else {
+      playSound('accept');
+    }
     setDrawnHistory((prev) => [
       ...prev,
       {
@@ -1614,7 +1624,7 @@ export default function CircleBoardScreen() {
   };
 
   const handleSubmit = async (overrideText?: string) => {
-    if (!isYourTurn || !profile) return;
+    if (!isYourTurn || !profile || isValidatingRef.current) return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) {
       hapticNotify(Haptics.NotificationFeedbackType.Error);
@@ -1627,19 +1637,40 @@ export default function CircleBoardScreen() {
     }
 
     const submitTurnNonce = turnNonceRef.current;
+    let remoteUnreachable = false;
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     if (!match) {
-      const appSettings = await loadSettings(AsyncStorage);
-      const remote = await validateAnswerOnline(
-        {
-          questionId: currentPrompt.id,
-          text: raw,
-          usedKeys: Array.from(usedKeysRef.current),
-          playerName: profile.username,
-          remainingMs: remainingMs + graceRemainingMs,
-        },
-        appSettings.serverHost,
-      );
+      isValidatingRef.current = true;
+      setIsValidating(true);
+      const waitStart = Date.now();
+      let remote: Awaited<ReturnType<typeof validateAnswerOnline>> = null;
+      try {
+        const appSettings = await loadSettings(AsyncStorage);
+        remote = await validateAnswerOnline(
+          {
+            questionId: currentPrompt.id,
+            text: raw,
+            usedKeys: Array.from(usedKeysRef.current),
+            playerName: profile.username,
+            remainingMs: remainingMs + graceRemainingMs,
+          },
+          appSettings.serverHost,
+        );
+      } finally {
+        const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
+        if (
+          activePlayerIdRef.current === profile.playerId &&
+          !expiredHandledRef.current &&
+          turnNonceRef.current === submitTurnNonce &&
+          localTurnEndsAtRef.current !== null &&
+          localGraceEndsAtRef.current !== null
+        ) {
+          localTurnEndsAtRef.current += pausedMs;
+          localGraceEndsAtRef.current += pausedMs;
+        }
+        isValidatingRef.current = false;
+        setIsValidating(false);
+      }
       // Guard against stale async validation resolving after turn expired or advanced
       if (
         activePlayerIdRef.current !== profile.playerId ||
@@ -1648,7 +1679,9 @@ export default function CircleBoardScreen() {
       ) {
         return;
       }
-      if (remote?.valid && remote.canonical) {
+      if (remote === null) {
+        remoteUnreachable = true;
+      } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
         match = {
@@ -1665,23 +1698,22 @@ export default function CircleBoardScreen() {
     }
 
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
-      // Fast (<5ms) rejection: player keeps their turn and keeps trying until the clock expires!
+      // Non-destructive rejection: shake input, preserve draft so player can fix a typo fast
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       playSound('wrong');
       lastMissedWordRef.current = raw;
       playerStreakRef.current = 0;
+      setMissShakeTrigger((n) => n + 1);
       if (!wsConnected && seats.some((s) => s.playerId === 'bot_loki' || s.playerId === 'bot_valor')) {
         updateBotQuip('player_miss', { playerMissedWord: raw });
       }
-      setDraft('');
       setLifecycle((prev) => recordQuestionMiss(prev));
-      setSeats((prev) =>
-        prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: '' } : s)),
-      );
       showTimedRetryNotice(
         match
           ? `"${match.answer.canonical}" already drawn. Try another.`
-          : `"${raw}" did not match. Keep trying.`,
+          : remoteUnreachable
+            ? 'Judge unreachable — check connection or try another.'
+            : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }
@@ -2060,7 +2092,12 @@ export default function CircleBoardScreen() {
           <CategoryBoardArt
             activeCategory={currentPrompt.category}
             categories={categories}
-            showStickers={!isLandscape || isDesktopWeb}
+            showStickers={matchStatus === 'waiting' && (!isLandscape || isDesktopWeb)}
+          />
+          <UrgencyVignette
+            color={intensity.vignetteColor}
+            maxOpacity={intensity.vignetteMaxOpacity}
+            beatNonce={intensity.beatNonce}
           />
 
           {/* Quiet floating corner controls (harmonized with Valor/Loki integrated desk inlay) */}
@@ -2092,7 +2129,9 @@ export default function CircleBoardScreen() {
                   ? 'Invite Link Copied!'
                   : wsReconnecting
                     ? `#${code} · Reconnecting (${wsReconnectAttempt}/5)...`
-                    : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
+                    : !wsConnected && code === 'DESK'
+                      ? 'PRACTICE DESK'
+                      : `#${code} · ${wsConnected ? 'LIVE' : 'DESK'}`}
               </Text>
             </Pressable>
             {isLandscape && !isDesktopWeb && matchStatus === 'playing' && (
@@ -2152,14 +2191,9 @@ export default function CircleBoardScreen() {
             </Pressable>
           </View>
 
-          {/* Integrated Valor / Loki Desk-Surface Inlay (portrait/desktop top band, landscape bottom-left strip) */}
+          {/* Compact Rival Dossier Strip (clears floating pills on top and reaction rail on right) */}
           {primaryBotSeat && (!isLandscape || isDesktopWeb) && (
-            <View
-              style={[
-                styles.botDeskSlot,
-                !isDesktopWeb && matchStatus === 'playing' && { paddingRight: 42 },
-              ]}
-            >
+            <View style={styles.botDeskSlot}>
               <BotDeskSidePanel
                 bot={primaryBotId}
                 name={primaryBotMeta.name}
@@ -2172,7 +2206,8 @@ export default function CircleBoardScreen() {
                 compact={!isDesktopWeb}
                 integrated
                 ultraCompact={isTightVertical}
-                topClearance={46}
+                topClearance={44}
+                rightClearance={!isDesktopWeb && matchStatus === 'playing' ? 54 : 10}
               />
             </View>
           )}
@@ -2233,6 +2268,7 @@ export default function CircleBoardScreen() {
               isWaiting={matchStatus !== 'playing'}
               size={clockDiameter}
               dialBg={activeTheme.clock.dialBg}
+              beatNonce={intensity.beatNonce}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
               rarityStamp={clockRarityStamp}
@@ -2414,7 +2450,7 @@ export default function CircleBoardScreen() {
                     )}
                   </View>
 
-                  {seats.length > 1 && (
+                  {(wsConnected ? seats.length > 1 : seats.length > 2) && (
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -2475,8 +2511,13 @@ export default function CircleBoardScreen() {
                         </View>
                       )}
                       <Text style={styles.poolBadge}>
-                        {currentPrompt.poolSize} · {lifecycle.validAnswers}/{lifecycle.maxAnswers}
-                        {lifecycle.extensionsUsed > 0 ? ` · +HOT` : ''} · {Math.round(totalTurnMs / 1000)}s
+                        {currentPrompt.poolSize === 'open'
+                          ? 'Any valid answer'
+                          : currentPrompt.poolSize === 'medium'
+                            ? 'Open + curated'
+                            : 'Tight list'}{' '}
+                        · {lifecycle.validAnswers}/{lifecycle.maxAnswers}
+                        {lifecycle.extensionsUsed > 0 ? ' · +HOT' : ''} · {Math.round(totalTurnMs / 1000)}s
                       </Text>
                     </View>
                   </View>
@@ -2577,6 +2618,8 @@ export default function CircleBoardScreen() {
                     useSystemKeyboard={useSystemKeyboard}
                     onToggleSystemKeyboard={() => setUseSystemKeyboard((v) => !v)}
                     canSubmit={isYourTurn}
+                    isValidating={isValidating}
+                    missShakeTrigger={missShakeTrigger}
                     typingLocked={matchStatus !== 'playing'}
                     landscapeSplit={isLandscape && !isDesktopWeb}
                     desktopWeb={isDesktopWeb}
