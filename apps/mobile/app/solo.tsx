@@ -90,6 +90,11 @@ import { useClockIntensity } from '../src/clock-intensity';
 import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 import { useAdaptiveKeyboardLift, useKeyboardInset } from '../src/useKeyboardInset';
+import {
+  focusWebDeskInput,
+  isEditableEventTarget,
+  matchDeskHotkey,
+} from '../src/web-hotkeys';
 
 const GHOST_STORAGE_KEY = 'deepcut.solo_ghost.v1';
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
@@ -959,6 +964,64 @@ export default function SoloAfterHoursScreen() {
     await Share.share({ message: text });
   };
 
+  // Desktop Web physical keyboard shortcuts via shared hotkey router
+  const soloHotkeyRef = useRef({
+    phaseState,
+    leaves,
+    draft,
+    showCatDrawer,
+    onClearDraft: () => setDraft(''),
+    onCloseDrawer: () => setShowCatDrawer(false),
+    onSkip: handleSkipQuestion,
+    onSayonara: handleSayonara,
+  });
+  soloHotkeyRef.current = {
+    phaseState,
+    leaves,
+    draft,
+    showCatDrawer,
+    onClearDraft: () => setDraft(''),
+    onCloseDrawer: () => setShowCatDrawer(false),
+    onSkip: handleSkipQuestion,
+    onSayonara: handleSayonara,
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const cur = soloHotkeyRef.current;
+      const action = matchDeskHotkey(e, {
+        isTypingInput: isEditableEventTarget(e.target),
+        canSkip: cur.phaseState === 'playing',
+        canSayonara: cur.phaseState === 'playing' && cur.leaves === 1,
+        canReact: false,
+      });
+      if (!action) return;
+      if (action === 'escape') {
+        if (cur.phaseState === 'playing' && cur.draft.length > 0) {
+          e.preventDefault();
+          cur.onClearDraft();
+        } else if (cur.showCatDrawer) {
+          e.preventDefault();
+          cur.onCloseDrawer();
+        }
+        return;
+      }
+      if (action === 'skip') {
+        e.preventDefault();
+        cur.onSkip();
+      } else if (action === 'sayonara') {
+        e.preventDefault();
+        cur.onSayonara();
+      } else if (action === 'focus_input' && cur.phaseState === 'playing') {
+        e.preventDefault();
+        focusWebDeskInput();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const catDrawerContent = (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1498,6 +1561,14 @@ export default function SoloAfterHoursScreen() {
                   handleSubmit(canonical);
                 }}
               />
+              {isDesktopWeb && (
+                <View style={styles.desktopShortcutBar}>
+                  <Text style={styles.desktopShortcutText} numberOfLines={1}>
+                    Enter Draw · Esc Clear · Alt+S Skip
+                    {leaves === 1 ? ' · Alt+B Bye' : ''} · / Focus
+                  </Text>
+                </View>
+              )}
             </>
           )}
         </View>
@@ -1846,6 +1917,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 36,
     paddingHorizontal: 18,
+  },
+  desktopShortcutBar: {
+    backgroundColor: 'rgba(29, 50, 39, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(213, 163, 66, 0.36)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignItems: 'center',
+  },
+  desktopShortcutText: {
+    color: '#e6dec9',
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.2,
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });

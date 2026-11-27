@@ -99,6 +99,11 @@ import { useClockIntensity } from '../../src/clock-intensity';
 import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../../src/sound';
 import { CATEGORY_META, COLORS } from '../../src/theme';
 import { useAdaptiveKeyboardLift, useKeyboardInset } from '../../src/useKeyboardInset';
+import {
+  focusWebDeskInput,
+  isEditableEventTarget,
+  matchDeskHotkey,
+} from '../../src/web-hotkeys';
 
 const EXTRA_BOT_ROSTER: Array<{ id: string; name: string; ola: number }> = [
   { id: 'bot_valor', name: 'Valor', ola: 1580 },
@@ -1876,30 +1881,87 @@ export default function CircleBoardScreen() {
     });
   };
 
-  // Desktop Web physical keyboard shortcuts: Esc clears draft, Alt+1/2/3 fire SVG Chalk Reactions
+  // Desktop Web physical keyboard shortcuts via shared hotkey router
+  const circleHotkeyRef = useRef({
+    matchStatus,
+    isSpectator,
+    isYourTurn,
+    wsConnected,
+    myLeaves: 0,
+    draft,
+    showQrDrawer,
+    showStandingsDrawer,
+    onClearDraft: () => handleTypingChange(''),
+    onCloseQr: () => setShowQrDrawer(false),
+    onCloseStandings: () => setShowStandingsDrawer(false),
+    onSkip: handleSkipTurn,
+    onSayonara: handleSayonara,
+    onReact: handleSendReaction,
+  });
+  circleHotkeyRef.current = {
+    matchStatus,
+    isSpectator,
+    isYourTurn,
+    wsConnected,
+    myLeaves: profile ? seats.find((s) => s.playerId === profile.playerId)?.leaves ?? 0 : 0,
+    draft,
+    showQrDrawer,
+    showStandingsDrawer,
+    onClearDraft: () => handleTypingChange(''),
+    onCloseQr: () => setShowQrDrawer(false),
+    onCloseStandings: () => setShowStandingsDrawer(false),
+    onSkip: handleSkipTurn,
+    onSayonara: handleSayonara,
+    onReact: handleSendReaction,
+  };
+
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleTypingChange('');
+      const cur = circleHotkeyRef.current;
+      const action = matchDeskHotkey(e, {
+        isTypingInput: isEditableEventTarget(e.target),
+        canSkip: cur.matchStatus === 'playing' && !cur.isSpectator && !cur.wsConnected && cur.isYourTurn,
+        canSayonara: cur.matchStatus === 'playing' && !cur.isSpectator && cur.myLeaves === 1,
+        canReact: cur.matchStatus === 'playing',
+      });
+      if (!action) return;
+      if (action === 'escape') {
+        if (cur.matchStatus === 'playing' && !cur.isSpectator && cur.draft.length > 0) {
+          e.preventDefault();
+          cur.onClearDraft();
+        } else if (cur.showQrDrawer) {
+          e.preventDefault();
+          cur.onCloseQr();
+        } else if (cur.showStandingsDrawer) {
+          e.preventDefault();
+          cur.onCloseStandings();
+        }
         return;
       }
-      if (matchStatus === 'playing' && e.altKey) {
-        if (e.key === '1') {
-          e.preventDefault();
-          handleSendReaction('clap');
-        } else if (e.key === '2') {
-          e.preventDefault();
-          handleSendReaction('spark');
-        } else if (e.key === '3') {
-          e.preventDefault();
-          handleSendReaction('respect');
-        }
+      if (action === 'skip') {
+        e.preventDefault();
+        cur.onSkip();
+      } else if (action === 'sayonara') {
+        e.preventDefault();
+        cur.onSayonara();
+      } else if (action === 'focus_input' && cur.matchStatus === 'playing' && !cur.isSpectator) {
+        e.preventDefault();
+        focusWebDeskInput();
+      } else if (action === 'react_clap') {
+        e.preventDefault();
+        cur.onReact('clap');
+      } else if (action === 'react_spark') {
+        e.preventDefault();
+        cur.onReact('spark');
+      } else if (action === 'react_respect') {
+        e.preventDefault();
+        cur.onReact('respect');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [matchStatus]);
+  }, []);
 
   const standingsDrawerNode = (
     <View style={styles.standingsDrawer}>
@@ -2631,6 +2693,15 @@ export default function CircleBoardScreen() {
                       }
                     }}
                   />
+                  {isDesktopWeb && (
+                    <View style={styles.desktopShortcutBar}>
+                      <Text style={styles.desktopShortcutText} numberOfLines={1}>
+                        Enter Draw · Esc Clear
+                        {!wsConnected ? ' · Alt+S Skip' : ''}
+                        {myLeaves === 1 ? ' · Alt+B Bye' : ''} · Alt+1-3 React · / Focus
+                      </Text>
+                    </View>
+                  )}
                 </>
               )}
             </>
@@ -3227,6 +3298,22 @@ const styles = StyleSheet.create({
   },
   actionBtnDisabled: {
     opacity: 0.42,
+  },
+  desktopShortcutBar: {
+    backgroundColor: 'rgba(29, 50, 39, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(213, 163, 66, 0.36)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignItems: 'center',
+  },
+  desktopShortcutText: {
+    color: '#e6dec9',
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.2,
   },
   pressed: { transform: [{ scale: 0.97 }] },
 });
