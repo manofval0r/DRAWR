@@ -42,6 +42,12 @@ export interface BotDeskSidePanelProps {
   integrated?: boolean;
   /** Left-side rival portrait card for tablet/mobile landscape play */
   landscapeStrip?: boolean;
+  /** Renders layered physical playing-deck stack + dealer stamp for Solo mode */
+  soloDeck?: boolean;
+  /** Optional live deck card / wave counter (e.g. "CARD 1/5" or "WAVE 3") */
+  deckMetaLabel?: string | null;
+  /** Optional rule modifier tag (e.g. "1.25× DEEP CUTS" or "STEADY CLOCK") */
+  deckRuleLabel?: string | null;
   /** Optional top margin below floating pills */
   topClearance?: number;
   /** Collapses strip slightly when Android keyboard is open */
@@ -300,6 +306,9 @@ export function BotDeskSidePanel({
   compact = false,
   integrated = false,
   landscapeStrip = false,
+  soloDeck = false,
+  deckMetaLabel = null,
+  deckRuleLabel = null,
   topClearance = 44,
   ultraCompact = false,
   rightClearance = 0,
@@ -310,10 +319,14 @@ export function BotDeskSidePanel({
   const statusTag = siphonActive
     ? 'SIPHON'
     : isThinking
-      ? 'DRAWING...'
-      : isLoki
-        ? 'RIVAL'
-        : 'MENTOR';
+      ? 'DEALING...'
+      : soloDeck
+        ? isLoki
+          ? 'SIPHON DECK'
+          : 'STUDY DECK'
+        : isLoki
+          ? 'RIVAL'
+          : 'MENTOR';
   const bodyLine =
     speechText?.trim() ||
     (isThinking
@@ -325,69 +338,115 @@ export function BotDeskSidePanel({
   // Landscape / Tablet: dedicated vertical left-side portrait dossier card
   if (landscapeStrip) {
     return (
-      <View
-        style={[
-          styles.landscapeCard,
-          isLoki ? styles.stripLoki : styles.stripValor,
-          isLoki && siphonActive && styles.stripLokiSiphon,
-        ]}
-      >
-        <View style={styles.landscapeHeader}>
-          <BotPortraitAvatar bot={bot} size={46} active={isThinking} siphonActive={siphonActive} />
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text
-              style={[styles.stripName, isLoki ? styles.stripNameLoki : styles.stripNameValor]}
-              numberOfLines={1}
-            >
-              {displayName}
-            </Text>
-            <View style={styles.badgeRow}>
-              <View
-                style={[
-                  styles.roleChip,
-                  isLoki
-                    ? siphonActive
-                      ? styles.roleChipSiphon
-                      : styles.roleChipLoki
-                    : styles.roleChipValor,
-                ]}
+      <View style={soloDeck ? styles.deckStackWrapLandscape : undefined}>
+        {soloDeck && (
+          <>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.deckBackSheet,
+                styles.deckBackSheetOuter,
+                isLoki ? styles.deckBackLokiOuter : styles.deckBackValorOuter,
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.deckBackSheet,
+                styles.deckBackSheetMid,
+                isLoki ? styles.deckBackLokiMid : styles.deckBackValorMid,
+              ]}
+            />
+          </>
+        )}
+        <View
+          style={[
+            styles.landscapeCard,
+            isLoki ? styles.stripLoki : styles.stripValor,
+            isLoki && siphonActive && styles.stripLokiSiphon,
+          ]}
+        >
+          <View style={styles.landscapeHeader}>
+            <BotPortraitAvatar bot={bot} size={46} active={isThinking} siphonActive={siphonActive} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text
+                style={[styles.stripName, isLoki ? styles.stripNameLoki : styles.stripNameValor]}
+                numberOfLines={1}
               >
-                {isLoki && siphonActive && <ClockSiphonGlyph size={9} color="#fff2c2" />}
-                <Text
+                {displayName}
+              </Text>
+              <View style={styles.badgeRow}>
+                <View
                   style={[
-                    styles.roleChipText,
-                    isLoki ? styles.roleChipTextLoki : styles.roleChipTextValor,
+                    styles.roleChip,
+                    isLoki
+                      ? siphonActive
+                        ? styles.roleChipSiphon
+                        : styles.roleChipLoki
+                      : styles.roleChipValor,
                   ]}
                 >
-                  {statusTag}
-                </Text>
+                  {isLoki && (siphonActive || soloDeck) && (
+                    <ClockSiphonGlyph size={9} color="#fff2c2" />
+                  )}
+                  <Text
+                    style={[
+                      styles.roleChipText,
+                      isLoki ? styles.roleChipTextLoki : styles.roleChipTextValor,
+                    ]}
+                  >
+                    {statusTag}
+                  </Text>
+                </View>
+                {typeof score === 'number' && (
+                  <Text style={[styles.statText, isLoki ? styles.statTextLoki : styles.statTextValor]}>
+                    {score}p
+                  </Text>
+                )}
               </View>
-              {typeof score === 'number' && (
-                <Text style={[styles.statText, isLoki ? styles.statTextLoki : styles.statTextValor]}>
-                  {score}p
-                </Text>
-              )}
             </View>
           </View>
-        </View>
-        <Animated.Text
-          key={bodyLine}
-          entering={FadeInDown.duration(180).easing(Easing.out(Easing.cubic))}
-          style={[styles.landscapeSpeech, isLoki ? styles.speechLoki : styles.speechValor]}
-          numberOfLines={3}
-        >
-          {bodyLine}
-        </Animated.Text>
-        {paceBadge ? (
-          <View style={[styles.pacePill, isLoki ? styles.pacePillLoki : styles.pacePillValor]}>
-            <Text
-              style={[styles.pacePillText, isLoki ? styles.pacePillTextLoki : styles.pacePillTextValor]}
-              numberOfLines={1}
-            >
-              {paceBadge}
-            </Text>
+          {deckRuleLabel ? (
+            <View style={[styles.deckRulePill, isLoki ? styles.deckRuleLoki : styles.deckRuleValor]}>
+              <Text
+                style={[styles.deckRuleText, isLoki ? styles.deckRuleTextLoki : styles.deckRuleTextValor]}
+                numberOfLines={1}
+              >
+                {deckRuleLabel}
+              </Text>
+            </View>
+          ) : null}
+          <Animated.Text
+            key={bodyLine}
+            entering={FadeInDown.duration(180).easing(Easing.out(Easing.cubic))}
+            style={[styles.landscapeSpeech, isLoki ? styles.speechLoki : styles.speechValor]}
+            numberOfLines={3}
+          >
+            {bodyLine}
+          </Animated.Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+            {deckMetaLabel ? (
+              <View style={[styles.deckCountChip, isLoki ? styles.deckCountLoki : styles.deckCountValor]}>
+                <Text
+                  style={[styles.deckCountText, isLoki ? styles.deckCountTextLoki : styles.deckCountTextValor]}
+                  numberOfLines={1}
+                >
+                  {deckMetaLabel}
+                </Text>
+              </View>
+            ) : null}
+            {paceBadge ? (
+              <View style={[styles.pacePill, isLoki ? styles.pacePillLoki : styles.pacePillValor]}>
+                <Text
+                  style={[styles.pacePillText, isLoki ? styles.pacePillTextLoki : styles.pacePillTextValor]}
+                  numberOfLines={1}
+                >
+                  {paceBadge}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        ) : null}
+        </View>
       </View>
     );
   }
@@ -397,85 +456,150 @@ export function BotDeskSidePanel({
   return (
     <View
       style={[
-        styles.stripCard,
-        isLoki ? styles.stripLoki : styles.stripValor,
-        isLoki && siphonActive && styles.stripLokiSiphon,
-        integrated && { marginTop: topClearance, marginLeft: 10, marginRight: Math.max(10, rightClearance) },
-        ultraCompact && styles.stripCardCompact,
+        soloDeck && styles.deckStackWrap,
+        integrated && {
+          marginTop: topClearance,
+          marginLeft: 10,
+          marginRight: Math.max(10, rightClearance),
+        },
       ]}
     >
-      <BotPortraitAvatar bot={bot} size={avatarSize} active={isThinking} siphonActive={siphonActive} />
-
-      <View style={styles.stripBody}>
-        <View style={styles.stripTopRow}>
-          <Text
-            style={[styles.stripName, isLoki ? styles.stripNameLoki : styles.stripNameValor]}
-            numberOfLines={1}
-          >
-            {displayName}
-          </Text>
-
+      {soloDeck && !ultraCompact && (
+        <>
           <View
+            pointerEvents="none"
             style={[
-              styles.roleChip,
-              isLoki
-                ? siphonActive
-                  ? styles.roleChipSiphon
-                  : styles.roleChipLoki
-                : styles.roleChipValor,
+              styles.deckBackSheet,
+              styles.deckBackSheetOuter,
+              isLoki ? styles.deckBackLokiOuter : styles.deckBackValorOuter,
             ]}
-          >
-            {isLoki && siphonActive && <ClockSiphonGlyph size={9} color="#fff2c2" />}
-            <Text
-              style={[
-                styles.roleChipText,
-                isLoki ? styles.roleChipTextLoki : styles.roleChipTextValor,
-              ]}
-            >
-              {statusTag}
-            </Text>
-          </View>
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.deckBackSheet,
+              styles.deckBackSheetMid,
+              isLoki ? styles.deckBackLokiMid : styles.deckBackValorMid,
+            ]}
+          />
+        </>
+      )}
 
-          {typeof score === 'number' && (
-            <Text style={[styles.statText, isLoki ? styles.statTextLoki : styles.statTextValor]}>
-              {score} pts
+      <View
+        style={[
+          styles.stripCard,
+          soloDeck && styles.stripCardDeck,
+          isLoki ? styles.stripLoki : styles.stripValor,
+          isLoki && siphonActive && styles.stripLokiSiphon,
+          ultraCompact && styles.stripCardCompact,
+        ]}
+      >
+        <BotPortraitAvatar
+          bot={bot}
+          size={avatarSize}
+          active={isThinking}
+          siphonActive={siphonActive}
+        />
+
+        <View style={styles.stripBody}>
+          <View style={styles.stripTopRow}>
+            <Text
+              style={[styles.stripName, isLoki ? styles.stripNameLoki : styles.stripNameValor]}
+              numberOfLines={1}
+            >
+              {displayName}
             </Text>
-          )}
-          {typeof leaves === 'number' && !ultraCompact && (
-            <Text style={[styles.statText, isLoki ? styles.statTextLoki : styles.statTextValor]}>
-              {leaves}L
-            </Text>
-          )}
-          {paceBadge && (
+
             <View
               style={[
-                styles.pacePill,
-                isLoki ? styles.pacePillLoki : styles.pacePillValor,
-                { marginLeft: 'auto' },
+                styles.roleChip,
+                isLoki
+                  ? siphonActive
+                    ? styles.roleChipSiphon
+                    : styles.roleChipLoki
+                  : styles.roleChipValor,
               ]}
             >
+              {isLoki && (siphonActive || soloDeck) && (
+                <ClockSiphonGlyph size={9} color="#fff2c2" />
+              )}
               <Text
-                style={[styles.pacePillText, isLoki ? styles.pacePillTextLoki : styles.pacePillTextValor]}
-                numberOfLines={1}
+                style={[
+                  styles.roleChipText,
+                  isLoki ? styles.roleChipTextLoki : styles.roleChipTextValor,
+                ]}
               >
-                {paceBadge}
+                {statusTag}
               </Text>
             </View>
-          )}
-        </View>
 
-        <Animated.Text
-          key={bodyLine}
-          entering={FadeInDown.duration(180).easing(Easing.out(Easing.cubic))}
-          style={[
-            styles.stripSpeech,
-            ultraCompact && styles.stripSpeechCompact,
-            isLoki ? styles.speechLoki : styles.speechValor,
-          ]}
-          numberOfLines={2}
-        >
-          {bodyLine}
-        </Animated.Text>
+            {deckRuleLabel && !ultraCompact ? (
+              <View style={[styles.deckRulePill, isLoki ? styles.deckRuleLoki : styles.deckRuleValor]}>
+                <Text
+                  style={[styles.deckRuleText, isLoki ? styles.deckRuleTextLoki : styles.deckRuleTextValor]}
+                  numberOfLines={1}
+                >
+                  {deckRuleLabel}
+                </Text>
+              </View>
+            ) : null}
+
+            {typeof score === 'number' && (
+              <Text style={[styles.statText, isLoki ? styles.statTextLoki : styles.statTextValor]}>
+                {score} pts
+              </Text>
+            )}
+            {typeof leaves === 'number' && !ultraCompact && (
+              <Text style={[styles.statText, isLoki ? styles.statTextLoki : styles.statTextValor]}>
+                {leaves}L
+              </Text>
+            )}
+
+            <View style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {deckMetaLabel ? (
+                <View
+                  style={[styles.deckCountChip, isLoki ? styles.deckCountLoki : styles.deckCountValor]}
+                >
+                  <Text
+                    style={[
+                      styles.deckCountText,
+                      isLoki ? styles.deckCountTextLoki : styles.deckCountTextValor,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {deckMetaLabel}
+                  </Text>
+                </View>
+              ) : null}
+              {paceBadge && (
+                <View style={[styles.pacePill, isLoki ? styles.pacePillLoki : styles.pacePillValor]}>
+                  <Text
+                    style={[
+                      styles.pacePillText,
+                      isLoki ? styles.pacePillTextLoki : styles.pacePillTextValor,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {paceBadge}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <Animated.Text
+            key={bodyLine}
+            entering={FadeInDown.duration(180).easing(Easing.out(Easing.cubic))}
+            style={[
+              styles.stripSpeech,
+              ultraCompact && styles.stripSpeechCompact,
+              isLoki ? styles.speechLoki : styles.speechValor,
+            ]}
+            numberOfLines={2}
+          >
+            {bodyLine}
+          </Animated.Text>
+        </View>
       </View>
     </View>
   );
@@ -714,4 +838,94 @@ const styles = StyleSheet.create({
   },
   pacePillTextValor: { color: '#4d412c' },
   pacePillTextLoki: { color: '#dfd2bb' },
+  // Physical Stacked Playing-Deck Treatment (Solo Mode)
+  deckStackWrap: {
+    position: 'relative',
+    paddingBottom: 5,
+    paddingRight: 4,
+  },
+  deckStackWrapLandscape: {
+    position: 'relative',
+    paddingBottom: 6,
+    paddingRight: 5,
+  },
+  deckBackSheet: {
+    position: 'absolute',
+    borderRadius: 14,
+    borderWidth: 1.2,
+  },
+  deckBackSheetOuter: {
+    top: 6,
+    left: 8,
+    right: 0,
+    bottom: 0,
+  },
+  deckBackSheetMid: {
+    top: 3,
+    left: 4,
+    right: 2,
+    bottom: 2.5,
+  },
+  deckBackValorOuter: {
+    backgroundColor: '#e4d6bb',
+    borderColor: 'rgba(138, 96, 32, 0.45)',
+  },
+  deckBackValorMid: {
+    backgroundColor: '#efe4cd',
+    borderColor: 'rgba(53, 138, 74, 0.42)',
+  },
+  deckBackLokiOuter: {
+    backgroundColor: '#2d1615',
+    borderColor: 'rgba(197, 58, 39, 0.5)',
+  },
+  deckBackLokiMid: {
+    backgroundColor: '#232730',
+    borderColor: 'rgba(213, 163, 66, 0.45)',
+  },
+  stripCardDeck: {
+    borderWidth: 1.8,
+  },
+  deckRulePill: {
+    paddingHorizontal: 5.5,
+    paddingVertical: 1.5,
+    borderRadius: 5,
+    borderWidth: 1,
+  },
+  deckRuleValor: {
+    backgroundColor: '#f3ead5',
+    borderColor: '#cab587',
+  },
+  deckRuleLoki: {
+    backgroundColor: '#3b1c19',
+    borderColor: '#c55b39',
+  },
+  deckRuleText: {
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.35,
+  },
+  deckRuleTextValor: { color: '#5c4620' },
+  deckRuleTextLoki: { color: '#ffd89a' },
+  deckCountChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  deckCountValor: {
+    backgroundColor: '#1f4f35',
+    borderColor: '#163826',
+  },
+  deckCountLoki: {
+    backgroundColor: '#8f2519',
+    borderColor: '#e3a84b',
+  },
+  deckCountText: {
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  deckCountTextValor: { color: '#f6efe1' },
+  deckCountTextLoki: { color: '#fff3db' },
 });
