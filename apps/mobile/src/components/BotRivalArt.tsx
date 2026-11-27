@@ -154,7 +154,7 @@ export function BotDossierCard({
   return (
     <View style={[styles.dossierInner, isLoki ? styles.dossierLoki : styles.dossierValor]}>
       <View style={styles.dossierTop}>
-        <BotPortraitAvatar bot={bot} size={46} active={active} />
+        <BotPortraitAvatar bot={bot} size={42} active={active} />
         <View style={styles.dossierMeta}>
           <Text
             style={[styles.dossierName, isLoki ? styles.dossierNameLoki : styles.dossierNameValor]}
@@ -162,26 +162,25 @@ export function BotDossierCard({
           >
             {isLoki ? 'Loki' : 'Valor'}
           </Text>
-            <View
-              style={[
-                styles.dossierPill,
-                isLoki ? styles.dossierPillLoki : styles.dossierPillValor,
-              ]}
-            >
-              {isLoki && <ClockSiphonGlyph size={8} color="#f6d57a" />}
-              <Text
-                style={[
-                  styles.dossierPillText,
-                  isLoki ? styles.dossierPillTextLoki : styles.dossierPillTextValor,
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                {isLoki ? '1950 VP · 1.35×' : 'CHILL · 1.0×'}
-              </Text>
-            </View>
         </View>
+      </View>
+
+      <View
+        style={[
+          styles.dossierPill,
+          isLoki ? styles.dossierPillLoki : styles.dossierPillValor,
+        ]}
+      >
+        {isLoki && <ClockSiphonGlyph size={9} color="#f6d57a" />}
+        <Text
+          style={[
+            styles.dossierPillText,
+            isLoki ? styles.dossierPillTextLoki : styles.dossierPillTextValor,
+          ]}
+          numberOfLines={1}
+        >
+          {isLoki ? '1950 VP · 1.35×' : 'CHILL · 1.0×'}
+        </Text>
       </View>
 
       <Text
