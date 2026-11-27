@@ -1623,7 +1623,7 @@ export default function HomeDeskScreen() {
                 hitSlop={6}
                 disabled={installing}
                 accessibilityRole="button"
-                accessibilityLabel="Install Deepcut App"
+                accessibilityLabel="Install Wayward App"
                 onPress={() => {
                   hapticSelect();
                   void promptInstall();
@@ -1643,7 +1643,7 @@ export default function HomeDeskScreen() {
             <Pressable
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="How Deepcut Works"
+              accessibilityLabel="How Wayward Works"
               onPress={() => {
                 hapticSelect();
                 setActiveDrawer('rules');
@@ -1706,7 +1706,7 @@ export default function HomeDeskScreen() {
                     minimumFontScale={0.72}
                     maxFontSizeMultiplier={1.08}
                   >
-                    Deepcut
+                    Wayward
                   </Text>
                 </View>
                 <Pressable

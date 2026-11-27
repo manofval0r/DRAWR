@@ -123,7 +123,7 @@ export default function StudentDossierScreen() {
     hapticSelect();
     await Share.share({
       message: [
-        `Deepcut Student Dossier | ${profile?.username ?? 'DeskPlayer'}`,
+        `Wayward Student Dossier | ${profile?.username ?? 'DeskPlayer'}`,
         `Rank: ${vpProg.currentRank.label} (${vp} VP)`,
         `Matches: ${summary.totalMatches} | Win Rate: ${summary.winRatePct}% | Double Crowns: ${summary.doubleCrowns}`,
         `Best Score: ${summary.bestScore} pts`,

@@ -88,7 +88,7 @@ export default function InstantWebJoinGateScreen() {
           <View style={styles.brandRow}>
             <LivingClover leaves={4} size={40} />
             <View>
-              <Text style={styles.brandLabel}>DEEPCUT DESK INVITE</Text>
+              <Text style={styles.brandLabel}>WAYWARD DESK INVITE</Text>
               <Text style={styles.roomCode}>
                 {isValidCode ? `CIRCLE #${roomCode}` : 'INVALID INVITE'}
               </Text>
