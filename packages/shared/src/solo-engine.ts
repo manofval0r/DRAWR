@@ -176,7 +176,7 @@ export function formatDailyShareCard(input: {
 }): string {
   const leafCount = Math.max(0, Math.min(5, input.leavesLeft));
   return [
-    `Deepcut Daily Chalkboard | ${input.dateKey}`,
+    `Wayward Daily Chalkboard | ${input.dateKey}`,
     `Clovers left: ${leafCount} | Score: ${input.totalPoints} pts`,
     `Drawn Once: ${input.drawnOnceCount} | Phantom: ${input.phantomCount}`,
     `Rare words beat safe ones.`,
