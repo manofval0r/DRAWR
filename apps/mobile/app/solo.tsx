@@ -20,6 +20,7 @@ import {
   BOT_PERSONAS,
   DEFAULT_STARTING_VP,
   EMPTY_PROGRESS_STATS,
+  SOLO_DESK_RELICS,
   applyCloverReward,
   canAcceptSoloTier,
   computeBankedMs,
@@ -36,6 +37,7 @@ import {
   getQuestionsForCategories,
   getSoloWaveSpec,
   normalizeGuess,
+  pickBossRelicChoices,
   pickBotQuip,
   scoreAnswer,
   shuffleQuestions,
@@ -45,6 +47,8 @@ import {
   type GhostEvent,
   type PlayerProgressStats,
   type RarityTier,
+  type SoloDeskRelic,
+  type SoloDeskRelicId,
   type SoloGhostRun,
   type VisualClue,
 } from '@deepcut/shared';
@@ -74,7 +78,7 @@ import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
 import { recordMatchHistory } from '../src/match-history';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
-import { loadProgressStats, recordProgressEvent } from '../src/progress-store';
+import { loadProgressStats, recordDailyStreakRun, recordProgressEvent } from '../src/progress-store';
 import {
   submitDailyScore,
   syncGlobalOlaStanding,
@@ -363,6 +367,13 @@ export default function SoloAfterHoursScreen() {
   const [bankedMs, setBankedMs] = useState(0);
   const [drawnOnceCount, setDrawnOnceCount] = useState(0);
   const [phantomCount, setPhantomCount] = useState(0);
+  const [activeRelics, setActiveRelics] = useState<SoloDeskRelicId[]>([]);
+  const [pendingRelicDraft, setPendingRelicDraft] = useState<{
+    choices: SoloDeskRelic[];
+    nextBankedMs: number;
+    nextLeaves: number;
+  } | null>(null);
+  const [streakAwardNote, setStreakAwardNote] = useState<string | null>(null);
 
   const [totalTurnMs, setTotalTurnMs] = useState(28_000);
   const [remainingMs, setRemainingMs] = useState(28_000);
@@ -548,6 +559,9 @@ export default function SoloAfterHoursScreen() {
     setBankedMs(0);
     setDrawnOnceCount(0);
     setPhantomCount(0);
+    setActiveRelics([]);
+    setPendingRelicDraft(null);
+    setStreakAwardNote(null);
     setOlaSummary(null);
     showTimedNotice(null);
     setClockRarityStamp(null);
@@ -574,13 +588,14 @@ export default function SoloAfterHoursScreen() {
       return;
     }
     const syncClock = () => {
-      if (isValidatingRef.current) return;
+      if (isValidatingRef.current || pendingRelicDraft !== null) return;
       const tEnd = turnEndsAtRef.current;
       const gEnd = graceEndsAtRef.current;
       if (tEnd === null || gEnd === null) return;
       const now = Date.now();
+      const baseGrace = activeRelics.includes('brass_paperweight') ? 4_000 : 2_000;
       setRemainingMs(Math.max(0, tEnd - now));
-      setGraceRemainingMs(now <= tEnd ? 2_000 : Math.max(0, gEnd - now));
+      setGraceRemainingMs(now <= tEnd ? baseGrace : Math.max(0, gEnd - now));
     };
     syncClock();
     const interval = setInterval(syncClock, 100);
@@ -591,7 +606,7 @@ export default function SoloAfterHoursScreen() {
       clearInterval(interval);
       appSub.remove();
     };
-  }, [phaseState]);
+  }, [phaseState, pendingRelicDraft, activeRelics]);
 
   const clockPhase = getClockUrgencyPhase(remainingMs, totalTurnMs, graceRemainingMs);
 
@@ -601,7 +616,7 @@ export default function SoloAfterHoursScreen() {
     remainingMs,
     totalTurnMs,
     graceRemainingMs,
-    isPaused: isValidating,
+    isPaused: isValidating || pendingRelicDraft !== null,
   });
 
   const finishSoloRun = async (finalScore: number, clearedWaves: number, dOnce: number) => {
@@ -643,6 +658,13 @@ export default function SoloAfterHoursScreen() {
       );
 
       if (soloMode === 'daily') {
+        void recordDailyStreakRun(AsyncStorage, dateKey).then(({ state, extended, usedFreeze }) => {
+          if (usedFreeze) {
+            setStreakAwardNote(`${state.currentStreak}-Day Streak Saved by Clover Freeze!`);
+          } else if (extended) {
+            setStreakAwardNote(`${state.currentStreak}-Day Daily Streak!`);
+          }
+        });
         void submitDailyScore(
           {
             dateKey,
@@ -732,11 +754,20 @@ export default function SoloAfterHoursScreen() {
     }, 1350);
   };
 
-  const advanceWave = (nextBanked: number, currentLeaves = leaves) => {
+  const advanceWave = (
+    nextBanked: number,
+    currentLeaves = leaves,
+    relicsOverride?: SoloDeskRelicId[],
+  ) => {
     if (soloMode === 'daily' && wave >= 5) {
       void finishSoloRun(totalPoints, 5, drawnOnceCount);
       return;
     }
+
+    const effectiveRelics = relicsOverride ?? activeRelics;
+    const baseGraceMs = effectiveRelics.includes('brass_paperweight') ? 4_000 : 2_000;
+    const springBonusMs = effectiveRelics.includes('secondhand_spring') ? 2_500 : 0;
+    const totalBanked = Math.min(10_500, nextBanked + springBonusMs);
 
     usedKeysRef.current.clear();
     setDrawnHistory([]);
@@ -755,22 +786,44 @@ export default function SoloAfterHoursScreen() {
         nextPrompt = shuffledDeck[nextCursor] ?? ALL_QUESTION_PACKS[0]!;
       }
     }
-    const spec = getSoloWaveSpec(nextW, nextBanked, nextPrompt.poolSize);
+    const spec = getSoloWaveSpec(nextW, totalBanked, nextPrompt.poolSize);
     const waveDurationMs =
       soloMode === 'endless' && soloBot === 'loki'
         ? Math.max(8_000, spec.baseDurationMs - 1_500)
         : spec.baseDurationMs;
     setWave(nextW);
-    setBankedMs(nextBanked);
+    setBankedMs(totalBanked);
     setWavePoints(0);
     setWaveAnswers(0);
     setLeaves(currentLeaves);
     const now = Date.now();
     turnEndsAtRef.current = now + waveDurationMs;
-    graceEndsAtRef.current = now + waveDurationMs + 2_000;
+    graceEndsAtRef.current = now + waveDurationMs + baseGraceMs;
     setTotalTurnMs(waveDurationMs);
     setRemainingMs(waveDurationMs);
-    setGraceRemainingMs(2_000);
+    setGraceRemainingMs(baseGraceMs);
+  };
+
+  const handlePickBossRelic = (relic: SoloDeskRelic) => {
+    if (!pendingRelicDraft) return;
+    hapticNotify(Haptics.NotificationFeedbackType.Success);
+    playSound('rareStamp');
+    const draftInfo = pendingRelicDraft;
+    setPendingRelicDraft(null);
+    let nextRelics = activeRelics;
+    let nextLeaves = draftInfo.nextLeaves;
+    if (relic.id === 'lucky_press') {
+      const bloomed = applyCloverReward(nextLeaves);
+      if (bloomed >= 4 && nextLeaves < 4) {
+        void recordProgressEvent(AsyncStorage, { fourLeafBloom: 1 }).then(setProgressStats);
+      }
+      nextLeaves = bloomed;
+    } else if (!activeRelics.includes(relic.id)) {
+      nextRelics = [...activeRelics, relic.id];
+      setActiveRelics(nextRelics);
+    }
+    showTimedNotice(`Equipped ${relic.name} (${relic.tag})`, 2400);
+    advanceWave(draftInfo.nextBankedMs, nextLeaves, nextRelics);
   };
 
   const handleSubmit = async (overrideText?: string) => {
@@ -877,10 +930,12 @@ export default function SoloAfterHoursScreen() {
 
     const isObscurePlus =
       scored.tier === 'obscure' || scored.tier === 'phantom' || scored.tier === 'drawn_once';
-    const awardedPoints =
-      soloMode === 'endless' && soloBot === 'loki' && isObscurePlus
-        ? Math.ceil(scored.points * 1.25)
-        : scored.points;
+    const hasMagnifier = activeRelics.includes('wax_magnifier');
+    const rareMult =
+      soloMode === 'endless' && isObscurePlus
+        ? (soloBot === 'loki' ? 1.25 : 1) * (hasMagnifier ? 1.25 : 1)
+        : 1;
+    const awardedPoints = rareMult > 1 ? Math.ceil(scored.points * rareMult) : scored.points;
 
     soloStreakRef.current += 1;
 
@@ -972,6 +1027,18 @@ export default function SoloAfterHoursScreen() {
       sayAsValor(waveSpec.isBossWave ? 'player_phantom' : 'player_win', {
         playerLastWord: match.answer.canonical,
       });
+      if (soloMode === 'endless' && waveSpec.isBossWave) {
+        const relicChoices = pickBossRelicChoices(activeRelics, wave * 31 + nextTotal, 3);
+        if (relicChoices.length > 0) {
+          showTimedNotice('Boss cleared! Claim a Desk Relic for your run.', 2800);
+          setPendingRelicDraft({
+            choices: relicChoices,
+            nextBankedMs: banked,
+            nextLeaves: rewardedLeaves,
+          });
+          return;
+        }
+      }
       showTimedNotice(
         waveSpec.isBossWave
           ? `Boss cleared. +1 Clover Leaf and +${(banked / 1000).toFixed(1)}s banked.`
@@ -1356,7 +1423,7 @@ export default function SoloAfterHoursScreen() {
               remainingMs={remainingMs}
               totalTurnMs={totalTurnMs}
               graceRemainingMs={graceRemainingMs}
-              totalGraceMs={2_000}
+              totalGraceMs={activeRelics.includes('brass_paperweight') ? 4_000 : 2_000}
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
@@ -1665,6 +1732,11 @@ export default function SoloAfterHoursScreen() {
                   </Text>
                 </View>
               )}
+              {streakAwardNote && (
+                <View style={styles.streakAwardBox}>
+                  <Text style={styles.streakAwardText}>{streakAwardNote}</Text>
+                </View>
+              )}
               {soloMode === 'daily' && (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Pressable onPress={shareDaily} style={[styles.dailyBtn, { flex: 1 }]}>
@@ -1746,7 +1818,49 @@ export default function SoloAfterHoursScreen() {
                 </View>
               )}
 
-              <View style={styles.actionStripRow}>
+              {activeRelics.length > 0 && (
+                <View style={styles.activeRelicRow}>
+                  {activeRelics.map((rid) => {
+                    const meta = SOLO_DESK_RELICS.find((r) => r.id === rid);
+                    if (!meta) return null;
+                    return (
+                      <View key={rid} style={styles.activeRelicChip}>
+                        <Text style={styles.activeRelicChipText}>
+                          {meta.name} · {meta.tag}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {pendingRelicDraft ? (
+                <View style={styles.relicDraftCard}>
+                  <Text style={styles.relicDraftTitle}>Boss Wave Cleared — Claim a Desk Relic</Text>
+                  <Text style={styles.relicDraftSub}>
+                    Clock paused. Pick one relic to carry into Wave {wave + 1}:
+                  </Text>
+                  <View style={styles.relicDraftList}>
+                    {pendingRelicDraft.choices.map((relic) => (
+                      <Pressable
+                        key={relic.id}
+                        onPress={() => handlePickBossRelic(relic)}
+                        style={({ pressed }) => [styles.relicOptionBtn, pressed && styles.pressed]}
+                      >
+                        <View style={styles.relicOptionHead}>
+                          <Text style={styles.relicOptionName}>{relic.name}</Text>
+                          <View style={styles.relicOptionTagPill}>
+                            <Text style={styles.relicOptionTagText}>{relic.tag}</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.relicOptionDesc}>{relic.description}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.actionStripRow}>
                 <View style={{ flex: 1 }}>
                   <DrawnHistoryStrip entries={drawnHistory} compact={isLandscape && !isDesktopWeb} />
                 </View>
@@ -1794,6 +1908,8 @@ export default function SoloAfterHoursScreen() {
                     {leaves === 1 ? ' · Alt+B Bye' : ''} · / Focus
                   </Text>
                 </View>
+              )}
+                </>
               )}
             </>
           )}
@@ -2288,6 +2404,97 @@ const styles = StyleSheet.create({
   soloDeckDescLoki: {
     color: '#cfc3ae',
     fontSize: 10,
+    fontWeight: '700',
+  },
+  streakAwardBox: {
+    backgroundColor: 'rgba(53, 138, 74, 0.24)',
+    borderWidth: 1.5,
+    borderColor: '#58bc6f',
+    borderRadius: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  streakAwardText: {
+    color: '#c8f7d4',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  activeRelicRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  activeRelicChip: {
+    backgroundColor: 'rgba(29, 50, 39, 0.92)',
+    borderWidth: 1,
+    borderColor: COLORS.brass,
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  activeRelicChipText: {
+    color: '#f6df98',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  relicDraftCard: {
+    backgroundColor: COLORS.chalkBg,
+    borderWidth: 2,
+    borderColor: COLORS.brass,
+    borderRadius: 16,
+    padding: 12,
+    gap: 8,
+  },
+  relicDraftTitle: {
+    color: '#f7df94',
+    fontSize: 14.5,
+    fontWeight: '900',
+  },
+  relicDraftSub: {
+    color: COLORS.chalkDim,
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  relicDraftList: {
+    gap: 7,
+  },
+  relicOptionBtn: {
+    backgroundColor: '#fbf6ea',
+    borderWidth: 1.8,
+    borderColor: COLORS.ink,
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    gap: 3,
+  },
+  relicOptionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  relicOptionName: {
+    color: COLORS.ink,
+    fontSize: 13.5,
+    fontWeight: '900',
+  },
+  relicOptionTagPill: {
+    backgroundColor: '#1f4f35',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  relicOptionTagText: {
+    color: '#f8e6b0',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  relicOptionDesc: {
+    color: COLORS.inkSoft,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   pressed: { transform: [{ scale: 0.97 }] },
