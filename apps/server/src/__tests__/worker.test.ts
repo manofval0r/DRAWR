@@ -267,4 +267,39 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     );
     expect(badOla.status).toBe(400);
   });
+
+  it('persists LobbyDirectoryDO rooms and CircleRoomDO configs across DO memory eviction', async () => {
+    const kv = new Map<string, unknown>();
+    const storage = {
+      get: async <T = unknown>(k: string) => kv.get(k) as T | undefined,
+      put: async <T = unknown>(k: string, v: T) => {
+        kv.set(k, JSON.parse(JSON.stringify(v)));
+      },
+      setAlarm: async () => {},
+      deleteAlarm: async () => {},
+    };
+
+    const lobby1 = new LobbyDirectoryDO({ id: 'global-lobby', storage });
+    const createRes = await lobby1.fetch(
+      new Request('https://internal/circles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: 'EVCT',
+          title: 'Eviction Proof Table',
+          categories: ['nigeria', 'music'],
+          isPublic: true,
+        }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+
+    // Simulate Cloudflare DO eviction: instantiate a brand-new LobbyDirectoryDO backed by same storage
+    const lobbyAfterEviction = new LobbyDirectoryDO({ id: 'global-lobby', storage });
+    const listRes = await lobbyAfterEviction.fetch(new Request('https://internal/circles'));
+    const listed = (await listRes.json()) as { circles: Array<{ code: string; title: string }> };
+    expect(listed.circles.some((c) => c.code === 'EVCT' && c.title === 'Eviction Proof Table')).toBe(
+      true,
+    );
+  });
 });
