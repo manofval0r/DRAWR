@@ -249,6 +249,10 @@ export function DeskKeyboard({
                 return;
               }
               imeEnterGuardRef.current = false;
+              if (nativeEvt.key === 'Escape' && value.length > 0) {
+                e.preventDefault?.();
+                onChangeText('');
+              }
             }}
             onSubmitEditing={(e) => {
               const nativeEvt = e.nativeEvent as unknown as {
@@ -304,10 +308,6 @@ export function DeskKeyboard({
             )}
           </Pressable>
         </Animated.View>
-
-        <Text style={styles.desktopHint}>
-          Enter to DRAW! · Esc to clear · Alt+1 / 2 / 3 Reactions
-        </Text>
       </View>
     );
   }
@@ -1043,12 +1043,6 @@ const styles = StyleSheet.create({
   suggestPillHovered: {
     backgroundColor: '#fff6de',
     borderColor: '#e2b659',
-  },
-  desktopHint: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#d4be96',
-    textAlign: 'center',
   },
   pressed: {
     transform: [{ scale: 0.97 }],

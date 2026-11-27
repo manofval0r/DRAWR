@@ -1077,8 +1077,8 @@ export default function SoloAfterHoursScreen() {
         focusWebDeskInput();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
   const catDrawerContent = (
@@ -1302,8 +1302,9 @@ export default function SoloAfterHoursScreen() {
           <View
             style={[
               styles.soloStage,
+              !isLandscape && !isDesktopWeb && styles.soloStagePortrait,
               isLandscape && !isDesktopWeb && phaseState === 'playing' && styles.soloStageLandscape,
-              isTightVertical && { gap: 4, paddingVertical: 4 },
+              isTightVertical && { gap: 4, paddingTop: 94, paddingBottom: 6 },
             ]}
           >
             {/* Center Brass Clock — unobstructed sweep */}
@@ -1316,7 +1317,15 @@ export default function SoloAfterHoursScreen() {
               phase={clockPhase}
               lossTrigger={lossTrigger}
               isWaiting={phaseState !== 'playing'}
-              size={isTightVertical ? 96 : isLandscape && !isDesktopWeb ? 118 : 138}
+              size={
+                isTightVertical
+                  ? 86
+                  : !isDesktopWeb && !isLandscape
+                    ? 106
+                    : isLandscape && !isDesktopWeb
+                      ? 118
+                      : 138
+              }
               dialBg={activeTheme.clock.dialBg}
               rimColor={activeTheme.clock.rimColor}
               tickColor={activeTheme.clock.tickColor}
@@ -1326,8 +1335,12 @@ export default function SoloAfterHoursScreen() {
 
             {/* Your Seat + Living Clover (never clipped behind stickers) */}
             <View style={styles.mySeat}>
-              <LivingClover leaves={leaves} size={isTightVertical ? 22 : 28} />
-              <RankGlyph ola={profile?.ola ?? 1000} size={isTightVertical ? 34 : 44} isActive={phaseState === 'playing'} />
+              <LivingClover leaves={leaves} size={isTightVertical || (!isDesktopWeb && !isLandscape) ? 20 : 28} />
+              <RankGlyph
+                ola={profile?.ola ?? 1000}
+                size={isTightVertical ? 32 : !isDesktopWeb && !isLandscape ? 36 : 44}
+                isActive={phaseState === 'playing'}
+              />
               <Text style={styles.myName} maxFontSizeMultiplier={1.15} numberOfLines={1}>
                 {profile?.username ?? 'You'}
               </Text>
@@ -1742,6 +1755,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingVertical: 14,
+  },
+  soloStagePortrait: {
+    justifyContent: 'space-between',
+    paddingTop: 108,
+    paddingBottom: 10,
   },
   valorDeskSlot: {
     marginTop: 0,
