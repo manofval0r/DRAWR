@@ -28,17 +28,6 @@ export interface BotPortraitAvatarProps {
   siphonActive?: boolean;
 }
 
-export interface ValorAvatarSvgProps {
-  size?: number;
-  active?: boolean;
-}
-
-export interface LokiAvatarSvgProps {
-  size?: number;
-  active?: boolean;
-  siphonActive?: boolean;
-}
-
 export interface BotDeskSidePanelProps {
   bot: BotRivalId;
   name?: string;
@@ -149,18 +138,6 @@ export function BotPortraitAvatar({
   );
 }
 
-export function ValorAvatarSvg({ size = 48, active = false }: ValorAvatarSvgProps) {
-  return <BotPortraitAvatar bot="valor" size={size} active={active} />;
-}
-
-export function LokiAvatarSvg({
-  size = 48,
-  active = false,
-  siphonActive = false,
-}: LokiAvatarSvgProps) {
-  return <BotPortraitAvatar bot="loki" size={size} active={active} siphonActive={siphonActive} />;
-}
-
 /**
  * Illustrated Archival Rival Dossier Card for Home & Spar Setup Drawer.
  * Harmonizes directly with Deepcut's warm parchment, brass clockwork, and slate-crimson palette.
@@ -213,15 +190,6 @@ export function BotDossierCard({
       </Text>
     </View>
   );
-}
-
-// Backwards-compatible aliases if referenced externally
-export function ValorChillCardArt({ active = false }: { active?: boolean }) {
-  return <BotDossierCard bot="valor" active={active} />;
-}
-
-export function LokiTrappedCardArt({ active = false }: { active?: boolean }) {
-  return <BotDossierCard bot="loki" active={active} />;
 }
 
 /**

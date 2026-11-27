@@ -339,7 +339,6 @@ export default function SoloAfterHoursScreen() {
   const [clockRarityStamp, setClockRarityStamp] = useState<ClockRarityStamp | null>(null);
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
-  const lastUrgentSecRef = useRef<number>(-1);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rarityStampTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -505,7 +504,6 @@ export default function SoloAfterHoursScreen() {
     setClockRarityStamp(null);
     setSayonaraBanner(null);
     setDrawnHistory([]);
-    lastUrgentSecRef.current = -1;
     setDraft('');
     const now = Date.now();
     turnEndsAtRef.current = now + w1.baseDurationMs;
@@ -690,7 +688,6 @@ export default function SoloAfterHoursScreen() {
 
     usedKeysRef.current.clear();
     setDrawnHistory([]);
-    lastUrgentSecRef.current = -1;
     expiredGuardRef.current = false;
     const nextW = wave + 1;
     let nextPrompt = dailyDeck[(nextW - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!;
@@ -747,7 +744,13 @@ export default function SoloAfterHoursScreen() {
         );
       } finally {
         const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
-        if (turnEndsAtRef.current !== null && graceEndsAtRef.current !== null) {
+        if (
+          waveRef.current === submitWave &&
+          phaseStateRef.current === 'playing' &&
+          !expiredGuardRef.current &&
+          turnEndsAtRef.current !== null &&
+          graceEndsAtRef.current !== null
+        ) {
           turnEndsAtRef.current += pausedMs;
           graceEndsAtRef.current += pausedMs;
         }
@@ -1680,15 +1683,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
   },
-  ghostSeat: { alignItems: 'center', gap: 2 },
-  ghostLabel: { fontSize: 11, fontWeight: '800', color: COLORS.inkSoft },
-  ghostSlip: {
-    backgroundColor: 'rgba(32, 54, 42, 0.85)',
-    borderRadius: 7,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  ghostSlipText: { color: '#f4e6b4', fontSize: 10.5, fontWeight: '800' },
   mySeat: { alignItems: 'center', gap: 2 },
   myName: { fontSize: 12, fontWeight: '900', color: COLORS.ink },
   controlsCol: { gap: 7 },

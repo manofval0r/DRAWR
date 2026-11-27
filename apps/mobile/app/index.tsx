@@ -28,8 +28,7 @@ import {
 } from '@deepcut/shared';
 import { HowToPlayDrawer } from '../src/components/HowToPlayDrawer';
 import {
-  LokiTrappedCardArt,
-  ValorChillCardArt,
+  BotDossierCard,
   VinylRecordGlyph,
 } from '../src/components/BotRivalArt';
 import { LivingClover } from '../src/components/LivingClover';
@@ -672,7 +671,7 @@ export default function HomeDeskScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <ValorChillCardArt active={sparBot === 'valor'} />
+            <BotDossierCard bot="valor" active={sparBot === 'valor'} />
           </Pressable>
 
           <Pressable
@@ -687,7 +686,7 @@ export default function HomeDeskScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <LokiTrappedCardArt active={sparBot === 'loki'} />
+            <BotDossierCard bot="loki" active={sparBot === 'loki'} />
           </Pressable>
         </View>
 
@@ -1730,7 +1729,7 @@ export default function HomeDeskScreen() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <ValorChillCardArt active={sparBot === 'valor'} />
+                    <BotDossierCard bot="valor" active={sparBot === 'valor'} />
                   </Pressable>
 
                   <Pressable
@@ -1746,7 +1745,7 @@ export default function HomeDeskScreen() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <LokiTrappedCardArt active={sparBot === 'loki'} />
+                    <BotDossierCard bot="loki" active={sparBot === 'loki'} />
                   </Pressable>
                 </View>
 
@@ -2507,20 +2506,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.inkSoft,
     textAlign: 'center',
-  },
-  emptyTablesBtn: {
-    marginTop: 4,
-    backgroundColor: COLORS.clover,
-    borderWidth: 2,
-    borderColor: COLORS.ink,
-    borderRadius: 11,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  emptyTablesBtnText: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    color: '#fffdf7',
   },
   settingsSub: {
     fontSize: 11.5,

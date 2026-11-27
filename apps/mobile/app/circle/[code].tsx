@@ -373,7 +373,6 @@ export default function CircleBoardScreen() {
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [locker, setLocker] = useState(DEFAULT_LOCKER);
   const [reactions, setReactions] = useState<ActiveReactionBurst[]>([]);
-  const lastUrgentSecRef = useRef<number>(-1);
   const lastPromptIdRef = useRef<string | null>(null);
   const questionNumberRef = useRef<number>(1);
 
@@ -960,7 +959,6 @@ export default function CircleBoardScreen() {
     setPromptIdx(0);
     usedKeysRef.current.clear();
     setDrawnHistory([]);
-    lastUrgentSecRef.current = -1;
     playerResponseTimesRef.current = [];
     playerStreakRef.current = 0;
     playerCategoriesRef.current.clear();
@@ -1660,7 +1658,13 @@ export default function CircleBoardScreen() {
         );
       } finally {
         const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
-        if (localTurnEndsAtRef.current !== null && localGraceEndsAtRef.current !== null) {
+        if (
+          activePlayerIdRef.current === profile.playerId &&
+          !expiredHandledRef.current &&
+          turnNonceRef.current === submitTurnNonce &&
+          localTurnEndsAtRef.current !== null &&
+          localGraceEndsAtRef.current !== null
+        ) {
           localTurnEndsAtRef.current += pausedMs;
           localGraceEndsAtRef.current += pausedMs;
         }
