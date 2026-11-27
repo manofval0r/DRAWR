@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { IllustrativeSplash } from '../src/components/IllustrativeSplash';
 import { applyGlobalFontScaleGuard } from '../src/font-guard';
+import { installWebAudioUnlock } from '../src/sound';
 
 applyGlobalFontScaleGuard();
 
@@ -21,6 +22,12 @@ function shouldSkipWebSplash(): boolean {
 
 export default function RootLayout() {
   const [showSplash, setShowSplash] = useState(() => !shouldSkipWebSplash());
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      installWebAudioUnlock();
+    }
+  }, []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
