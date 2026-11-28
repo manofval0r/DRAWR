@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#142648" />
+      <stop offset="100%" stop-color="#070d1a" />
+    </radialGradient>
+    <linearGradient id="brass" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8df96" />
+      <stop offset="50%" stop-color="#e2b44f" />
+      <stop offset="100%" stop-color="#9a6b18" />
+    </linearGradient>
+    <linearGradient id="clover" x1="42" y1="36" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#62cf7c" />
+      <stop offset="100%" stop-color="#20592f" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded midnight celestial badge -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)" stroke="url(#brass)" stroke-width="2.5" />
+  <!-- Astrolabe brass bezel -->
+  <circle cx="31" cy="31" r="20.5" fill="#f7efde" stroke="url(#brass)" stroke-width="4" />
+  <circle cx="31" cy="31" r="15.5" stroke="#8e6419" stroke-opacity="0.38" stroke-width="1" stroke-dasharray="2.5 2.5" />
+  <!-- Cardinal ticks -->
+  <line x1="31" y1="13" x2="31" y2="18.5" stroke="#c53a27" stroke-width="2.6" stroke-linecap="round" />
+  <line x1="49" y1="31" x2="44.5" y2="31" stroke="#1a2538" stroke-width="2" stroke-linecap="round" />
+  <line x1="31" y1="49" x2="31" y2="44.5" stroke="#1a2538" stroke-width="2" stroke-linecap="round" />
+  <line x1="13" y1="31" x2="17.5" y2="31" stroke="#1a2538" stroke-width="2" stroke-linecap="round" />
+  <!-- Sweeping compass-chronometer hands -->
+  <polygon points="31,14 27,27 35,27" fill="#c53a27" transform="rotate(32 31 31)" />
+  <line x1="31" y1="38" x2="31" y2="20" stroke="#162236" stroke-width="2.8" stroke-linecap="round" transform="rotate(32 31 31)" />
+  <line x1="31" y1="31" x2="31" y2="20" stroke="#a67218" stroke-width="2.4" stroke-linecap="round" transform="rotate(-55 31 31)" />
+  <circle cx="31" cy="31" r="3.4" fill="#e2b44f" stroke="#162236" stroke-width="1.5" />
+  <!-- Living clover emblem on lower-right rim -->
+  <g transform="translate(46 47)">
+    <path d="M0,0 C-3,-4 -7,-8 -4.5,-10.5 C-2.5,-12 0,-9.5 0,-8 C0,-9.5 2.5,-12 4.5,-10.5 C7,-8 3,-4 0,0 Z" fill="url(#clover)" stroke="#0d2218" stroke-width="1.1" transform="rotate(-48)" />
+    <path d="M0,0 C-3,-4 -7,-8 -4.5,-10.5 C-2.5,-12 0,-9.5 0,-8 C0,-9.5 2.5,-12 4.5,-10.5 C7,-8 3,-4 0,0 Z" fill="url(#clover)" stroke="#0d2218" stroke-width="1.1" transform="rotate(14)" />
+    <path d="M0,0 C-3,-4 -7,-8 -4.5,-10.5 C-2.5,-12 0,-9.5 0,-8 C0,-9.5 2.5,-12 4.5,-10.5 C7,-8 3,-4 0,0 Z" fill="url(#clover)" stroke="#0d2218" stroke-width="1.1" transform="rotate(76)" />
+    <circle cx="0" cy="0" r="1.6" fill="#f4d37e" />
+  </g>
+</svg>

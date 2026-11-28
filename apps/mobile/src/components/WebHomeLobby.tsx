@@ -541,7 +541,7 @@ export function WebHomeLobby({
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.sharePreviewLabel}>Your instant invite link</Text>
                 <Text style={styles.sharePreviewUrl} numberOfLines={1}>
-                  playwayward.pages.dev/c/… (auto-copied on open)
+                  waywarrd.pages.dev/c/… (auto-copied on open)
                 </Text>
               </View>
               <View style={styles.chipEmerald}>
