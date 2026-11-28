@@ -161,17 +161,14 @@ export function CategoryDeskCarousel({
               }}
             />
 
-            {/* Procedural Pixel-Dot Overlay + Dark Scrim */}
+            {/* Clean Dark Bottom Scrim for Label Contrast */}
             <div
               aria-hidden="true"
               style={{
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(6,12,24,0.18) 0%, rgba(6,12,24,0.88) 100%)',
-                backgroundImage:
-                  'radial-gradient(rgba(244,211,126,0.14) 1px, transparent 1px), linear-gradient(180deg, rgba(6,12,24,0.15) 0%, rgba(6,12,24,0.92) 100%)',
-                backgroundSize: '10px 10px, 100% 100%',
+                  'linear-gradient(180deg, rgba(6,12,24,0.08) 0%, rgba(6,12,24,0.88) 100%)',
               }}
             />
 

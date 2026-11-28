@@ -296,22 +296,20 @@ const styles = StyleSheet.create({
   quipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
+    gap: 10,
     paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: WEB_ATLAS.hairline,
   },
   quipBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 99,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    paddingHorizontal: 2,
+    paddingVertical: 3,
+    borderBottomWidth: 1.5,
+    borderBottomColor: WEB_ATLAS.hairline,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   quipReaction: {
-    borderColor: WEB_ATLAS.brassBorder,
+    borderBottomColor: WEB_ATLAS.brass,
   },
   quipText: {
     color: WEB_ATLAS.inkSecondary,

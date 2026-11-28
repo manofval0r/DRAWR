@@ -1,12 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, Text } from 'react-native';
 import { WEB_ATLAS } from '../../theme';
 
 /**
- * React Bits StarBorder + SpecularButton + Magnet primary button for Web:
- * - Orbiting starlight brass comet tracing the border (GPU CSS keyframes)
- * - Diagonal specular glass sheen sweep on fine-pointer hover
- * - Subtle damped magnetic pull toward cursor (max 4px) + scale(0.97) press detent
+ * React Bits StarBorder + Specular Sheen + subtle Magnet CTA button for Web.
+ * Reserved strictly for the primary action on a screen (Host a Circle, Start Circle/Duel).
  */
 export function StarBorderButton({
   label,
@@ -70,10 +68,8 @@ export function StarBorderButton({
         fontFamily: WEB_ATLAS.fontUi,
       }}
     >
-      {/* Orbiting Starlight Border */}
       <span aria-hidden="true" className="ww-star-orbit" />
 
-      {/* Inner Plate */}
       <span
         style={{
           position: 'relative',
@@ -102,163 +98,5 @@ export function StarBorderButton({
         <span style={{ position: 'relative', zIndex: 2 }}>{label}</span>
       </span>
     </button>
-  );
-}
-
-/**
- * React Bits DecryptedText:
- * Character-by-character cipher decode reveal on mount (and optional hover) — respects reduced motion.
- */
-export function DecryptedText({
-  text,
-  style,
-}: {
-  text: string;
-  style?: React.CSSProperties;
-}) {
-  const [display, setDisplay] = useState(text);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setDisplay(text);
-      return;
-    }
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let step = 0;
-    const totalSteps = 11;
-    const timer = window.setInterval(() => {
-      step += 1;
-      const revealCount = Math.floor((step / totalSteps) * text.length);
-      let out = '';
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i]!;
-        if (i < revealCount || ch === ' ' || ch === '.' || ch === ',' || ch === '—') {
-          out += ch;
-        } else {
-          out += chars[(i * 7 + step * 11) % chars.length];
-        }
-      }
-      setDisplay(out);
-      if (step >= totalSteps) {
-        window.clearInterval(timer);
-        setDisplay(text);
-      }
-    }, 24);
-    return () => window.clearInterval(timer);
-  }, [text]);
-
-  if (Platform.OS !== 'web') return <Text>{text}</Text>;
-
-  return <h1 style={{ margin: 0, ...style }}>{display}</h1>;
-}
-
-/**
- * React Bits ClickSpark:
- * Wraps any web surface and fires 8 crisp golden geometric sparks from the pointer click point.
- */
-export function ClickSparkLayer({
-  children,
-  sparkColor = '#f4d37e',
-  style,
-}: {
-  children: React.ReactNode;
-  sparkColor?: string;
-  style?: React.CSSProperties;
-}) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sparksRef = useRef<Array<{ x: number; y: number; angle: number; start: number }>>([]);
-  const rafRef = useRef<number>(0);
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
-
-  if (Platform.OS !== 'web') {
-    return <View style={{ flex: 1 }}>{children}</View>;
-  }
-
-  const draw = (now: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const duration = 360;
-    sparksRef.current = sparksRef.current.filter((s) => {
-      const elapsed = now - s.start;
-      if (elapsed >= duration) return false;
-      const p = elapsed / duration;
-      const eased = 1 - Math.pow(1 - p, 3);
-      const dist = eased * 24;
-      const len = 10 * (1 - eased);
-      const x1 = s.x + dist * Math.cos(s.angle);
-      const y1 = s.y + dist * Math.sin(s.angle);
-      const x2 = s.x + (dist + len) * Math.cos(s.angle);
-      const y2 = s.y + (dist + len) * Math.sin(s.angle);
-
-      ctx.strokeStyle = sparkColor;
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 1 - p;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      return true;
-    });
-    ctx.globalAlpha = 1;
-
-    if (sparksRef.current.length > 0) {
-      rafRef.current = window.requestAnimationFrame(draw);
-    } else {
-      rafRef.current = 0;
-    }
-  };
-
-  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const host = hostRef.current;
-    const canvas = canvasRef.current;
-    if (!host || !canvas) return;
-    const rect = host.getBoundingClientRect();
-    if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
-      canvas.width = Math.floor(rect.width);
-      canvas.height = Math.floor(rect.height);
-    }
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const now = performance.now();
-    for (let i = 0; i < 8; i++) {
-      sparksRef.current.push({ x, y, angle: (Math.PI * 2 * i) / 8, start: now });
-    }
-    if (!rafRef.current) rafRef.current = window.requestAnimationFrame(draw);
-  };
-
-  return (
-    <div
-      ref={hostRef}
-      onClick={handleClick}
-      style={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, ...style }}
-    >
-      {children}
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          pointerEvents: 'none',
-          zIndex: 99,
-        }}
-      />
-    </div>
   );
 }
