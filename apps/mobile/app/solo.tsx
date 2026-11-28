@@ -59,6 +59,7 @@ import { DrawnHistoryStrip, type DrawnWordEntry } from '../src/components/DrawnH
 import { LivingClover } from '../src/components/LivingClover';
 import { MatchOverIllustration } from '../src/components/MatchOverIllustration';
 import { MechanicalClock, type ClockRarityStamp } from '../src/components/MechanicalClock';
+import { WebSoloDeck } from '../src/components/WebSoloDeck';
 import { UrgencyVignette } from '../src/components/UrgencyVignette';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
@@ -263,6 +264,7 @@ export default function SoloAfterHoursScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     cats?: string;
+    bot?: 'valor' | 'loki';
     customPackId?: string;
     mode?: string;
     date?: string;
@@ -297,7 +299,9 @@ export default function SoloAfterHoursScreen() {
   }, [params.cats]);
 
   const [selectedCats, setSelectedCats] = useState<CategoryId[]>(initialCats);
-  const [soloBot, setSoloBot] = useState<'valor' | 'loki'>('valor');
+  const [soloBot, setSoloBot] = useState<'valor' | 'loki'>(
+    params.bot === 'loki' ? 'loki' : 'valor',
+  );
   const [customPack, setCustomPack] = useState<CustomPromptPack | null>(null);
   const [showCatDrawer, setShowCatDrawer] = useState(false);
 
@@ -1027,7 +1031,7 @@ export default function SoloAfterHoursScreen() {
       sayAsValor(waveSpec.isBossWave ? 'player_phantom' : 'player_win', {
         playerLastWord: match.answer.canonical,
       });
-      if (soloMode === 'endless' && waveSpec.isBossWave) {
+      if (Platform.OS !== 'web' && soloMode === 'endless' && waveSpec.isBossWave) {
         const relicChoices = pickBossRelicChoices(activeRelics, wave * 31 + nextTotal, 3);
         if (relicChoices.length > 0) {
           showTimedNotice('Boss cleared! Claim a Desk Relic for your run.', 2800);
@@ -1229,6 +1233,80 @@ export default function SoloAfterHoursScreen() {
   );
 
   const activeTheme = resolveActiveDeskTheme(locker);
+
+  if (Platform.OS === 'web') {
+    const latestDrawn = drawnHistory[drawnHistory.length - 1];
+    const ghostPaceLabel = ghostEvt
+      ? `Ghost: ${ghostEvt.word} +${ghostEvt.points}`
+      : ghost
+        ? `Best ${ghost.bestScore} pts`
+        : `${olaProgress.currentOla} VP`;
+
+    return (
+      <WebSoloDeck
+        username={profile?.username ?? 'You'}
+        userOla={profile?.ola ?? DEFAULT_STARTING_VP}
+        soloBot={soloBot}
+        soloMode={soloMode}
+        dateKey={dateKey}
+        phaseState={phaseState}
+        wave={wave}
+        waveAnswers={waveAnswers}
+        effectiveMinAnswers={effectiveMinAnswers}
+        wavePoints={wavePoints}
+        waveQuotaPoints={waveSpec.quotaPoints}
+        isBossWave={waveSpec.isBossWave}
+        totalPoints={totalPoints}
+        leaves={leaves}
+        drawnOnceCount={drawnOnceCount}
+        phantomCount={phantomCount}
+        bestScore={ghost?.bestScore ?? null}
+        ghostPaceLabel={ghostPaceLabel}
+        selectedCategories={selectedCats}
+        currentPrompt={currentPrompt}
+        lastWord={latestDrawn?.word}
+        lastTier={latestDrawn?.tier}
+        remainingMs={remainingMs}
+        totalTurnMs={totalTurnMs}
+        graceRemainingMs={graceRemainingMs}
+        clockPhase={clockPhase}
+        lossTrigger={lossTrigger}
+        beatNonce={intensity.beatNonce}
+        vignetteColor={intensity.vignetteColor}
+        vignetteMaxOpacity={intensity.vignetteMaxOpacity}
+        dialBg={activeTheme.clock.dialBg}
+        rimColor={activeTheme.clock.rimColor}
+        tickColor={activeTheme.clock.tickColor}
+        rarityStamp={clockRarityStamp}
+        botWhisperText={valorSpeech}
+        draft={draft}
+        suggestions={suggestions.map((s) => s.canonical)}
+        isValidating={isValidating}
+        notice={notice}
+        sayonaraBanner={sayonaraBanner}
+        olaSummary={olaSummary}
+        streakAwardNote={streakAwardNote}
+        dailyShareFeedback={dailyShareFeedback}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onSwitchBot={() => {
+          const nextBot = soloBot === 'loki' ? 'valor' : 'loki';
+          setSoloBot(nextBot);
+          setValorSpeech(pickBotQuip({ bot: nextBot, event: 'match_start' }));
+        }}
+        onToggleCategory={toggleSoloCategory}
+        onSetCategories={(next) => {
+          if (next.length > 0) setSelectedCats(next);
+        }}
+        onStartRun={startRun}
+        onChangeDraft={setDraft}
+        onSubmitAnswer={(override) => void handleSubmit(override)}
+        onSkipQuestion={handleSkipQuestion}
+        onSayonara={handleSayonara}
+        onShareDaily={() => void shareDaily()}
+        onOpenLeaderboard={() => router.push('/daily-leaderboard' as Href)}
+      />
+    );
+  }
 
   return (
     <PushBottomDrawer
