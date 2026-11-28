@@ -34,6 +34,7 @@ import { PostMatchActions, PostMatchPodium } from './PostMatchPodium';
 import { CrewSeatAvatar } from './RankGlyphAvatar';
 import { TableBanterPanel, type BanterMessage } from './TableBanterPanel';
 import { UrgencyVignette } from './UrgencyVignette';
+import { ClickSparkLayer, StarBorderButton } from './web-bits/TactileControls';
 
 export interface WebCircleDeckProps {
   code: string;
@@ -275,7 +276,8 @@ export function WebCircleDeck({
 
   return (
     <ObservatoryShell showNav={false} fullViewport>
-      <View style={[styles.shell, isMobile && styles.shellMobile]}>
+      <ClickSparkLayer>
+        <View style={[styles.shell, isMobile && styles.shellMobile]}>
         {/* FLOATING CORNER CONTROLS (NO TOP BAR — FLOATS BESIDE PROMPT ON WIDE, SLIM 1-ROW ON NARROW) */}
         <View
           pointerEvents="box-none"
@@ -594,21 +596,15 @@ export function WebCircleDeck({
                 {matchStatus === 'waiting' ? (
                   <View style={styles.waitingRow}>
                     {isHost ? (
-                      <Pressable
+                      <StarBorderButton
                         onPress={onHostStart}
                         disabled={displaySeats.length < 2}
-                        style={({ pressed }) => [
-                          styles.btnBrassWide,
-                          displaySeats.length < 2 && { opacity: 0.5 },
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.btnBrassText}>
-                          {displaySeats.length < 2
+                        label={
+                          displaySeats.length < 2
                             ? 'Waiting for 2+ Players (or click + Seat to add bot)'
-                            : `Start Circle (${displaySeats.length} seated)`}
-                        </Text>
-                      </Pressable>
+                            : `Start Circle (${displaySeats.length} seated)`
+                        }
+                      />
                     ) : (
                       <View style={styles.spectatorChip}>
                         <Text style={styles.spectatorText}>
@@ -657,19 +653,11 @@ export function WebCircleDeck({
                         autoFocus
                         style={[styles.answerInput, isYourTurn && styles.answerInputActive]}
                       />
-                      <Pressable
+                      <StarBorderButton
                         onPress={() => onSubmitAnswer()}
                         disabled={!isYourTurn || isValidating}
-                        style={({ pressed }) => [
-                          styles.submitBtn,
-                          (!isYourTurn || isValidating) && styles.submitBtnDisabled,
-                          pressed && isYourTurn && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.btnBrassText}>
-                          {isValidating ? 'Checking...' : 'Submit'}
-                        </Text>
-                      </Pressable>
+                        label={isValidating ? 'Checking...' : 'Submit'}
+                      />
                       {!wsConnected && isYourTurn && (
                         <Pressable
                           onPress={onSkipTurn}
@@ -758,7 +746,8 @@ export function WebCircleDeck({
             />
           )}
         </View>
-      </View>
+        </View>
+      </ClickSparkLayer>
 
       {/* LIVE STANDINGS & DRAWN WORDS MODAL (TOP-40% EXTRA-LIFE / +3s CUTOFF & RARITY PROGRESS) */}
       <Modal
