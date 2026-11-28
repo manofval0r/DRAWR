@@ -2162,6 +2162,10 @@ export default function CircleBoardScreen() {
         displaySeats={displaySeats}
         activePlayerId={activePlayerId}
         standings={standings}
+        bonusPlayerIds={seats
+          .filter((s) => lbRef.current.hasBonusTime(s.playerId))
+          .map((s) => s.playerId)}
+        drawnHistory={drawnHistory}
         remainingMs={remainingMs}
         totalTurnMs={totalTurnMs}
         graceRemainingMs={graceRemainingMs}

@@ -162,12 +162,18 @@ interface CrewSeatAvatarProps {
   compact?: boolean;
   /** Ephemeral fading dark-ink whisper rendered directly on the parchment desk below Valor/Loki */
   whisperText?: string | null;
+  /** Live standing rank (1, 2, 3...) displayed as a floating badge next to the clover */
+  standingRank?: number;
+  /** True when seated inside the Top 40% bonus clock / extra-life threshold */
+  inBonusZone?: boolean;
+  /** 0..1 rarity points progress relative to the #1 leader */
+  rarityProgressRatio?: number;
 }
 
 /**
  * Full-screen crew member: floating HD clover on TOP, evolving Ola glyphic character,
- * always-legible name pill underneath, compact live keystroke/answer slip, and optional
- * ephemeral dark-ink whisper below bot avatars.
+ * always-legible name pill underneath with live rarity-progress hairline, compact live
+ * keystroke/answer slip, and optional ephemeral dark-ink whisper below bot avatars.
  */
 export function CrewSeatAvatar({
   seat,
@@ -176,6 +182,9 @@ export function CrewSeatAvatar({
   perkLabel,
   compact = false,
   whisperText = null,
+  standingRank,
+  inBonusZone = false,
+  rarityProgressRatio,
 }: CrewSeatAvatarProps) {
   const eliminated = seat.leaves <= 0;
   const isLiveTyping = isActive && seat.liveTyping.length > 0;
@@ -183,16 +192,49 @@ export function CrewSeatAvatar({
   const tierColor = seat.lastTier ? COLORS.rarity[seat.lastTier] : COLORS.ink;
   const avatarSize = compact ? 38 : Platform.OS === 'web' ? 50 : 46;
   const isWeb = Platform.OS === 'web';
+  const showFloatingRank = !eliminated && typeof standingRank === 'number' && standingRank > 0;
+  const progressPct =
+    typeof rarityProgressRatio === 'number'
+      ? Math.max(0, Math.min(100, Math.round(rarityProgressRatio * 100)))
+      : null;
 
   return (
     <View style={[styles.wrap, isWeb && styles.wrapWeb, eliminated && styles.eliminated]}>
-      {/* Floating Clover directly on top of the character */}
+      {/* Floating Clover + live Standing / Top-40% Perk Badge directly on top of the character */}
       <View style={styles.floatingTop}>
         <LivingClover leaves={seat.leaves} size={compact ? 24 : isWeb ? 32 : 26} />
-        {perkLabel && !eliminated && (
-          <View style={styles.perkBadge}>
-            <Text style={styles.perkText}>{perkLabel}</Text>
+        {showFloatingRank ? (
+          <View
+            style={[
+              styles.perkBadge,
+              standingRank === 1
+                ? styles.perkBadgeLeader
+                : inBonusZone
+                  ? styles.perkBadgeBonus
+                  : styles.perkBadgeNeutral,
+            ]}
+          >
+            <Text
+              style={[
+                styles.perkText,
+                standingRank === 1
+                  ? styles.perkTextLeader
+                  : inBonusZone
+                    ? styles.perkTextBonus
+                    : styles.perkTextNeutral,
+              ]}
+            >
+              #{standingRank}
+              {inBonusZone ? ' · +3s' : ''}
+            </Text>
           </View>
+        ) : (
+          perkLabel &&
+          !eliminated && (
+            <View style={styles.perkBadge}>
+              <Text style={styles.perkText}>{perkLabel}</Text>
+            </View>
+          )
         )}
       </View>
 
@@ -214,7 +256,7 @@ export function CrewSeatAvatar({
         )}
       </View>
 
-      {/* Always-legible name + score pill (dark obsidian on web so it pops crisply on painted desks) */}
+      {/* Always-legible name + score pill with live rarity-points progress hairline */}
       <View
         style={[
           styles.namePill,
@@ -223,25 +265,45 @@ export function CrewSeatAvatar({
           isActive && styles.namePillActive,
         ]}
       >
-        <Text
-          style={[
-            styles.nameText,
-            isWeb && styles.nameTextWeb,
-            isActive && styles.nameTextActive,
-          ]}
-          numberOfLines={1}
-        >
-          {seat.username}
-        </Text>
-        <Text
-          style={[
-            styles.ptsText,
-            isWeb && styles.ptsTextWeb,
-            isActive && styles.ptsTextActive,
-          ]}
-        >
-          {eliminated ? 'OUT' : `${seat.points}`}
-        </Text>
+        <View style={styles.namePillRow}>
+          <Text
+            style={[
+              styles.nameText,
+              isWeb && styles.nameTextWeb,
+              isActive && styles.nameTextActive,
+            ]}
+            numberOfLines={1}
+          >
+            {seat.username}
+          </Text>
+          <Text
+            style={[
+              styles.ptsText,
+              isWeb && styles.ptsTextWeb,
+              isActive && styles.ptsTextActive,
+            ]}
+          >
+            {eliminated ? 'OUT' : `${seat.points}`}
+          </Text>
+        </View>
+        {isWeb && progressPct !== null && !eliminated && (
+          <View style={styles.progressHairlineTrack}>
+            <View
+              style={[
+                styles.progressHairlineFill,
+                {
+                  width: `${Math.max(progressPct > 0 ? 10 : 0, progressPct)}%`,
+                  backgroundColor:
+                    standingRank === 1
+                      ? WEB_ATLAS.brassBright
+                      : inBonusZone
+                        ? WEB_ATLAS.emeraldInk
+                        : WEB_ATLAS.inkSecondary,
+                },
+              ]}
+            />
+          </View>
+        )}
       </View>
 
       {/* Live keystroke / latest answer sticky-note slip */}
@@ -302,14 +364,35 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5d87a',
     borderWidth: 1.2,
     borderColor: '#b9831e',
-    borderRadius: 6,
-    paddingHorizontal: 4,
-    paddingVertical: 0.5,
+    borderRadius: 7,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  perkBadgeLeader: {
+    backgroundColor: '#f4d37e',
+    borderColor: '#9e6b14',
+  },
+  perkBadgeBonus: {
+    backgroundColor: '#123824',
+    borderColor: '#48c278',
+  },
+  perkBadgeNeutral: {
+    backgroundColor: 'rgba(13, 23, 44, 0.92)',
+    borderColor: 'rgba(184, 197, 220, 0.35)',
   },
   perkText: {
     fontSize: 8.5,
     fontWeight: '900',
     color: '#523605',
+  },
+  perkTextLeader: {
+    color: '#1b1102',
+  },
+  perkTextBonus: {
+    color: '#8ef0b2',
+  },
+  perkTextNeutral: {
+    color: '#d8e2f2',
   },
   glyphWrap: {
     alignItems: 'center',
@@ -320,9 +403,9 @@ const styles = StyleSheet.create({
   },
   namePill: {
     marginTop: -4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 2,
     backgroundColor: '#fffdf8',
     borderWidth: 1.5,
     borderColor: '#b9a789',
@@ -334,6 +417,24 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+  },
+  namePillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  progressHairlineTrack: {
+    height: 2.5,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    overflow: 'hidden',
+    marginHorizontal: 3,
+    marginBottom: 1,
+  },
+  progressHairlineFill: {
+    height: '100%',
+    borderRadius: 99,
   },
   namePillWeb: {
     backgroundColor: 'rgba(11, 20, 38, 0.94)',

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -25,6 +27,7 @@ import { computeCrewPositions } from '../crew-layout';
 import { CategoryBoardArt } from './CategoryBoardArt';
 import { ChalkReactionOverlay, type ActiveReactionBurst } from './ChalkReactions';
 import { DeskPickerPopover } from './DeskPickerPopover';
+import type { DrawnWordEntry } from './DrawnHistoryStrip';
 import { MechanicalClock, type ClockRarityStamp } from './MechanicalClock';
 import { ObservatoryShell } from './ObservatoryShell';
 import { PostMatchActions, PostMatchPodium } from './PostMatchPodium';
@@ -55,6 +58,8 @@ export interface WebCircleDeckProps {
   displaySeats: PlayerSeat[];
   activePlayerId: string;
   standings: Array<{ playerId: string; points: number }>;
+  bonusPlayerIds: string[];
+  drawnHistory: DrawnWordEntry[];
   remainingMs: number;
   totalTurnMs: number;
   graceRemainingMs: number;
@@ -121,6 +126,8 @@ export function WebCircleDeck({
   displaySeats,
   activePlayerId,
   standings,
+  bonusPlayerIds,
+  drawnHistory,
   remainingMs,
   totalTurnMs,
   graceRemainingMs,
@@ -170,6 +177,8 @@ export function WebCircleDeck({
 
   const [arenaSize, setArenaSize] = useState({ width: 740, height: 420 });
   const [chatOpen, setChatOpen] = useState(() => winW >= 1160);
+  const [standingsOpen, setStandingsOpen] = useState(false);
+  const [standingsTab, setStandingsTab] = useState<'standings' | 'drawn'>('standings');
   const [showShareBanner, setShowShareBanner] = useState(
     () => justCreated || (isHost && matchStatus === 'waiting'),
   );
@@ -225,6 +234,25 @@ export function WebCircleDeck({
     Math.max(102, Math.min(isProjectorMode ? 196 : 164, minArenaDim * (displaySeats.length >= 8 ? 0.34 : 0.38))),
   );
   const compactAvatars = !isProjectorMode && (displaySeats.length >= 8 || isMobile || arenaSize.height < 360);
+
+  const bonusSet = useMemo(() => new Set(bonusPlayerIds), [bonusPlayerIds]);
+  const standingRankMap = useMemo(() => {
+    const map = new Map<string, number>();
+    standings.forEach((entry, idx) => map.set(entry.playerId, idx + 1));
+    return map;
+  }, [standings]);
+  const leaderPoints = Math.max(1, standings[0]?.points ?? 0);
+  const myStandingRank = myPlayerId ? standingRankMap.get(myPlayerId) : undefined;
+  const top40Cutoff = Math.max(1, Math.ceil(Math.max(1, standings.length) * 0.4));
+
+  useEffect(() => {
+    if (!standingsOpen || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setStandingsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [standingsOpen]);
 
   const handleBanterSend = (text: string) => {
     setChatLog((prev) => [
@@ -288,6 +316,35 @@ export function WebCircleDeck({
           </View>
 
           <View style={styles.hudGroup}>
+            {!isProjectorMode && (
+              <Pressable
+                onPress={() => setStandingsOpen((v) => !v)}
+                style={({ pressed }) => [
+                  styles.hudBtn,
+                  styles.chatBtn,
+                  standingsOpen && styles.chatBtnActive,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Open Live Standings and Drawn Words"
+              >
+                <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M6 9H4a2 2 0 0 0 0 4h2m12-4h2a2 2 0 0 1 0 4h-2M6 5h12v6a6 6 0 0 1-12 0V5zM9 21h6m-3-4v4"
+                    stroke={WEB_ATLAS.brassBright}
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+                <Text style={styles.hudBtnText}>
+                  {matchStatus === 'playing' && myStandingRank
+                    ? `#${myStandingRank} · Standings`
+                    : 'Standings'}
+                </Text>
+              </Pressable>
+            )}
+
             {!isProjectorMode && (
               <Pressable
                 onPress={() => setChatOpen((v) => !v)}
@@ -463,14 +520,15 @@ export function WebCircleDeck({
                 const pt = crewPoints[idx];
                 if (!pt) return null;
                 const isBot = seat.playerId === 'bot_loki' || seat.playerId === 'bot_valor';
+                const liveRank =
+                  matchStatus === 'playing' ? standingRankMap.get(seat.playerId) : undefined;
+                const inBonus = matchStatus === 'playing' && bonusSet.has(seat.playerId);
+                const progressRatio =
+                  matchStatus === 'playing' && seat.leaves > 0
+                    ? Math.min(1, seat.points / leaderPoints)
+                    : undefined;
                 const perk =
-                  matchStatus === 'playing'
-                    ? standings[0]?.playerId === seat.playerId && seat.points > 0
-                      ? '#1'
-                      : undefined
-                    : seat.playerId === hostId
-                      ? 'HOST'
-                      : undefined;
+                  matchStatus !== 'playing' && seat.playerId === hostId ? 'HOST' : undefined;
 
                 return (
                   <View
@@ -490,6 +548,9 @@ export function WebCircleDeck({
                       perkLabel={perk}
                       compact={compactAvatars}
                       whisperText={isBot ? visibleWhisper : null}
+                      standingRank={liveRank}
+                      inBonusZone={inBonus}
+                      rarityProgressRatio={progressRatio}
                     />
                   </View>
                 );
@@ -664,6 +725,171 @@ export function WebCircleDeck({
           )}
         </View>
       </View>
+
+      {/* LIVE STANDINGS & DRAWN WORDS MODAL (TOP-40% EXTRA-LIFE / +3s CUTOFF & RARITY PROGRESS) */}
+      <Modal
+        visible={standingsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStandingsOpen(false)}
+      >
+        <View style={styles.standingsModalRoot}>
+          <Pressable style={styles.standingsScrim} onPress={() => setStandingsOpen(false)} />
+          <View style={styles.standingsSheet}>
+            <View style={styles.standingsHead}>
+              <View style={styles.standingsTabs}>
+                <Pressable
+                  onPress={() => setStandingsTab('standings')}
+                  style={({ pressed }) => [
+                    styles.standingsTabBtn,
+                    standingsTab === 'standings' && styles.standingsTabActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.standingsTabText,
+                      standingsTab === 'standings' && styles.standingsTabTextActive,
+                    ]}
+                  >
+                    Standings ({standings.length})
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setStandingsTab('drawn')}
+                  style={({ pressed }) => [
+                    styles.standingsTabBtn,
+                    standingsTab === 'drawn' && styles.standingsTabActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.standingsTabText,
+                      standingsTab === 'drawn' && styles.standingsTabTextActive,
+                    ]}
+                  >
+                    Drawn ({drawnHistory.length})
+                  </Text>
+                </Pressable>
+              </View>
+              <Pressable
+                onPress={() => setStandingsOpen(false)}
+                style={({ pressed }) => [styles.standingsCloseBtn, pressed && styles.pressed]}
+                accessibilityLabel="Close Standings"
+              >
+                <Text style={styles.hudBtnText}>Done</Text>
+              </Pressable>
+            </View>
+
+            {standingsTab === 'standings' ? (
+              <ScrollView style={styles.standingsScroll} contentContainerStyle={{ gap: 8 }}>
+                <Text style={styles.standingsHint}>
+                  Top 40% (#1–#{top40Cutoff}) hold the +3s bonus clock &amp; extra clover reward zone.
+                </Text>
+                {standings.length === 0 ? (
+                  <Text style={styles.standingsEmpty}>
+                    Start the Circle to track live rarity points and Top-40% progress.
+                  </Text>
+                ) : (
+                  standings.map((entry, idx) => {
+                    const rank = idx + 1;
+                    const seat = displaySeats.find((s) => s.playerId === entry.playerId);
+                    const isMe = entry.playerId === myPlayerId;
+                    const inBonus = bonusSet.has(entry.playerId);
+                    const pct = Math.min(100, Math.round((entry.points / leaderPoints) * 100));
+                    const isOut = Boolean(seat && seat.leaves <= 0);
+
+                    return (
+                      <View
+                        key={entry.playerId}
+                        style={[
+                          styles.standingRow,
+                          rank === 1 && styles.standingRowLeader,
+                          inBonus && rank > 1 && styles.standingRowBonus,
+                          isOut && { opacity: 0.5 },
+                        ]}
+                      >
+                        <View style={styles.standingRowTop}>
+                          <View style={styles.standingIdentity}>
+                            <Text
+                              style={[
+                                styles.standingRankTxt,
+                                rank === 1 && { color: WEB_ATLAS.brassBright },
+                              ]}
+                            >
+                              #{rank}
+                            </Text>
+                            <Text style={styles.standingNameTxt} numberOfLines={1}>
+                              {seat?.username ?? entry.playerId}
+                              {isMe ? ' (You)' : ''}
+                            </Text>
+                            {inBonus && !isOut && (
+                              <View style={styles.bonusZoneTag}>
+                                <Text style={styles.bonusZoneTagTxt}>
+                                  {rank === 1 ? 'LEADER · +3s' : 'TOP 40% · +3s'}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <View style={styles.standingRightMeta}>
+                            <Text style={styles.standingPtsTxt}>{entry.points} pts</Text>
+                            <Text style={styles.standingLeavesTxt}>
+                              {isOut ? 'OUT' : `${seat?.leaves ?? 3}L`}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.standingBarTrack}>
+                          <View
+                            style={[
+                              styles.standingBarFill,
+                              {
+                                width: `${Math.max(entry.points > 0 ? 6 : 0, pct)}%`,
+                                backgroundColor:
+                                  rank === 1
+                                    ? WEB_ATLAS.brassBright
+                                    : inBonus
+                                      ? WEB_ATLAS.emeraldInk
+                                      : WEB_ATLAS.inkMuted,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </ScrollView>
+            ) : (
+              <ScrollView style={styles.standingsScroll} contentContainerStyle={{ gap: 6 }}>
+                {drawnHistory.length === 0 ? (
+                  <Text style={styles.standingsEmpty}>
+                    No words drawn on this prompt yet. Every accepted answer appears here.
+                  </Text>
+                ) : (
+                  [...drawnHistory].reverse().map((item) => (
+                    <View key={item.id} style={styles.drawnRow}>
+                      <View
+                        style={[
+                          styles.drawnDot,
+                          { backgroundColor: COLORS.rarity[item.tier] ?? COLORS.rarity.common },
+                        ]}
+                      />
+                      <Text style={styles.drawnWord} numberOfLines={1}>
+                        {item.word}
+                      </Text>
+                      <Text style={styles.drawnPlayer} numberOfLines={1}>
+                        {item.playerName}
+                      </Text>
+                      <Text style={styles.drawnPts}>+{item.points}</Text>
+                    </View>
+                  ))
+                )}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </ObservatoryShell>
   );
 }
@@ -1038,4 +1264,183 @@ const styles = StyleSheet.create({
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   byeBtnText: { color: WEB_ATLAS.crimsonInk, fontSize: 13, fontWeight: '700' },
+
+  // STANDINGS & DRAWN WORDS MODAL
+  standingsModalRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  standingsScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(4, 8, 18, 0.68)',
+    ...Platform.select({ web: { backdropFilter: 'blur(5px)' } as object }),
+  },
+  standingsSheet: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '82%',
+    borderRadius: 18,
+    backgroundColor: WEB_ATLAS.surfaceSolid,
+    borderWidth: 1.4,
+    borderColor: WEB_ATLAS.brass,
+    padding: 16,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.58,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 14 },
+  },
+  standingsHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: WEB_ATLAS.hairline,
+  },
+  standingsTabs: { flexDirection: 'row', gap: 6 },
+  standingsTabBtn: {
+    minHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  standingsTabActive: {
+    backgroundColor: WEB_ATLAS.goldBg,
+    borderColor: WEB_ATLAS.brassBright,
+  },
+  standingsTabText: { color: WEB_ATLAS.inkSecondary, fontSize: 12.5, fontWeight: '600' },
+  standingsTabTextActive: { color: WEB_ATLAS.goldInk, fontWeight: '700' },
+  standingsCloseBtn: {
+    minHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  standingsScroll: { maxHeight: 420 },
+  standingsHint: {
+    color: WEB_ATLAS.emeraldInk,
+    fontSize: 12,
+    fontWeight: '600',
+    backgroundColor: WEB_ATLAS.emeraldBg,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.emeraldBorder,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  standingsEmpty: {
+    color: WEB_ATLAS.inkSecondary,
+    fontSize: 13,
+    textAlign: 'center',
+    paddingVertical: 18,
+  },
+  standingRow: {
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+    gap: 6,
+  },
+  standingRowLeader: {
+    backgroundColor: WEB_ATLAS.goldBg,
+    borderColor: WEB_ATLAS.goldBorder,
+  },
+  standingRowBonus: {
+    borderColor: WEB_ATLAS.emeraldBorder,
+  },
+  standingRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  standingIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+    minWidth: 0,
+  },
+  standingRankTxt: {
+    color: WEB_ATLAS.inkSecondary,
+    fontSize: 13,
+    fontWeight: '800',
+    minWidth: 24,
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
+  },
+  standingNameTxt: {
+    color: WEB_ATLAS.inkPrimary,
+    fontSize: 13.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  bonusZoneTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 99,
+    backgroundColor: WEB_ATLAS.emeraldBg,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.emeraldBorder,
+  },
+  bonusZoneTagTxt: { color: WEB_ATLAS.emeraldInk, fontSize: 10, fontWeight: '800' },
+  standingRightMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  standingPtsTxt: {
+    color: WEB_ATLAS.goldInk,
+    fontSize: 13,
+    fontWeight: '700',
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
+  },
+  standingLeavesTxt: {
+    color: WEB_ATLAS.inkSecondary,
+    fontSize: 11.5,
+    fontWeight: '700',
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
+  },
+  standingBarTrack: {
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    overflow: 'hidden',
+  },
+  standingBarFill: {
+    height: '100%',
+    borderRadius: 99,
+  },
+  drawnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+  },
+  drawnDot: { width: 9, height: 9, borderRadius: 5 },
+  drawnWord: { color: WEB_ATLAS.inkPrimary, fontSize: 13.5, fontWeight: '700', flex: 1 },
+  drawnPlayer: { color: WEB_ATLAS.inkSecondary, fontSize: 12, maxWidth: 96 },
+  drawnPts: {
+    color: WEB_ATLAS.goldInk,
+    fontSize: 12.5,
+    fontWeight: '700',
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
+  },
 });
