@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DailyLeaderboardEntry, DailyStreakState, GlobalOlaEntry } from '@deepcut/shared';
 import { EMPTY_DAILY_STREAK, getEffectiveDailyStreak, getOlaRank } from '@deepcut/shared';
 import { LivingClover } from '../src/components/LivingClover';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, ForwardArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { hapticSelect } from '../src/haptics';
@@ -121,7 +123,13 @@ export default function DailyLeaderboardScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+    <WebScreenFrame activeTab="daily">
+    <SafeAreaView
+      style={[
+        styles.deskBg,
+        { backgroundColor: Platform.OS === 'web' ? 'transparent' : activeTheme.wood.deskBg },
+      ]}
+    >
       <ScrollView
         contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
         showsVerticalScrollIndicator={false}
@@ -406,6 +414,7 @@ export default function DailyLeaderboardScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 

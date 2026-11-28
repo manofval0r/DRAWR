@@ -202,6 +202,27 @@ export function ObservatoryShell({
   );
 }
 
+/**
+ * Lightweight conditional wrapper: on web renders children inside the Nocturnal Star-Atlas
+ * ObservatoryShell; on native iOS/Android passes children through untouched.
+ */
+export function WebScreenFrame({
+  activeTab,
+  showNav = true,
+  children,
+}: {
+  activeTab: ObservatoryNavTab;
+  showNav?: boolean;
+  children: React.ReactNode;
+}) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return (
+    <ObservatoryShell activeTab={activeTab} showNav={showNav}>
+      {children}
+    </ObservatoryShell>
+  );
+}
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,

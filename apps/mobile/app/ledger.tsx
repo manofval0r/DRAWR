@@ -12,6 +12,7 @@ import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LivingClover } from '../src/components/LivingClover';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import { BackArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { loadDrawnOnceLedger, type DrawnOnceDiscovery } from '../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
@@ -57,7 +58,13 @@ export default function DrawnOnceLedgerScreen() {
   const activeTheme = resolveActiveDeskTheme(locker);
 
   return (
-    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+    <WebScreenFrame activeTab="ledger">
+    <SafeAreaView
+      style={[
+        styles.deskBg,
+        { backgroundColor: Platform.OS === 'web' ? 'transparent' : activeTheme.wood.deskBg },
+      ]}
+    >
       <ScrollView
         contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
         showsVerticalScrollIndicator={false}
@@ -131,6 +138,7 @@ export default function DrawnOnceLedgerScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 

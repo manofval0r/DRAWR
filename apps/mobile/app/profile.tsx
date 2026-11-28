@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_STARTING_VP, getOlaRankProgress } from '@deepcut/shared';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import { BackArrowIcon, TrophyIcon } from '../src/components/UiIcons';
 import { hapticSelect } from '../src/haptics';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../src/locker';
@@ -132,7 +133,13 @@ export default function StudentDossierScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+    <WebScreenFrame activeTab="profile">
+    <SafeAreaView
+      style={[
+        styles.deskBg,
+        { backgroundColor: Platform.OS === 'web' ? 'transparent' : activeTheme.wood.deskBg },
+      ]}
+    >
       <ScrollView
         contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
         showsVerticalScrollIndicator={false}
@@ -307,6 +314,7 @@ export default function StudentDossierScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 

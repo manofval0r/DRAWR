@@ -15,10 +15,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { LivingClover } from '../../src/components/LivingClover';
+import { WebScreenFrame } from '../../src/components/ObservatoryShell';
 import { BackArrowIcon, ForwardArrowIcon } from '../../src/components/UiIcons';
 import { hapticImpact, hapticSelect } from '../../src/haptics';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
-import { COLORS } from '../../src/theme';
+import { COLORS, WEB_ATLAS } from '../../src/theme';
 
 export default function InstantWebJoinGateScreen() {
   const router = useRouter();
@@ -73,8 +74,11 @@ export default function InstantWebJoinGateScreen() {
     } as Href);
   };
 
+  const isWeb = Platform.OS === 'web';
+
   return (
-    <SafeAreaView style={styles.deskBg} edges={['top', 'bottom', 'left', 'right']}>
+    <WebScreenFrame activeTab="home" showNav={false}>
+    <SafeAreaView style={[styles.deskBg, isWeb && { backgroundColor: 'transparent' }]} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -84,33 +88,37 @@ export default function InstantWebJoinGateScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-        <View style={styles.card}>
+        <View style={[styles.card, isWeb && styles.webCard]}>
           <View style={styles.brandRow}>
             <LivingClover leaves={4} size={40} />
             <View>
-              <Text style={styles.brandLabel}>WAYWARD DESK INVITE</Text>
-              <Text style={styles.roomCode}>
+              <Text style={[styles.brandLabel, isWeb && { color: WEB_ATLAS.brassBright }]}>
+                WAYWARD CIRCLE INVITE
+              </Text>
+              <Text style={[styles.roomCode, isWeb && { color: WEB_ATLAS.inkPrimary }]}>
                 {isValidCode ? `CIRCLE #${roomCode}` : 'INVALID INVITE'}
               </Text>
             </View>
           </View>
 
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, isWeb && { color: WEB_ATLAS.inkSecondary }]}>
             {isValidCode
-              ? 'Take a seat at this live classroom table. No account needed — your Valoran Points (VP) and nametag stay saved on this device.'
+              ? 'Take a seat at this live Wayward Circle. No account needed — your Valoran Points (VP) and nametag stay saved on this device.'
               : 'This invite link is missing a valid room code. Return to the Lobby to join an open table or host a new Circle.'}
           </Text>
 
           {isValidCode && (
             <>
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>YOUR DESK NAMETAG</Text>
+                <Text style={[styles.fieldLabel, isWeb && { color: WEB_ATLAS.brassBright }]}>
+                  YOUR DESK NAMETAG
+                </Text>
                 <TextInput
                   value={nameDraft}
                   onChangeText={setNameDraft}
                   placeholder="Enter your name..."
-                  placeholderTextColor="#8a7c66"
-                  style={styles.input}
+                  placeholderTextColor={isWeb ? WEB_ATLAS.inkMuted : '#8a7c66'}
+                  style={[styles.input, isWeb && styles.webInput]}
                   maxLength={18}
                   disableFullscreenUI
                   autoFocus={Platform.OS === 'web'}
@@ -121,14 +129,14 @@ export default function InstantWebJoinGateScreen() {
 
               <Pressable
                 onPress={defaultSpectate ? handleSpectate : handleSitDown}
-                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.primaryBtn, isWeb && styles.webPrimaryBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.primaryBtnText}>
+                <Text style={[styles.primaryBtnText, isWeb && { color: '#0b1220' }]}>
                   {defaultSpectate
-                    ? `Watch Desk #${roomCode}`
-                    : `Sit Down at Desk #${roomCode}`}
+                    ? `Watch Circle #${roomCode}`
+                    : `Sit Down at Circle #${roomCode}`}
                 </Text>
-                <ForwardArrowIcon size={18} color="#f5d87a" />
+                <ForwardArrowIcon size={18} color={isWeb ? '#0b1220' : '#f5d87a'} />
               </Pressable>
             </>
           )}
@@ -139,18 +147,20 @@ export default function InstantWebJoinGateScreen() {
                 hapticSelect();
                 router.replace('/' as Href);
               }}
-              style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.ghostBtn, isWeb && styles.webGhostBtn, pressed && styles.pressed]}
             >
-              <BackArrowIcon size={14} color={COLORS.ink} />
-              <Text style={styles.ghostText}>Lobby</Text>
+              <BackArrowIcon size={14} color={isWeb ? WEB_ATLAS.inkPrimary : COLORS.ink} />
+              <Text style={[styles.ghostText, isWeb && { color: WEB_ATLAS.inkPrimary }]}>Lobby</Text>
             </Pressable>
 
             {isValidCode && !defaultSpectate && (
               <Pressable
                 onPress={handleSpectate}
-                style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.ghostBtn, isWeb && styles.webGhostBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.ghostText}>Watch as Spectator</Text>
+                <Text style={[styles.ghostText, isWeb && { color: WEB_ATLAS.inkPrimary }]}>
+                  Watch as Spectator
+                </Text>
               </Pressable>
             )}
           </View>
@@ -158,15 +168,18 @@ export default function InstantWebJoinGateScreen() {
           {isValidCode && isWideWeb && (
             <Pressable
               onPress={handleOpenProjector}
-              style={({ pressed }) => [styles.projectorGhostBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.projectorGhostBtn, isWeb && styles.webGhostBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.projectorGhostText}>Open Projector Mode</Text>
+              <Text style={[styles.projectorGhostText, isWeb && { color: WEB_ATLAS.goldInk }]}>
+                Open Projector Mode
+              </Text>
             </Pressable>
           )}
         </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 
@@ -287,4 +300,25 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  webCard: {
+    backgroundColor: WEB_ATLAS.surfaceSolid,
+    borderWidth: 1.5,
+    borderColor: WEB_ATLAS.brass,
+  },
+  webInput: {
+    backgroundColor: 'rgba(6, 12, 24, 0.78)',
+    borderWidth: 1.5,
+    borderColor: WEB_ATLAS.brassBorder,
+    color: WEB_ATLAS.inkPrimary,
+  },
+  webPrimaryBtn: {
+    backgroundColor: WEB_ATLAS.brass,
+    borderColor: WEB_ATLAS.brassBright,
+    borderWidth: 1,
+  },
+  webGhostBtn: {
+    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderColor: WEB_ATLAS.hairline,
+    borderWidth: 1,
+  },
 });

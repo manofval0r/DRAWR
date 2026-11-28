@@ -17,6 +17,7 @@ import {
 } from '@deepcut/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { LivingClover } from '../src/components/LivingClover';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import {
   BackArrowIcon,
@@ -193,7 +194,8 @@ export default function CategoryGalleryScreen() {
       drawerHeight={410}
       drawerContent={inspectorContent}
     >
-    <SafeAreaView style={styles.deskBg}>
+    <WebScreenFrame activeTab="categories">
+    <SafeAreaView style={[styles.deskBg, Platform.OS === 'web' && { backgroundColor: 'transparent' }]}>
       <View style={[styles.root, isLandscape && styles.rootLandscape]}>
         {/* LIVE BOARD PREVIEW PANE */}
         <View style={[styles.previewCol, isLandscape && styles.previewColLandscape]}>
@@ -389,6 +391,7 @@ export default function CategoryGalleryScreen() {
         </View>
       </View>
     </SafeAreaView>
+    </WebScreenFrame>
     </PushBottomDrawer>
   );
 }
