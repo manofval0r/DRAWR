@@ -173,7 +173,9 @@ export function WebCircleDeck({
 }: WebCircleDeckProps) {
   const { width: winW } = useWindowDimensions();
   const isWide = winW >= 1160;
+  const isOverlayCorners = winW >= 1080;
   const isMobile = winW < 640;
+  const isPlaying = matchStatus === 'playing';
 
   const [arenaSize, setArenaSize] = useState({ width: 740, height: 420 });
   const [chatOpen, setChatOpen] = useState(() => winW >= 1160);
@@ -274,48 +276,47 @@ export function WebCircleDeck({
   return (
     <ObservatoryShell showNav={false} fullViewport>
       <View style={[styles.shell, isMobile && styles.shellMobile]}>
-        {/* TOP HUD BAR */}
-        <View style={styles.hud}>
-          <View style={styles.hudGroup}>
-            <View style={styles.roomChip}>
-              <Text style={styles.roomChipText}>
-                {wsReconnecting
-                  ? `#${code} · Reconnecting (${wsReconnectAttempt}/5)`
-                  : `CIRCLE #${code}${wsConnected ? ' · LIVE' : ''}`}
-              </Text>
-            </View>
+        {/* FLOATING CORNER CONTROLS (NO TOP BAR — FLOATS BESIDE PROMPT ON WIDE, SLIM 1-ROW ON NARROW) */}
+        <View
+          pointerEvents="box-none"
+          style={[styles.cornerRails, isOverlayCorners && styles.cornerRailsOverlay]}
+        >
+          <View style={styles.cornerGroup}>
+            <Pressable
+              onPress={onBack}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Leave Circle"
+            >
+              <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M19 12H5M12 19l-7-7 7-7"
+                  stroke={WEB_ATLAS.inkPrimary}
+                  strokeWidth={2.1}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </Pressable>
 
             <DeskPickerPopover
               activeCategory={currentPrompt.category}
               selectedCategories={categories}
               onToggleCategory={onToggleCategory}
               onSetCategories={onSetCategories}
-              readOnly={!isHost || matchStatus === 'playing'}
+              readOnly={!isHost || isPlaying}
             />
 
-            {matchStatus === 'waiting' && isHost && (
-              <>
-                <Pressable
-                  onPress={onToggleMode}
-                  style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
-                >
-                  <Text style={styles.hudBtnText}>
-                    {mode === 'sequence' ? 'Clockwise' : 'Random'}
-                  </Text>
-                </Pressable>
-                {displaySeats.length < 10 && (
-                  <Pressable
-                    onPress={onAddSeat}
-                    style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.hudBtnText}>+ Seat ({displaySeats.length}/10)</Text>
-                  </Pressable>
-                )}
-              </>
+            {wsReconnecting && (
+              <View style={styles.roomChip}>
+                <Text style={styles.roomChipText}>
+                  Reconnecting ({wsReconnectAttempt}/5)
+                </Text>
+              </View>
             )}
           </View>
 
-          <View style={styles.hudGroup}>
+          <View style={styles.cornerGroup}>
             {!isProjectorMode && (
               <Pressable
                 onPress={() => setStandingsOpen((v) => !v)}
@@ -338,8 +339,10 @@ export function WebCircleDeck({
                   />
                 </Svg>
                 <Text style={styles.hudBtnText}>
-                  {matchStatus === 'playing' && myStandingRank
-                    ? `#${myStandingRank} · Standings`
+                  {isPlaying && myStandingRank
+                    ? isMobile
+                      ? `#${myStandingRank}`
+                      : `#${myStandingRank} · Standings`
                     : 'Standings'}
                 </Text>
               </Pressable>
@@ -366,44 +369,28 @@ export function WebCircleDeck({
                     strokeLinejoin="round"
                   />
                 </Svg>
-                <Text style={styles.hudBtnText}>Chat ({chatLog.length})</Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={onShareInvite}
-              style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.hudBtnText}>
-                {copiedLink ? 'Copied!' : 'Share Link'}
-              </Text>
-            </Pressable>
-
-            {!isMobile && (
-              <Pressable
-                onPress={() => onToggleProjector(!isProjectorMode)}
-                style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
-              >
                 <Text style={styles.hudBtnText}>
-                  {isProjectorMode ? 'Exit Projector' : 'Projector'}
+                  {isMobile ? `${chatLog.length}` : `Chat (${chatLog.length})`}
                 </Text>
               </Pressable>
             )}
 
-            <Pressable
-              onPress={onBack}
-              style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.hudBtnText}>Leave</Text>
-            </Pressable>
+            {isProjectorMode && (
+              <Pressable
+                onPress={() => onToggleProjector(false)}
+                style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.hudBtnText}>Exit Projector</Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
         {/* MAIN 100dvh STAGE: ILLUMINATED SCHOOL DESK CIRCLE + OPTIONAL CHAT RAIL */}
         <View style={styles.stage}>
           <View style={styles.deckCol}>
-            {/* INLINE SHARE BAR RIGHT AFTER HOSTING A NEW CIRCLE */}
-            {showShareBanner && !isProjectorMode && (
+            {/* INLINE SHARE BAR ONLY WHILE PRE-GAME WAITING */}
+            {showShareBanner && !isPlaying && !isProjectorMode && (
               <View style={styles.shareBanner}>
                 <View style={styles.shareLeft}>
                   <Text style={styles.shareCodeText}>CODE: {code}</Text>
@@ -702,6 +689,53 @@ export function WebCircleDeck({
                     </View>
                   </View>
                 )}
+
+                {/* PRE-GAME ROOM CONTROLS TRAY — POPS UP BELOW INPUT/ACTION BAR ONLY WHEN NOT IN A GAME */}
+                {!isPlaying && (
+                  <View style={styles.preGameTray}>
+                    <View style={styles.roomChip}>
+                      <Text style={styles.roomChipText}>
+                        #{code}{wsConnected ? ' · LIVE' : ''}
+                      </Text>
+                    </View>
+                    {matchStatus === 'waiting' && isHost && (
+                      <>
+                        <Pressable
+                          onPress={onToggleMode}
+                          style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+                        >
+                          <Text style={styles.hudBtnText}>
+                            {mode === 'sequence' ? 'Clockwise' : 'Random'}
+                          </Text>
+                        </Pressable>
+                        {displaySeats.length < 10 && (
+                          <Pressable
+                            onPress={onAddSeat}
+                            style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+                          >
+                            <Text style={styles.hudBtnText}>+ Seat ({displaySeats.length}/10)</Text>
+                          </Pressable>
+                        )}
+                      </>
+                    )}
+                    <Pressable
+                      onPress={onShareInvite}
+                      style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.hudBtnText}>
+                        {copiedLink ? 'Copied!' : 'Share Link'}
+                      </Text>
+                    </Pressable>
+                    {!isMobile && (
+                      <Pressable
+                        onPress={() => onToggleProjector(true)}
+                        style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.hudBtnText}>Projector</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
               </View>
             )}
           </View>
@@ -910,19 +944,42 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 7,
   },
-  hud: {
+  cornerRails: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: 6,
-    zIndex: 20,
+    zIndex: 25,
   },
-  hudGroup: {
+  cornerRailsOverlay: {
+    position: 'absolute',
+    top: 12,
+    left: 18,
+    right: 18,
+  },
+  cornerGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 6,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: WEB_ATLAS.surfaceFolio,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  preGameTray: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
   },
   roomChip: {
     minHeight: 34,
