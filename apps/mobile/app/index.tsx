@@ -314,12 +314,14 @@ export default function HomeDeskScreen() {
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadDailyStreak(AsyncStorage).then(setDailyStreak);
-    void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
-      if (!seen) {
-        void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
-        setTimeout(() => setActiveDrawer('rules'), 1900);
-      }
-    });
+    if (Platform.OS !== 'web') {
+      void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
+        if (!seen) {
+          void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
+          setTimeout(() => setActiveDrawer('rules'), 1900);
+        }
+      });
+    }
     void AsyncStorage.getItem(HOST_COACH_KEY).then((hosted) => {
       setHasHostedCircle(Boolean(hosted));
     });

@@ -245,9 +245,13 @@ export function WebSoloDeck({
 
             <View style={styles.modeChip}>
               <Text style={styles.modeChipText}>
-                {soloMode === 'daily'
-                  ? `DAILY ${wave}/5 · vs ${soloBot.toUpperCase()}`
-                  : `SOLO · vs ${soloBot.toUpperCase()} (${soloBot === 'loki' ? '-1.5s / 1.25×' : '1.0×'})`}
+                {isMobile
+                  ? soloMode === 'daily'
+                    ? `DAILY ${wave}/5`
+                    : `vs ${soloBot.toUpperCase()}`
+                  : soloMode === 'daily'
+                    ? `DAILY ${wave}/5 · vs ${soloBot.toUpperCase()}`
+                    : `SOLO · vs ${soloBot.toUpperCase()} (${soloBot === 'loki' ? '-1.5s / 1.25×' : '1.0×'})`}
               </Text>
             </View>
 
@@ -265,7 +269,7 @@ export function WebSoloDeck({
               style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
             >
               <Text style={styles.hudBtnText}>
-                Switch to {soloBot === 'loki' ? 'Valor' : 'Loki'}
+                {isMobile ? 'Swap Bot' : `Switch to ${soloBot === 'loki' ? 'Valor' : 'Loki'}`}
               </Text>
             </Pressable>
           </View>
@@ -587,7 +591,7 @@ const styles = StyleSheet.create({
     gap: 6,
     zIndex: 20,
   },
-  hudGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  hudGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, maxWidth: '100%' },
   modeChip: {
     minHeight: 34,
     paddingHorizontal: 12,

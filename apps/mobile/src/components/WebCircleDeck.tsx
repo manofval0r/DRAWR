@@ -207,8 +207,8 @@ export function WebCircleDeck({
     };
   }, [botWhisperText]);
 
-  const padX = isMobile ? 42 : displaySeats.length >= 8 ? 52 : 64;
-  const padY = isMobile ? 42 : displaySeats.length >= 8 ? 48 : 56;
+  const padX = isMobile ? 44 : displaySeats.length >= 8 ? 54 : 66;
+  const padY = isMobile ? 50 : displaySeats.length >= 8 ? 58 : 66;
 
   const crewPoints = useMemo(
     () => computeCrewPositions(displaySeats.length, arenaSize.width, arenaSize.height, padX, padY),
