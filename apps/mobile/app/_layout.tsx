@@ -55,7 +55,16 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            animationDuration: 180,
+            contentStyle: {
+              backgroundColor: Platform.OS === 'web' ? '#070d1a' : '#241810',
+            },
+          }}
+        />
         {showSplash && (
           <IllustrativeSplash
             onFinished={() => {

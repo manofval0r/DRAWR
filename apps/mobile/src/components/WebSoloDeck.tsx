@@ -146,7 +146,7 @@ export function WebSoloDeck({
 }: WebSoloDeckProps) {
   const { width: winW } = useWindowDimensions();
   const isWide = winW >= 1160;
-  const isOverlayCorners = winW >= 1080;
+  const isOverlayCorners = winW >= 1220;
   const isMobile = winW < 640;
   const isPlaying = phaseState === 'playing';
 
