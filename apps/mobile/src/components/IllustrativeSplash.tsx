@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -20,11 +20,13 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import { COLORS } from '../theme';
+import { COLORS, WEB_ATLAS } from '../theme';
 import { LivingClover } from './LivingClover';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const HOME_DESK_BG = require('../../assets/desks/home_scholar_desk.jpg');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const OBSERVATORY_SPLASH_ART = require('../../assets/splash-observatory.jpg');
 
 interface IllustrativeSplashProps {
   onFinished: () => void;
@@ -62,6 +64,25 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
   };
 
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+          e.preventDefault();
+          finishNow();
+        }
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('keydown', onKeyDown);
+      }
+      const timer = setTimeout(finishNow, 2100);
+      return () => {
+        clearTimeout(timer);
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('keydown', onKeyDown);
+        }
+      };
+    }
+
     if (!reducedMotion) {
       cardOpacity.value = withTiming(1, {
         duration: 240,
@@ -100,6 +121,25 @@ export function IllustrativeSplash({ onFinished }: IllustrativeSplashProps) {
     opacity: sealOpacity.value,
     transform: [{ rotate: '-9deg' }, { scale: sealScale.value }],
   }));
+
+  if (Platform.OS === 'web') {
+    return (
+      <Animated.View style={[styles.webOverlay, rootStyle]}>
+        <Pressable
+          style={styles.webPressFill}
+          onPress={finishNow}
+          accessibilityRole="button"
+          accessibilityLabel="Enter Wayward Observatory Lobby"
+        >
+          <Image
+            source={OBSERVATORY_SPLASH_ART}
+            resizeMode="contain"
+            style={styles.webSplashImage}
+          />
+        </Pressable>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View style={[styles.overlay, rootStyle]}>
@@ -342,6 +382,27 @@ const styles = StyleSheet.create({
     left: 0,
     zIndex: 999,
     backgroundColor: '#241810',
+  },
+  webOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 999,
+    backgroundColor: WEB_ATLAS.bgDeep,
+  },
+  webPressFill: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  webSplashImage: {
+    width: '100%',
+    height: '100%',
   },
   pressFill: {
     flex: 1,

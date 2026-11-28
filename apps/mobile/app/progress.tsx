@@ -20,6 +20,7 @@ import {
   type PlayerProgressStats,
 } from '@deepcut/shared';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import {
   BackArrowIcon,
   CheckMarkIcon,
@@ -76,7 +77,13 @@ export default function ProgressAndAchievementsScreen() {
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   return (
-    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+    <WebScreenFrame activeTab="profile">
+    <SafeAreaView
+      style={[
+        styles.deskBg,
+        { backgroundColor: Platform.OS === 'web' ? 'transparent' : activeTheme.wood.deskBg },
+      ]}
+    >
       <ScrollView
         contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
         showsVerticalScrollIndicator={false}
@@ -213,6 +220,7 @@ export default function ProgressAndAchievementsScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 

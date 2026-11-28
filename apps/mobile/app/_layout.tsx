@@ -16,8 +16,9 @@ let splashPlayedThisSession = false;
 function shouldSkipWebSplash(): boolean {
   if (splashPlayedThisSession) return true;
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  const path = window.location?.pathname ?? '';
-  return path.startsWith('/c/') || path.startsWith('/circle/');
+  const path = (window.location?.pathname ?? '/').replace(/\/+$/, '') || '/';
+  // Only play the Observatory splash when entering the root landing page; skip on direct deep links
+  return path !== '/' && path !== '/index.html';
 }
 
 function registerWebServiceWorker(): void {

@@ -17,6 +17,7 @@ import {
   type PlayerProgressStats,
 } from '@deepcut/shared';
 import { MechanicalClock } from '../src/components/MechanicalClock';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import { RankGlyph } from '../src/components/RankGlyphAvatar';
 import { BackArrowIcon, CheckMarkIcon } from '../src/components/UiIcons';
 import { hapticSelect } from '../src/haptics';
@@ -88,7 +89,13 @@ export default function DeskLockerScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.deskBg, { backgroundColor: activeTheme.wood.deskBg }]}>
+    <WebScreenFrame activeTab="locker">
+    <SafeAreaView
+      style={[
+        styles.deskBg,
+        { backgroundColor: Platform.OS === 'web' ? 'transparent' : activeTheme.wood.deskBg },
+      ]}
+    >
       <ScrollView
         contentContainerStyle={[styles.wrap, isLandscape && styles.wrapLandscape]}
         showsVerticalScrollIndicator={false}
@@ -250,6 +257,7 @@ export default function DeskLockerScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 

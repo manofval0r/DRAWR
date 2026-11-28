@@ -19,6 +19,7 @@ import {
   CheckMarkIcon,
   ForwardArrowIcon,
 } from '../src/components/UiIcons';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import {
   decodeCustomPackCode,
   deleteCustomPack,
@@ -201,7 +202,11 @@ export default function CreatePackScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.deskBg} edges={['top', 'bottom', 'left', 'right']}>
+    <WebScreenFrame activeTab="home">
+    <SafeAreaView
+      style={[styles.deskBg, Platform.OS === 'web' && { backgroundColor: 'transparent' }]}
+      edges={['top', 'bottom', 'left', 'right']}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -418,6 +423,7 @@ export default function CreatePackScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </WebScreenFrame>
   );
 }
 

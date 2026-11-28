@@ -17,6 +17,7 @@ import {
 } from '@deepcut/shared';
 import { CategoryBoardArt } from '../src/components/CategoryBoardArt';
 import { LivingClover } from '../src/components/LivingClover';
+import { WebScreenFrame } from '../src/components/ObservatoryShell';
 import { PushBottomDrawer } from '../src/components/PushBottomDrawer';
 import {
   BackArrowIcon,
@@ -25,7 +26,7 @@ import {
 } from '../src/components/UiIcons';
 import { hapticImpact, hapticSelect } from '../src/haptics';
 import { resolveDeskComposition } from '../src/desk-composer';
-import { CATEGORY_META, COLORS } from '../src/theme';
+import { CATEGORY_META, COLORS, WEB_ATLAS } from '../src/theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
@@ -193,7 +194,8 @@ export default function CategoryGalleryScreen() {
       drawerHeight={410}
       drawerContent={inspectorContent}
     >
-    <SafeAreaView style={styles.deskBg}>
+    <WebScreenFrame activeTab="categories">
+    <SafeAreaView style={[styles.deskBg, Platform.OS === 'web' && { backgroundColor: 'transparent' }]}>
       <View style={[styles.root, isLandscape && styles.rootLandscape]}>
         {/* LIVE BOARD PREVIEW PANE */}
         <View style={[styles.previewCol, isLandscape && styles.previewColLandscape]}>
@@ -389,6 +391,7 @@ export default function CategoryGalleryScreen() {
         </View>
       </View>
     </SafeAreaView>
+    </WebScreenFrame>
     </PushBottomDrawer>
   );
 }
@@ -497,8 +500,18 @@ const styles = StyleSheet.create({
   },
   listCol: { flex: 1, minWidth: 0, gap: 10 },
   listScroll: { gap: 10, paddingBottom: 8 },
-  heading: { fontSize: 22, fontWeight: '900', color: '#23170d', letterSpacing: -0.4 },
-  sub: { fontSize: 12.5, fontWeight: '700', color: '#4e3118', marginTop: -6 },
+  heading: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: Platform.OS === 'web' ? WEB_ATLAS.inkPrimary : '#23170d',
+    letterSpacing: -0.4,
+  },
+  sub: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Platform.OS === 'web' ? WEB_ATLAS.inkSecondary : '#4e3118',
+    marginTop: -6,
+  },
   deck: { gap: 8 },
   catRow: {
     flexDirection: 'row',

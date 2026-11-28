@@ -94,6 +94,8 @@ import {
 } from '../src/sound';
 import { CATEGORY_META, COLORS } from '../src/theme';
 import { useWebInstall } from '../src/useWebInstall';
+import { WebHomeLobby } from '../src/components/WebHomeLobby';
+import { buildWebUrl, shareOrCopyText } from '../src/web-share';
 
 const isWebHovered = (state: { pressed: boolean; hovered?: boolean }) =>
   Platform.OS === 'web' && Boolean(state.hovered);
@@ -312,12 +314,14 @@ export default function HomeDeskScreen() {
     });
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadDailyStreak(AsyncStorage).then(setDailyStreak);
-    void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
-      if (!seen) {
-        void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
-        setTimeout(() => setActiveDrawer('rules'), 1900);
-      }
-    });
+    if (Platform.OS !== 'web') {
+      void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
+        if (!seen) {
+          void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
+          setTimeout(() => setActiveDrawer('rules'), 1900);
+        }
+      });
+    }
     void AsyncStorage.getItem(HOST_COACH_KEY).then((hosted) => {
       setHasHostedCircle(Boolean(hosted));
     });
@@ -504,6 +508,14 @@ export default function HomeDeskScreen() {
         },
         settings.serverHost,
       );
+      if (Platform.OS === 'web') {
+        const inviteUrl = buildWebUrl(`/c/${created.code}`);
+        void shareOrCopyText({
+          title: `Join Wayward Circle #${created.code}`,
+          text: `Join my Wayward Circle #${created.code}`,
+          url: inviteUrl,
+        });
+      }
       setActiveDrawer('none');
       router.push({
         pathname: '/circle/[code]',
@@ -512,6 +524,7 @@ export default function HomeDeskScreen() {
           mode,
           cats: selectedCats.join(','),
           title: circleTitle.trim() || 'After Class Table',
+          created: '1',
         },
       });
     } catch {
@@ -542,6 +555,10 @@ export default function HomeDeskScreen() {
   const myRank = getOlaRank(myVp);
   const myOlaProg = getOlaRankProgress(myVp);
   const activeDeskTheme = resolveActiveDeskTheme(locker);
+  const webEffectiveStreak = getEffectiveDailyStreak(
+    dailyStreak,
+    new Date().toISOString().slice(0, 10),
+  );
 
   const createDrawerNode = (
     <View style={styles.drawerBody}>
@@ -1555,6 +1572,39 @@ export default function HomeDeskScreen() {
         }
         drawerContent={topDrawerNode}
       >
+      {Platform.OS === 'web' ? (
+        <WebHomeLobby
+          username={profile?.username ?? 'Guest'}
+          vp={myVp}
+          rankLabel={myRank.label}
+          streakDays={webEffectiveStreak.activeStreak}
+          freezeCount={dailyStreak.freezesAvailable}
+          serverStatus={serverStatus}
+          publicCircles={publicCircles}
+          joinCode={joinCode}
+          onChangeJoinCode={setJoinCode}
+          onJoinCode={handleJoinCode}
+          selectedCats={selectedCats}
+          onToggleCategory={toggleCategory}
+          onSetSelectedCats={setSelectedCats}
+          mode={mode}
+          onSetMode={setMode}
+          maxPlayers={maxPlayers}
+          onSetMaxPlayers={setMaxPlayers}
+          isPublic={isPublic}
+          onSetIsPublic={setIsPublic}
+          creatingCircle={creatingCircle}
+          onHostCircle={() => void handleHostCircle()}
+          onOpenRules={() => setActiveDrawer('rules')}
+          onOpenSettings={() => setActiveDrawer('settings')}
+          onStartSoloBot={(bot) => {
+            router.push({
+              pathname: '/solo',
+              params: { bot, cats: selectedCats.join(',') },
+            } as Href);
+          }}
+        />
+      ) : (
       <SafeAreaView
         edges={['top', 'left', 'right']}
         style={[styles.deskSurface, { backgroundColor: activeDeskTheme.wood.deskBg }]}
@@ -1625,7 +1675,7 @@ export default function HomeDeskScreen() {
           </View>
 
           <View style={styles.topBarRight}>
-            {Platform.OS === 'web' && canInstall && (
+            {canInstall && (
               <Pressable
                 hitSlop={6}
                 disabled={installing}
@@ -2061,6 +2111,7 @@ export default function HomeDeskScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+      )}
     </PushTopDrawer>
     </PushBottomDrawer>
   );
