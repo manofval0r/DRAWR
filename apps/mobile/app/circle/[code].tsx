@@ -62,6 +62,7 @@ import { DrawnHistoryStrip, type DrawnWordEntry } from '../../src/components/Dra
 import { MechanicalClock, type ClockRarityStamp } from '../../src/components/MechanicalClock';
 import { UrgencyVignette } from '../../src/components/UrgencyVignette';
 import { PostMatchActions, PostMatchPodium } from '../../src/components/PostMatchPodium';
+import { WebCircleDeck } from '../../src/components/WebCircleDeck';
 import { PushBottomDrawer } from '../../src/components/PushBottomDrawer';
 import { PushTopDrawer } from '../../src/components/PushTopDrawer';
 import { QrCodeSvg } from '../../src/components/QrCodeSvg';
@@ -267,6 +268,7 @@ export default function CircleBoardScreen() {
     spectate?: string;
     projector?: string;
     customPackId?: string;
+    created?: string;
   }>();
   const { width, height } = useWindowDimensions();
   const keyboardInset = useKeyboardInset({ includeAndroid: true });
@@ -2134,6 +2136,83 @@ export default function CircleBoardScreen() {
     : null;
   const primaryBotId: BotPersonaId = primaryBotSeat?.playerId === 'bot_loki' ? 'loki' : 'valor';
   const primaryBotMeta = BOT_PERSONAS[primaryBotId];
+
+  if (Platform.OS === 'web') {
+    return (
+      <WebCircleDeck
+        code={code}
+        inviteUrl={inviteUrl}
+        shortJoinPath={shortJoinPath}
+        justCreated={params.created === '1'}
+        wsConnected={wsConnected}
+        wsReconnecting={wsReconnecting}
+        wsReconnectAttempt={wsReconnectAttempt}
+        matchStatus={matchStatus}
+        isHost={isHost}
+        isSpectator={isSpectator}
+        isProjectorMode={isProjectorMode}
+        isYourTurn={isYourTurn}
+        isValidating={isValidating}
+        myPlayerId={profile?.playerId}
+        myLeaves={myLeaves}
+        hostId={hostId ?? undefined}
+        mode={mode}
+        categories={categories}
+        currentPrompt={currentPrompt}
+        displaySeats={displaySeats}
+        activePlayerId={activePlayerId}
+        standings={standings}
+        remainingMs={remainingMs}
+        totalTurnMs={totalTurnMs}
+        graceRemainingMs={graceRemainingMs}
+        totalGraceMs={totalGraceMs}
+        clockPhase={clockPhase}
+        hasBonusTime={lbRef.current.hasBonusTime(activePlayerId)}
+        lossTrigger={lossTrigger}
+        beatNonce={intensity.beatNonce}
+        vignetteColor={intensity.vignetteColor}
+        vignetteMaxOpacity={intensity.vignetteMaxOpacity}
+        dialBg={activeTheme.clock.dialBg}
+        rimColor={activeTheme.clock.rimColor}
+        tickColor={activeTheme.clock.tickColor}
+        rarityStamp={clockRarityStamp}
+        botWhisperText={botSpeechText}
+        primaryBotId={primaryBotId}
+        draft={draft}
+        suggestions={suggestions.map((s) => s.canonical)}
+        retryNotice={retryNotice}
+        sayonaraBanner={sayonaraBanner}
+        copiedLink={copiedLink}
+        reactions={reactions}
+        winners={matchWinners}
+        olaDelta={myOlaDelta}
+        inkMarks={inkMarks}
+        lifecycleValid={lifecycle.validAnswers}
+        lifecycleMax={lifecycle.maxAnswers}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onShareInvite={handleShareInvite}
+        onCopyCode={() => {
+          void shareOrCopyText({ title: `Wayward Code #${code}`, text: code });
+          setCopiedLink(true);
+          setTimeout(() => setCopiedLink(false), 1800);
+        }}
+        onToggleProjector={handleToggleProjectorMode}
+        onToggleCategory={handleToggleLobbyCategory}
+        onSetCategories={(nextCats) => {
+          if (nextCats.length > 0) setCategories(nextCats);
+        }}
+        onToggleMode={handleToggleLobbyMode}
+        onAddSeat={handleAddSeat}
+        onHostStart={handleHostStart}
+        onChangeDraft={handleTypingChange}
+        onSubmitAnswer={(override) => void handleSubmit(override)}
+        onSkipTurn={handleSkipTurn}
+        onSayonara={handleSayonara}
+        onSendReaction={handleSendReaction}
+        onPlayAgain={handleNextRound}
+      />
+    );
+  }
 
   return (
     <PushBottomDrawer
