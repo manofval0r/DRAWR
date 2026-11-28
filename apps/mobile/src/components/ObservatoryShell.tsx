@@ -7,9 +7,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { WEB_ATLAS } from '../theme';
-import { LetterCipherCanvas } from './web-bits/LetterCipherCanvas';
 
 export type ObservatoryNavTab = 'home' | 'categories' | 'daily' | 'ledger' | 'locker' | 'profile';
 
@@ -70,9 +69,56 @@ export function ObservatoryShell({
         fullViewport && Platform.OS === 'web' && ({ height: '100dvh', maxHeight: '100dvh', overflow: 'hidden' } as object),
       ]}
     >
-      {/* Procedural 2D Canvas Letter/Cipher Matrix + Astrolabe Background */}
+      {/* Celestial Star-Atlas Background Layer */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <LetterCipherCanvas subtle={fullViewport} />
+        <Svg width="100%" height="100%" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+          <Defs>
+            <LinearGradient id="obsBg" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor="#070d1a" />
+              <Stop offset="55%" stopColor="#0e192f" />
+              <Stop offset="100%" stopColor="#162644" />
+            </LinearGradient>
+            <RadialGradient id="obsZenith" cx="50%" cy="14%" r="60%">
+              <Stop offset="0%" stopColor="#284a82" stopOpacity={0.34} />
+              <Stop offset="100%" stopColor="#070d1a" stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient id="obsBrassGlow" cx="86%" cy="88%" r="48%">
+              <Stop offset="0%" stopColor="#e2b44f" stopOpacity={0.09} />
+              <Stop offset="100%" stopColor="#070d1a" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect x={0} y={0} width={1440} height={900} fill="url(#obsBg)" />
+          <Rect x={0} y={0} width={1440} height={900} fill="url(#obsZenith)" />
+          <Rect x={0} y={0} width={1440} height={900} fill="url(#obsBrassGlow)" />
+          <Circle cx={720} cy={450} r={390} stroke="rgba(226,180,79,0.14)" strokeWidth={1} strokeDasharray="4 8" fill="none" />
+          <Circle cx={720} cy={450} r={545} stroke="rgba(226,180,79,0.09)" strokeWidth={1} fill="none" />
+          <Path
+            d="M110 175 L205 122 L292 164 L350 94 L424 140 M205 122 L245 236 L158 282"
+            stroke="rgba(226,180,79,0.22)"
+            strokeWidth={0.85}
+            fill="none"
+          />
+          <Path
+            d="M1040 132 L1142 94 L1232 148 L1322 108 M1142 94 L1176 216 L1278 260"
+            stroke="rgba(226,180,79,0.22)"
+            strokeWidth={0.85}
+            fill="none"
+          />
+          <Path
+            d="M90 662 L195 620 L272 714 L366 690 M1076 680 L1172 634 L1286 710 L1362 648"
+            stroke="rgba(226,180,79,0.18)"
+            strokeWidth={0.85}
+            fill="none"
+          />
+          <Circle cx={205} cy={122} r={1.8} fill="#f4d37e" opacity={0.75} />
+          <Circle cx={350} cy={94} r={1.4} fill="#f5f0e4" opacity={0.65} />
+          <Circle cx={1142} cy={94} r={1.9} fill="#f4d37e" opacity={0.75} />
+          <Circle cx={1232} cy={148} r={1.3} fill="#f5f0e4" opacity={0.6} />
+          <Circle cx={195} cy={620} r={1.6} fill="#f4d37e" opacity={0.65} />
+          <Circle cx={1172} cy={634} r={1.6} fill="#f4d37e" opacity={0.65} />
+          <Circle cx={640} cy={140} r={1.2} fill="#f5f0e4" opacity={0.45} />
+          <Circle cx={880} cy={760} r={1.2} fill="#f5f0e4" opacity={0.45} />
+        </Svg>
       </View>
 
       {/* GPU-Composited Route Transition Slot */}
