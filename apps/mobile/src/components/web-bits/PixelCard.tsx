@@ -44,8 +44,6 @@ interface PixelCardProps {
   variant?: PixelCardVariant;
   /** Enable 3D perspective tilt on hover (adapted from React Bits TiltedCard) */
   tilt?: boolean;
-  /** Enable crackling 2D canvas electric arcs along border on hover (React Bits ElectricBorder) */
-  electric?: boolean;
   /** Render architectural L-brackets in the 4 corners */
   brackets?: boolean;
   onPress?: () => void;
@@ -55,13 +53,12 @@ interface PixelCardProps {
 }
 
 /**
- * Interactive 2D Pixel-Art Shimmer + 3D Tilt + Cursor Spotlight + Electric Border Card
- * (Synthesizes React Bits PixelCard, TiltedCard, SpotlightCard & ElectricBorder in zero-dep TS).
+ * Interactive 2D Pixel-Art Shimmer + 3D Tilt + Cursor Spotlight Card
+ * (Adapted from React Bits PixelCard, TiltedCard & SpotlightCard for rival cards).
  */
 export function PixelCard({
   variant = 'brass',
   tilt = true,
-  electric = false,
   brackets = true,
   onPress,
   accessibilityLabel,
@@ -127,25 +124,6 @@ export function PixelCard({
       }
     };
 
-    const drawElectricPerimeter = (w: number, h: number, now: number) => {
-      if (!electric || !hoveredRef.current || reduced) return;
-      ctx.save();
-      ctx.strokeStyle = variant === 'crimson' ? 'rgba(255, 130, 108, 0.82)' : 'rgba(244, 211, 126, 0.82)';
-      ctx.lineWidth = 1.4;
-      const t = now * 0.012;
-      // Top & bottom crackling electric arcs
-      for (const edgeY of [2, h - 2]) {
-        ctx.beginPath();
-        for (let x = 14; x < w - 14; x += 10) {
-          const jitter = Math.sin(x * 0.19 + t) * Math.cos(x * 0.07 - t * 1.4) * 2.6;
-          if (x === 14) ctx.moveTo(x, edgeY + jitter);
-          else ctx.lineTo(x, edgeY + jitter);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    };
-
     let last = 0;
     const animate = (now: number) => {
       if (now - last < 24) {
@@ -194,9 +172,7 @@ export function PixelCard({
       }
       ctx.globalAlpha = 1;
 
-      drawElectricPerimeter(w, h, now);
-
-      if (anyActive || (electric && appear)) {
+      if (anyActive) {
         rafId = window.requestAnimationFrame(animate);
       } else {
         rafId = 0;
@@ -232,7 +208,7 @@ export function PixelCard({
       card.removeEventListener('pointerleave', onLeave);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [electric, pal.colors, variant]);
+  }, [pal.colors]);
 
   if (Platform.OS !== 'web') {
     return <View style={style}>{children}</View>;

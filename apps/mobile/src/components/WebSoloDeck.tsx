@@ -24,7 +24,7 @@ import { ObservatoryShell } from './ObservatoryShell';
 import { CrewSeatAvatar } from './RankGlyphAvatar';
 import { TableBanterPanel, type BanterMessage } from './TableBanterPanel';
 import { UrgencyVignette } from './UrgencyVignette';
-import { ClickSparkLayer, StarBorderButton } from './web-bits/TactileControls';
+import { StarBorderButton } from './web-bits/TactileControls';
 
 export interface WebSoloDeckProps {
   username: string;
@@ -235,8 +235,7 @@ export function WebSoloDeck({
 
   return (
     <ObservatoryShell showNav={false} fullViewport>
-      <ClickSparkLayer>
-        <View style={[styles.shell, isMobile && styles.shellMobile]}>
+      <View style={[styles.shell, isMobile && styles.shellMobile]}>
         {/* FLOATING CORNER CONTROLS (NO TOP BAR — ONLY ESSENTIAL BACK/DESK LEFT & CHAT RIGHT) */}
         <View
           pointerEvents="box-none"
@@ -445,10 +444,12 @@ export function WebSoloDeck({
                       <Text style={styles.endedStreak}>{streakAwardNote}</Text>
                     )}
                     <View style={styles.endedActions}>
-                      <StarBorderButton
-                        label="Run Again"
+                      <Pressable
                         onPress={() => onStartRun(soloMode)}
-                      />
+                        style={({ pressed }) => [styles.btnBrass, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.btnBrassText}>Run Again</Text>
+                      </Pressable>
                       {soloMode === 'daily' && (
                         <Pressable
                           onPress={onShareDaily}
@@ -515,11 +516,19 @@ export function WebSoloDeck({
                       autoFocus
                       style={styles.answerInput}
                     />
-                    <StarBorderButton
+                    <Pressable
                       onPress={() => onSubmitAnswer()}
                       disabled={isValidating}
-                      label={isValidating ? 'Checking...' : 'Lock In'}
-                    />
+                      style={({ pressed }) => [
+                        styles.submitBtn,
+                        isValidating && { opacity: 0.5 },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.btnBrassText}>
+                        {isValidating ? 'Checking...' : 'Lock In'}
+                      </Text>
+                    </Pressable>
                     <Pressable
                       onPress={onSkipQuestion}
                       style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
@@ -569,8 +578,7 @@ export function WebSoloDeck({
             onClose={() => setChatOpen(false)}
           />
         </View>
-        </View>
-      </ClickSparkLayer>
+      </View>
     </ObservatoryShell>
   );
 }
@@ -629,12 +637,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   modeChip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.goldBg,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.goldBorder,
+    paddingHorizontal: 3,
+    paddingVertical: 4,
+    borderBottomWidth: 1.5,
+    borderBottomColor: WEB_ATLAS.brass,
     justifyContent: 'center',
   },
   modeChipText: {
@@ -644,12 +650,10 @@ const styles = StyleSheet.create({
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
   },
   paceChip: {
-    minHeight: 34,
-    paddingHorizontal: 11,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.emeraldBg,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.emeraldBorder,
+    paddingHorizontal: 3,
+    paddingVertical: 4,
+    borderBottomWidth: 1.5,
+    borderBottomColor: 'rgba(142, 240, 178, 0.58)',
     justifyContent: 'center',
   },
   paceChipText: { color: WEB_ATLAS.emeraldInk, fontSize: 11.5, fontWeight: '700' },
@@ -782,12 +786,11 @@ const styles = StyleSheet.create({
     zIndex: 30,
   },
   noticePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 99,
-    backgroundColor: 'rgba(10, 18, 34, 0.94)',
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.brass,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(10, 18, 34, 0.92)',
+    borderBottomWidth: 2,
+    borderBottomColor: WEB_ATLAS.brass,
   },
   noticeText: { color: WEB_ATLAS.inkPrimary, fontSize: 12, fontWeight: '600' },
   endedOverlay: {
@@ -822,12 +825,10 @@ const styles = StyleSheet.create({
   },
   endedStats: { color: WEB_ATLAS.inkSecondary, fontSize: 14, fontWeight: '600' },
   endedVpPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.goldBg,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.goldBorder,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    borderBottomWidth: 1.5,
+    borderBottomColor: WEB_ATLAS.brass,
   },
   endedVpText: { color: WEB_ATLAS.goldInk, fontSize: 13, fontWeight: '700' },
   endedStreak: { color: WEB_ATLAS.emeraldInk, fontSize: 12.5, fontWeight: '600', textAlign: 'center' },
@@ -863,12 +864,10 @@ const styles = StyleSheet.create({
   },
   suggestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   suggestPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.surfaceFolio,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.brassBorder,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderBottomWidth: 1.5,
+    borderBottomColor: WEB_ATLAS.brassBorder,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   suggestText: { color: WEB_ATLAS.goldInk, fontSize: 12, fontWeight: '600' },

@@ -34,7 +34,7 @@ import { PostMatchActions, PostMatchPodium } from './PostMatchPodium';
 import { CrewSeatAvatar } from './RankGlyphAvatar';
 import { TableBanterPanel, type BanterMessage } from './TableBanterPanel';
 import { UrgencyVignette } from './UrgencyVignette';
-import { ClickSparkLayer, StarBorderButton } from './web-bits/TactileControls';
+import { StarBorderButton } from './web-bits/TactileControls';
 
 export interface WebCircleDeckProps {
   code: string;
@@ -276,8 +276,7 @@ export function WebCircleDeck({
 
   return (
     <ObservatoryShell showNav={false} fullViewport>
-      <ClickSparkLayer>
-        <View style={[styles.shell, isMobile && styles.shellMobile]}>
+      <View style={[styles.shell, isMobile && styles.shellMobile]}>
         {/* FLOATING CORNER CONTROLS (NO TOP BAR — FLOATS BESIDE PROMPT ON WIDE, SLIM 1-ROW ON NARROW) */}
         <View
           pointerEvents="box-none"
@@ -653,11 +652,19 @@ export function WebCircleDeck({
                         autoFocus
                         style={[styles.answerInput, isYourTurn && styles.answerInputActive]}
                       />
-                      <StarBorderButton
+                      <Pressable
                         onPress={() => onSubmitAnswer()}
                         disabled={!isYourTurn || isValidating}
-                        label={isValidating ? 'Checking...' : 'Submit'}
-                      />
+                        style={({ pressed }) => [
+                          styles.submitBtn,
+                          (!isYourTurn || isValidating) && styles.submitBtnDisabled,
+                          pressed && isYourTurn && styles.pressed,
+                        ]}
+                      >
+                        <Text style={styles.btnBrassText}>
+                          {isValidating ? 'Checking...' : 'Submit'}
+                        </Text>
+                      </Pressable>
                       {!wsConnected && isYourTurn && (
                         <Pressable
                           onPress={onSkipTurn}
@@ -746,8 +753,7 @@ export function WebCircleDeck({
             />
           )}
         </View>
-        </View>
-      </ClickSparkLayer>
+      </View>
 
       {/* LIVE STANDINGS & DRAWN WORDS MODAL (TOP-40% EXTRA-LIFE / +3s CUTOFF & RARITY PROGRESS) */}
       <Modal
@@ -971,12 +977,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   roomChip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.surfaceFolio,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.brassBorder,
+    paddingHorizontal: 3,
+    paddingVertical: 4,
+    borderBottomWidth: 1.5,
+    borderBottomColor: WEB_ATLAS.brass,
     justifyContent: 'center',
   },
   roomChipText: {
@@ -1181,12 +1185,11 @@ const styles = StyleSheet.create({
     zIndex: 30,
   },
   noticePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 99,
-    backgroundColor: 'rgba(10, 18, 34, 0.94)',
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.brass,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(10, 18, 34, 0.92)',
+    borderBottomWidth: 2,
+    borderBottomColor: WEB_ATLAS.brass,
   },
   noticeText: { color: WEB_ATLAS.inkPrimary, fontSize: 12, fontWeight: '600' },
   podiumOverlay: {
@@ -1243,12 +1246,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   suggestPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.surfaceFolio,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.brassBorder,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderBottomWidth: 1.5,
+    borderBottomColor: WEB_ATLAS.brassBorder,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   suggestText: { color: WEB_ATLAS.goldInk, fontSize: 12, fontWeight: '600' },
@@ -1438,12 +1439,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   bonusZoneTag: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 99,
-    backgroundColor: WEB_ATLAS.emeraldBg,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.emeraldBorder,
+    paddingHorizontal: 2,
+    paddingBottom: 1,
+    borderBottomWidth: 1.5,
+    borderBottomColor: 'rgba(142, 240, 178, 0.65)',
   },
   bonusZoneTagTxt: { color: WEB_ATLAS.emeraldInk, fontSize: 10, fontWeight: '800' },
   standingRightMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
