@@ -21,7 +21,7 @@ import {
 } from '@deepcut/shared';
 import Svg, { Path } from 'react-native-svg';
 import { CATEGORY_META, WEB_ATLAS } from '../theme';
-import { ObservatoryShell } from './ObservatoryShell';
+import { ObservatoryShell, WaywardBrandGlyph } from './ObservatoryShell';
 
 const VALOR_PORTRAIT = require('../../assets/bots/valor.jpg');
 const LOKI_PORTRAIT = require('../../assets/bots/loki.jpg');
@@ -106,28 +106,43 @@ export function WebHomeLobby({
     serverStatus === 'live' ? '#48c278' : serverStatus === 'checking' ? WEB_ATLAS.brass : '#e05a47';
 
   return (
-    <ObservatoryShell
-      activeTab="home"
-      rightMeta={
-        <View style={styles.topChipsRow}>
-          <View style={styles.chipGold}>
-            <Text style={styles.chipGoldText}>
-              {vp.toLocaleString()} VP · {rankLabel}
-            </Text>
-          </View>
-          {!isCompact && (
-            <View style={styles.chipEmerald}>
-              <Text style={styles.chipEmeraldText}>{streakDays}d Streak</Text>
-            </View>
-          )}
-        </View>
-      }
-    >
+    <ObservatoryShell activeTab="home">
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[styles.contentWrap, isCompact && styles.contentWrapCompact]}
         showsVerticalScrollIndicator={false}
       >
+        {/* BORDERLESS INLINE IDENTITY + PROFILE ROW (NO TOP NAVBAR CHROME) */}
+        <View style={styles.lobbyHeader}>
+          <View style={styles.brandRow}>
+            <WaywardBrandGlyph size={30} />
+            <Text style={styles.brandWord}>WAYWARD</Text>
+          </View>
+          <View style={styles.topChipsRow}>
+            <Pressable
+              onPress={() => router.push('/progress' as Href)}
+              style={({ pressed }) => [styles.chipGold, pressed && styles.pressed]}
+            >
+              <Text style={styles.chipGoldText}>
+                {vp.toLocaleString()} VP · {rankLabel}
+              </Text>
+            </Pressable>
+            {!isCompact && (
+              <Pressable
+                onPress={() => router.push('/daily-leaderboard' as Href)}
+                style={({ pressed }) => [styles.chipEmerald, pressed && styles.pressed]}
+              >
+                <Text style={styles.chipEmeraldText}>{streakDays}d Streak</Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => router.push('/profile' as Href)}
+              style={({ pressed }) => [styles.profilePill, pressed && styles.pressed]}
+            >
+              <Text style={styles.profilePillText}>Profile</Text>
+            </Pressable>
+          </View>
+        </View>
         {/* 2-COLUMN ASYMMETRIC HERO + RIVAL DUELS */}
         <View style={[styles.heroGrid, !isWide && styles.heroGridStack]}>
           {/* Left Hero Deck */}
@@ -280,16 +295,22 @@ export function WebHomeLobby({
             {/* Quick Utility Strip */}
             <View style={styles.utilityRow}>
               <Pressable
+                onPress={() => router.push('/ledger' as Href)}
+                style={({ pressed }) => [styles.utilBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.utilBtnText}>Ledger</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/locker' as Href)}
+                style={({ pressed }) => [styles.utilBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.utilBtnText}>Locker</Text>
+              </Pressable>
+              <Pressable
                 onPress={() => router.push('/create-pack' as Href)}
                 style={({ pressed }) => [styles.utilBtn, pressed && styles.pressed]}
               >
                 <Text style={styles.utilBtnText}>Pack Studio</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push('/progress' as Href)}
-                style={({ pressed }) => [styles.utilBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.utilBtnText}>Progress</Text>
               </Pressable>
               <Pressable
                 onPress={onOpenRules}
@@ -301,7 +322,7 @@ export function WebHomeLobby({
                 onPress={onOpenSettings}
                 style={({ pressed }) => [styles.utilBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.utilBtnText}>Audio &amp; Settings</Text>
+                <Text style={styles.utilBtnText}>Settings</Text>
               </Pressable>
             </View>
           </View>
@@ -575,7 +596,33 @@ export function WebHomeLobby({
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
-  topChipsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  lobbyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandWord: {
+    color: WEB_ATLAS.inkPrimary,
+    fontSize: 19,
+    fontWeight: '700',
+    letterSpacing: 2.6,
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontDisplay } }),
+  },
+  profilePill: {
+    minHeight: 32,
+    paddingHorizontal: 13,
+    borderRadius: 99,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  profilePillText: { color: WEB_ATLAS.inkPrimary, fontSize: 12, fontWeight: '600' },
+  topChipsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   chipGold: {
     paddingHorizontal: 11,
     paddingVertical: 5,

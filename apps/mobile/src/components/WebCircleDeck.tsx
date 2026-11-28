@@ -173,7 +173,7 @@ export function WebCircleDeck({
 }: WebCircleDeckProps) {
   const { width: winW } = useWindowDimensions();
   const isWide = winW >= 1160;
-  const isOverlayCorners = winW >= 1080;
+  const isOverlayCorners = winW >= 1220;
   const isMobile = winW < 640;
   const isPlaying = matchStatus === 'playing';
 
@@ -218,8 +218,8 @@ export function WebCircleDeck({
     };
   }, [botWhisperText]);
 
-  const padX = isMobile ? 44 : displaySeats.length >= 8 ? 54 : 66;
-  const padY = isMobile ? 50 : displaySeats.length >= 8 ? 58 : 66;
+  const padX = isMobile ? 46 : displaySeats.length >= 8 ? 54 : 66;
+  const padY = isMobile ? 60 : displaySeats.length >= 8 ? 58 : 66;
 
   const crewPoints = useMemo(
     () => computeCrewPositions(displaySeats.length, arenaSize.width, arenaSize.height, padX, padY),
