@@ -32,6 +32,42 @@ export const COLORS = {
   },
 } as const;
 
+/**
+ * Nocturnal Celestial Star-Atlas & Illuminated Observatory palette for Wayward Web.
+ * Pairs midnight-indigo outer chrome with illuminated painted Category School Desks.
+ */
+export const WEB_ATLAS = {
+  bgDeep: '#070d1a',
+  bgMid: '#0e192f',
+  bgHorizon: '#162644',
+  surfaceFolio: 'rgba(13, 23, 44, 0.90)',
+  surfaceSolid: '#0d172c',
+  surfaceSubtle: 'rgba(22, 37, 68, 0.72)',
+  surfaceHover: 'rgba(30, 48, 84, 0.90)',
+  surfaceNav: 'rgba(8, 15, 30, 0.94)',
+  inkPrimary: '#f5f0e4',
+  inkSecondary: '#b8c5dc',
+  inkMuted: '#889ab8',
+  brass: '#e2b44f',
+  brassBright: '#f4d37e',
+  brassDeep: '#a6761c',
+  brassBorder: 'rgba(226, 180, 79, 0.34)',
+  hairline: 'rgba(184, 197, 220, 0.16)',
+  emeraldBg: 'rgba(30, 128, 72, 0.24)',
+  emeraldBorder: 'rgba(72, 194, 120, 0.48)',
+  emeraldInk: '#8ef0b2',
+  crimsonBg: 'rgba(176, 40, 29, 0.28)',
+  crimsonBorder: 'rgba(232, 92, 77, 0.56)',
+  crimsonInk: '#ffc2ba',
+  goldBg: 'rgba(226, 180, 79, 0.16)',
+  goldBorder: 'rgba(226, 180, 79, 0.48)',
+  goldInk: '#f6db8d',
+  fontDisplay: "'Cinzel', Georgia, serif",
+  fontEditorial: "'Cormorant Garamond', Georgia, serif",
+  fontUi: "'Jost', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+  fontMono: "'JetBrains Mono', ui-monospace, monospace",
+} as const;
+
 export const CATEGORY_META = {
   countries: { label: 'Countries', tint: '#e6f2fb', accent: '#3d7ea6' },
   sports: { label: 'Sports', tint: '#fdeee0', accent: '#c96f2d' },

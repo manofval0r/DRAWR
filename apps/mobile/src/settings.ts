@@ -41,7 +41,7 @@ export const SETTINGS_STORAGE_KEY = 'deepcut.settings.v1';
 const PRIVATE_IP_RE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/i;
 
 export const PRODUCTION_EDGE_HOST = 'deepcut-server.drawr-edge.workers.dev';
-export const PRODUCTION_WEB_ORIGIN = 'https://deepcut-web.drawr-edge.workers.dev';
+export const PRODUCTION_WEB_ORIGIN = 'https://playwayward.pages.dev';
 
 /**
  * Auto-detects the live LAN multiplayer server host from Expo Go's active
