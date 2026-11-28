@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import { getOlaRank, type PlayerSeat } from '@deepcut/shared';
-import { COLORS } from '../theme';
+import { COLORS, WEB_ATLAS } from '../theme';
 import { BotPortraitAvatar } from './BotRivalArt';
 import { LivingClover } from './LivingClover';
 
@@ -160,11 +160,14 @@ interface CrewSeatAvatarProps {
   isMe?: boolean;
   perkLabel?: string;
   compact?: boolean;
+  /** Ephemeral fading dark-ink whisper rendered directly on the parchment desk below Valor/Loki */
+  whisperText?: string | null;
 }
 
 /**
  * Full-screen crew member: floating HD clover on TOP, evolving Ola glyphic character,
- * always-legible name pill underneath, and compact live keystroke/answer slip.
+ * always-legible name pill underneath, compact live keystroke/answer slip, and optional
+ * ephemeral dark-ink whisper below bot avatars.
  */
 export function CrewSeatAvatar({
   seat,
@@ -172,18 +175,20 @@ export function CrewSeatAvatar({
   isMe = false,
   perkLabel,
   compact = false,
+  whisperText = null,
 }: CrewSeatAvatarProps) {
   const eliminated = seat.leaves <= 0;
   const isLiveTyping = isActive && seat.liveTyping.length > 0;
   const slipText = isLiveTyping ? seat.liveTyping : seat.lastWord;
   const tierColor = seat.lastTier ? COLORS.rarity[seat.lastTier] : COLORS.ink;
-  const avatarSize = compact ? 38 : 46;
+  const avatarSize = compact ? 38 : Platform.OS === 'web' ? 50 : 46;
+  const isWeb = Platform.OS === 'web';
 
   return (
-    <View style={[styles.wrap, eliminated && styles.eliminated]}>
+    <View style={[styles.wrap, isWeb && styles.wrapWeb, eliminated && styles.eliminated]}>
       {/* Floating Clover directly on top of the character */}
       <View style={styles.floatingTop}>
-        <LivingClover leaves={seat.leaves} size={compact ? 22 : 26} />
+        <LivingClover leaves={seat.leaves} size={compact ? 24 : isWeb ? 32 : 26} />
         {perkLabel && !eliminated && (
           <View style={styles.perkBadge}>
             <Text style={styles.perkText}>{perkLabel}</Text>
@@ -209,12 +214,32 @@ export function CrewSeatAvatar({
         )}
       </View>
 
-      {/* Always-legible name + score pill (never clipped!) */}
-      <View style={[styles.namePill, isActive && styles.namePillActive, isMe && styles.namePillMe]}>
-        <Text style={[styles.nameText, isActive && styles.nameTextActive]} numberOfLines={1}>
+      {/* Always-legible name + score pill (dark obsidian on web so it pops crisply on painted desks) */}
+      <View
+        style={[
+          styles.namePill,
+          isWeb && styles.namePillWeb,
+          isMe && (isWeb ? styles.namePillMeWeb : styles.namePillMe),
+          isActive && styles.namePillActive,
+        ]}
+      >
+        <Text
+          style={[
+            styles.nameText,
+            isWeb && styles.nameTextWeb,
+            isActive && styles.nameTextActive,
+          ]}
+          numberOfLines={1}
+        >
           {seat.username}
         </Text>
-        <Text style={[styles.ptsText, isActive && styles.ptsTextActive]}>
+        <Text
+          style={[
+            styles.ptsText,
+            isWeb && styles.ptsTextWeb,
+            isActive && styles.ptsTextActive,
+          ]}
+        >
           {eliminated ? 'OUT' : `${seat.points}`}
         </Text>
       </View>
@@ -224,6 +249,7 @@ export function CrewSeatAvatar({
         <View
           style={[
             styles.slip,
+            isWeb && styles.slipWeb,
             isLiveTyping && styles.slipLive,
             !isLiveTyping && seat.lastTier ? { borderColor: tierColor } : null,
           ]}
@@ -239,6 +265,15 @@ export function CrewSeatAvatar({
           </Text>
         </View>
       )}
+
+      {/* Ephemeral fading dark-ink parchment whisper below bot avatar */}
+      {Boolean(whisperText) && (
+        <View pointerEvents="none" style={styles.whisperBubble}>
+          <Text style={styles.whisperText} numberOfLines={2}>
+            &ldquo;{whisperText}&rdquo;
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -248,6 +283,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minWidth: 74,
     maxWidth: 96,
+  },
+  wrapWeb: {
+    minWidth: 86,
+    maxWidth: 124,
   },
   eliminated: {
     opacity: 0.34,
@@ -277,7 +316,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   glyphActive: {
-    transform: [{ scale: 1.12 }],
+    transform: [{ scale: 1.1 }],
   },
   namePill: {
     marginTop: -4,
@@ -296,18 +335,31 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
+  namePillWeb: {
+    backgroundColor: 'rgba(11, 20, 38, 0.94)',
+    borderColor: WEB_ATLAS.brassBorder,
+    paddingHorizontal: 9,
+    paddingVertical: 2.5,
+  },
   namePillMe: {
     borderColor: COLORS.clover,
   },
+  namePillMeWeb: {
+    borderColor: '#48c278',
+  },
   namePillActive: {
     backgroundColor: COLORS.rarity.drawn_once,
-    borderColor: '#7b1e12',
+    borderColor: '#f6b3a8',
   },
   nameText: {
     fontSize: 10.5,
     fontWeight: '800',
     color: COLORS.ink,
-    maxWidth: 56,
+    maxWidth: 66,
+  },
+  nameTextWeb: {
+    color: WEB_ATLAS.inkPrimary,
+    fontSize: 11,
   },
   nameTextActive: {
     color: '#fffdf8',
@@ -316,6 +368,10 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '900',
     color: COLORS.inkSoft,
+  },
+  ptsTextWeb: {
+    color: WEB_ATLAS.goldInk,
+    fontSize: 10.5,
   },
   ptsTextActive: {
     color: '#fde6b2',
@@ -330,6 +386,13 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
     maxWidth: 92,
   },
+  slipWeb: {
+    backgroundColor: 'rgba(255, 250, 236, 0.96)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    maxWidth: 116,
+  },
   slipLive: {
     backgroundColor: COLORS.chalkBg,
     borderColor: COLORS.brass,
@@ -340,5 +403,27 @@ const styles = StyleSheet.create({
   },
   slipTextLive: {
     color: COLORS.chalkText,
+  },
+  whisperBubble: {
+    marginTop: 4,
+    maxWidth: 210,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 249, 236, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(138, 91, 50, 0.28)',
+    shadowColor: '#1a120a',
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  whisperText: {
+    color: '#221810',
+    fontSize: Platform.OS === 'web' ? 13 : 11.5,
+    fontWeight: '600',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontEditorial } }),
   },
 });
