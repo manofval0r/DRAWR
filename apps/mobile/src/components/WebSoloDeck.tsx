@@ -146,7 +146,9 @@ export function WebSoloDeck({
 }: WebSoloDeckProps) {
   const { width: winW } = useWindowDimensions();
   const isWide = winW >= 1160;
+  const isOverlayCorners = winW >= 1080;
   const isMobile = winW < 640;
+  const isPlaying = phaseState === 'playing';
 
   const [arenaSize, setArenaSize] = useState({ width: 740, height: 420 });
   const [chatOpen, setChatOpen] = useState(() => winW >= 1160);
@@ -233,27 +235,28 @@ export function WebSoloDeck({
   return (
     <ObservatoryShell showNav={false} fullViewport>
       <View style={[styles.shell, isMobile && styles.shellMobile]}>
-        {/* TOP HUD BAR */}
-        <View style={styles.hud}>
-          <View style={styles.hudGroup}>
+        {/* FLOATING CORNER CONTROLS (NO TOP BAR — ONLY ESSENTIAL BACK/DESK LEFT & CHAT RIGHT) */}
+        <View
+          pointerEvents="box-none"
+          style={[styles.cornerRails, isOverlayCorners && styles.cornerRailsOverlay]}
+        >
+          <View style={styles.cornerGroup}>
             <Pressable
               onPress={onBack}
-              style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Back to Lobby"
             >
-              <Text style={styles.hudBtnText}>Lobby</Text>
+              <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M19 12H5M12 19l-7-7 7-7"
+                  stroke={WEB_ATLAS.inkPrimary}
+                  strokeWidth={2.1}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
             </Pressable>
-
-            <View style={styles.modeChip}>
-              <Text style={styles.modeChipText}>
-                {isMobile
-                  ? soloMode === 'daily'
-                    ? `DAILY ${wave}/5`
-                    : `vs ${soloBot.toUpperCase()}`
-                  : soloMode === 'daily'
-                    ? `DAILY ${wave}/5 · vs ${soloBot.toUpperCase()}`
-                    : `SOLO · vs ${soloBot.toUpperCase()} (${soloBot === 'loki' ? '-1.5s / 1.25×' : '1.0×'})`}
-              </Text>
-            </View>
 
             {soloMode !== 'daily' && (
               <DeskPickerPopover
@@ -261,20 +264,12 @@ export function WebSoloDeck({
                 selectedCategories={selectedCategories}
                 onToggleCategory={onToggleCategory}
                 onSetCategories={onSetCategories}
+                readOnly={isPlaying}
               />
             )}
-
-            <Pressable
-              onPress={onSwitchBot}
-              style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.hudBtnText}>
-                {isMobile ? 'Swap Bot' : `Switch to ${soloBot === 'loki' ? 'Valor' : 'Loki'}`}
-              </Text>
-            </Pressable>
           </View>
 
-          <View style={styles.hudGroup}>
+          <View style={styles.cornerGroup}>
             <Pressable
               onPress={() => setChatOpen((v) => !v)}
               style={({ pressed }) => [
@@ -295,12 +290,16 @@ export function WebSoloDeck({
                   strokeLinejoin="round"
                 />
               </Svg>
-              <Text style={styles.hudBtnText}>Chat ({chatLog.length})</Text>
+              <Text style={styles.hudBtnText}>
+                {isMobile ? `${chatLog.length}` : `Chat (${chatLog.length})`}
+              </Text>
             </Pressable>
 
-            <View style={styles.paceChip}>
-              <Text style={styles.paceChipText}>{ghostPaceLabel}</Text>
-            </View>
+            {!isMobile && (
+              <View style={styles.paceChip}>
+                <Text style={styles.paceChipText}>{ghostPaceLabel}</Text>
+              </View>
+            )}
           </View>
         </View>
 
@@ -551,6 +550,27 @@ export function WebSoloDeck({
                   </View>
                 </View>
               ) : null}
+
+              {/* PRE-GAME RIVAL / MODE TRAY — ONLY VISIBLE WHEN NOT IN A GAME */}
+              {!isPlaying && (
+                <View style={styles.preGameTray}>
+                  <View style={styles.modeChip}>
+                    <Text style={styles.modeChipText}>
+                      {soloMode === 'daily'
+                        ? `DAILY ${wave}/5 · vs ${soloBot.toUpperCase()}`
+                        : `vs ${soloBot.toUpperCase()} (${soloBot === 'loki' ? '-1.5s / 1.25×' : '1.0×'})`}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={onSwitchBot}
+                    style={({ pressed }) => [styles.hudBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.hudBtnText}>
+                      Switch to {soloBot === 'loki' ? 'Valor' : 'Loki'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           </View>
 
@@ -583,15 +603,43 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 7,
   },
-  hud: {
+  cornerRails: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: 6,
-    zIndex: 20,
+    zIndex: 25,
   },
-  hudGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, maxWidth: '100%' },
+  cornerRailsOverlay: {
+    position: 'absolute',
+    top: 12,
+    left: 18,
+    right: 18,
+  },
+  cornerGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: WEB_ATLAS.surfaceFolio,
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  preGameTray: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
   modeChip: {
     minHeight: 34,
     paddingHorizontal: 12,
