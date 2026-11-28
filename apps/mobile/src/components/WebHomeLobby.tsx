@@ -22,6 +22,9 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { CATEGORY_META, WEB_ATLAS } from '../theme';
 import { ObservatoryShell, WaywardBrandGlyph } from './ObservatoryShell';
+import { CategoryDeskCarousel } from './web-bits/CategoryDeskCarousel';
+import { PixelCard } from './web-bits/PixelCard';
+import { ClickSparkLayer, DecryptedText, StarBorderButton } from './web-bits/TactileControls';
 
 const VALOR_PORTRAIT = require('../../assets/bots/valor.jpg');
 const LOKI_PORTRAIT = require('../../assets/bots/loki.jpg');
@@ -107,11 +110,12 @@ export function WebHomeLobby({
 
   return (
     <ObservatoryShell activeTab="home">
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={[styles.contentWrap, isCompact && styles.contentWrapCompact]}
-        showsVerticalScrollIndicator={false}
-      >
+      <ClickSparkLayer>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.contentWrap, isCompact && styles.contentWrapCompact]}
+          showsVerticalScrollIndicator={false}
+        >
         {/* BORDERLESS INLINE IDENTITY + PROFILE ROW (NO TOP NAVBAR CHROME) */}
         <View style={styles.lobbyHeader}>
           <View style={styles.brandRow}>
@@ -145,101 +149,110 @@ export function WebHomeLobby({
         </View>
         {/* 2-COLUMN ASYMMETRIC HERO + RIVAL DUELS */}
         <View style={[styles.heroGrid, !isWide && styles.heroGridStack]}>
-          {/* Left Hero Deck */}
-          <View style={[styles.folioPanel, styles.heroDeck]}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.statusPill}>
-                <View style={[styles.statusDot, { backgroundColor: statusDotColor }]} />
-                <Text style={styles.statusText}>{statusText}</Text>
-              </View>
-              <Text style={styles.packMetaText}>
-                {ALL_QUESTION_PACKS.length} curated packs · 14 desks
-              </Text>
-            </View>
-
-            <Text style={[styles.heroH1, isCompact && styles.heroH1Compact]}>
-              Beat the clock with answers nobody else thinks of.
-            </Text>
-            <Text style={styles.heroSub}>
-              Pick one painted category desk or mix several together. Guard your living clover before the brass hand stops.
-            </Text>
-
-            <View style={[styles.heroActions, isCompact && styles.heroActionsStack]}>
-              <Pressable
-                onPress={() => setHostModalOpen(true)}
-                style={({ pressed }) => [styles.btnBrass, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel="Host a Circle"
-              >
-                <Text style={styles.btnBrassText}>Host a Circle</Text>
-              </Pressable>
-
-              <View style={styles.joinRow}>
-                <TextInput
-                  value={joinCode}
-                  onChangeText={onChangeJoinCode}
-                  onSubmitEditing={onJoinCode}
-                  placeholder="Room code (e.g. WYR4K)"
-                  placeholderTextColor={WEB_ATLAS.inkMuted}
-                  autoCapitalize="characters"
-                  maxLength={6}
-                  style={styles.joinInput}
-                />
-                <Pressable
-                  onPress={onJoinCode}
-                  style={({ pressed }) => [styles.btnGhost, pressed && styles.pressed]}
-                >
-                  <Text style={styles.btnGhostText}>Join</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Open Public Tables */}
-            <View style={styles.tablesBlock}>
-              <Text style={styles.sectionH3}>OPEN CIRCLES LIVE NOW</Text>
-              {publicCircles.length === 0 ? (
-                <View style={styles.emptyTables}>
-                  <Text style={styles.emptyTablesTitle}>No public circles seated right now</Text>
-                  <Text style={styles.emptyTablesSub}>
-                    Host a Circle above — you get an instant shareable code &amp; link in one tap.
-                  </Text>
+          {/* Left Hero Deck (2D Pixel-Shimmer Brass Folio) */}
+          <PixelCard variant="brass" tilt={false} brackets style={{ flex: 1.15 }}>
+            <View style={styles.heroDeckInner}>
+              <View style={styles.heroTopRow}>
+                <View style={styles.statusPill}>
+                  <View style={[styles.statusDot, { backgroundColor: statusDotColor }]} />
+                  <Text style={styles.statusText}>{statusText}</Text>
                 </View>
-              ) : (
-                <View style={{ gap: 6 }}>
-                  {publicCircles.slice(0, 4).map((table) => (
-                    <Pressable
-                      key={table.code}
-                      onPress={() =>
-                        router.push({ pathname: '/c/[code]', params: { code: table.code } } as Href)
-                      }
-                      style={({ pressed }) => [styles.tableRow, pressed && styles.pressed]}
-                    >
-                      <View style={styles.tableRowLeft}>
-                        <View style={styles.liveDot} />
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={styles.tableTitle} numberOfLines={1}>
-                            <Text style={styles.tableCode}>#{table.code}</Text> · {table.title}
-                          </Text>
-                          <Text style={styles.tableSub} numberOfLines={1}>
-                            {table.categories
-                              .slice(0, 3)
-                              .map((c) => CATEGORY_META[c]?.label ?? c)
-                              .join(' · ')}
-                            {table.categories.length > 3 ? ` +${table.categories.length - 3}` : ''}
+                <Text style={styles.packMetaText}>
+                  {ALL_QUESTION_PACKS.length} curated packs · 14 desks
+                </Text>
+              </View>
+
+              <DecryptedText
+                text="Beat the clock with answers nobody else thinks of."
+                style={{
+                  color: WEB_ATLAS.inkPrimary,
+                  fontSize: isCompact ? 28 : 38,
+                  lineHeight: isCompact ? '32px' : '43px',
+                  fontWeight: 700,
+                  fontFamily: WEB_ATLAS.fontEditorial,
+                  letterSpacing: '-0.015em',
+                }}
+              />
+              <Text style={styles.heroSub}>
+                Pick one painted category desk or mix several together. Guard your living clover before the brass hand stops.
+              </Text>
+
+              <View style={[styles.heroActions, isCompact && styles.heroActionsStack]}>
+                <StarBorderButton
+                  label="Host a Circle"
+                  onPress={() => setHostModalOpen(true)}
+                  fullWidth={isCompact}
+                  accessibilityLabel="Host a Circle"
+                />
+
+                <View style={styles.joinRow}>
+                  <TextInput
+                    value={joinCode}
+                    onChangeText={onChangeJoinCode}
+                    onSubmitEditing={onJoinCode}
+                    placeholder="Room code (e.g. WYR4K)"
+                    placeholderTextColor={WEB_ATLAS.inkMuted}
+                    autoCapitalize="characters"
+                    maxLength={6}
+                    accessibilityLabel="Join room code"
+                    style={styles.joinInput}
+                  />
+                  <Pressable
+                    onPress={onJoinCode}
+                    style={({ pressed }) => [styles.btnGhost, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.btnGhostText}>Join</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Open Public Tables */}
+              <View style={styles.tablesBlock}>
+                <Text style={styles.sectionH3}>OPEN CIRCLES LIVE NOW</Text>
+                {publicCircles.length === 0 ? (
+                  <View style={styles.emptyTables}>
+                    <Text style={styles.emptyTablesTitle}>No public circles seated right now</Text>
+                    <Text style={styles.emptyTablesSub}>
+                      Host a Circle above — you get an instant shareable code &amp; link in one tap.
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={{ gap: 6 }}>
+                    {publicCircles.slice(0, 4).map((table) => (
+                      <Pressable
+                        key={table.code}
+                        onPress={() =>
+                          router.push({ pathname: '/c/[code]', params: { code: table.code } } as Href)
+                        }
+                        style={({ pressed }) => [styles.tableRow, pressed && styles.pressed]}
+                      >
+                        <View style={styles.tableRowLeft}>
+                          <View style={styles.liveDot} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={styles.tableTitle} numberOfLines={1}>
+                              <Text style={styles.tableCode}>#{table.code}</Text> · {table.title}
+                            </Text>
+                            <Text style={styles.tableSub} numberOfLines={1}>
+                              {table.categories
+                                .slice(0, 3)
+                                .map((c) => CATEGORY_META[c]?.label ?? c)
+                                .join(' · ')}
+                              {table.categories.length > 3 ? ` +${table.categories.length - 3}` : ''}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.tableBadge}>
+                          <Text style={styles.tableBadgeText}>
+                            {table.playerCount}/{table.maxPlayers} seated
                           </Text>
                         </View>
-                      </View>
-                      <View style={styles.tableBadge}>
-                        <Text style={styles.tableBadgeText}>
-                          {table.playerCount}/{table.maxPlayers} seated
-                        </Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
             </View>
-          </View>
+          </PixelCard>
 
           {/* Right Solo Rivals Panel */}
           <View style={styles.rivalsCol}>
@@ -251,45 +264,58 @@ export function WebHomeLobby({
             </View>
 
             <View style={[styles.rivalsPair, isCompact && styles.rivalsPairStack]}>
-              {/* Valor Card */}
-              <Pressable
+              {/* Valor Card: 2D Emerald Pixel Mosaic + 3D Tilt + Cursor Spotlight */}
+              <PixelCard
+                variant="emerald"
+                tilt
+                brackets
+                style={{ flex: 1 }}
                 onPress={() => onStartSoloBot('valor')}
-                style={({ pressed }) => [styles.rivalCard, styles.rivalValor, pressed && styles.pressed]}
+                accessibilityLabel="Duel Valor — Steady Clock 1.0x"
               >
-                <View style={styles.portraitRingValor}>
-                  <Image source={VALOR_PORTRAIT} style={styles.portraitImg} resizeMode="cover" />
+                <View style={styles.rivalCardInner}>
+                  <View style={styles.portraitRingValor}>
+                    <Image source={VALOR_PORTRAIT} style={styles.portraitImg} resizeMode="cover" />
+                  </View>
+                  <Text style={styles.rivalName}>Valor</Text>
+                  <View style={styles.chipEmerald}>
+                    <Text style={styles.chipEmeraldText}>Steady Clock · 1.0×</Text>
+                  </View>
+                  <Text style={styles.rivalCopy}>
+                    Patient 1v1 mentor on a painted desk. Full turn clock and calm feedback.
+                  </Text>
+                  <View style={styles.rivalCtaValor}>
+                    <Text style={styles.rivalCtaText}>Duel Valor →</Text>
+                  </View>
                 </View>
-                <Text style={styles.rivalName}>Valor</Text>
-                <View style={styles.chipEmerald}>
-                  <Text style={styles.chipEmeraldText}>Steady Clock · 1.0×</Text>
-                </View>
-                <Text style={styles.rivalCopy}>
-                  Patient 1v1 mentor on a painted desk. Full turn clock and calm feedback.
-                </Text>
-                <View style={styles.rivalCtaValor}>
-                  <Text style={styles.rivalCtaText}>Duel Valor</Text>
-                </View>
-              </Pressable>
+              </PixelCard>
 
-              {/* Loki Card */}
-              <Pressable
+              {/* Loki Card: 2D Crimson Pixel Sparks + Crackling Electric Border + 3D Tilt */}
+              <PixelCard
+                variant="crimson"
+                tilt
+                electric
+                brackets
+                style={{ flex: 1 }}
                 onPress={() => onStartSoloBot('loki')}
-                style={({ pressed }) => [styles.rivalCard, styles.rivalLoki, pressed && styles.pressed]}
+                accessibilityLabel="Duel Loki — Siphon -1.5s 1.25x"
               >
-                <View style={styles.portraitRingLoki}>
-                  <Image source={LOKI_PORTRAIT} style={styles.portraitImg} resizeMode="cover" />
+                <View style={styles.rivalCardInner}>
+                  <View style={styles.portraitRingLoki}>
+                    <Image source={LOKI_PORTRAIT} style={styles.portraitImg} resizeMode="cover" />
+                  </View>
+                  <Text style={styles.rivalName}>Loki</Text>
+                  <View style={styles.chipCrimson}>
+                    <Text style={styles.chipCrimsonText}>Siphon -1.5s · 1.25×</Text>
+                  </View>
+                  <Text style={styles.rivalCopy}>
+                    Clockwork trickster who steals 1.5s off your dial on hot streaks.
+                  </Text>
+                  <View style={styles.rivalCtaLoki}>
+                    <Text style={styles.rivalCtaText}>Duel Loki →</Text>
+                  </View>
                 </View>
-                <Text style={styles.rivalName}>Loki</Text>
-                <View style={styles.chipCrimson}>
-                  <Text style={styles.chipCrimsonText}>Siphon -1.5s · 1.25×</Text>
-                </View>
-                <Text style={styles.rivalCopy}>
-                  Clockwork trickster who steals 1.5s off your dial on hot streaks.
-                </Text>
-                <View style={styles.rivalCtaLoki}>
-                  <Text style={styles.rivalCtaText}>Duel Loki</Text>
-                </View>
-              </Pressable>
+              </PixelCard>
             </View>
 
             {/* Quick Utility Strip */}
@@ -329,66 +355,48 @@ export function WebHomeLobby({
         </View>
 
         {/* DAILY CHALKBOARD SPOTLIGHT */}
-        <View style={[styles.folioPanel, styles.dailySpotlight, isCompact && styles.dailySpotlightStack]}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.sectionH3}>DAILY CHALKBOARD · 5 SHARED PROMPTS</Text>
-            <Text style={styles.dailyTitle}>
-              Today&apos;s Global Chalkboard
-              {streakDays > 0 ? ` · ${streakDays}-Day Streak` : ''}
-            </Text>
-            <Text style={styles.dailySub}>
-              Everyone gets the same 5 prompts. Hold a 4-leaf clover to earn streak freeze shields ({freezeCount} stored).
-            </Text>
-          </View>
-          <View style={styles.dailyActions}>
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)
-              }
-              style={({ pressed }) => [styles.btnBrass, pressed && styles.pressed]}
-            >
-              <Text style={styles.btnBrassText}>Play Today&apos;s 5</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/daily-leaderboard' as Href)}
-              style={({ pressed }) => [styles.btnGhost, pressed && styles.pressed]}
-            >
-              <Text style={styles.btnGhostText}>Standings</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* CATEGORY ATLAS QUICK STRIP */}
-        <View style={[styles.folioPanel, styles.atlasBox]}>
-          <View style={styles.atlasHeader}>
-            <View>
-              <Text style={styles.sectionH3}>CATEGORY ATLAS — MIX ANY DESKS</Text>
-              <Text style={styles.atlasSub}>
-                Select multiple categories in Host Circle or Solo — your painted desk automatically blends them.
+        <PixelCard variant="brass" tilt={false} brackets>
+          <View style={[styles.dailySpotlight, isCompact && styles.dailySpotlightStack]}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.sectionH3}>DAILY CHALKBOARD · 5 SHARED PROMPTS</Text>
+              <Text style={styles.dailyTitle}>
+                Today&apos;s Global Chalkboard
+                {streakDays > 0 ? ` · ${streakDays}-Day Streak` : ''}
+              </Text>
+              <Text style={styles.dailySub}>
+                Everyone gets the same 5 prompts. Hold a 4-leaf clover to earn streak freeze shields ({freezeCount} stored).
               </Text>
             </View>
-            <Pressable
-              onPress={() => router.push('/categories' as Href)}
-              style={({ pressed }) => [styles.btnGhost, pressed && styles.pressed]}
-            >
-              <Text style={styles.btnGhostText}>Explore All 14 →</Text>
-            </Pressable>
-          </View>
-          <View style={styles.atlasChips}>
-            {ALL_CATEGORIES.map((cat) => (
-              <Pressable
-                key={cat}
+            <View style={styles.dailyActions}>
+              <StarBorderButton
+                label="Play Today's 5"
                 onPress={() =>
-                  router.push({ pathname: '/categories', params: { cats: cat } } as Href)
+                  router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)
                 }
-                style={({ pressed }) => [styles.atlasChip, pressed && styles.pressed]}
+              />
+              <Pressable
+                onPress={() => router.push('/daily-leaderboard' as Href)}
+                style={({ pressed }) => [styles.btnGhost, pressed && styles.pressed]}
               >
-                <Text style={styles.atlasChipText}>{CATEGORY_META[cat].label}</Text>
+                <Text style={styles.btnGhostText}>Standings</Text>
               </Pressable>
-            ))}
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </PixelCard>
+
+        {/* INTERACTIVE 14-DESK PAINTED CATEGORY CAROUSEL */}
+        <PixelCard variant="brass" tilt={false} brackets>
+          <View style={styles.atlasBox}>
+            <CategoryDeskCarousel
+              onSelectCategory={(cat) =>
+                router.push({ pathname: '/categories', params: { cats: cat } } as Href)
+              }
+              onExploreAll={() => router.push('/categories' as Href)}
+            />
+          </View>
+        </PixelCard>
+        </ScrollView>
+      </ClickSparkLayer>
 
       {/* SIMPLE 1-PAGE MULTI-CATEGORY HOST CIRCLE MODAL */}
       <Modal
@@ -570,23 +578,15 @@ export function WebHomeLobby({
               </View>
             </View>
 
-            <Pressable
+            <StarBorderButton
               disabled={creatingCircle}
+              fullWidth
+              label={creatingCircle ? 'Opening Circle...' : 'Open Circle & Copy Invite Link'}
               onPress={() => {
                 setHostModalOpen(false);
                 onHostCircle();
               }}
-              style={({ pressed }) => [
-                styles.btnBrass,
-                styles.hostCtaFull,
-                creatingCircle && { opacity: 0.65 },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.btnBrassText}>
-                {creatingCircle ? 'Opening Circle...' : 'Open Circle & Copy Invite Link'}
-              </Text>
-            </Pressable>
+            />
           </View>
         </View>
       </Modal>
@@ -681,11 +681,16 @@ const styles = StyleSheet.create({
   heroGridStack: {
     flexDirection: 'column',
   },
-  heroDeck: {
-    flex: 1.15,
+  heroDeckInner: {
+    flex: 1,
     padding: 24,
     gap: 16,
-    borderColor: WEB_ATLAS.brassBorder,
+  },
+  rivalCardInner: {
+    flex: 1,
+    padding: 18,
+    alignItems: 'center',
+    gap: 10,
   },
   heroTopRow: {
     flexDirection: 'row',

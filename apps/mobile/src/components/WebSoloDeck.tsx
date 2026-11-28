@@ -24,6 +24,7 @@ import { ObservatoryShell } from './ObservatoryShell';
 import { CrewSeatAvatar } from './RankGlyphAvatar';
 import { TableBanterPanel, type BanterMessage } from './TableBanterPanel';
 import { UrgencyVignette } from './UrgencyVignette';
+import { ClickSparkLayer, StarBorderButton } from './web-bits/TactileControls';
 
 export interface WebSoloDeckProps {
   username: string;
@@ -234,7 +235,8 @@ export function WebSoloDeck({
 
   return (
     <ObservatoryShell showNav={false} fullViewport>
-      <View style={[styles.shell, isMobile && styles.shellMobile]}>
+      <ClickSparkLayer>
+        <View style={[styles.shell, isMobile && styles.shellMobile]}>
         {/* FLOATING CORNER CONTROLS (NO TOP BAR — ONLY ESSENTIAL BACK/DESK LEFT & CHAT RIGHT) */}
         <View
           pointerEvents="box-none"
@@ -443,12 +445,10 @@ export function WebSoloDeck({
                       <Text style={styles.endedStreak}>{streakAwardNote}</Text>
                     )}
                     <View style={styles.endedActions}>
-                      <Pressable
+                      <StarBorderButton
+                        label="Run Again"
                         onPress={() => onStartRun(soloMode)}
-                        style={({ pressed }) => [styles.btnBrass, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.btnBrassText}>Run Again</Text>
-                      </Pressable>
+                      />
                       {soloMode === 'daily' && (
                         <Pressable
                           onPress={onShareDaily}
@@ -475,15 +475,10 @@ export function WebSoloDeck({
             <View style={styles.bottomDock}>
               {phaseState === 'ready' ? (
                 <View style={styles.readyActions}>
-                  <Pressable
+                  <StarBorderButton
                     onPress={() => onStartRun('endless')}
-                    style={({ pressed }) => [styles.btnBrass, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.btnBrassText}>
-                      Start Solo Duel ({selectedCategories.length}{' '}
-                      {selectedCategories.length === 1 ? 'Desk' : 'Desks'})
-                    </Text>
-                  </Pressable>
+                    label={`Start Solo Duel (${selectedCategories.length} ${selectedCategories.length === 1 ? 'Desk' : 'Desks'})`}
+                  />
                   <Pressable
                     onPress={() => onStartRun('daily')}
                     style={({ pressed }) => [styles.dailyStartBtn, pressed && styles.pressed]}
@@ -520,19 +515,11 @@ export function WebSoloDeck({
                       autoFocus
                       style={styles.answerInput}
                     />
-                    <Pressable
+                    <StarBorderButton
                       onPress={() => onSubmitAnswer()}
                       disabled={isValidating}
-                      style={({ pressed }) => [
-                        styles.submitBtn,
-                        isValidating && { opacity: 0.5 },
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.btnBrassText}>
-                        {isValidating ? 'Checking...' : 'Lock In'}
-                      </Text>
-                    </Pressable>
+                      label={isValidating ? 'Checking...' : 'Lock In'}
+                    />
                     <Pressable
                       onPress={onSkipQuestion}
                       style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
@@ -582,7 +569,8 @@ export function WebSoloDeck({
             onClose={() => setChatOpen(false)}
           />
         </View>
-      </View>
+        </View>
+      </ClickSparkLayer>
     </ObservatoryShell>
   );
 }
