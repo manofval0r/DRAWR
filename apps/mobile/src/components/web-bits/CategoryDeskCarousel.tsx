@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { Image, Platform, View, type ImageSourcePropType } from 'react-native';
 import { getQuestionsForCategories, type CategoryId } from '@deepcut/shared';
 import { DESK_ART_MAP, type BaseDeskArtKey } from '../../desk-composer';
-import { CATEGORY_META, WEB_ATLAS } from '../../theme';
+import { CATEGORY_META, COLORS, WEB_ATLAS } from '../../theme';
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 
@@ -62,7 +62,7 @@ export function CategoryDeskCarousel({
         <div>
           <div
             style={{
-              color: WEB_ATLAS.brassBright,
+              color: COLORS.brassDark,
               fontSize: 11.5,
               fontWeight: 700,
               letterSpacing: '0.14em',
@@ -71,7 +71,7 @@ export function CategoryDeskCarousel({
           >
             CATEGORY ATLAS — 14 PAINTED DESKS
           </div>
-          <div style={{ color: WEB_ATLAS.inkSecondary, fontSize: 13, marginTop: 2 }}>
+          <div style={{ color: COLORS.inkSoft, fontSize: 13, marginTop: 2 }}>
             Mix multiple desks in Host Circle or Solo — the playing mat fuses them automatically.
           </div>
         </div>
@@ -100,8 +100,9 @@ export function CategoryDeskCarousel({
               ...navBtnStyle,
               width: 'auto',
               padding: '0 14px',
-              color: WEB_ATLAS.goldInk,
-              borderColor: WEB_ATLAS.brassBorder,
+              color: '#0e192f',
+              borderColor: COLORS.brassDark,
+              background: 'rgba(213, 163, 66, 0.14)',
             }}
           >
             Explore All 14 →
@@ -136,13 +137,13 @@ export function CategoryDeskCarousel({
               height: 114,
               borderRadius: 14,
               overflow: 'hidden',
-              border: `1.5px solid ${WEB_ATLAS.hairline}`,
-              background: '#0b1428',
+              border: `1.5px solid ${COLORS.boardEdge}`,
+              background: COLORS.boardWarm,
               padding: 0,
               cursor: 'pointer',
               textAlign: 'left',
               scrollSnapAlign: 'start',
-              boxShadow: '0 10px 24px rgba(0,0,0,0.35)',
+              boxShadow: '0 6px 16px rgba(34,48,62,0.12)',
             }}
           >
             {/* Painted Desk Background */}
@@ -157,7 +158,7 @@ export function CategoryDeskCarousel({
                 left: 0,
                 width: '100%',
                 height: '100%',
-                opacity: 0.56,
+                opacity: 0.92,
               }}
             />
 
@@ -168,7 +169,7 @@ export function CategoryDeskCarousel({
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(6,12,24,0.08) 0%, rgba(6,12,24,0.88) 100%)',
+                  'linear-gradient(180deg, rgba(14,25,47,0.04) 28%, rgba(14,25,47,0.86) 100%)',
               }}
             />
 
@@ -232,9 +233,9 @@ const navBtnStyle: React.CSSProperties = {
   width: 34,
   height: 34,
   borderRadius: 10,
-  border: `1px solid ${WEB_ATLAS.hairline}`,
-  background: WEB_ATLAS.surfaceSubtle,
-  color: WEB_ATLAS.inkPrimary,
+  border: `1px solid ${COLORS.boardEdge}`,
+  background: '#fbf7ee',
+  color: COLORS.ink,
   fontSize: 13,
   fontWeight: 700,
   cursor: 'pointer',

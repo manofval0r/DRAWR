@@ -20,7 +20,7 @@ import {
   type TurnMode,
 } from '@deepcut/shared';
 import Svg, { Path } from 'react-native-svg';
-import { CATEGORY_META, WEB_ATLAS } from '../theme';
+import { CATEGORY_META, COLORS, WEB_ATLAS } from '../theme';
 import { ObservatoryShell, WaywardBrandGlyph } from './ObservatoryShell';
 import { CategoryDeskCarousel } from './web-bits/CategoryDeskCarousel';
 import { PixelCard } from './web-bits/PixelCard';
@@ -173,6 +173,7 @@ export function WebHomeLobby({
             <View style={[styles.heroActions, isCompact && styles.heroActionsStack]}>
               <StarBorderButton
                 label="Host a Circle"
+                tone="obsidian"
                 onPress={() => setHostModalOpen(true)}
                 fullWidth={isCompact}
                 accessibilityLabel="Host a Circle"
@@ -184,7 +185,7 @@ export function WebHomeLobby({
                   onChangeText={onChangeJoinCode}
                   onSubmitEditing={onJoinCode}
                   placeholder="Room code (e.g. WYR4K)"
-                  placeholderTextColor={WEB_ATLAS.inkMuted}
+                  placeholderTextColor={COLORS.inkSoft}
                   autoCapitalize="characters"
                   maxLength={6}
                   accessibilityLabel="Join room code"
@@ -345,10 +346,10 @@ export function WebHomeLobby({
           </View>
         </View>
 
-        {/* DAILY CHALKBOARD SPOTLIGHT */}
-        <View style={[styles.folioPanel, styles.dailySpotlight, isCompact && styles.dailySpotlightStack]}>
+        {/* DAILY CHALKBOARD SPOTLIGHT — MIDNIGHT NAVY & BURNISHED GOLD BRIDGE */}
+        <View style={[styles.dailyNavyPanel, styles.dailySpotlight, isCompact && styles.dailySpotlightStack]}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.sectionH3}>DAILY CHALKBOARD · 5 SHARED PROMPTS</Text>
+            <Text style={styles.dailyKicker}>DAILY CHALKBOARD · 5 SHARED PROMPTS</Text>
             <Text style={styles.dailyTitle}>
               Today&apos;s Global Chalkboard
               {streakDays > 0 ? ` · ${streakDays}-Day Streak` : ''}
@@ -368,9 +369,9 @@ export function WebHomeLobby({
             </Pressable>
             <Pressable
               onPress={() => router.push('/daily-leaderboard' as Href)}
-              style={({ pressed }) => [styles.btnGhost, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.btnNavyGhost, pressed && styles.pressed]}
             >
-              <Text style={styles.btnGhostText}>Standings</Text>
+              <Text style={styles.btnNavyGhostText}>Standings</Text>
             </Pressable>
           </View>
         </View>
@@ -418,7 +419,7 @@ export function WebHomeLobby({
                 <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M18 6L6 18M6 6l12 12"
-                    stroke={WEB_ATLAS.inkSecondary}
+                    stroke={COLORS.ink}
                     strokeWidth={2.2}
                     strokeLinecap="round"
                   />
@@ -568,6 +569,7 @@ export function WebHomeLobby({
 
             <StarBorderButton
               disabled={creatingCircle}
+              tone="obsidian"
               fullWidth
               label={creatingCircle ? 'Opening Circle...' : 'Open Circle & Copy Invite Link'}
               onPress={() => {
@@ -590,55 +592,58 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(194, 176, 147, 0.7)',
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandWord: {
-    color: WEB_ATLAS.inkPrimary,
-    fontSize: 19,
+    color: '#0e192f',
+    fontSize: 20,
     fontWeight: '700',
-    letterSpacing: 2.6,
+    letterSpacing: 2.8,
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontDisplay } }),
   },
   profilePill: {
     paddingHorizontal: 2,
     paddingVertical: 4,
     borderBottomWidth: 1.5,
-    borderBottomColor: WEB_ATLAS.brassBorder,
+    borderBottomColor: '#0e192f',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
-  profilePillText: { color: WEB_ATLAS.inkPrimary, fontSize: 12.5, fontWeight: '600' },
+  profilePillText: { color: '#0e192f', fontSize: 12.5, fontWeight: '700' },
   topChipsRow: { flexDirection: 'row', alignItems: 'center', gap: 18, flexWrap: 'wrap' },
   chipGold: {
     paddingHorizontal: 2,
     paddingVertical: 4,
     borderBottomWidth: 1.5,
-    borderBottomColor: WEB_ATLAS.brass,
+    borderBottomColor: COLORS.brassDark,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
-  chipGoldText: { color: WEB_ATLAS.goldInk, fontSize: 12.5, fontWeight: '700' },
+  chipGoldText: { color: COLORS.brassDark, fontSize: 12.5, fontWeight: '700' },
   chipEmerald: {
     paddingHorizontal: 2,
     paddingVertical: 3,
     borderBottomWidth: 1.5,
-    borderBottomColor: 'rgba(142, 240, 178, 0.58)',
+    borderBottomColor: COLORS.clover,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
-  chipEmeraldText: { color: WEB_ATLAS.emeraldInk, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  chipEmeraldText: { color: COLORS.cloverDeep, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   chipCrimson: {
     paddingHorizontal: 2,
     paddingVertical: 3,
     borderBottomWidth: 1.5,
-    borderBottomColor: 'rgba(255, 168, 152, 0.62)',
+    borderBottomColor: COLORS.rarity.drawn_once,
   },
-  chipCrimsonText: { color: WEB_ATLAS.crimsonInk, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  chipCrimsonText: { color: '#8c1e1a', fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
 
   contentWrap: {
     width: '100%',
     maxWidth: 1240,
     alignSelf: 'center',
     paddingHorizontal: 26,
-    paddingVertical: 22,
+    paddingVertical: 20,
     gap: 18,
   },
   contentWrapCompact: {
@@ -647,13 +652,24 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   folioPanel: {
-    borderRadius: 18,
-    backgroundColor: WEB_ATLAS.surfaceFolio,
+    borderRadius: 16,
+    backgroundColor: '#faf5ea',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
-    ...Platform.select({
-      web: { backdropFilter: 'blur(14px)' } as object,
-    }),
+    borderColor: COLORS.boardEdge,
+    shadowColor: '#22303e',
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  dailyNavyPanel: {
+    borderRadius: 16,
+    backgroundColor: '#0e192f',
+    borderWidth: 1.5,
+    borderColor: WEB_ATLAS.brass,
+    shadowColor: '#070d1a',
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
   },
   heroGrid: {
     flexDirection: 'row',
@@ -667,7 +683,7 @@ const styles = StyleSheet.create({
     flex: 1.15,
     padding: 24,
     gap: 16,
-    borderColor: WEB_ATLAS.brassBorder,
+    borderColor: COLORS.boardEdge,
   },
   rivalCardInner: {
     flex: 1,
@@ -688,13 +704,13 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingBottom: 3,
     borderBottomWidth: 1.5,
-    borderBottomColor: WEB_ATLAS.hairline,
+    borderBottomColor: COLORS.boardEdge,
   },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { color: WEB_ATLAS.inkSecondary, fontSize: 12, fontWeight: '600' },
-  packMetaText: { color: WEB_ATLAS.inkMuted, fontSize: 12, fontWeight: '600' },
+  statusText: { color: COLORS.ink, fontSize: 12, fontWeight: '600' },
+  packMetaText: { color: COLORS.inkSoft, fontSize: 12, fontWeight: '600' },
   heroH1: {
-    color: WEB_ATLAS.inkPrimary,
+    color: '#0e192f',
     fontSize: 38,
     lineHeight: 42,
     fontWeight: '700',
@@ -702,7 +718,7 @@ const styles = StyleSheet.create({
   },
   heroH1Compact: { fontSize: 28, lineHeight: 32 },
   heroSub: {
-    color: WEB_ATLAS.inkSecondary,
+    color: COLORS.inkSoft,
     fontSize: 14.5,
     lineHeight: 21,
     maxWidth: 520,
@@ -720,7 +736,7 @@ const styles = StyleSheet.create({
   btnBrass: {
     minHeight: 44,
     paddingHorizontal: 22,
-    borderRadius: 12,
+    borderRadius: 11,
     backgroundColor: WEB_ATLAS.brass,
     borderWidth: 1,
     borderColor: WEB_ATLAS.brassBright,
@@ -736,15 +752,31 @@ const styles = StyleSheet.create({
   btnGhost: {
     minHeight: 44,
     paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderRadius: 11,
+    backgroundColor: '#f3ebda',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
+    borderColor: COLORS.boardEdge,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   btnGhostText: {
+    color: '#0e192f',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  btnNavyGhost: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: WEB_ATLAS.brassBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  btnNavyGhostText: {
     color: WEB_ATLAS.inkPrimary,
     fontSize: 13.5,
     fontWeight: '600',
@@ -759,11 +791,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: 'rgba(6, 12, 24, 0.72)',
+    borderRadius: 11,
+    backgroundColor: '#fffdf8',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
-    color: WEB_ATLAS.inkPrimary,
+    borderColor: COLORS.boardEdge,
+    color: '#0e192f',
     fontSize: 14,
     fontWeight: '600',
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
@@ -772,10 +804,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: WEB_ATLAS.hairline,
+    borderTopColor: 'rgba(194, 176, 147, 0.7)',
     gap: 10,
   },
   sectionH3: {
+    color: COLORS.brassDark,
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontDisplay } }),
+  },
+  dailyKicker: {
     color: WEB_ATLAS.brassBright,
     fontSize: 11.5,
     fontWeight: '700',
@@ -787,12 +826,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: WEB_ATLAS.brassBorder,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderColor: COLORS.boardEdge,
+    backgroundColor: '#f3ebda',
     gap: 3,
   },
-  emptyTablesTitle: { color: WEB_ATLAS.inkPrimary, fontSize: 13, fontWeight: '700' },
-  emptyTablesSub: { color: WEB_ATLAS.inkSecondary, fontSize: 12 },
+  emptyTablesTitle: { color: '#0e192f', fontSize: 13, fontWeight: '700' },
+  emptyTablesSub: { color: COLORS.inkSoft, fontSize: 12 },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -800,24 +839,24 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderRadius: 11,
+    backgroundColor: '#f3ebda',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
+    borderColor: COLORS.boardEdge,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   tableRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#48c278' },
-  tableTitle: { color: WEB_ATLAS.inkPrimary, fontSize: 13.5, fontWeight: '700' },
-  tableCode: { color: WEB_ATLAS.goldInk },
-  tableSub: { color: WEB_ATLAS.inkSecondary, fontSize: 12 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.clover },
+  tableTitle: { color: '#0e192f', fontSize: 13.5, fontWeight: '700' },
+  tableCode: { color: COLORS.brassDark },
+  tableSub: { color: COLORS.inkSoft, fontSize: 12 },
   tableBadge: {
     paddingHorizontal: 2,
     paddingVertical: 2,
     borderBottomWidth: 1.5,
-    borderBottomColor: WEB_ATLAS.brassBorder,
+    borderBottomColor: COLORS.brassDark,
   },
-  tableBadgeText: { color: WEB_ATLAS.inkPrimary, fontSize: 11.5, fontWeight: '700' },
+  tableBadgeText: { color: '#0e192f', fontSize: 11.5, fontWeight: '700' },
 
   rivalsCol: {
     flex: 0.95,
@@ -829,37 +868,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  linkBrass: { color: WEB_ATLAS.goldInk, fontSize: 13, fontWeight: '600' },
+  linkBrass: { color: '#0e192f', fontSize: 13, fontWeight: '700' },
   rivalsPair: {
     flex: 1,
     flexDirection: 'row',
     gap: 12,
   },
   rivalsPairStack: { flexDirection: 'column' },
-  rivalCard: {
-    flex: 1,
-    borderRadius: 18,
-    padding: 18,
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1.2,
-    ...Platform.select({ web: { cursor: 'pointer' } }),
-  },
-  rivalValor: {
-    backgroundColor: 'rgba(13, 33, 30, 0.86)',
-    borderColor: 'rgba(72, 194, 120, 0.36)',
-  },
-  rivalLoki: {
-    backgroundColor: 'rgba(34, 14, 22, 0.88)',
-    borderColor: 'rgba(232, 92, 77, 0.38)',
-  },
   portraitRingValor: {
     width: 90,
     height: 90,
     borderRadius: 45,
     padding: 3,
     borderWidth: 2,
-    borderColor: WEB_ATLAS.emeraldBorder,
+    borderColor: COLORS.clover,
     overflow: 'hidden',
   },
   portraitRingLoki: {
@@ -868,18 +890,18 @@ const styles = StyleSheet.create({
     borderRadius: 45,
     padding: 3,
     borderWidth: 2,
-    borderColor: WEB_ATLAS.crimsonBorder,
+    borderColor: COLORS.rarity.drawn_once,
     overflow: 'hidden',
   },
   portraitImg: { width: '100%', height: '100%', borderRadius: 45 },
   rivalName: {
-    color: WEB_ATLAS.inkPrimary,
+    color: '#0e192f',
     fontSize: 22,
     fontWeight: '700',
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontEditorial } }),
   },
   rivalCopy: {
-    color: WEB_ATLAS.inkSecondary,
+    color: COLORS.inkSoft,
     fontSize: 12.5,
     lineHeight: 18,
     textAlign: 'center',
@@ -889,9 +911,9 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 36,
     borderRadius: 10,
-    backgroundColor: WEB_ATLAS.emeraldBg,
+    backgroundColor: 'rgba(32, 89, 47, 0.10)',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.emeraldBorder,
+    borderColor: COLORS.clover,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -900,13 +922,13 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 36,
     borderRadius: 10,
-    backgroundColor: WEB_ATLAS.crimsonBg,
+    backgroundColor: 'rgba(140, 30, 26, 0.09)',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.crimsonBorder,
+    borderColor: COLORS.rarity.drawn_once,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rivalCtaText: { color: WEB_ATLAS.inkPrimary, fontSize: 13, fontWeight: '700' },
+  rivalCtaText: { color: '#0e192f', fontSize: 13, fontWeight: '700' },
 
   utilityRow: {
     flexDirection: 'row',
@@ -917,15 +939,15 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minHeight: 38,
     paddingHorizontal: 12,
-    borderRadius: 11,
-    backgroundColor: WEB_ATLAS.surfaceFolio,
+    borderRadius: 10,
+    backgroundColor: '#faf5ea',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
+    borderColor: COLORS.boardEdge,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
-  utilBtnText: { color: WEB_ATLAS.inkSecondary, fontSize: 12.5, fontWeight: '600' },
+  utilBtnText: { color: COLORS.ink, fontSize: 12.5, fontWeight: '600' },
 
   dailySpotlight: {
     padding: 20,
@@ -933,7 +955,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 16,
-    borderColor: WEB_ATLAS.brassBorder,
   },
   dailySpotlightStack: { flexDirection: 'column', alignItems: 'stretch' },
   dailyTitle: {
@@ -946,30 +967,11 @@ const styles = StyleSheet.create({
   dailyActions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
 
   atlasBox: { padding: 20, gap: 14 },
-  atlasHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  atlasSub: { color: WEB_ATLAS.inkSecondary, fontSize: 13, marginTop: 2 },
-  atlasChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  atlasChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
-    ...Platform.select({ web: { cursor: 'pointer' } }),
-  },
-  atlasChipText: { color: WEB_ATLAS.inkPrimary, fontSize: 12.5, fontWeight: '600' },
 
-  // 1-PAGE HOST CIRCLE MODAL
+  // 1-PAGE HOST CIRCLE MODAL (WARM PARCHMENT + NAVY/GOLD ACTIVE STATE)
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4, 8, 18, 0.72)',
+    backgroundColor: 'rgba(14, 25, 47, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
@@ -979,32 +981,32 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 560,
     maxHeight: '92%',
-    borderRadius: 20,
-    backgroundColor: WEB_ATLAS.surfaceSolid,
+    borderRadius: 18,
+    backgroundColor: COLORS.boardPaper,
     borderWidth: 1.5,
-    borderColor: WEB_ATLAS.brass,
+    borderColor: COLORS.brassDark,
     padding: 22,
     gap: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.6,
-    shadowRadius: 32,
-    shadowOffset: { width: 0, height: 18 },
+    shadowColor: '#0e192f',
+    shadowOpacity: 0.28,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 14 },
   },
   hostHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   hostTitle: {
-    color: WEB_ATLAS.inkPrimary,
+    color: '#0e192f',
     fontSize: 28,
     fontWeight: '700',
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontEditorial } }),
   },
-  hostSub: { color: WEB_ATLAS.inkSecondary, fontSize: 13, marginTop: 2 },
+  hostSub: { color: COLORS.inkSoft, fontSize: 13, marginTop: 2 },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 9,
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderColor: COLORS.boardEdge,
+    backgroundColor: '#faf5ea',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } }),
@@ -1017,7 +1019,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fieldLabel: {
-    color: WEB_ATLAS.brassBright,
+    color: COLORS.brassDark,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.2,
@@ -1027,29 +1029,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    backgroundColor: '#faf5ea',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.brassBorder,
+    borderColor: COLORS.brassDark,
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
-  miniPresetText: { color: WEB_ATLAS.goldInk, fontSize: 11.5, fontWeight: '700' },
+  miniPresetText: { color: '#0e192f', fontSize: 11.5, fontWeight: '700' },
   segRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   segOpt: {
     minHeight: 34,
     paddingHorizontal: 11,
     borderRadius: 9,
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
+    borderColor: COLORS.boardEdge,
+    backgroundColor: '#faf5ea',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } }),
   },
   segOptActive: {
-    borderColor: WEB_ATLAS.brassBright,
-    backgroundColor: WEB_ATLAS.goldBg,
+    borderColor: '#0e192f',
+    backgroundColor: '#0e192f',
   },
-  segOptText: { color: WEB_ATLAS.inkSecondary, fontSize: 12.5, fontWeight: '600' },
+  segOptText: { color: COLORS.ink, fontSize: 12.5, fontWeight: '600' },
   segOptTextActive: { color: WEB_ATLAS.goldInk, fontWeight: '700' },
   optionsGrid: {
     flexDirection: 'row',
@@ -1065,13 +1067,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: 12,
-    backgroundColor: 'rgba(6, 12, 24, 0.72)',
+    backgroundColor: '#efe3ce',
     borderWidth: 1,
-    borderColor: WEB_ATLAS.hairline,
+    borderColor: COLORS.boardEdge,
   },
-  sharePreviewLabel: { color: WEB_ATLAS.inkMuted, fontSize: 11, fontWeight: '600' },
+  sharePreviewLabel: { color: COLORS.inkSoft, fontSize: 11, fontWeight: '600' },
   sharePreviewUrl: {
-    color: WEB_ATLAS.goldInk,
+    color: '#0e192f',
     fontSize: 13,
     fontWeight: '700',
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
