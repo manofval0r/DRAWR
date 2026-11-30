@@ -203,6 +203,18 @@ export async function submitDailyScore(
   return data.entries ?? [];
 }
 
+type OnlineValidationResponse = {
+  valid: boolean;
+  canonical?: string;
+  canonicalKey?: string;
+  baseRarityScore?: number;
+  tier?: RarityTier;
+  points?: number;
+  reason?: string;
+};
+
+const validationCache = new Map<string, OnlineValidationResponse>();
+
 export async function validateAnswerOnline(
   input: {
     questionId: string;
@@ -212,15 +224,17 @@ export async function validateAnswerOnline(
     remainingMs: number;
   },
   hostOverride?: string,
-): Promise<{
-  valid: boolean;
-  canonical?: string;
-  canonicalKey?: string;
-  baseRarityScore?: number;
-  tier?: RarityTier;
-  points?: number;
-  reason?: string;
-} | null> {
+): Promise<OnlineValidationResponse | null> {
+  const cacheKey = `${input.questionId}:${input.text.trim().toLowerCase()}`;
+  const cached = validationCache.get(cacheKey);
+  if (cached) {
+    if (cached.valid && cached.canonicalKey && input.usedKeys.includes(cached.canonicalKey)) {
+      return { valid: false, reason: 'duplicate', canonical: cached.canonical, canonicalKey: cached.canonicalKey };
+    }
+    return cached;
+  }
+
+  // Fast fail (2.4s, 0 retries): in a timed word game, a multi-retry hang feels broken.
   const hit = await fetchResilient(
     '/validate',
     {
@@ -228,18 +242,16 @@ export async function validateAnswerOnline(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     },
-    { hostOverride, timeoutMs: 7000, retries: 1, retryBaseDelayMs: 250 },
+    { hostOverride, timeoutMs: 2400, retries: 0 },
   );
   if (!hit || !hit.res.ok) return null;
-  return (await hit.res.json()) as {
-    valid: boolean;
-    canonical?: string;
-    canonicalKey?: string;
-    baseRarityScore?: number;
-    tier?: RarityTier;
-    points?: number;
-    reason?: string;
-  };
+  const parsed = (await hit.res.json()) as OnlineValidationResponse;
+  if (validationCache.size >= 300) {
+    const firstKey = validationCache.keys().next().value;
+    if (firstKey) validationCache.delete(firstKey);
+  }
+  validationCache.set(cacheKey, parsed);
+  return parsed;
 }
 
 export async function fetchGlobalOlaLeaderboard(

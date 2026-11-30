@@ -24,6 +24,7 @@ import { ObservatoryShell } from './ObservatoryShell';
 import { CrewSeatAvatar } from './RankGlyphAvatar';
 import { TableBanterPanel, type BanterMessage } from './TableBanterPanel';
 import { UrgencyVignette } from './UrgencyVignette';
+import { WebAnswerInputBar } from './WebAnswerInputBar';
 import { StarBorderButton } from './web-bits/TactileControls';
 
 export interface WebSoloDeckProps {
@@ -65,6 +66,7 @@ export interface WebSoloDeckProps {
   draft: string;
   suggestions: string[];
   isValidating: boolean;
+  missShakeTrigger?: number;
   notice: string | null;
   sayonaraBanner: string | null;
   olaSummary: { nextOla: number; delta: number; capped: boolean } | null;
@@ -128,6 +130,7 @@ export function WebSoloDeck({
   draft,
   suggestions,
   isValidating,
+  missShakeTrigger = 0,
   notice,
   sayonaraBanner,
   olaSummary,
@@ -488,63 +491,23 @@ export function WebSoloDeck({
                   </Pressable>
                 </View>
               ) : phaseState === 'playing' ? (
-                <View style={{ width: '100%', gap: 6 }}>
-                  {suggestions.length > 0 && (
-                    <View style={styles.suggestRow}>
-                      {suggestions.slice(0, 4).map((s) => (
-                        <Pressable
-                          key={s}
-                          onPress={() => {
-                            onChangeDraft(s);
-                            onSubmitAnswer(s);
-                          }}
-                          style={({ pressed }) => [styles.suggestPill, pressed && styles.pressed]}
-                        >
-                          <Text style={styles.suggestText}>{s}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
-                  <View style={styles.inputRow}>
-                    <TextInput
-                      value={draft}
-                      onChangeText={onChangeDraft}
-                      onSubmitEditing={() => onSubmitAnswer()}
-                      placeholder="Type a rare answer and press Enter..."
-                      placeholderTextColor={WEB_ATLAS.inkMuted}
-                      returnKeyType="send"
-                      autoFocus
-                      style={styles.answerInput}
-                    />
-                    <Pressable
-                      onPress={() => onSubmitAnswer()}
-                      disabled={isValidating}
-                      style={({ pressed }) => [
-                        styles.submitBtn,
-                        isValidating && { opacity: 0.5 },
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.btnBrassText}>
-                        {isValidating ? 'Checking...' : 'Lock In'}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={onSkipQuestion}
-                      style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.hudBtnText}>Skip</Text>
-                    </Pressable>
-                    {leaves === 1 && (
-                      <Pressable
-                        onPress={onSayonara}
-                        style={({ pressed }) => [styles.byeBtn, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.byeBtnText}>Bye</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
+                <WebAnswerInputBar
+                  value={draft}
+                  onChangeText={onChangeDraft}
+                  onSubmit={onSubmitAnswer}
+                  isActive={phaseState === 'playing'}
+                  isYourTurn
+                  isValidating={isValidating}
+                  submitLabel="Lock In"
+                  placeholder="Type a rare answer and press Enter..."
+                  suggestions={suggestions}
+                  missShakeTrigger={missShakeTrigger}
+                  focusKey={`${soloMode}-${wave}-${currentPrompt.id}`}
+                  showSkip
+                  onSkip={onSkipQuestion}
+                  showBye={leaves === 1}
+                  onBye={onSayonara}
+                />
               ) : null}
 
               {/* PRE-GAME RIVAL / MODE TRAY — ONLY VISIBLE WHEN NOT IN A GAME */}

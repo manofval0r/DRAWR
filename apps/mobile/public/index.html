@@ -111,6 +111,12 @@
         0% { transform: translateX(-140%) skewX(-22deg); }
         100% { transform: translateX(260%) skewX(-22deg); }
       }
+      @keyframes waywardMissShake {
+        0%, 100% { transform: translate3d(0, 0, 0); }
+        20% { transform: translate3d(-6px, 0, 0); }
+        45% { transform: translate3d(5px, 0, 0); }
+        70% { transform: translate3d(-3px, 0, 0); }
+      }
       @keyframes waywardElectricPulse {
         0%, 100% { opacity: 0.55; }
         50% { opacity: 1; }

@@ -486,6 +486,7 @@ export default function CircleBoardScreen() {
   // Load guest profile and seat ONLY the owner initially (waiting lobby — does NOT auto-start!)
   useEffect(() => {
     void loadSettings(AsyncStorage).then((s) => {
+      serverHostRef.current = s.serverHost;
       setTypingAssist(s.typingAssist);
       setSoundEnabled(s.soundEnabled);
       setBgmEnabled(s.bgmEnabled);
@@ -1683,7 +1684,9 @@ export default function CircleBoardScreen() {
     }
   };
 
-  // Players can ALWAYS pre-type; only broadcast live keystrokes when it's YOUR turn!
+  // Players can ALWAYS pre-type; only broadcast live keystrokes when it's YOUR turn (60ms throttled)!
+  const serverHostRef = useRef<string | undefined>(undefined);
+  const wsTypingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleTypingChange = (next: string) => {
     setDraft(next);
     if (retryNotice) showTimedRetryNotice(null);
@@ -1692,7 +1695,16 @@ export default function CircleBoardScreen() {
       prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: next } : s)),
     );
     if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: 'typing', text: next }));
+      if (wsTypingTimerRef.current) clearTimeout(wsTypingTimerRef.current);
+      if (next.length === 0) {
+        wsRef.current.send(JSON.stringify({ type: 'typing', text: '' }));
+      } else {
+        wsTypingTimerRef.current = setTimeout(() => {
+          if (wsRef.current?.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({ type: 'typing', text: next }));
+          }
+        }, 60);
+      }
     }
   };
 
@@ -1705,20 +1717,38 @@ export default function CircleBoardScreen() {
     }
 
     if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
+      if (wsTypingTimerRef.current) clearTimeout(wsTypingTimerRef.current);
+      setDraft('');
       wsRef.current.send(JSON.stringify({ type: 'submit_answer', text: raw }));
       return;
     }
 
     const submitTurnNonce = turnNonceRef.current;
     let remoteUnreachable = false;
+    const normRaw = normalizeGuess(raw);
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+
+    // 0ms fast-path duplicate check before ever touching the network
+    if (!match) {
+      const anyCurated = findCuratedMatch(currentPrompt, raw);
+      if (usedKeysRef.current.has(normRaw) || (anyCurated && usedKeysRef.current.has(anyCurated.canonicalKey))) {
+        const dupLabel = anyCurated?.answer.canonical ?? raw;
+        hapticNotify(Haptics.NotificationFeedbackType.Warning);
+        playSound('wrong');
+        lastMissedWordRef.current = dupLabel;
+        playerStreakRef.current = 0;
+        setMissShakeTrigger((n) => n + 1);
+        showTimedRetryNotice(`"${dupLabel}" already drawn. Try another.`);
+        return;
+      }
+    }
+
     if (!match) {
       isValidatingRef.current = true;
       setIsValidating(true);
       const waitStart = Date.now();
       let remote: Awaited<ReturnType<typeof validateAnswerOnline>> = null;
       try {
-        const appSettings = await loadSettings(AsyncStorage);
         remote = await validateAnswerOnline(
           {
             questionId: currentPrompt.id,
@@ -1727,7 +1757,7 @@ export default function CircleBoardScreen() {
             playerName: profile.username,
             remainingMs: remainingMs + graceRemainingMs,
           },
-          appSettings.serverHost,
+          serverHostRef.current,
         );
       } finally {
         const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
@@ -2153,6 +2183,7 @@ export default function CircleBoardScreen() {
         isProjectorMode={isProjectorMode}
         isYourTurn={isYourTurn}
         isValidating={isValidating}
+        missShakeTrigger={missShakeTrigger}
         myPlayerId={profile?.playerId}
         myLeaves={myLeaves}
         hostId={hostId ?? undefined}
