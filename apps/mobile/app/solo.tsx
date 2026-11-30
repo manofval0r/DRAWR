@@ -450,6 +450,7 @@ export default function SoloAfterHoursScreen() {
   const [isValidating, setIsValidating] = useState(false);
   const [missShakeTrigger, setMissShakeTrigger] = useState(0);
   const isValidatingRef = useRef(false);
+  const serverHostRef = useRef<string | undefined>(undefined);
   const waveRef = useRef(wave);
   const phaseStateRef = useRef(phaseState);
   const soloStreakRef = useRef(0);
@@ -501,6 +502,7 @@ export default function SoloAfterHoursScreen() {
     void loadProgressStats(AsyncStorage).then(setProgressStats);
     void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadSettings(AsyncStorage).then((s) => {
+      serverHostRef.current = s.serverHost;
       setTypingAssist(s.typingAssist);
       setHapticsEnabled(s.hapticsEnabled);
       setSoundEnabled(s.soundEnabled);
@@ -837,14 +839,30 @@ export default function SoloAfterHoursScreen() {
 
     const submitWave = waveRef.current;
     let remoteUnreachable = false;
+    const normRaw = normalizeGuess(raw);
     let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+
+    // 0ms fast-path duplicate check before ever touching the network (covers exact & alias repeats)
+    if (!match) {
+      const anyCurated = findCuratedMatch(currentPrompt, raw);
+      if (usedKeysRef.current.has(normRaw) || (anyCurated && usedKeysRef.current.has(anyCurated.canonicalKey))) {
+        const dupLabel = anyCurated?.answer.canonical ?? raw;
+        hapticNotify(Haptics.NotificationFeedbackType.Warning);
+        playSound('wrong');
+        soloStreakRef.current = 0;
+        setMissShakeTrigger((n) => n + 1);
+        sayAsValor('player_miss', { playerMissedWord: dupLabel });
+        showTimedNotice(`"${dupLabel}" already drawn.`);
+        return;
+      }
+    }
+
     if (!match) {
       isValidatingRef.current = true;
       setIsValidating(true);
       const waitStart = Date.now();
       let remote: Awaited<ReturnType<typeof validateAnswerOnline>> = null;
       try {
-        const appSettings = await loadSettings(AsyncStorage);
         remote = await validateAnswerOnline(
           {
             questionId: currentPrompt.id,
@@ -853,7 +871,7 @@ export default function SoloAfterHoursScreen() {
             playerName: profile?.username ?? 'You',
             remainingMs,
           },
-          appSettings.serverHost,
+          serverHostRef.current,
         );
       } finally {
         const pausedMs = Math.min(6_000, Math.max(0, Date.now() - waitStart));
@@ -1282,6 +1300,7 @@ export default function SoloAfterHoursScreen() {
         draft={draft}
         suggestions={suggestions.map((s) => s.canonical)}
         isValidating={isValidating}
+        missShakeTrigger={missShakeTrigger}
         notice={notice}
         sayonaraBanner={sayonaraBanner}
         olaSummary={olaSummary}

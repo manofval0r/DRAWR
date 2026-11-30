@@ -34,6 +34,7 @@ import { PostMatchActions, PostMatchPodium } from './PostMatchPodium';
 import { CrewSeatAvatar } from './RankGlyphAvatar';
 import { TableBanterPanel, type BanterMessage } from './TableBanterPanel';
 import { UrgencyVignette } from './UrgencyVignette';
+import { WebAnswerInputBar } from './WebAnswerInputBar';
 import { StarBorderButton } from './web-bits/TactileControls';
 
 export interface WebCircleDeckProps {
@@ -50,6 +51,7 @@ export interface WebCircleDeckProps {
   isProjectorMode: boolean;
   isYourTurn: boolean;
   isValidating: boolean;
+  missShakeTrigger?: number;
   myPlayerId?: string;
   myLeaves: number;
   hostId?: string;
@@ -118,6 +120,7 @@ export function WebCircleDeck({
   isProjectorMode,
   isYourTurn,
   isValidating,
+  missShakeTrigger = 0,
   myPlayerId,
   myLeaves,
   hostId,
@@ -619,70 +622,27 @@ export function WebCircleDeck({
                     </Text>
                   </View>
                 ) : (
-                  <View style={{ width: '100%', gap: 6 }}>
-                    {suggestions.length > 0 && isYourTurn && (
-                      <View style={styles.suggestRow}>
-                        {suggestions.slice(0, 4).map((s) => (
-                          <Pressable
-                            key={s}
-                            onPress={() => {
-                              onChangeDraft(s);
-                              onSubmitAnswer(s);
-                            }}
-                            style={({ pressed }) => [styles.suggestPill, pressed && styles.pressed]}
-                          >
-                            <Text style={styles.suggestText}>{s}</Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}
-                    <View style={styles.inputRow}>
-                      <TextInput
-                        value={draft}
-                        onChangeText={onChangeDraft}
-                        onSubmitEditing={() => onSubmitAnswer()}
-                        placeholder={
-                          isYourTurn
-                            ? 'Type a rare answer and press Enter...'
-                            : 'Pre-type your answer while the hand moves...'
-                        }
-                        placeholderTextColor={WEB_ATLAS.inkMuted}
-                        editable={matchStatus === 'playing'}
-                        returnKeyType="send"
-                        autoFocus
-                        style={[styles.answerInput, isYourTurn && styles.answerInputActive]}
-                      />
-                      <Pressable
-                        onPress={() => onSubmitAnswer()}
-                        disabled={!isYourTurn || isValidating}
-                        style={({ pressed }) => [
-                          styles.submitBtn,
-                          (!isYourTurn || isValidating) && styles.submitBtnDisabled,
-                          pressed && isYourTurn && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.btnBrassText}>
-                          {isValidating ? 'Checking...' : 'Submit'}
-                        </Text>
-                      </Pressable>
-                      {!wsConnected && isYourTurn && (
-                        <Pressable
-                          onPress={onSkipTurn}
-                          style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
-                        >
-                          <Text style={styles.hudBtnText}>Skip</Text>
-                        </Pressable>
-                      )}
-                      {myLeaves === 1 && (
-                        <Pressable
-                          onPress={onSayonara}
-                          style={({ pressed }) => [styles.byeBtn, pressed && styles.pressed]}
-                        >
-                          <Text style={styles.byeBtnText}>Bye</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  </View>
+                  <WebAnswerInputBar
+                    value={draft}
+                    onChangeText={onChangeDraft}
+                    onSubmit={onSubmitAnswer}
+                    isActive={matchStatus === 'playing'}
+                    isYourTurn={isYourTurn}
+                    isValidating={isValidating}
+                    submitLabel="Submit"
+                    placeholder={
+                      isYourTurn
+                        ? 'Type a rare answer and press Enter...'
+                        : 'Pre-type your answer while the hand moves...'
+                    }
+                    suggestions={suggestions}
+                    missShakeTrigger={missShakeTrigger}
+                    focusKey={`${code}-${activePlayerId}-${currentPrompt.id}`}
+                    showSkip={!wsConnected && isYourTurn}
+                    onSkip={onSkipTurn}
+                    showBye={myLeaves === 1}
+                    onBye={onSayonara}
+                  />
                 )}
 
                 {/* PRE-GAME ROOM CONTROLS TRAY — POPS UP BELOW INPUT/ACTION BAR ONLY WHEN NOT IN A GAME */}
