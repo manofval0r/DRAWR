@@ -15,28 +15,28 @@ const PALETTES: Record<
   }
 > = {
   emerald: {
-    colors: ['#16442c', '#26784b', '#48c278', '#8ef0b2', '#e2b44f'],
-    spotlight: 'rgba(72, 194, 120, 0.24)',
-    borderRest: 'rgba(72, 194, 120, 0.34)',
-    borderHover: 'rgba(142, 240, 178, 0.78)',
-    bg: 'linear-gradient(160deg, rgba(11, 29, 26, 0.94) 0%, rgba(7, 17, 22, 0.97) 100%)',
-    corner: '#8ef0b2',
+    colors: ['#20592f', '#358a4a', '#5ea870', '#a9d6b3', '#d5a342'],
+    spotlight: 'rgba(53, 138, 74, 0.14)',
+    borderRest: 'rgba(32, 89, 47, 0.28)',
+    borderHover: 'rgba(32, 89, 47, 0.65)',
+    bg: 'linear-gradient(165deg, #fbfaf5 0%, #eff5ef 100%)',
+    corner: '#20592f',
   },
   crimson: {
-    colors: ['#4a1216', '#8c1e1a', '#d94434', '#f4a261', '#f4d37e'],
-    spotlight: 'rgba(232, 92, 77, 0.26)',
-    borderRest: 'rgba(232, 92, 77, 0.38)',
-    borderHover: 'rgba(255, 168, 152, 0.85)',
-    bg: 'linear-gradient(160deg, rgba(34, 12, 20, 0.95) 0%, rgba(13, 10, 22, 0.98) 100%)',
-    corner: '#ff9e8f',
+    colors: ['#8c1e1a', '#c53a27', '#d5a342', '#e07a68', '#b85042'],
+    spotlight: 'rgba(197, 58, 39, 0.13)',
+    borderRest: 'rgba(140, 30, 26, 0.28)',
+    borderHover: 'rgba(140, 30, 26, 0.68)',
+    bg: 'linear-gradient(165deg, #fcf9f6 0%, #f6ebe8 100%)',
+    corner: '#8c1e1a',
   },
   brass: {
-    colors: ['#263554', '#3b5280', '#a6761c', '#e2b44f', '#f6db8d'],
-    spotlight: 'rgba(226, 180, 79, 0.18)',
-    borderRest: 'rgba(226, 180, 79, 0.32)',
-    borderHover: 'rgba(244, 211, 126, 0.72)',
-    bg: 'linear-gradient(165deg, rgba(14, 25, 48, 0.92) 0%, rgba(8, 15, 30, 0.96) 100%)',
-    corner: '#e2b44f',
+    colors: ['#8e6419', '#c39059', '#d5a342', '#e2b44f', '#22303e'],
+    spotlight: 'rgba(213, 163, 66, 0.16)',
+    borderRest: 'rgba(142, 100, 25, 0.30)',
+    borderHover: 'rgba(142, 100, 25, 0.68)',
+    bg: 'linear-gradient(165deg, #fbf7ee 0%, #f1e6d2 100%)',
+    corner: '#8e6419',
   },
 };
 
@@ -251,8 +251,8 @@ export function PixelCard({
         background: pal.bg,
         border: `1.5px solid ${hovered ? pal.borderHover : pal.borderRest}`,
         boxShadow: hovered
-          ? '0 22px 48px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
-          : '0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+          ? '0 14px 30px rgba(34, 48, 62, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85)'
+          : '0 4px 14px rgba(34, 48, 62, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.7)',
         transform:
           tilt && hovered
             ? `perspective(900px) rotateX(${spot.rx.toFixed(2)}deg) rotateY(${spot.ry.toFixed(2)}deg) translateY(-3px)`

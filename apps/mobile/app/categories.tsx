@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     minHeight: 34,
     justifyContent: 'center',
     borderBottomWidth: 1.5,
-    borderBottomColor: Platform.OS === 'web' ? WEB_ATLAS.brassBorder : COLORS.ink,
+    borderBottomColor: COLORS.ink,
     paddingHorizontal: 4,
     paddingVertical: 4,
     ...Platform.select({ web: { cursor: 'pointer' } }),
@@ -442,15 +442,15 @@ const styles = StyleSheet.create({
   quickBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: Platform.OS === 'web' ? WEB_ATLAS.inkPrimary : COLORS.ink,
+    color: COLORS.ink,
   },
   countPill: {
     borderBottomWidth: 1.5,
-    borderBottomColor: WEB_ATLAS.brass,
+    borderBottomColor: COLORS.brassDark,
     paddingHorizontal: 3,
     paddingVertical: 4,
   },
-  countText: { color: Platform.OS === 'web' ? WEB_ATLAS.goldInk : '#f4e6b4', fontSize: 12, fontWeight: '800' },
+  countText: { color: COLORS.brassDark, fontSize: 12, fontWeight: '800' },
   miniBoard: {
     height: 224,
     backgroundColor: COLORS.boardPaper,
@@ -504,13 +504,13 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 22,
     fontWeight: '900',
-    color: Platform.OS === 'web' ? WEB_ATLAS.inkPrimary : '#23170d',
+    color: '#23170d',
     letterSpacing: -0.4,
   },
   sub: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: Platform.OS === 'web' ? WEB_ATLAS.inkSecondary : '#4e3118',
+    color: '#4e3118',
     marginTop: -6,
   },
   deck: { gap: 8 },
