@@ -1597,7 +1597,20 @@ export default function HomeDeskScreen() {
           onHostCircle={() => void handleHostCircle()}
           onOpenRules={() => setActiveDrawer('rules')}
           onOpenSettings={() => setActiveDrawer('settings')}
-          onStartSoloBot={(bot) => {
+          onStartSoloBot={(bot, playType = 'duel') => {
+            if (playType === 'duel') {
+              router.push({
+                pathname: '/circle/[code]',
+                params: {
+                  code: 'DESK',
+                  practice: '1',
+                  bot,
+                  mode: 'sequence',
+                  cats: selectedCats.join(','),
+                },
+              } as Href);
+              return;
+            }
             router.push({
               pathname: '/solo',
               params: { bot, cats: selectedCats.join(',') },

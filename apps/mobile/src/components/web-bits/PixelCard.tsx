@@ -48,6 +48,7 @@ interface PixelCardProps {
   brackets?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
+  className?: string;
   children: React.ReactNode;
   style?: object;
 }
@@ -62,6 +63,7 @@ export function PixelCard({
   brackets = true,
   onPress,
   accessibilityLabel,
+  className,
   children,
   style,
 }: PixelCardProps) {
@@ -242,6 +244,7 @@ export function PixelCard({
   return (
     <div
       ref={cardRef}
+      className={className}
       onPointerMove={handleMove}
       {...interactiveProps}
       style={{

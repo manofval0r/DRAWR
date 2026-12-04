@@ -302,4 +302,32 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
       true,
     );
   });
+
+  it('rejects empty /validate input and safely bounds oversized usedKeys arrays', async () => {
+    const { env } = createMockEnv();
+    const emptyRes = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId: 'countries_a', text: '   ' }),
+      }),
+      env,
+    );
+    expect(emptyRes.status).toBe(400);
+
+    const bigKeys = Array.from({ length: 400 }, (_, i) => `word_${i}`);
+    const boundedRes = await worker.fetch(
+      new Request('https://deepcut-server.drawr-edge.workers.dev/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionId: 'countries_a',
+          text: 'Albania',
+          usedKeys: bigKeys,
+        }),
+      }),
+      env,
+    );
+    expect(boundedRes.status).toBe(200);
+  });
 });

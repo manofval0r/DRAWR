@@ -157,6 +157,21 @@
           transform: translateY(-4px) scale(1.015);
           border-color: rgba(244, 211, 126, 0.72) !important;
         }
+        .ww-rival-card:hover .ww-mascot-figure {
+          transform: translate3d(0, -7px, 0) scale(1.06);
+          filter: drop-shadow(0 16px 16px rgba(14, 25, 47, 0.26));
+        }
+        .ww-rival-card:hover .ww-mascot-halo {
+          transform: scale(1.09);
+          opacity: 0.96;
+        }
+      }
+      .ww-mascot-figure {
+        transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), filter 220ms cubic-bezier(0.23, 1, 0.32, 1);
+        filter: drop-shadow(0 8px 10px rgba(14, 25, 47, 0.19));
+      }
+      .ww-mascot-halo {
+        transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 240ms cubic-bezier(0.23, 1, 0.32, 1);
       }
       .ww-carousel-card {
         transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms ease;
