@@ -26,10 +26,12 @@ import { CategoryDeskCarousel } from './web-bits/CategoryDeskCarousel';
 import { PixelCard } from './web-bits/PixelCard';
 import { StarBorderButton } from './web-bits/TactileControls';
 
-const VALOR_PORTRAIT = require('../../assets/bots/valor.jpg');
-const LOKI_PORTRAIT = require('../../assets/bots/loki.jpg');
+const VALOR_CUTOUT = require('../../assets/bots/valor_cutout.png');
+const LOKI_CUTOUT = require('../../assets/bots/loki_cutout.png');
 const ALL_CATEGORIES = Object.keys(CATEGORY_META) as CategoryId[];
 const CORE_MIX: CategoryId[] = ['countries', 'korea', 'movies', 'nigeria', 'animals', 'sports'];
+
+export type SoloPlayType = 'duel' | 'sprint';
 
 export interface WebHomeLobbyProps {
   username: string;
@@ -55,7 +57,7 @@ export interface WebHomeLobbyProps {
   onHostCircle: () => void;
   onOpenRules: () => void;
   onOpenSettings: () => void;
-  onStartSoloBot: (bot: BotPersonaId) => void;
+  onStartSoloBot: (bot: BotPersonaId, playType?: SoloPlayType) => void;
 }
 
 export function WebHomeLobby({
@@ -88,15 +90,19 @@ export function WebHomeLobby({
   const isWide = width >= 960;
   const isCompact = width < 640;
   const [hostModalOpen, setHostModalOpen] = useState(false);
+  const [soloModalBot, setSoloModalBot] = useState<BotPersonaId | null>(null);
 
   useEffect(() => {
-    if (!hostModalOpen || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if ((!hostModalOpen && !soloModalBot) || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !creatingCircle) setHostModalOpen(false);
+      if (e.key === 'Escape') {
+        if (soloModalBot) setSoloModalBot(null);
+        else if (!creatingCircle) setHostModalOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hostModalOpen, creatingCircle]);
+  }, [hostModalOpen, soloModalBot, creatingCircle]);
 
   const statusText =
     serverStatus === 'live'
@@ -257,44 +263,92 @@ export function WebHomeLobby({
             </View>
 
             <View style={[styles.rivalsPair, isCompact && styles.rivalsPairStack]}>
-              {/* Valor Card: 2D Emerald Pixel Mosaic + 3D Tilt + Cursor Spotlight */}
+              {/* Valor Card: Isolated 3D Floating Owl Mascot + Emerald Pixel Shimmer + Tilt */}
               <PixelCard
                 variant="emerald"
                 tilt
                 brackets
+                className="ww-rival-card"
                 style={{ flex: 1 }}
-                onPress={() => onStartSoloBot('valor')}
-                accessibilityLabel="Duel Valor — Steady Clock 1.0x"
+                onPress={() => setSoloModalBot('valor')}
+                accessibilityLabel="Play Valor — Choose 1v1 Turn Duel or Solo Sprint"
               >
                 <View style={styles.rivalCardInner}>
-                  <View style={styles.portraitRingValor}>
-                    <Image source={VALOR_PORTRAIT} style={styles.portraitImg} resizeMode="cover" />
+                  <View style={styles.mascotStage}>
+                    {Platform.OS === 'web' ? (
+                      <>
+                        <div
+                          aria-hidden="true"
+                          className="ww-mascot-halo"
+                          style={{
+                            position: 'absolute',
+                            width: 102,
+                            height: 102,
+                            borderRadius: '50%',
+                            background: 'radial-gradient(circle, rgba(53,138,74,0.22) 0%, rgba(213,163,66,0.12) 55%, transparent 74%)',
+                            border: '1px dashed rgba(32,89,47,0.28)',
+                          }}
+                        />
+                        <div
+                          className="ww-mascot-figure"
+                          style={{ position: 'relative', zIndex: 2, width: 112, height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Image source={VALOR_CUTOUT} style={styles.cutoutImg} resizeMode="contain" />
+                        </div>
+                      </>
+                    ) : (
+                      <Image source={VALOR_CUTOUT} style={styles.cutoutImg} resizeMode="contain" />
+                    )}
                   </View>
                   <Text style={styles.rivalName}>Valor</Text>
                   <View style={styles.chipEmerald}>
                     <Text style={styles.chipEmeraldText}>Steady Clock · 1.0×</Text>
                   </View>
                   <Text style={styles.rivalCopy}>
-                    Patient 1v1 mentor on a painted desk. Full turn clock and calm feedback.
+                    Patient scholar rival. Play back-and-forth 1v1 or wave sprint.
                   </Text>
                   <View style={styles.rivalCtaValor}>
-                    <Text style={styles.rivalCtaText}>Duel Valor →</Text>
+                    <Text style={styles.rivalCtaText}>Play Valor →</Text>
                   </View>
                 </View>
               </PixelCard>
 
-              {/* Loki Card: 2D Crimson Pixel Mosaic + 3D Tilt + Cursor Spotlight */}
+              {/* Loki Card: Isolated 3D Floating Trickster Mascot + Crimson Pixel Shimmer + Tilt */}
               <PixelCard
                 variant="crimson"
                 tilt
                 brackets
+                className="ww-rival-card"
                 style={{ flex: 1 }}
-                onPress={() => onStartSoloBot('loki')}
-                accessibilityLabel="Duel Loki — Siphon -1.5s 1.25x"
+                onPress={() => setSoloModalBot('loki')}
+                accessibilityLabel="Play Loki — Choose 1v1 Turn Duel or Solo Sprint"
               >
                 <View style={styles.rivalCardInner}>
-                  <View style={styles.portraitRingLoki}>
-                    <Image source={LOKI_PORTRAIT} style={styles.portraitImg} resizeMode="cover" />
+                  <View style={styles.mascotStage}>
+                    {Platform.OS === 'web' ? (
+                      <>
+                        <div
+                          aria-hidden="true"
+                          className="ww-mascot-halo"
+                          style={{
+                            position: 'absolute',
+                            width: 102,
+                            height: 102,
+                            borderRadius: '50%',
+                            background: 'radial-gradient(circle, rgba(197,58,39,0.20) 0%, rgba(213,163,66,0.12) 55%, transparent 74%)',
+                            border: '1px dashed rgba(140,30,26,0.30)',
+                          }}
+                        />
+                        <div
+                          className="ww-mascot-figure"
+                          style={{ position: 'relative', zIndex: 2, width: 112, height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Image source={LOKI_CUTOUT} style={styles.cutoutImg} resizeMode="contain" />
+                        </div>
+                      </>
+                    ) : (
+                      <Image source={LOKI_CUTOUT} style={styles.cutoutImg} resizeMode="contain" />
+                    )}
                   </View>
                   <Text style={styles.rivalName}>Loki</Text>
                   <View style={styles.chipCrimson}>
@@ -304,7 +358,7 @@ export function WebHomeLobby({
                     Clockwork trickster who steals 1.5s off your dial on hot streaks.
                   </Text>
                   <View style={styles.rivalCtaLoki}>
-                    <Text style={styles.rivalCtaText}>Duel Loki →</Text>
+                    <Text style={styles.rivalCtaText}>Play Loki →</Text>
                   </View>
                 </View>
               </PixelCard>
@@ -386,6 +440,97 @@ export function WebHomeLobby({
           />
         </View>
       </ScrollView>
+
+      {/* SOLO PLAY TYPE PICKER MODAL — CHOOSE 1v1 BACK-AND-FORTH DUEL OR WAVE SPRINT */}
+      <Modal
+        visible={soloModalBot !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSoloModalBot(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSoloModalBot(null)} />
+          {soloModalBot && (
+            <View style={styles.hostSheet}>
+              <View style={styles.hostHead}>
+                <View style={styles.soloModalHeaderLeft}>
+                  <Image
+                    source={soloModalBot === 'loki' ? LOKI_CUTOUT : VALOR_CUTOUT}
+                    style={styles.soloModalThumb}
+                    resizeMode="contain"
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.hostTitle}>
+                      Play vs {soloModalBot === 'loki' ? 'Loki' : 'Valor'}
+                    </Text>
+                    <Text style={styles.hostSub}>
+                      Choose how you want to face {soloModalBot === 'loki' ? 'the Clockwork Trickster' : 'the Wise Scholar'}.
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => setSoloModalBot(null)}
+                  style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close Solo Mode picker"
+                >
+                  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M18 6L6 18M6 6l12 12"
+                      stroke={COLORS.ink}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                </Pressable>
+              </View>
+
+              <View style={styles.soloModesGrid}>
+                <Pressable
+                  onPress={() => {
+                    const bot = soloModalBot;
+                    setSoloModalBot(null);
+                    onStartSoloBot(bot, 'duel');
+                  }}
+                  style={({ pressed }) => [styles.soloModeCardPrimary, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="1v1 Turn Duel Back and Forth"
+                >
+                  <Text style={styles.soloModeKickerGold}>RECOMMENDED · LIKE THE APP</Text>
+                  <Text style={styles.soloModeTitleLight}>1v1 Turn Duel (Back &amp; Forth)</Text>
+                  <Text style={styles.soloModeDescLight}>
+                    Trade turns live around the desk. {soloModalBot === 'loki' ? 'Loki' : 'Valor'} answers on their turn, reacts to your deep cuts, and pushes you to the last clover.
+                  </Text>
+                  <Text style={styles.soloModeCtaGold}>Start Back-and-Forth Duel →</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    const bot = soloModalBot;
+                    setSoloModalBot(null);
+                    onStartSoloBot(bot, 'sprint');
+                  }}
+                  style={({ pressed }) => [styles.soloModeCardSecondary, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Solo Wave Sprint"
+                >
+                  <Text style={styles.soloModeKickerBrass}>ENDLESS QUOTA MODE</Text>
+                  <Text style={styles.soloModeTitleDark}>Solo Wave Sprint</Text>
+                  <Text style={styles.soloModeDescDark}>
+                    Rapid-fire solo waves. Hit each wave&apos;s rarity point quota before the hand sweeps zero to climb streaks.
+                  </Text>
+                  <Text style={styles.soloModeCtaNavy}>Start Wave Sprint →</Text>
+                </Pressable>
+              </View>
+
+              <Text style={styles.soloCatNote}>
+                Active desks ({selectedCats.length}): {selectedCats.slice(0, 4).map((c) => CATEGORY_META[c].label).join(' · ')}
+                {selectedCats.length > 4 ? ` +${selectedCats.length - 4}` : ''} — change anytime inside the desk picker.
+              </Text>
+            </View>
+          )}
+        </View>
+      </Modal>
 
       {/* SIMPLE 1-PAGE MULTI-CATEGORY HOST CIRCLE MODAL */}
       <Modal
@@ -687,9 +832,23 @@ const styles = StyleSheet.create({
   },
   rivalCardInner: {
     flex: 1,
-    padding: 18,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 16,
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mascotStage: {
+    width: 116,
+    height: 112,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  cutoutImg: {
+    width: 110,
+    height: 110,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -1079,4 +1238,87 @@ const styles = StyleSheet.create({
     ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontMono } }),
   },
   hostCtaFull: { width: '100%' },
+  soloModalHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  soloModalThumb: {
+    width: 58,
+    height: 58,
+  },
+  soloModesGrid: {
+    gap: 10,
+  },
+  soloModeCardPrimary: {
+    borderRadius: 14,
+    padding: 16,
+    backgroundColor: '#0e192f',
+    borderWidth: 1.5,
+    borderColor: WEB_ATLAS.brass,
+    gap: 6,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  soloModeCardSecondary: {
+    borderRadius: 14,
+    padding: 16,
+    backgroundColor: '#faf5ea',
+    borderWidth: 1.2,
+    borderColor: COLORS.boardEdge,
+    gap: 6,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  soloModeKickerGold: {
+    color: WEB_ATLAS.brassBright,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.3,
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontDisplay } }),
+  },
+  soloModeKickerBrass: {
+    color: COLORS.brassDark,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.3,
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontDisplay } }),
+  },
+  soloModeTitleLight: {
+    color: WEB_ATLAS.inkPrimary,
+    fontSize: 20,
+    fontWeight: '700',
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontEditorial } }),
+  },
+  soloModeTitleDark: {
+    color: '#0e192f',
+    fontSize: 20,
+    fontWeight: '700',
+    ...Platform.select({ web: { fontFamily: WEB_ATLAS.fontEditorial } }),
+  },
+  soloModeDescLight: {
+    color: WEB_ATLAS.inkSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  soloModeDescDark: {
+    color: COLORS.inkSoft,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  soloModeCtaGold: {
+    color: WEB_ATLAS.brassBright,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  soloModeCtaNavy: {
+    color: '#0e192f',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  soloCatNote: {
+    color: COLORS.inkSoft,
+    fontSize: 12,
+  },
 });

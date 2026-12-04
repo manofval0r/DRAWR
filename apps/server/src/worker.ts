@@ -209,6 +209,13 @@ export default {
           { status: 400, headers: CORS_HEADERS },
         );
       }
+      const rawText = String(payload.text).trim().slice(0, 100);
+      if (!rawText) {
+        return Response.json(
+          { valid: false, reason: 'invalid' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
       const targetQuestion = QUESTION_BY_ID.get(payload.questionId);
       if (!targetQuestion) {
         return Response.json(
@@ -233,14 +240,16 @@ export default {
         fallback,
       });
       const usedSet = new Set<string>(
-        Array.isArray(payload.usedKeys) ? payload.usedKeys.map((k) => normalizeGuess(k)) : [],
+        Array.isArray(payload.usedKeys)
+          ? payload.usedKeys.slice(0, 250).map((k) => normalizeGuess(String(k)))
+          : [],
       );
       const result = await validator.validate({
         questionId: payload.questionId,
-        rawInput: payload.text,
+        rawInput: rawText,
         usedCanonicalKeys: usedSet,
-        playerName: payload.playerName || 'Player',
-        remainingMs: Number(payload.remainingMs ?? 12_000),
+        playerName: String(payload.playerName || 'Player').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) || 'Player',
+        remainingMs: Math.max(0, Math.min(60_000, Number(payload.remainingMs ?? 12_000))),
       });
       return Response.json(result, { headers: CORS_HEADERS });
     }
@@ -585,6 +594,7 @@ const TURN_ALARM_LENIENCY_MS = 350;
 export class CircleRoomDO {
   private engine: CircleRoomEngine | null = null;
   private sockets = new Map<WebSocket, string>();
+  private lastReactionAt = new Map<WebSocket, number>();
   private pendingConfig: CircleConfig | null = null;
   private configHydrated = false;
 
@@ -749,18 +759,36 @@ export class CircleRoomDO {
         return;
       }
       try {
-        const msg = JSON.parse(String(evt.data)) as ClientMessage;
+        const rawFrame = String(evt.data ?? '');
+        if (rawFrame.length > 4096) {
+          server.send(JSON.stringify({ type: 'error', message: 'Payload too large' }));
+          return;
+        }
+        const msg = JSON.parse(rawFrame) as ClientMessage;
         if (msg.type === 'join') {
+          const cleanId = String(msg.playerId ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 64);
+          const cleanName = String(msg.username ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) || 'Player';
+          if (cleanId.length < 3) {
+            server.send(JSON.stringify({ type: 'error', message: 'Invalid player ID.' }));
+            return;
+          }
+          // Block seat/host hijacking: reject if another active socket already owns this playerId
+          for (const [sock, pid] of this.sockets.entries()) {
+            if (sock !== server && pid === cleanId) {
+              server.send(JSON.stringify({ type: 'error', message: 'Player is already connected in this Circle.' }));
+              return;
+            }
+          }
           const joined = engine.join({
-            playerId: msg.playerId,
-            username: msg.username,
+            playerId: cleanId,
+            username: cleanName,
             mascot: msg.mascot,
           });
           if (!joined.ok) {
             server.send(JSON.stringify({ type: 'error', message: joined.reason ?? 'Could not join.' }));
             return;
           }
-          this.sockets.set(server, msg.playerId);
+          this.sockets.set(server, cleanId);
           this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
           await this.syncLobby();
         } else if (msg.type === 'start_game') {
@@ -780,15 +808,20 @@ export class CircleRoomDO {
         } else if (msg.type === 'typing') {
           const playerId = this.sockets.get(server);
           if (playerId) {
-            const out = engine.setLiveTyping(playerId, msg.text);
+            const cleanText = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, '').slice(0, 80);
+            const out = engine.setLiveTyping(playerId, cleanText);
             if (out) this.broadcast(out);
           }
         } else if (msg.type === 'reaction') {
           const playerId = this.sockets.get(server);
+          const now = Date.now();
+          const lastAt = this.lastReactionAt.get(server) ?? 0;
           if (
             playerId &&
+            now - lastAt >= 600 &&
             (msg.reactionId === 'clap' || msg.reactionId === 'spark' || msg.reactionId === 'respect')
           ) {
+            this.lastReactionAt.set(server, now);
             const snap = engine.getSnapshot();
             const seat = snap.seats.find((s) => s.playerId === playerId);
             const spec = snap.spectators.find((s) => s.playerId === playerId);
@@ -802,16 +835,18 @@ export class CircleRoomDO {
         } else if (msg.type === 'submit_answer') {
           const playerId = this.sockets.get(server);
           if (playerId) {
+            const cleanAnswer = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+            if (!cleanAnswer) return;
             const now = Date.now();
             const remainingMs = engine.getRemainingTurnMs(now);
-            const result = await engine.submitAnswer(playerId, msg.text, remainingMs);
+            const result = await engine.submitAnswer(playerId, cleanAnswer, remainingMs);
             if (result.valid) {
               await this.scheduleTurnAlarm();
             }
             this.broadcast({
               type: 'answer_result',
               playerId,
-              word: result.valid ? result.canonical : msg.text,
+              word: result.valid ? result.canonical : cleanAnswer,
               valid: result.valid,
               retryAllowed: result.retryAllowed,
               reason: result.valid ? undefined : result.reason,
@@ -838,6 +873,7 @@ export class CircleRoomDO {
                     // ignore
                   }
                   this.sockets.delete(sock);
+                  this.lastReactionAt.delete(sock);
                 }
               }
               this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
@@ -864,6 +900,7 @@ export class CircleRoomDO {
     server.addEventListener('close', () => {
       const playerId = this.sockets.get(server);
       this.sockets.delete(server);
+      this.lastReactionAt.delete(server);
       if (playerId) {
         const migration = engine.disconnect(playerId);
         if (migration) this.broadcast(migration);

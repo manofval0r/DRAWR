@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,6 +9,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { COLORS, WEB_ATLAS } from '../theme';
+
+const HOME_PARCHMENT_BG = require('../../assets/desks/web_home_parchment_bg.jpg');
 
 export type ObservatoryNavTab = 'home' | 'categories' | 'daily' | 'ledger' | 'locker' | 'profile';
 
@@ -122,24 +124,14 @@ export function ObservatoryShell({
             <Circle cx={880} cy={760} r={1.2} fill="#f5f0e4" opacity={0.45} />
           </Svg>
         ) : (
-          <Svg width="100%" height="100%" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-            <Defs>
-              <LinearGradient id="paperBg" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0%" stopColor={COLORS.boardPaper} />
-                <Stop offset="62%" stopColor="#f2e8d6" />
-                <Stop offset="100%" stopColor={COLORS.boardWarm} />
-              </LinearGradient>
-              <RadialGradient id="paperWarmGlow" cx="50%" cy="10%" r="65%">
-                <Stop offset="0%" stopColor="#fffaf0" stopOpacity={0.7} />
-                <Stop offset="100%" stopColor={COLORS.boardPaper} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect x={0} y={0} width={1440} height={900} fill="url(#paperBg)" />
-            <Rect x={0} y={0} width={1440} height={900} fill="url(#paperWarmGlow)" />
-            {/* Subtle sepia/navy drafting compass rings echoing the Star-Atlas arena */}
-            <Circle cx={720} cy={440} r={410} stroke="rgba(18, 28, 42, 0.055)" strokeWidth={1} strokeDasharray="5 9" fill="none" />
-            <Circle cx={720} cy={440} r={575} stroke="rgba(142, 100, 25, 0.08)" strokeWidth={1} fill="none" />
-          </Svg>
+          <View style={StyleSheet.absoluteFill}>
+            <Image
+              source={HOME_PARCHMENT_BG}
+              resizeMode="cover"
+              style={styles.paperBgImage}
+            />
+            <View style={styles.paperBgVeil} />
+          </View>
         )}
       </View>
 
@@ -175,6 +167,18 @@ const styles = StyleSheet.create({
   },
   rootPaper: {
     backgroundColor: COLORS.boardPaper,
+  },
+  paperBgImage: {
+    width: '100%',
+    height: '100%',
+  },
+  paperBgVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(246, 239, 225, 0.14)',
   },
   bodySlot: {
     flex: 1,
