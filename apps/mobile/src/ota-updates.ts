@@ -1,5 +1,5 @@
 /**
- * Over-The-Air (OTA) Update controller for Deepcut via `expo-updates`.
+ * Over-The-Air (OTA) Update controller for Wayward via `expo-updates`.
  * Safely handles standalone EAS Preview/Production builds as well as
  * Expo Go, local dev, and Web (where `Updates.isEnabled` is false).
  */
@@ -33,7 +33,7 @@ export interface OtaUpdatesAdapter {
 export const INITIAL_OTA_STATE: OtaUpdateState = {
   status: 'idle',
   progress: 0,
-  message: 'Pull the latest Deepcut bundle over the air.',
+  message: 'Pull the latest Wayward bundle over the air.',
   channel: 'preview',
   runtimeVersion: '0.1.0',
 };
@@ -118,7 +118,7 @@ export async function checkAndFetchOtaUpdate(
     clearInterval(checkTicker);
 
     if (!check.isAvailable) {
-      return emit('up_to_date', 1, `Deepcut v${runtimeVersion} (${channel}) is up to date.`);
+      return emit('up_to_date', 1, `Wayward v${runtimeVersion} (${channel}) is up to date.`);
     }
 
     currentProgress = 0.45;
@@ -135,7 +135,7 @@ export async function checkAndFetchOtaUpdate(
       if (fetched.isNew) {
         return emit('ready', 1, 'Update downloaded! Tap Restart & Apply to launch.');
       }
-      return emit('up_to_date', 1, `Deepcut v${runtimeVersion} (${channel}) is up to date.`);
+      return emit('up_to_date', 1, `Wayward v${runtimeVersion} (${channel}) is up to date.`);
     } catch (err) {
       clearInterval(dlTicker);
       return emit(

@@ -19,7 +19,7 @@ import { WebScreenFrame } from '../../src/components/ObservatoryShell';
 import { BackArrowIcon, ForwardArrowIcon } from '../../src/components/UiIcons';
 import { hapticImpact, hapticSelect } from '../../src/haptics';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
-import { COLORS, WEB_ATLAS } from '../../src/theme';
+import { COLORS } from '../../src/theme';
 
 export default function InstantWebJoinGateScreen() {
   const router = useRouter();
@@ -92,16 +92,16 @@ export default function InstantWebJoinGateScreen() {
           <View style={styles.brandRow}>
             <LivingClover leaves={4} size={40} />
             <View>
-              <Text style={[styles.brandLabel, isWeb && { color: WEB_ATLAS.brassBright }]}>
+              <Text style={[styles.brandLabel, isWeb && { color: COLORS.brassDark }]}>
                 WAYWARD CIRCLE INVITE
               </Text>
-              <Text style={[styles.roomCode, isWeb && { color: WEB_ATLAS.inkPrimary }]}>
+              <Text style={[styles.roomCode, isWeb && { color: '#0e192f' }]}>
                 {isValidCode ? `CIRCLE #${roomCode}` : 'INVALID INVITE'}
               </Text>
             </View>
           </View>
 
-          <Text style={[styles.subtitle, isWeb && { color: WEB_ATLAS.inkSecondary }]}>
+          <Text style={[styles.subtitle, isWeb && { color: COLORS.inkSoft }]}>
             {isValidCode
               ? 'Take a seat at this live Wayward Circle. No account needed — your Valoran Points (VP) and nametag stay saved on this device.'
               : 'This invite link is missing a valid room code. Return to the Lobby to join an open table or host a new Circle.'}
@@ -110,14 +110,14 @@ export default function InstantWebJoinGateScreen() {
           {isValidCode && (
             <>
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, isWeb && { color: WEB_ATLAS.brassBright }]}>
+                <Text style={[styles.fieldLabel, isWeb && { color: COLORS.brassDark }]}>
                   YOUR DESK NAMETAG
                 </Text>
                 <TextInput
                   value={nameDraft}
                   onChangeText={setNameDraft}
                   placeholder="Enter your name..."
-                  placeholderTextColor={isWeb ? WEB_ATLAS.inkMuted : '#8a7c66'}
+                  placeholderTextColor="#8a7c66"
                   style={[styles.input, isWeb && styles.webInput]}
                   maxLength={18}
                   disableFullscreenUI
@@ -131,12 +131,12 @@ export default function InstantWebJoinGateScreen() {
                 onPress={defaultSpectate ? handleSpectate : handleSitDown}
                 style={({ pressed }) => [styles.primaryBtn, isWeb && styles.webPrimaryBtn, pressed && styles.pressed]}
               >
-                <Text style={[styles.primaryBtnText, isWeb && { color: '#0b1220' }]}>
+                <Text style={[styles.primaryBtnText, isWeb && { color: '#f5f0e4' }]}>
                   {defaultSpectate
                     ? `Watch Circle #${roomCode}`
                     : `Sit Down at Circle #${roomCode}`}
                 </Text>
-                <ForwardArrowIcon size={18} color={isWeb ? '#0b1220' : '#f5d87a'} />
+                <ForwardArrowIcon size={18} color="#e5be66" />
               </Pressable>
             </>
           )}
@@ -149,8 +149,8 @@ export default function InstantWebJoinGateScreen() {
               }}
               style={({ pressed }) => [styles.ghostBtn, isWeb && styles.webGhostBtn, pressed && styles.pressed]}
             >
-              <BackArrowIcon size={14} color={isWeb ? WEB_ATLAS.inkPrimary : COLORS.ink} />
-              <Text style={[styles.ghostText, isWeb && { color: WEB_ATLAS.inkPrimary }]}>Lobby</Text>
+              <BackArrowIcon size={14} color="#0e192f" />
+              <Text style={[styles.ghostText, isWeb && { color: '#0e192f' }]}>Lobby</Text>
             </Pressable>
 
             {isValidCode && !defaultSpectate && (
@@ -158,7 +158,7 @@ export default function InstantWebJoinGateScreen() {
                 onPress={handleSpectate}
                 style={({ pressed }) => [styles.ghostBtn, isWeb && styles.webGhostBtn, pressed && styles.pressed]}
               >
-                <Text style={[styles.ghostText, isWeb && { color: WEB_ATLAS.inkPrimary }]}>
+                <Text style={[styles.ghostText, isWeb && { color: '#0e192f' }]}>
                   Watch as Spectator
                 </Text>
               </Pressable>
@@ -168,9 +168,9 @@ export default function InstantWebJoinGateScreen() {
           {isValidCode && isWideWeb && (
             <Pressable
               onPress={handleOpenProjector}
-              style={({ pressed }) => [styles.projectorGhostBtn, isWeb && styles.webGhostBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.projectorGhostBtn, isWeb && styles.webProjectorBtn, pressed && styles.pressed]}
             >
-              <Text style={[styles.projectorGhostText, isWeb && { color: WEB_ATLAS.goldInk }]}>
+              <Text style={[styles.projectorGhostText, isWeb && { color: '#0e192f' }]}>
                 Open Projector Mode
               </Text>
             </Pressable>
@@ -301,24 +301,32 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
   webCard: {
-    backgroundColor: WEB_ATLAS.surfaceSolid,
+    backgroundColor: '#faf5ea',
     borderWidth: 1.5,
-    borderColor: WEB_ATLAS.brass,
+    borderColor: '#c8b89d',
+    ...Platform.select({
+      web: { boxShadow: '0 18px 42px rgba(14, 25, 47, 0.14)' } as object,
+    }),
   },
   webInput: {
-    backgroundColor: 'rgba(6, 12, 24, 0.78)',
+    backgroundColor: '#fffdf8',
     borderWidth: 1.5,
-    borderColor: WEB_ATLAS.brassBorder,
-    color: WEB_ATLAS.inkPrimary,
+    borderColor: '#c8b89d',
+    color: '#0e192f',
   },
   webPrimaryBtn: {
-    backgroundColor: WEB_ATLAS.brass,
-    borderColor: WEB_ATLAS.brassBright,
-    borderWidth: 1,
+    backgroundColor: '#0e192f',
+    borderColor: '#e5be66',
+    borderWidth: 1.5,
   },
   webGhostBtn: {
-    backgroundColor: WEB_ATLAS.surfaceSubtle,
-    borderColor: WEB_ATLAS.hairline,
-    borderWidth: 1,
+    backgroundColor: '#f3ead5',
+    borderColor: '#c8b89d',
+    borderWidth: 1.5,
+  },
+  webProjectorBtn: {
+    backgroundColor: 'rgba(213, 163, 66, 0.14)',
+    borderColor: '#c99838',
+    borderWidth: 1.5,
   },
 });

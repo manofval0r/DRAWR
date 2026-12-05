@@ -61,7 +61,7 @@ export default function RootLayout() {
             animation: 'fade',
             animationDuration: 180,
             contentStyle: {
-              backgroundColor: Platform.OS === 'web' ? '#070d1a' : '#241810',
+              backgroundColor: Platform.OS === 'web' ? '#f6efe1' : '#241810',
             },
           }}
         />
