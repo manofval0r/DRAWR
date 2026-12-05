@@ -1,0 +1,25 @@
+# Dependencies & caches
+node_modules/
+.pnpm-store/
+.git/
+.idea/
+.wrangler/
+.expo/
+.expo-shared/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Non-app media & launch film artifacts
+docs/
+references/
+apps/mobile/ios/
+apps/mobile/android/
