@@ -659,6 +659,7 @@ export default function SoloAfterHoursScreen() {
           matchesPlayed: hist.length,
           doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
           drawnOnceTotal: dOnce,
+          writeKey: profile.writeKey,
         },
         appSettings.serverHost,
       );
@@ -681,6 +682,8 @@ export default function SoloAfterHoursScreen() {
             leavesLeft: leaves,
             drawnOnceCount: dOnce,
             phantomCount,
+            answers: runEventsRef.current.map((e) => ({ wave: e.wave, word: e.word })),
+            writeKey: profile.writeKey,
           },
           appSettings.serverHost,
         );

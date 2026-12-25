@@ -60,6 +60,10 @@ cd apps/server
 npx wrangler d1 create drawr-db
 npx wrangler d1 execute drawr-db --remote --file=./migrations/0001_init.sql
 npx wrangler d1 execute drawr-db --remote --file=./migrations/0002_knowledge_fts.sql
+npx wrangler d1 execute drawr-db --remote --file=./migrations/0003_daily_leaderboard.sql
+npx wrangler d1 execute drawr-db --remote --file=./migrations/0004_ola_leaderboard.sql
+# Required before deploying: leaderboard writes fail without this table.
+npx wrangler d1 execute drawr-db --remote --file=./migrations/0006_player_keys.sql
 npx wrangler deploy
 ```
 
