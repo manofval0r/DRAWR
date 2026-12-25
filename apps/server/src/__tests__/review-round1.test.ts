@@ -57,6 +57,9 @@ describe('lobby after a match or a reconnect', () => {
     for (let i = 0; i < 20; i++) engine.handleTimeout(engine.getSnapshot().activePlayerId ?? '');
     expect(engine.getSnapshot().status).toBe('finished');
     expect(engine.addBot('p1').ok).toBe(true);
+    // Otherwise the broadcast that follows puts the old winners podium back up.
+    expect(engine.getSnapshot()).toMatchObject({ status: 'waiting', winners: null });
+    expect(engine.kickPlayer('p1', 'bot_valor').ok).toBe(true);
   });
 
   it('gives a lone host their seat back', () => {
