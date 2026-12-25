@@ -114,6 +114,8 @@ export class CircleRoomEngine {
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
   private pendingChecks = 0;
+  /** A turn in which we couldn't check an answer costs no leaf. */
+  private uncheckedTurn = 0;
   /** Random order: who has had a turn this round. */
   private hadTurn = new Set<string>();
   private usedDisconnectPass = new Set<string>();
@@ -338,6 +340,7 @@ export class CircleRoomEngine {
     this.matchNumber += 1;
     this.inkMarks = [];
     this.turnId = 0;
+    this.uncheckedTurn = 0;
 
     // Reset seats and cached leaderboard
     for (const s of this.seats) {
@@ -452,6 +455,7 @@ export class CircleRoomEngine {
     if (!result.valid) {
       // Wrong or duplicate answer: reject instantly so the player keeps trying until time runs out!
       seat.liveTyping = '';
+      if (result.reason === 'unavailable') this.uncheckedTurn = turnId;
       if (result.reason === 'invalid' || result.reason === 'duplicate') {
         this.lifecycle = recordQuestionMiss(this.lifecycle);
       }
@@ -508,7 +512,9 @@ export class CircleRoomEngine {
 
     seat.liveTyping = '';
     // A dropped connection shouldn't cost a leaf the first time; after that the clock is the clock.
-    if (!seat.connected && !this.usedDisconnectPass.has(playerId)) {
+    if (this.uncheckedTurn === this.turnId) {
+      // Our side failed, not the player.
+    } else if (!seat.connected && !this.usedDisconnectPass.has(playerId)) {
       this.usedDisconnectPass.add(playerId);
     } else {
       seat.leaves = Math.max(0, seat.leaves - 1);

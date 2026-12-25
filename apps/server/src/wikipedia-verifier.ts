@@ -1411,11 +1411,30 @@ function passesCategoryBaseline(
  * description, non-hidden Wikipedia Categories, official redirects, and 14-day readership
  * rarity scoring), cached at the Cloudflare Edge (24h) and written through into Cloudflare D1.
  */
+/** Like buildVerifier, but a failed or throttled lookup is reported as "couldn't check", not "wrong". */
 export function createWikipediaVerifier(
   options?: WikipediaVerifierOptions,
 ): FallbackValidator {
+  const real = options?.fetchImpl ?? fetch;
+  return async (input) => {
+    let unreachable = false;
+    const watched = (async (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      try {
+        const res = await real(url, init);
+        if (res.status === 429 || res.status >= 500) unreachable = true;
+        return res;
+      } catch (error) {
+        unreachable = true;
+        throw error;
+      }
+    }) as typeof fetch;
+    const result = await buildVerifier(watched, options)(input);
+    return !result.valid && unreachable ? { valid: false, unavailable: true } : result;
+  };
+}
+
+function buildVerifier(fetchFn: typeof fetch, options?: WikipediaVerifierOptions): FallbackValidator {
   const timeoutMs = options?.timeoutMs ?? 3000;
-  const fetchFn = options?.fetchImpl ?? fetch;
   const useCustomFetch = Boolean(options?.fetchImpl);
 
   return async ({ question, rawInput }) => {

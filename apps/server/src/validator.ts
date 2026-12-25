@@ -54,6 +54,8 @@ export type FallbackValidator = (input: {
   valid: boolean;
   canonical?: string;
   baseRarityScore?: number;
+  /** The source failed or throttled us, so "not valid" means nothing. */
+  unavailable?: boolean;
 }>;
 
 export interface KnowledgeTierStore {
@@ -98,7 +100,7 @@ export type ValidateAnswerResult =
     }
   | {
       valid: false;
-      reason: 'empty' | 'unknown_question' | 'duplicate' | 'invalid';
+      reason: 'empty' | 'unknown_question' | 'duplicate' | 'invalid' | 'unavailable';
       /** A curated answer the typed fragment might have meant. */
       suggestion?: string;
     };
@@ -246,12 +248,14 @@ export class AnswerValidator {
       }
     }
 
+    let unavailable = false;
     // Tier 3: open-knowledge (Wikipedia) fallback on cache miss with persistent write-through caching
     if (!matched && this.fallback) {
       const fb = await this.fallback({
         question: qIndex.question,
         rawInput: input.rawInput,
       });
+      unavailable = Boolean(fb.unavailable);
       if (fb.valid && fb.canonical) {
         const rarity = fb.baseRarityScore ?? 0.7;
         const added: CuratedAnswer = {
@@ -281,7 +285,7 @@ export class AnswerValidator {
     }
 
     if (!matched) {
-      return { valid: false, reason: 'invalid', ...(suggestion && { suggestion }) };
+      return { valid: false, reason: unavailable ? 'unavailable' : 'invalid', ...(suggestion && { suggestion }) };
     }
 
     if (input.usedCanonicalKeys.has(matched.canonicalKey)) {
