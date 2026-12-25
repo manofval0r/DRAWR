@@ -84,6 +84,6 @@ describe('Dynamic full-circle clock timer and grace period', () => {
   it('scales grace period by player leaves and leaderboard status', () => {
     expect(computeGraceDurationMs({ leaves: 3, hasTop40Bonus: true })).toBe(3_000);
     expect(computeGraceDurationMs({ leaves: 2, hasTop40Bonus: false })).toBe(2_200);
-    expect(computeGraceDurationMs({ leaves: 1, hasTop40Bonus: false })).toBe(1_500);
+    expect(computeGraceDurationMs({ leaves: 1, hasTop40Bonus: false })).toBe(3_000);
   });
 });

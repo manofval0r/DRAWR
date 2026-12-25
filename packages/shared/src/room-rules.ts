@@ -34,6 +34,13 @@ export interface NextTurnInput {
   seed?: number;
 }
 
+/** Scrambles a seed so nearby or linearly generated seeds don't give patterned picks. */
+export function mixSeed(seed: number): number {
+  let h = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 export function pickNextTurnPlayer({
   mode,
   seats,
@@ -49,7 +56,7 @@ export function pickNextTurnPlayer({
         ? aliveSeats.filter((s) => s.playerId !== currentPlayerId)
         : aliveSeats;
     const pool = candidates.length > 0 ? candidates : aliveSeats;
-    const idx = Math.abs(Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b)) % pool.length;
+    const idx = mixSeed(seed) % pool.length;
     return pool[idx]?.playerId ?? null;
   }
 

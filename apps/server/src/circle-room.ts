@@ -3,11 +3,13 @@ import {
   DEFAULT_STARTING_VP,
   STARTING_CLOVER_LEAVES,
   applyCloverReward,
-  computeBotTurnTiming,
+  BOT_LEVELS,
+  planBotAnswer,
+  type BotLevel,
   computeGraceDurationMs,
   computeTurnTimerPlan,
   createQuestionLifecycle,
-  normalizeGuess,
+  mixSeed,
   pickNextTurnPlayer,
   recordQuestionMiss,
   recordQuestionOutcome,
@@ -72,9 +74,9 @@ export interface RoomSnapshot {
 /** Network slack after the grace deadline before a submission counts as late. */
 export const SUBMIT_LENIENCY_MS = 350;
 
-const BOT_NAMES = ['Valor', 'Kofi', 'Nadia', 'Sam', 'Bola', 'Zara', 'Dev', 'Maya', 'Leo'];
-const BOT_MISS_RATE = 0.18;
 export const isBotId = (playerId: string) => playerId.startsWith('bot_');
+/** Ids look like bot_loki or bot_rookie_2; the middle part is the level. */
+const botLevelOf = (playerId: string) => playerId.split('_')[1] as BotLevel;
 
 export interface BotMove {
   turnId: number;
@@ -82,6 +84,8 @@ export interface BotMove {
   delayMs: number;
   /** Null: the bot draws a blank and lets the clock run out. */
   answer: string | null;
+  /** A used word the bot blurts first, like a person would; the room rejects it. */
+  fumble: string | null;
 }
 
 export class CircleRoomEngine {
@@ -110,6 +114,11 @@ export class CircleRoomEngine {
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
   private pendingChecks = 0;
+  /** Random order: who has had a turn this round. */
+  private hadTurn = new Set<string>();
+  private usedDisconnectPass = new Set<string>();
+  /** Questions this room or its players have seen, oldest first. */
+  private asked = new Set<string>();
   /** Counts matches in this room so each is rated once. */
   matchNumber = 0;
 
@@ -190,19 +199,38 @@ export class CircleRoomEngine {
     return { ok: true, role: 'player' };
   }
 
+  /** Marks questions as seen: asked here, or reported by a joining player's device. */
+  remember(ids: readonly string[]): void {
+    for (const id of ids) {
+      this.asked.delete(id);
+      this.asked.add(id);
+    }
+    for (const id of this.asked) {
+      if (this.asked.size <= 600) break;
+      this.asked.delete(id);
+    }
+  }
+
+  seenQuestionIds(): string[] {
+    return [...this.asked];
+  }
+
   private reopenLobby(): void {
     if (this.status !== 'finished') return;
     this.status = 'waiting';
     this.winners = null;
   }
 
-  addBot(requesterId: string, now = Date.now()): { ok: boolean; reason?: string } {
+  addBot(requesterId: string, level: BotLevel = 'valor', now = Date.now()): { ok: boolean; reason?: string } {
     if (this.status === 'playing') return { ok: false, reason: 'Bots join between matches.' };
     if (requesterId !== this.hostId) return { ok: false, reason: 'Only the host can add bots.' };
-    const name = BOT_NAMES.find((n) => !this.seats.some((s) => s.playerId === `bot_${n.toLowerCase()}`));
-    if (!name) return { ok: false, reason: 'No bots left.' };
+    if (!Object.hasOwn(BOT_LEVELS, level)) return { ok: false, reason: 'Unknown bot level.' };
     this.reopenLobby();
-    const res = this.join({ playerId: `bot_${name.toLowerCase()}`, username: name, mascot: 'owl' }, now);
+    let n = 1;
+    const id = () => (n === 1 ? `bot_${level}` : `bot_${level}_${n}`);
+    while (this.seats.some((s) => s.playerId === id())) n += 1;
+    const name = n === 1 ? BOT_LEVELS[level].name : `${BOT_LEVELS[level].name} ${n}`;
+    const res = this.join({ playerId: id(), username: name, mascot: level === 'loki' ? 'mask' : 'owl' }, now);
     return { ok: res.ok, reason: res.reason };
   }
 
@@ -210,20 +238,21 @@ export class CircleRoomEngine {
   planBotMove(random: () => number = Math.random): BotMove | null {
     const playerId = this.activePlayerId;
     if (this.status !== 'playing' || !playerId || !isBotId(playerId) || !this.currentQuestion) return null;
-    const open = this.currentQuestion.answers.filter((a) => !this.usedCanonicalKeys.has(normalizeGuess(a.canonical)));
-    const everyday = open.filter((a) => a.baseRarityScore <= 0.65);
-    const pool = everyday.length > 0 ? everyday : open;
-    const pick = random() < BOT_MISS_RATE ? undefined : pool[Math.floor(random() * pool.length)];
-    const timing = computeBotTurnTiming({
-      bot: 'other',
-      answerLength: pick?.canonical.length ?? 8,
+    const plan = planBotAnswer({
+      level: botLevelOf(playerId),
+      answers: this.currentQuestion.answers,
+      usedKeys: this.usedCanonicalKeys,
       turnDurationMs: this.turnDurationMs,
+      random,
     });
-    // Random hesitation on top of typing time so bots don't answer like clockwork.
-    const delayMs = Math.round(
-      Math.min(this.turnDurationMs * 0.85, timing.totalEstimatedMs + random() * random() * 8_000),
-    );
-    return { turnId: this.turnId, playerId, delayMs, answer: pick?.canonical ?? null };
+    const used = [...this.usedCanonicalKeys];
+    return {
+      turnId: this.turnId,
+      playerId,
+      delayMs: plan.delayMs,
+      answer: plan.answer?.canonical ?? null,
+      fumble: plan.fumble ? (used[Math.floor(random() * used.length)] ?? null) : null,
+    };
   }
 
   kickPlayer(requesterId: string, targetPlayerId: string): { ok: boolean; reason?: string } {
@@ -334,6 +363,8 @@ export class CircleRoomEngine {
       currentPlayerId: null,
       seed: this.nextSeed(),
     });
+    this.hadTurn = new Set(this.activePlayerId ? [this.activePlayerId] : []);
+    this.usedDisconnectPass.clear();
     this.refreshTurnDuration();
     this.armTurnClockTimestamps(now);
 
@@ -476,10 +507,16 @@ export class CircleRoomEngine {
     }
 
     seat.liveTyping = '';
-    seat.leaves = Math.max(0, seat.leaves - 1);
+    // A dropped connection shouldn't cost a leaf the first time; after that the clock is the clock.
+    if (!seat.connected && !this.usedDisconnectPass.has(playerId)) {
+      this.usedDisconnectPass.add(playerId);
+    } else {
+      seat.leaves = Math.max(0, seat.leaves - 1);
+    }
     const eliminated = seat.leaves === 0;
     if (eliminated) {
       seat.lastWord = 'Out · 0s';
+      this.leaderboard.retire(playerId);
     }
 
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
@@ -579,12 +616,15 @@ export class CircleRoomEngine {
       this.drawNextQuestion();
     }
 
+    if (alive.every((s) => this.hadTurn.has(s.playerId))) this.hadTurn.clear();
+    const eligible = (id: string) => this.config.mode !== 'random' || !this.hadTurn.has(id);
     this.activePlayerId = pickNextTurnPlayer({
       mode: this.config.mode,
-      seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
+      seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 && eligible(s.playerId) })),
       currentPlayerId: this.activePlayerId,
       seed: this.nextSeed(),
     });
+    if (this.activePlayerId) this.hadTurn.add(this.activePlayerId);
     this.refreshTurnDuration();
     this.armTurnClockTimestamps(now);
 
@@ -596,11 +636,13 @@ export class CircleRoomEngine {
       this.questionQueue = shuffleQuestions(
         this.questionPool,
         this.currentQuestion?.id,
-        () => (Math.abs(this.nextSeed()) % 100_000) / 100_000,
+        () => (this.nextSeed() >>> 0) / 2 ** 32,
+        [...this.asked],
       );
     }
     const next = this.questionQueue.shift() ?? this.allPacks[0]!;
     this.currentQuestion = next;
+    this.remember([next.id]);
     this.questionNumber += 1;
     this.usedCanonicalKeys.clear();
     const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
@@ -639,6 +681,6 @@ export class CircleRoomEngine {
 
   private nextSeed(): number {
     this.seedCounter = (Math.imul(this.seedCounter, 1664525) + 1013904223) | 0;
-    return this.seedCounter;
+    return mixSeed(this.seedCounter) | 0;
   }
 }

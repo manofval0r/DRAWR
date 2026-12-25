@@ -24,12 +24,13 @@ export const Mark = React.memo(function Mark({ tier, size = 22, inverse }: { tie
 });
 
 const LEAF = 'M0 0C-9-3-10-13-4-14c2 0 4 1 4 3 0-2 2-3 4-3 6 1 5 11-4 14z';
+/** Three leaves to start; earned ones (up to five) join the ring. */
 export function Clover({ leaves, size = 34 }: { leaves: number; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="-17 -17 34 36">
       <Path d="M0 0c1 7 3 12 7 16" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" />
-      {[0, 120, 240].map((r, i) => (
-        <G key={r} transform={`rotate(${r})`}>
+      {Array.from({ length: Math.max(3, leaves) }, (_, i, n = Math.max(3, leaves)) => [(360 / n) * i, i, n > 3 ? 0.82 : 1] as const).map(([r, i, k]) => (
+        <G key={r} transform={`rotate(${r}) scale(${k})`}>
           <Path d={LEAF} fill={i < leaves ? C.leaf : 'none'} stroke={C.ink} strokeWidth={2} strokeDasharray={i < leaves ? undefined : '2.5 2.5'} />
         </G>
       ))}

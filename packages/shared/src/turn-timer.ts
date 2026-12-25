@@ -69,9 +69,9 @@ export function computeGraceDurationMs(input: {
   leaves: number;
   hasTop40Bonus: boolean;
 }): number {
-  if (input.hasTop40Bonus) return 3_000;
-  if (input.leaves >= 2) return 2_200;
-  return 1_500;
+  // The last leaf gets the same breathing room as the leaders: a visible hand up, not a handicap.
+  if (input.hasTop40Bonus || input.leaves <= 1) return 3_000;
+  return 2_200;
 }
 
 /**

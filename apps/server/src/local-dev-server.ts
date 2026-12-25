@@ -114,25 +114,29 @@ function scheduleTurnTimer(live: LiveRoom) {
   live.turnTimer = setTimeout(expire, snap.turnDurationMs + snap.graceDurationMs);
 
   const move = live.engine.planBotMove();
-  if (move?.answer) {
-    const answer = move.answer;
-    setTimeout(async () => {
-      if (live.engine.getSnapshot().turnId !== move.turnId) return;
-      const result = await live.engine.submitAnswer(move.playerId, answer, live.engine.getRemainingTurnMs());
-      if (!result.valid) return;
-      broadcast(live, {
-        type: 'answer_result',
-        playerId: move.playerId,
-        word: result.canonical,
-        valid: true,
-        tier: result.tier,
-        points: result.points,
-        firstDrawnBy: result.firstDrawnBy,
-      });
-      broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
-      scheduleTurnTimer(live);
-    }, move.delayMs);
-  }
+  if (!move) return;
+  const words = [move.fumble, move.answer].filter((w): w is string => Boolean(w));
+  const play = async () => {
+    const word = words.shift();
+    if (!word || live.engine.getSnapshot().turnId !== move.turnId) return;
+    const result = await live.engine.submitAnswer(move.playerId, word, live.engine.getRemainingTurnMs());
+    if (!result.valid) {
+      setTimeout(play, 2_000);
+      return;
+    }
+    broadcast(live, {
+      type: 'answer_result',
+      playerId: move.playerId,
+      word: result.canonical,
+      valid: true,
+      tier: result.tier,
+      points: result.points,
+      firstDrawnBy: result.firstDrawnBy,
+    });
+    broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+    scheduleTurnTimer(live);
+  };
+  if (words.length > 0) setTimeout(play, move.delayMs);
 }
 
 // No fake pre-seeded ghost tables: Open Tables lists only live hosted Circles.
@@ -369,7 +373,7 @@ wss.on('connection', (ws, req) => {
         broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
         scheduleTurnTimer(live);
       } else if (msg.type === 'add_bot' && currentPlayerId) {
-        if (live.engine.addBot(currentPlayerId).ok) {
+        if (live.engine.addBot(currentPlayerId, msg.level).ok) {
           syncDirectory(live);
           broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
         }
