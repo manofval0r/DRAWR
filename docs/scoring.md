@@ -14,9 +14,9 @@ Numbers come from `packages/shared/src/rarity.ts`, `leaderboard.ts`, `turn-timer
 A "buzzer beater" (under 1.5 s left) is a badge only: no extra points. Bots never claim Drawn Once. Solo endless against Loki, or with the wax magnifier relic, multiplies Obscure and better by 1.25 each.
 
 ## What standing buys (rooms, including on-device practice)
-Players are ranked by points; ties go to whoever joined first. `n` is the number of seats, 2 to 10, counting knocked-out ones.
+Players are ranked by points; ties go to whoever joined first. `n` is the number of players still in, 2 to 10.
 
-**Bonus time** for the top `max(1, floor(0.4 n))` players with more than 0 points: +3 s on the turn clock and a 3 s grace period (otherwise 2.2 s with 2+ leaves, 1.5 s on the last leaf).
+**Bonus time** for the top `max(1, floor(0.4 n))` players with more than 0 points: +3 s on the turn clock and a 3 s grace period. A last-leaf player also gets 3 s; everyone else gets 2.2 s.
 
 | Players | Bonus-time places | Clover for 1st | Clover for 2nd |
 |---|---|---|---|
@@ -27,13 +27,13 @@ Players are ranked by points; ties go to whoever joined first. `n` is the number
 | 8-9 | 3 | 5 | 8 |
 | 10 | 4 | 5 | 8 |
 
-A streak is counted each time a question ends, and resets on losing the place. A clover reward adds one leaf, with no upper limit; knocked-out players get nothing.
+A streak is counted each time a question ends, and resets on losing the place. A clover reward adds one leaf, up to 5; knocked-out players get nothing and hold no places.
 
 ## Solo
 No ranking. Each wave needs a points quota and a minimum number of answers. Clearing a boss wave (every 5th, common answers refused) adds a leaf.
 
 ## Match winners and rating
-Two winners: last with leaves (ties by leaves, then points) and most points. Live matches with 2+ people are rated by the server, weighted 60% points rank and 40% survival rank.
+Two winners: last with leaves (ties by leaves, then points) and most points (ties by leaves). Live matches with 2+ people are rated by the server, weighted 60% points rank and 40% survival rank.
 
 ## Verified, and gaps
 | Check | Result |
@@ -43,5 +43,5 @@ Two winners: last with leaves (ties by leaves, then points) and most points. Liv
 | On-device practice awards streak clovers | Was missing; fixed in the app, not run on a device |
 | App shows the bonus badge in live rooms | It ignored the server's standings; fixed, not run |
 | Solo boss-wave leaf | Present in code |
-| Knocked-out players still occupy ranked places | Open: a knocked-out leader can hold the only bonus slot |
+| Knocked-out players held ranked places | Fixed |
 | A second, unused bonus constant (2500) sat beside the real 3000 | Removed |
