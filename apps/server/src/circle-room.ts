@@ -113,6 +113,11 @@ export class CircleRoomEngine {
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
   private pendingChecks = 0;
+  /** Random order: who has had a turn this round. */
+  private hadTurn = new Set<string>();
+  private usedDisconnectPass = new Set<string>();
+  /** Questions this room has seen, across rematches. */
+  private asked = new Set<string>();
   /** Counts matches in this room so each is rated once. */
   matchNumber = 0;
 
@@ -341,6 +346,8 @@ export class CircleRoomEngine {
       currentPlayerId: null,
       seed: this.nextSeed(),
     });
+    this.hadTurn = new Set(this.activePlayerId ? [this.activePlayerId] : []);
+    this.usedDisconnectPass.clear();
     this.refreshTurnDuration();
     this.armTurnClockTimestamps(now);
 
@@ -483,10 +490,16 @@ export class CircleRoomEngine {
     }
 
     seat.liveTyping = '';
-    seat.leaves = Math.max(0, seat.leaves - 1);
+    // A dropped connection shouldn't cost a leaf the first time; after that the clock is the clock.
+    if (!seat.connected && !this.usedDisconnectPass.has(playerId)) {
+      this.usedDisconnectPass.add(playerId);
+    } else {
+      seat.leaves = Math.max(0, seat.leaves - 1);
+    }
     const eliminated = seat.leaves === 0;
     if (eliminated) {
       seat.lastWord = 'Out · 0s';
+      this.leaderboard.retire(playerId);
     }
 
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
@@ -586,12 +599,15 @@ export class CircleRoomEngine {
       this.drawNextQuestion();
     }
 
+    if (alive.every((s) => this.hadTurn.has(s.playerId))) this.hadTurn.clear();
+    const eligible = (id: string) => this.config.mode !== 'random' || !this.hadTurn.has(id);
     this.activePlayerId = pickNextTurnPlayer({
       mode: this.config.mode,
-      seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
+      seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 && eligible(s.playerId) })),
       currentPlayerId: this.activePlayerId,
       seed: this.nextSeed(),
     });
+    if (this.activePlayerId) this.hadTurn.add(this.activePlayerId);
     this.refreshTurnDuration();
     this.armTurnClockTimestamps(now);
 
@@ -605,9 +621,13 @@ export class CircleRoomEngine {
         this.currentQuestion?.id,
         () => (Math.abs(this.nextSeed()) % 100_000) / 100_000,
       );
+      // Unseen questions first, so a rematch doesn't replay the last one.
+      if (this.questionQueue.every((q) => this.asked.has(q.id))) this.asked.clear();
+      this.questionQueue.sort((a, b) => Number(this.asked.has(a.id)) - Number(this.asked.has(b.id)));
     }
     const next = this.questionQueue.shift() ?? this.allPacks[0]!;
     this.currentQuestion = next;
+    this.asked.add(next.id);
     this.questionNumber += 1;
     this.usedCanonicalKeys.clear();
     const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
