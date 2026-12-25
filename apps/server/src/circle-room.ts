@@ -40,7 +40,31 @@ export interface InkStampMark {
   firstDrawnBy: string;
 }
 
+/** Pause between Same Prompt rounds so everyone can read the reveal. */
+export const ROUND_REVEAL_MS = 6_000;
+const ROUND_MS = 30_000;
+
+export interface RoundReveal {
+  playerId: string;
+  word: string;
+  tier: RarityTier;
+  points: number;
+  /** Someone else gave the same answer, so it paid less. */
+  shared: boolean;
+}
+
+interface LockedAnswer {
+  key: string;
+  word: string;
+  tier: RarityTier;
+  base: number;
+  speed: number;
+  ms: number;
+}
+
 export interface RoomSnapshot {
+  /** Same Prompt only. `reveal` is the previous round; this round's words are never sent. */
+  round: { number: number; of: number; locked: string[]; reveal: RoundReveal[] | null } | null;
   config: CircleConfig;
   hostId: string | null;
   status: 'waiting' | 'playing' | 'finished';
@@ -115,6 +139,12 @@ export class CircleRoomEngine {
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
   private pendingChecks = 0;
+  private locked = new Map<string, LockedAnswer>();
+  private reveal: RoundReveal[] | null = null;
+  private roundNumber = 0;
+  /** Total time each player took to lock in; breaks point ties. */
+  private answerMs = new Map<string, number>();
+  private botQueue: Array<{ playerId: string; word: string; at: number }> = [];
   /** A turn in which we couldn't check an answer costs no leaf. */
   private uncheckedTurn = 0;
   /** Random order: who has had a turn this round. */
@@ -218,6 +248,138 @@ export class CircleRoomEngine {
     return [...this.asked];
   }
 
+  private roundMs(): number {
+    return Math.round(ROUND_MS * this.clockScale());
+  }
+
+  private startRound(at: number): void {
+    this.roundNumber += 1;
+    this.turnId += 1;
+    this.locked.clear();
+    this.turnDurationMs = this.roundMs();
+    this.graceDurationMs = 0;
+    this.turnStartedAt = at;
+    this.turnEndsAt = at + this.turnDurationMs;
+    this.graceEndsAt = this.turnEndsAt;
+    this.botQueue = [];
+    for (const bot of this.seats.filter((s) => isBotId(s.playerId))) {
+      const plan = planBotAnswer({
+        level: botLevelOf(bot.playerId),
+        answers: this.currentQuestion!.answers,
+        usedKeys: new Set(),
+        turnDurationMs: this.turnDurationMs,
+        random: () => (this.nextSeed() >>> 0) / 2 ** 32,
+      });
+      if (plan.answer) this.botQueue.push({ playerId: bot.playerId, word: plan.answer.canonical, at: at + plan.delayMs });
+    }
+    this.botQueue.sort((a, b) => a.at - b.at);
+  }
+
+  private async lockAnswer(
+    playerId: string,
+    rawInput: string,
+    receivedAt: number,
+  ): Promise<ValidateAnswerResult & { retryAllowed?: boolean; stale?: boolean }> {
+    const seat = this.seats.find((s) => s.playerId === playerId);
+    if (
+      this.status !== 'playing' || !seat || !this.currentQuestion || this.locked.has(playerId) ||
+      receivedAt < this.turnStartedAt! || receivedAt > this.turnEndsAt! + SUBMIT_LENIENCY_MS
+    ) {
+      return { valid: false, reason: 'invalid', retryAllowed: false };
+    }
+    const turnId = this.turnId;
+    // Speed is measured by when the server got the answer, not by anything the client says.
+    const ms = receivedAt - this.turnStartedAt!;
+    const remaining = Math.max(0, this.turnEndsAt! - receivedAt);
+    this.pendingChecks += 1;
+    let result: ValidateAnswerResult;
+    try {
+      result = await this.validator.validate({
+        questionId: this.currentQuestion.id,
+        rawInput,
+        playerName: seat.username,
+        usedCanonicalKeys: new Set(),
+        remainingMs: remaining,
+        record: !isBotId(playerId),
+      });
+    } finally {
+      this.pendingChecks -= 1;
+    }
+    if (this.turnId !== turnId || this.locked.has(playerId)) return { valid: false, reason: 'invalid', stale: true };
+    if (!result.valid) return { ...result, retryAllowed: true };
+
+    // Ten times the turn-mode scale so speed (up to half again) matters even on common answers.
+    const base = result.points * 10;
+    const speed = Math.round((base * 0.5 * remaining) / this.turnDurationMs);
+    this.locked.set(playerId, { key: result.canonicalKey, word: result.canonical, tier: result.tier, base, speed, ms });
+    this.score(seat, base + speed); // provisional until we know who shares it
+    this.closeRoundIfDone(receivedAt);
+    return { ...result, points: base + speed, retryAllowed: false };
+  }
+
+  private score(seat: PlayerSeat, delta: number): void {
+    seat.points += delta;
+    this.leaderboard.addPoints(seat.playerId, delta);
+  }
+
+  private closeRoundIfDone(now: number, timedOut = false): void {
+    if (this.pendingChecks > 0 || this.status !== 'playing') return;
+    const waiting = this.seats.some((s) => s.connected && !this.locked.has(s.playerId));
+    if (waiting && !timedOut) return;
+
+    const uses = new Map<string, number>();
+    for (const a of this.locked.values()) uses.set(a.key, (uses.get(a.key) ?? 0) + 1);
+    this.reveal = [...this.locked].map(([playerId, a]) => {
+      const shared = uses.get(a.key)! > 1;
+      // A shared answer keeps half its rarity points and its speed bonus.
+      const points = (shared ? Math.ceil(a.base / 2) : a.base) + a.speed;
+      const seat = this.seats.find((s) => s.playerId === playerId)!;
+      this.score(seat, points - (a.base + a.speed));
+      seat.lastWord = a.word;
+      seat.lastTier = a.tier;
+      this.answerMs.set(playerId, (this.answerMs.get(playerId) ?? 0) + a.ms);
+      return { playerId, word: a.word, tier: a.tier, points, shared };
+    });
+
+    if (this.roundNumber >= Math.max(3, Math.min(10, this.config.rounds ?? 5))) {
+      this.finishSamePrompt();
+      return;
+    }
+    this.drawNextQuestion();
+    this.startRound(now + ROUND_REVEAL_MS);
+  }
+
+  private finishSamePrompt(): void {
+    this.status = 'finished';
+    this.clearTurnClockTimestamps();
+    this.locked.clear();
+    // Most points; a tie goes to whoever locked in faster overall, then who joined first.
+    const [best] = [...this.seats].sort(
+      (a, b) =>
+        b.points - a.points ||
+        (this.answerMs.get(a.playerId) ?? Infinity) - (this.answerMs.get(b.playerId) ?? Infinity) ||
+        a.joinedAt - b.joinedAt,
+    );
+    const winnerId = best?.playerId ?? null;
+    this.winners = { winnerId, rarityWinnerId: winnerId, survivorWinnerId: null };
+  }
+
+  /** When the server should next call `tick`; null outside a Same Prompt match. */
+  nextWakeAt(): number | null {
+    if (this.config.mode !== 'same_prompt' || this.status !== 'playing') return null;
+    return Math.min(this.botQueue[0]?.at ?? Infinity, this.turnEndsAt! + SUBMIT_LENIENCY_MS);
+  }
+
+  /** Plays due bot answers and closes the round once its clock has run out. */
+  async tick(now = Date.now()): Promise<void> {
+    if (this.nextWakeAt() === null) return;
+    while (this.botQueue[0] && this.botQueue[0].at <= now && this.status === 'playing') {
+      const { playerId, word, at } = this.botQueue.shift()!;
+      await this.lockAnswer(playerId, word, at);
+    }
+    if (this.status === 'playing' && now >= this.turnEndsAt! + SUBMIT_LENIENCY_MS) this.closeRoundIfDone(now, true);
+  }
+
   private reopenLobby(): void {
     if (this.status !== 'finished') return;
     this.status = 'waiting';
@@ -284,6 +446,7 @@ export class CircleRoomEngine {
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat) return null;
     seat.connected = false;
+    if (this.config.mode === 'same_prompt') this.closeRoundIfDone(Date.now());
 
     if (this.hostId === playerId) {
       const nextHostId = transferHostFifo(this.seats.filter((s) => !isBotId(s.playerId)), this.hostId, {
@@ -364,6 +527,14 @@ export class CircleRoomEngine {
     this.questionNumber = 0;
 
     this.drawNextQuestion();
+    if (this.config.mode === 'same_prompt') {
+      this.activePlayerId = null;
+      this.roundNumber = 0;
+      this.reveal = null;
+      this.answerMs.clear();
+      this.startRound(now);
+      return { ok: true };
+    }
     this.activePlayerId = pickNextTurnPlayer({
       mode: 'random',
       seats: this.seats.map((s) => ({ playerId: s.playerId, alive: s.leaves > 0 })),
@@ -393,7 +564,10 @@ export class CircleRoomEngine {
       seed: this.nextSeed(),
     });
     this.refreshTurnDuration();
-    if (this.status === 'playing' && this.activePlayerId) {
+    if (this.config.mode === 'same_prompt') {
+      this.roundNumber -= 1;
+      this.startRound(now);
+    } else if (this.status === 'playing' && this.activePlayerId) {
       this.turnStartedAt = now;
       this.turnEndsAt = now + this.turnDurationMs;
       this.graceEndsAt = this.turnEndsAt + this.graceDurationMs;
@@ -425,6 +599,7 @@ export class CircleRoomEngine {
       stale?: boolean;
     }
   > {
+    if (this.config.mode === 'same_prompt') return this.lockAnswer(playerId, rawInput, now);
     if (this.status !== 'playing' || playerId !== this.activePlayerId || !this.currentQuestion || !this.lifecycle) {
       return { valid: false, reason: 'invalid', retryAllowed: false };
     }
@@ -550,6 +725,15 @@ export class CircleRoomEngine {
   getSnapshot(now = Date.now()): RoomSnapshot {
     return {
       config: { ...this.config },
+      round:
+        this.config.mode === 'same_prompt' && this.status !== 'waiting'
+          ? {
+              number: this.roundNumber,
+              of: Math.max(3, Math.min(10, this.config.rounds ?? 5)),
+              locked: [...this.locked.keys()],
+              reveal: this.reveal,
+            }
+          : null,
       hostId: this.hostId,
       status: this.status,
       seats: this.seats.map((s) => ({ ...s })),

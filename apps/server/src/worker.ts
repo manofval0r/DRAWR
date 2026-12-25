@@ -730,6 +730,12 @@ export class CircleRoomDO {
 
   private async scheduleTurnAlarm(): Promise<void> {
     if (!this.engine) return;
+    const wake = this.engine.nextWakeAt();
+    if (wake !== null) {
+      // Never in the past, or a pending check would spin the alarm.
+      await this.state.storage?.setAlarm?.(Math.max(wake, Date.now() + 250));
+      return;
+    }
     const snap = this.engine.getSnapshot();
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) {
       this.botMove = null;
@@ -750,6 +756,13 @@ export class CircleRoomDO {
   async alarm(): Promise<void> {
     if (!this.engine) return;
     const now = Date.now();
+    if (this.engine.nextWakeAt() !== null) {
+      await this.engine.tick(now);
+      await this.rateIfFinished();
+      this.broadcast({ type: 'room_state', snapshot: this.engine.getSnapshot() });
+      await this.scheduleTurnAlarm();
+      return;
+    }
     const snap = this.engine.getSnapshot(now);
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) return;
     const bot = this.botMove;
@@ -794,6 +807,26 @@ export class CircleRoomDO {
     if (!engine) return;
     const result = await engine.submitAnswer(playerId, answer, engine.getRemainingTurnMs(Date.now()));
     if (result.stale) return;
+    if (engine.getSnapshot().config.mode === 'same_prompt') {
+      // The word stays private until the reveal: only its author hears the verdict.
+      const own = JSON.stringify({
+        type: 'answer_result',
+        playerId,
+        word: result.valid ? result.canonical : answer,
+        valid: result.valid,
+        retryAllowed: result.retryAllowed,
+        reason: result.valid ? undefined : result.reason,
+        suggestion: result.valid ? undefined : result.suggestion,
+        tier: result.valid ? result.tier : undefined,
+        points: result.valid ? result.points : undefined,
+      });
+      for (const [sock, pid] of this.sockets) if (pid === playerId) sock.send(own);
+      await this.rateIfFinished();
+      this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+      await this.scheduleTurnAlarm();
+      void this.syncLobby();
+      return;
+    }
     if (result.valid) {
       await this.scheduleTurnAlarm();
     }
@@ -1021,6 +1054,8 @@ export class CircleRoomDO {
         const migration = engine.disconnect(playerId);
         if (migration) this.broadcast(migration);
         this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+        if (engine.nextWakeAt() !== null) void this.scheduleTurnAlarm();
+        void this.rateIfFinished();
         void this.syncLobby();
       }
     });
