@@ -532,7 +532,7 @@ function buildQuestionIndex(question: CuratedQuestion): QuestionSearchIndex {
   // IDF Generic-Word Guard: tokens appearing in > 15% of answers (min 3 answers)
   // OR echoed directly from the question prompt cannot win via 1-word shorthand/prefix.
   const genericTokens = new Set<string>();
-  for (const pt of extractSalientTokens(normalizeGuess(question.text))) {
+  for (const pt of extractSalientTokens(normalizeGuess(question.judgeText ?? question.text))) {
     genericTokens.add(pt);
   }
   const total = items.length;

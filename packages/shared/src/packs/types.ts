@@ -75,6 +75,8 @@ export interface QuestionVerifyRule {
 
 export interface CuratedQuestion extends QuestionPrompt {
   answers: CuratedAnswer[];
+  /** Original pack wording, used for judging; `text` is what players see. Absent on custom packs. */
+  judgeText?: string;
   visualClue?: VisualClue;
   /** Optional structured taxonomy rules for Tier 2.5 non-AI verification */
   verifyRule?: QuestionVerifyRule;

@@ -12,6 +12,7 @@ import { NEW_CATEGORY_PACKS } from './new-categories';
 import { applyPackEnrichments } from './new-categories-enrichment';
 import { MEGA_EXPANSION_PACKS } from './mega-expansion';
 import { EXPANSION_V2_PACKS } from './expansion-v2';
+import { QUESTION_WORDING } from './wording';
 
 export * from './types';
 export * from './matcher';
@@ -21,7 +22,7 @@ export { EXPANSION_V2_PACKS } from './expansion-v2';
 
 const ENRICHED_NEW_CATEGORY_PACKS = applyPackEnrichments(NEW_CATEGORY_PACKS);
 
-export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
+const PACKS: CuratedQuestion[] = [
   ...COUNTRIES_PACK,
   ...SPORTS_PACK,
   ...MOVIES_PACK,
@@ -34,6 +35,12 @@ export const ALL_QUESTION_PACKS: CuratedQuestion[] = [
   ...MEGA_EXPANSION_PACKS,
   ...EXPANSION_V2_PACKS,
 ];
+
+export const ALL_QUESTION_PACKS: CuratedQuestion[] = PACKS.map((q) => ({
+  ...q,
+  judgeText: q.text,
+  text: QUESTION_WORDING[q.id] ?? q.text,
+}));
 
 /** O(1) lookup map by question ID for ultra-low-latency validation */
 export const QUESTION_BY_ID: ReadonlyMap<string, CuratedQuestion> = new Map(
