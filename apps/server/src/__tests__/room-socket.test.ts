@@ -71,7 +71,7 @@ describe('live typing', () => {
     const b = await connect(room);
     await b.say({ type: 'join', playerId: 'guest_typist_b', username: 'B', mascot: 'owl' });
     await a.say({ type: 'start_game' });
-    const state = b.sent.findLast((m) => m.type === 'room_state') as unknown as { snapshot: { activePlayerId: string } };
+    const state = [...b.sent].reverse().find((m) => m.type === 'room_state') as unknown as { snapshot: { activePlayerId: string } };
     const [active, idle] = state.snapshot.activePlayerId === 'guest_typist_a' ? [a, b] : [b, a];
     const typed = () => idle.sent.filter((m) => m.type === 'typing_update') as unknown as Array<{ text: string }>;
 
