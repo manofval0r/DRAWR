@@ -110,6 +110,8 @@ export class CircleRoomEngine {
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
   private pendingChecks = 0;
+  /** Counts matches in this room so each is rated once. */
+  matchNumber = 0;
 
   constructor(
     config: CircleConfig,
@@ -294,6 +296,7 @@ export class CircleRoomEngine {
     this.seedCounter = seed;
     this.status = 'playing';
     this.winners = null;
+    this.matchNumber += 1;
     this.inkMarks = [];
     this.turnId = 0;
 
@@ -439,7 +442,7 @@ export class CircleRoomEngine {
       responseRatioRemaining,
     });
     // The next turn's clock starts when the verdict lands, not when the answer was sent.
-    const { questionExpired, matchFinished } = this.advanceAfterTurn(now + (Date.now() - checkStartedAt));
+    const { questionExpired, matchFinished } = this.advanceAfterTurn(now + Math.floor((Date.now() - checkStartedAt) / 100) * 100);
     return { ...result, retryAllowed: false, questionExpired, matchFinished };
   }
 

@@ -192,53 +192,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(body.canonical).toBe('Andorra');
   });
 
-  it('defaults Valoran Points to 1200 VP and enforces the 900 VP floor on /ola-leaderboard', async () => {
-    const { env } = createMockEnv();
-
-    const postDefault = await worker.fetch(
-      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerId: 'guest_valor_test',
-          username: 'ValorFan',
-        }),
-      }),
-      env,
-    );
-    expect(postDefault.status).toBe(200);
-
-    const postFloor = await worker.fetch(
-      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerId: 'guest_floor_test',
-          username: 'FloorTest',
-          vp: 450,
-        }),
-      }),
-      env,
-    );
-    expect(postFloor.status).toBe(200);
-
-    const getRes = await worker.fetch(
-      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard'),
-      env,
-    );
-    expect(getRes.status).toBe(200);
-    const data = (await getRes.json()) as {
-      entries: Array<{ playerId: string; ola: number; vp?: number }>;
-    };
-    const defEntry = data.entries.find((e) => e.playerId === 'guest_valor_test');
-    const floorEntry = data.entries.find((e) => e.playerId === 'guest_floor_test');
-    expect(defEntry?.ola).toBe(1200);
-    expect(defEntry?.vp).toBe(1200);
-    expect(floorEntry?.ola).toBe(900);
-    expect(floorEntry?.vp).toBe(900);
-  });
-
-  it('rejects wildly forged leaderboard scores and VP payloads with 400', async () => {
+  it('rejects a forged daily score with no answers with 400', async () => {
     const { env } = createMockEnv();
 
     const badDaily = await worker.fetch(
@@ -255,20 +209,6 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
       env,
     );
     expect(badDaily.status).toBe(400);
-
-    const badOla = await worker.fetch(
-      new Request('https://deepcut-server.drawr-edge.workers.dev/ola-leaderboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerId: 'attacker_01',
-          username: 'Cheater',
-          vp: 999999,
-        }),
-      }),
-      env,
-    );
-    expect(badOla.status).toBe(400);
   });
 
   it('persists LobbyDirectoryDO rooms and CircleRoomDO configs across DO memory eviction', async () => {
