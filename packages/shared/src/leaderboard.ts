@@ -5,8 +5,8 @@ export interface PerkThresholds {
   rank2StreakNeeded: number | null;
 }
 
-export const TOP_40_BONUS_TIME_MS = 2_500;
 export const STARTING_CLOVER_LEAVES = 3;
+export const MAX_CLOVER_LEAVES = 5;
 
 export function getPerkThresholds(totalPlayers: number): PerkThresholds {
   const n = Math.max(2, Math.min(10, Math.floor(totalPlayers)));
@@ -36,6 +36,7 @@ export class CachedLeaderboard {
   private entries = new Map<string, LeaderboardEntry>();
   private sortedCache: LeaderboardEntry[] = [];
   private dirty = true;
+  private out = new Set<string>();
 
   constructor(initialPlayers: Array<{ playerId: string; joinedAt: number }>) {
     for (const p of initialPlayers) {
@@ -82,11 +83,21 @@ export class CachedLeaderboard {
     return this.sortedCache;
   }
 
+  /** A knocked-out player keeps their points but no longer holds perk places. */
+  retire(playerId: string): void {
+    this.out.add(playerId);
+  }
+
+  private contenders(): LeaderboardEntry[] {
+    return this.getStandings().filter((e) => !this.out.has(e.playerId));
+  }
+
   hasBonusTime(playerId: string): boolean {
-    const standings = this.getStandings();
+    const standings = this.contenders();
     const { bonusTimeSlots } = getPerkThresholds(standings.length);
     const entry = this.entries.get(playerId);
-    return Boolean(entry && entry.points > 0 && entry.rank <= bonusTimeSlots);
+    const place = entry ? standings.indexOf(entry) : -1;
+    return Boolean(entry && entry.points > 0 && place >= 0 && place < bonusTimeSlots);
   }
 
   /**
@@ -94,7 +105,7 @@ export class CachedLeaderboard {
    * Top 20% seats and returns playerIds who earned an extra clover leaf.
    */
   completeQuestionAndCheckStreaks(): string[] {
-    const standings = this.getStandings();
+    const standings = this.contenders();
     const thresholds = getPerkThresholds(standings.length);
     const rewarded: string[] = [];
 
@@ -148,7 +159,7 @@ export class CachedLeaderboard {
  */
 export function applyCloverReward(currentLeaves: number): number {
   if (currentLeaves <= 0) return 0;
-  return currentLeaves + 1;
+  return Math.min(MAX_CLOVER_LEAVES, currentLeaves + 1);
 }
 
 export interface MatchOutcomePlayer {
@@ -169,7 +180,7 @@ export function resolveMatchWinners(players: MatchOutcomePlayer[]): MatchWinners
       ? (alive[0]?.playerId ?? null)
       : alive.sort((a, b) => b.leaves - a.leaves || b.points - a.points)[0]?.playerId ?? null;
 
-  const byRarity = [...players].sort((a, b) => b.points - a.points);
+  const byRarity = [...players].sort((a, b) => b.points - a.points || b.leaves - a.leaves);
   const rarityWinnerId = byRarity[0]?.playerId ?? null;
 
   return { survivorWinnerId, rarityWinnerId };

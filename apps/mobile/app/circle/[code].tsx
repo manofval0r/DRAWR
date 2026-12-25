@@ -9,9 +9,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
   ALL_QUESTION_PACKS,
+  applyCloverReward,
   CachedLeaderboard,
   LOKI_MIN_VP_MULTIPLIER,
   computeBotTurnTiming,
+  planBotAnswer,
+  type BotLevel,
   computeGraceDurationMs,
   computeLokiClockShrinkMs,
   computeMultiplayerVpDeltas,
@@ -28,7 +31,6 @@ import {
   recordQuestionOutcome,
   resolveMatchWinners,
   scoreAnswer,
-  shuffleQuestions,
   type BotPersonaId,
   type BotQuipEvent,
   type CategoryId,
@@ -56,6 +58,7 @@ import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
+import { freshDeck, markQuestionSeen, recentQuestionIds, seenReady } from '../../src/seen-questions';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import {
   getServerWsCandidates,
@@ -174,7 +177,7 @@ export default function CircleBoardScreen() {
   }, [categories, customPack]);
 
   const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
-    shuffleQuestions(filteredPool),
+    freshDeck(filteredPool),
   );
   const [serverPrompt, setServerPrompt] = useState<CuratedQuestion | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
@@ -282,6 +285,10 @@ export default function CircleBoardScreen() {
 
   const currentPrompt =
     serverPrompt ?? shuffledDeck[promptIdx % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+  // Remember what was played on this device so the next deck avoids it.
+  useEffect(() => {
+    if (matchStatus === 'playing') markQuestionSeen(currentPrompt.id);
+  }, [matchStatus, currentPrompt.id]);
   const isHost = Boolean(profile && hostId === profile.playerId);
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && activePlayerId === profile.playerId,
@@ -422,6 +429,7 @@ export default function CircleBoardScreen() {
                   username: p.username,
                   mascot: p.mascot,
                   writeKey: p.writeKey,
+                  recent: recentQuestionIds(),
                 }),
               );
               clearKeepalive();
@@ -466,6 +474,10 @@ export default function CircleBoardScreen() {
                   const snap = data.snapshot;
                   const prevActiveId = activePlayerIdRef.current;
                   setSeats(snap.seats);
+                  // Bonus-time badges read the local leaderboard, so mirror the server's.
+                  lbRef.current = new CachedLeaderboard(snap.standings);
+                  for (const e of snap.standings) lbRef.current.addPoints(e.playerId, e.points);
+                  for (const seat of snap.seats) if (seat.leaves <= 0) lbRef.current.retire(seat.playerId);
                   setHostId(snap.hostId);
                   setMatchStatus(snap.status);
                   if (Array.isArray(snap.config?.categories) && snap.config.categories.length > 0) {
@@ -629,7 +641,7 @@ export default function CircleBoardScreen() {
           }
         };
 
-        void loadSettings(AsyncStorage).then((appSettings) => {
+        void Promise.all([loadSettings(AsyncStorage), seenReady]).then(([appSettings]) => {
           wsCandidates = getServerWsCandidates(appSettings.serverHost);
           activeWsIndex = 0;
           openSocket(wsCandidates[0]!);
@@ -684,7 +696,9 @@ export default function CircleBoardScreen() {
     // In a live room the server seats and plays the bot, so friends stay connected.
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       hapticSelect();
-      wsRef.current.send(JSON.stringify({ type: 'add_bot' }));
+      const level: BotLevel =
+        botDifficulty === 'casual' ? 'rookie' : botDifficulty === 'grandmaster' ? 'loki' : 'valor';
+      wsRef.current.send(JSON.stringify({ type: 'add_bot', level }));
       return;
     }
     const nextBot = EXTRA_BOT_ROSTER.find((b) => !seats.some((s) => s.playerId === b.id));
@@ -768,8 +782,8 @@ export default function CircleBoardScreen() {
       return;
     }
 
-    const freshDeck = shuffleQuestions(filteredPool, currentPrompt?.id);
-    setShuffledDeck(freshDeck);
+    const nextDeck = freshDeck(filteredPool, currentPrompt?.id);
+    setShuffledDeck(nextDeck);
     setPromptIdx(0);
     usedKeysRef.current.clear();
     setDrawnHistory([]);
@@ -785,7 +799,7 @@ export default function CircleBoardScreen() {
     setSayonaraBanner(null);
 
 
-    const firstPrompt = freshDeck[0] ?? currentPrompt;
+    const firstPrompt = nextDeck[0] ?? currentPrompt;
 
     const freshLifecycle = createQuestionLifecycle({
       alivePlayers: seats.length,
@@ -813,6 +827,7 @@ export default function CircleBoardScreen() {
     maxAnswersOverride?: number,
   ) => {
     const alivePlayers = Math.max(2, currentSeats.filter((s) => s.leaves > 0).length);
+    for (const s of seatsRef.current) if (s.leaves <= 0) lbRef.current.retire(s.playerId);
     const hasTop40Bonus = lbRef.current.hasBonusTime(playerId);
     const targetSeat = currentSeats.find((s) => s.playerId === playerId);
 
@@ -971,7 +986,7 @@ export default function CircleBoardScreen() {
         const nextCursor = promptIdx + 1;
         let nextP = shuffledDeck[nextCursor];
         if (!nextP) {
-          const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+          const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
           setShuffledDeck(reshuffled);
           setPromptIdx(0);
           nextP = reshuffled[0]!;
@@ -987,7 +1002,7 @@ export default function CircleBoardScreen() {
           seed: Date.now(),
         });
         setLifecycle(fresh);
-        advanceTurn(fresh, updatedSeats);
+        advanceTurn(fresh, withStreakClovers(updatedSeats));
       } else {
         setLifecycle(nextLifecycle);
         advanceTurn(nextLifecycle, updatedSeats);
@@ -1127,9 +1142,19 @@ export default function CircleBoardScreen() {
       resetSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
     );
     setSeats(resetSeats);
-    setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+    setShuffledDeck(freshDeck(filteredPool, currentPrompt?.id));
     setPromptIdx(0);
     setMatchStatus('waiting');
+  };
+
+  /** A question just expired: players who stayed on top long enough grow a leaf. */
+  const withStreakClovers = (list: PlayerSeat[]) => {
+    for (const s of list) if (s.leaves <= 0) lbRef.current.retire(s.playerId);
+    const rewarded = new Set(lbRef.current.completeQuestionAndCheckStreaks());
+    const next = list.map((s) => (rewarded.has(s.playerId) ? { ...s, leaves: applyCloverReward(s.leaves) } : s));
+    seatsRef.current = next;
+    setSeats(next);
+    return next;
   };
 
   const advanceTurn = (activeLifecycle = lifecycle, seatsOverride?: PlayerSeat[]) => {
@@ -1172,23 +1197,22 @@ export default function CircleBoardScreen() {
       updateBotQuip('bot_turn', { bot: isLokiTurn ? 'loki' : 'valor' });
     }
 
-    const pool = currentPrompt.answers.filter(
-      (a) => !usedKeysRef.current.has(normalizeGuess(a.canonical)),
-    );
-    const tierPool = isLokiTurn
-      ? pool.filter((a) => a.baseRarityScore >= 0.58)
-      : isValorTurn
-        ? pool.filter((a) => a.baseRarityScore <= 0.65)
+    const level: BotLevel = isLokiTurn
+      ? 'loki'
+      : isValorTurn || botDifficulty === 'sharp'
+        ? 'valor'
         : botDifficulty === 'casual'
-          ? pool.filter((a) => a.baseRarityScore <= 0.55)
-          : botDifficulty === 'grandmaster'
-            ? pool.filter((a) => a.baseRarityScore >= 0.6)
-            : pool;
-    const effectivePool = tierPool.length > 0 ? tierPool : pool;
-    const chosen = effectivePool[Math.floor(Math.random() * effectivePool.length)];
+          ? 'rookie'
+          : 'loki';
+    const { answer: chosen } = planBotAnswer({
+      level,
+      answers: currentPrompt.answers,
+      usedKeys: usedKeysRef.current,
+      turnDurationMs: totalTurnMs,
+    });
 
     if (!chosen) {
-      // Let them think and run into grace/timeout naturally when all answers are exhausted
+      // It drew a blank: let the clock run into grace and timeout.
       return;
     }
 
@@ -1370,7 +1394,7 @@ export default function CircleBoardScreen() {
       const nextCursor = promptIdx + 1;
       let nextP = shuffledDeck[nextCursor];
       if (!nextP) {
-        const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+        const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
         setShuffledDeck(reshuffled);
         setPromptIdx(0);
         nextP = reshuffled[0]!;
@@ -1386,7 +1410,7 @@ export default function CircleBoardScreen() {
         seed: Date.now(),
       });
       setLifecycle(fresh);
-      advanceTurn(fresh, updatedSeats);
+      advanceTurn(fresh, withStreakClovers(updatedSeats));
     } else {
       setLifecycle(nextLifecycle);
       advanceTurn(nextLifecycle, updatedSeats);
@@ -1582,7 +1606,7 @@ export default function CircleBoardScreen() {
     const nextCursor = promptIdx + 1;
     let nextP = shuffledDeck[nextCursor];
     if (!nextP) {
-      const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+      const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
       setShuffledDeck(reshuffled);
       setPromptIdx(0);
       nextP = reshuffled[0]!;

@@ -29,7 +29,6 @@ import {
   pickBossRelicChoices,
   pickBotQuip,
   scoreAnswer,
-  shuffleQuestions,
   type BotQuipEvent,
   type CategoryId,
   type CuratedQuestion,
@@ -51,6 +50,7 @@ import {
 import { recordDrawnOnceDiscovery } from '../src/ledger';
 import { recordMatchHistory } from '../src/match-history';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
+import { freshDeck, markQuestionSeen } from '../src/seen-questions';
 import { loadProgressStats, recordDailyStreakRun, recordProgressEvent } from '../src/progress-store';
 import {
   submitDailyScore,
@@ -149,12 +149,12 @@ export default function SoloAfterHoursScreen() {
     return filtered.length > 0 ? filtered : ALL_QUESTION_PACKS;
   }, [selectedCats, customPack]);
   const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
-    shuffleQuestions(filteredPool),
+    freshDeck(filteredPool),
   );
   const [deckCursor, setDeckCursor] = useState(0);
 
   useEffect(() => {
-    setShuffledDeck(shuffleQuestions(filteredPool));
+    setShuffledDeck(freshDeck(filteredPool));
     setDeckCursor(0);
   }, [filteredPool]);
 
@@ -258,6 +258,11 @@ export default function SoloAfterHoursScreen() {
     soloMode === 'daily'
       ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
       : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+  // Remember what was actually played; the daily set is the same for everyone, so it doesn't count.
+  useEffect(() => {
+    if (phaseState === 'playing' && soloMode !== 'daily') markQuestionSeen(currentPrompt.id);
+  }, [phaseState, soloMode, currentPrompt.id]);
+
   const waveSpec = useMemo(
     () => getSoloWaveSpec(wave, bankedMs, currentPrompt.poolSize),
     [wave, bankedMs, currentPrompt.poolSize],
@@ -339,7 +344,7 @@ export default function SoloAfterHoursScreen() {
     setSoloMode(selectedMode);
     let firstPrompt = dailyDeck[0] ?? ALL_QUESTION_PACKS[0]!;
     if (selectedMode === 'endless') {
-      const nextDeck = shuffleQuestions(filteredPool, currentPrompt?.id);
+      const nextDeck = freshDeck(filteredPool, currentPrompt?.id);
       setShuffledDeck(nextDeck);
       setDeckCursor(0);
       firstPrompt = nextDeck[0] ?? ALL_QUESTION_PACKS[0]!;
@@ -580,7 +585,7 @@ export default function SoloAfterHoursScreen() {
     if (soloMode === 'endless') {
       const nextCursor = deckCursor + 1;
       if (nextCursor >= shuffledDeck.length) {
-        const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+        const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
         setShuffledDeck(reshuffled);
         setDeckCursor(0);
         nextPrompt = reshuffled[0] ?? ALL_QUESTION_PACKS[0]!;
