@@ -68,6 +68,8 @@ export function shuffleQuestions(
   pool: CuratedQuestion[],
   avoidFirstId?: string,
   rng: () => number = Math.random,
+  /** Ids already asked, oldest first. Unseen questions come first, then the longest-unseen. */
+  recent: readonly string[] = [],
 ): CuratedQuestion[] {
   const deck = [...pool];
   for (let i = deck.length - 1; i > 0; i--) {
@@ -76,6 +78,8 @@ export function shuffleQuestions(
     deck[i] = deck[j]!;
     deck[j] = tmp;
   }
+  const age = new Map(recent.map((id, i) => [id, i + 1]));
+  deck.sort((a, b) => (age.get(a.id) ?? 0) - (age.get(b.id) ?? 0));
   if (avoidFirstId && deck.length > 1 && deck[0]?.id === avoidFirstId) {
     const swapIdx = 1 + Math.floor(rng() * (deck.length - 1));
     const tmp = deck[0]!;
