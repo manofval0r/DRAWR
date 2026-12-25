@@ -12,7 +12,7 @@ import { Btn, IconBtn, Row, Sheet, T } from './ui';
 
 const SAMPLE = ([['common', 'Shark'], ['common', 'Duck'], ['clever', 'Yak'], ['clever', 'Chipmunk'], ['clever', 'Peacock'], ['obscure', 'Springbok'], ['obscure', 'Skink'], ['phantom', 'Dik-dik'], ['drawn_once', 'Bobolink'], ['obscure', 'Aardvark'], ['phantom', 'Whelk']] as Array<[RarityTier, string]>).map(([tier, word]) => ({ id: word, tier, word }));
 const MENU: Array<[string, string]> = [['Profile', '/profile'], ['Progress', '/progress'], ['Daily leaderboard', '/daily-leaderboard'], ['Your ledger', '/ledger'], ['Pack studio', '/create-pack']];
-const heads = (...i: number[]) => i.map((n) => <Head key={n} i={n} size={i.length > 1 ? 48 : 62} look={n % 2 ? 0.8 : -0.8} up />);
+const heads = (...i: number[]) => i.map((n) => <Head key={n} i={n} size={i.length > 1 ? 42 : 84} look={n % 2 ? 0.8 : -0.8} up />);
 
 export function Field(p: React.ComponentProps<typeof TextInput>) {
   return <TextInput allowFontScaling={false} placeholderTextColor={C.inkSoft} autoCorrect={false} {...p} style={[{ height: 56, borderRadius: 18, borderWidth: 3, borderColor: C.ink, backgroundColor: C.paper, paddingHorizontal: 14, fontFamily: F.bold, fontSize: 20, color: C.ink }, p.style]} />;

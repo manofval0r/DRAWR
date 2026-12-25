@@ -18,7 +18,8 @@ export interface StageProps {
   /** A message is on screen, so the overflow count steps aside. */
   busy?: boolean;
   /** Hides the rarity guide where nothing is scored. */
-  plain?: boolean; dock: React.ReactNode; dockH: number; side?: boolean; panel?: number; top: React.ReactNode; over?: React.ReactNode;
+  plain?: boolean; /** Extra space kept free under the top bar. */
+  headroom?: number; dock: React.ReactNode; dockH: number; side?: boolean; panel?: number; top: React.ReactNode; over?: React.ReactNode;
 }
 
 /** The sky splits into one slice per picked topic. */
@@ -65,8 +66,8 @@ function Player({ p, s, x, look, act }: { p: Seat; s: Sky; x: number; look: numb
 
 export function useSky(p: StageProps) {
   const { W, H, insets, fs, kind } = useScreen(), n = p.seats?.length ?? 0, crowd = p.hideCrowd ? 0 : n, clock = Boolean(p.clock);
-  return useMemo(() => computeSky({ W, H, insets, fs, side: Boolean(p.side), panel: p.panel ?? 0, dock: p.dockH, title: p.title, max: p.max ?? 84, share: p.share ?? 0.72, before: p.beforeH ?? 0, after: p.afterH ?? 0, crowd, crowdSlots: p.ghosts && crowd ? 10 : crowd, sun: clock }),
-    [W, H, insets.top, insets.left, insets.right, insets.bottom, fs, kind, p.side, p.panel, p.dockH, p.title, p.max, p.share, p.beforeH, p.afterH, crowd, p.ghosts, clock]);
+  return useMemo(() => computeSky({ W, H, insets, fs, side: Boolean(p.side), panel: p.panel ?? 0, dock: p.dockH, title: p.title, max: p.max ?? 84, share: p.share ?? 0.72, before: p.beforeH ?? 0, after: p.afterH ?? 0, crowd, crowdSlots: p.ghosts && crowd ? 10 : crowd, sun: clock, headroom: p.headroom }),
+    [W, H, insets.top, insets.left, insets.right, insets.bottom, fs, kind, p.side, p.panel, p.dockH, p.title, p.max, p.share, p.beforeH, p.afterH, crowd, p.ghosts, clock, p.headroom]);
 }
 
 export function Stage(p: StageProps) {
@@ -112,12 +113,13 @@ export function Stage(p: StageProps) {
         <View accessible accessibilityRole="header" accessibilityLabel={p.title}>{s.fit.lines.map((l, i) => <T key={i} s={s.fit.size} lh={s.fit.lineHeight} f={s.fit.font} c={fg} style={{ textAlign: 'center' }} numberOfLines={1}>{l}</T>)}</View>
         {p.after}
       </Animated.View>
+      {/* under the controls, so it never covers them */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: s.oy, borderWidth: 4 + heat * 10, borderColor: C.alarm, opacity: hot && clock ? pulse : 0 }} />
       {p.dock}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         {p.ghosts ? Array.from({ length: 10 - seats.length }, (_, k) => <View key={k} style={{ position: 'absolute', left: x0 + s.slot * (seats.length + k + 0.5) - s.head / 2, top: s.oy - s.head * 0.95 }}><Head i={seats.length + k} size={s.head} ghost /></View>) : null}
         {seats.map((q, i) => <Player key={q.id} p={q} s={s} x={x0 + s.slot * (i + 0.5)} act={i === act && q.lives > 0} look={act < 0 ? 0 : Math.sign(act - i)} />)}
         {sun && clock && !dark ? <Animated.View style={[{ position: 'absolute', left: sun[0] - s.sunR, top: sun[1] - s.sunR, width: s.sunR * 2, height: s.sunR * 2, borderRadius: s.sunR, backgroundColor: clock.last ? C.paper : C.ink, borderWidth: clock.last ? 4 : 0, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' }, scale(1.12 + heat * 0.2)]}><T s={s.sunR * 0.9} f={F.reg} c={clock.last ? C.ink : C.paper}>{clock.secs}</T></Animated.View> : null}
-        <Animated.View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 4 + heat * 10, borderColor: C.alarm, opacity: hot && clock ? pulse : 0 }} />
       </View>
       {p.top}{p.over}
     </View>

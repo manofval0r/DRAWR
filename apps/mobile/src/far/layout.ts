@@ -69,7 +69,7 @@ export function fitText(text: string, width: number, maxH: number, hi: number, m
 
 export interface SkyInput {
   W: number; H: number; insets: Insets; fs: number; side: boolean; panel: number; dock: number;
-  title: string; max: number; share: number; before: number; after: number; crowd: number; crowdSlots: number; sun: boolean;
+  title: string; max: number; share: number; before: number; after: number; crowd: number; crowdSlots: number; sun: boolean; headroom?: number;
 }
 
 export type Sky = ReturnType<typeof computeSky>;
@@ -77,7 +77,7 @@ export type Sky = ReturnType<typeof computeSky>;
 /** Everything is laid out from the bottom up: dock, horizon, players, question, sun, then five bands share the rest. */
 export function computeSky(p: SkyInput) {
   const kind = kindOf(p.W, p.H), FW = p.W - p.panel, il = p.insets.left, ir = p.side ? 0 : p.insets.right;
-  const oy = p.H - p.dock, ox = il + (FW - il - ir) / 2, topB = p.insets.top + (kind === 'wide' ? 66 : 52), sky = Math.max(60, oy - topB);
+  const oy = p.H - p.dock, ox = il + (FW - il - ir) / 2, topB = p.insets.top + (kind === 'wide' ? 66 : 52) + (p.headroom ?? 0), sky = Math.max(60, oy - topB);
   const usable = FW - il - ir - 16, slot = p.crowdSlots ? Math.min(usable / p.crowdSlots, kind === 'wide' ? 128 : 108) : 0;
   const head = p.crowd ? Math.min(kind === 'wide' ? 64 : kind === 'short' ? 40 : 46, slot - 3) : 0;
   const track = p.sun ? (kind === 'short' ? 46 : kind === 'wide' ? 84 : 58) : 0;

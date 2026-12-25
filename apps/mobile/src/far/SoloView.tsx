@@ -15,7 +15,7 @@ export function SoloView(p: SoloViewProps & { history: DrawnWordEntry[] }) {
   const [pickTopics, setPick] = useState(true);
   const marks = useMemo(() => p.history.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: p.username, points: d.points })), [p.history, p.username]);
   if (p.phaseState === 'playing') {
-    const goal = daily ? `Question ${p.wave} of 5` : `${p.wavePoints}/${p.waveQuotaPoints} pts, ${p.waveAnswers}/${p.effectiveMinAnswers} words`;
+    const goal = daily ? `Question ${p.wave} of 5` : `${p.wavePoints}/${p.waveQuotaPoints} pts${panel.W < 430 ? '\n' : ', '}${p.waveAnswers}/${p.effectiveMinAnswers} words`;
     return <><PlayView mine title={daily ? 'Today’s five' : `Wave ${p.wave}${p.isBossWave ? ', boss' : ''}`} sub={goal} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={[{ id: 'me', name: p.username, i: 0, lives: p.leaves, points: p.totalPoints, active: true, me: true }]} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={p.leaves} points={p.totalPoints} draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating}
       notice={p.notice} suggestions={p.suggestions} shake={p.missShakeTrigger} banner={p.sayonaraBanner} onLeave={p.onBack} onSkip={p.onSkipQuestion} onFarewell={p.onSayonara} />
