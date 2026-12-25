@@ -809,6 +809,8 @@ export default function CircleBoardScreen() {
                       );
                     }
                   }
+                } else if (data.type === 'error') {
+                  showTimedRetryNotice(String(data.message));
                 } else if (data.type === 'rating_update') {
                   const mine = (data.deltas as OlaDeltaResult[]).find((d) => d.playerId === p.playerId);
                   if (mine) {
