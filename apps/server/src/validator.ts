@@ -78,6 +78,8 @@ export interface ValidateAnswerInput {
   playerName: string;
   usedCanonicalKeys: ReadonlySet<string>;
   remainingMs: number;
+  /** False for bots: score the answer but leave the global draw ledger alone. */
+  record?: boolean;
 }
 
 export type ValidateAnswerResult =
@@ -281,12 +283,15 @@ export class AnswerValidator {
       return { valid: false, reason: 'duplicate' };
     }
 
-    const { previousDrawCount, firstDrawnBy } = await this.ledger.recordDraw(
-      input.questionId,
-      matched.canonicalKey,
-      input.playerName,
-      matched.canonical,
-    );
+    const { previousDrawCount, firstDrawnBy } =
+      input.record === false
+        ? { previousDrawCount: 1, firstDrawnBy: '' } // a bot never claims a first draw
+        : await this.ledger.recordDraw(
+            input.questionId,
+            matched.canonicalKey,
+            input.playerName,
+            matched.canonical,
+          );
 
     const scored = scoreAnswer({
       baseRarityScore: matched.baseRarityScore,
