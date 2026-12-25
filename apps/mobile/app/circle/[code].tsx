@@ -81,7 +81,7 @@ import {
 import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
-import { recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
+import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import {
@@ -806,6 +806,12 @@ export default function CircleBoardScreen() {
                       );
                     }
                   }
+                } else if (data.type === 'rating_update') {
+                  const mine = (data.deltas as OlaDeltaResult[]).find((d) => d.playerId === p.playerId);
+                  if (mine) {
+                    setMyOlaDelta(mine);
+                    void saveGuestProfile(AsyncStorage, { ...p, ola: mine.nextOla });
+                  }
                 } else if (data.type === 'turn_timeout') {
                   playSound('bell');
                   setLossTrigger((n) => n + 1);
@@ -1325,62 +1331,67 @@ export default function CircleBoardScreen() {
       });
     }
 
-    const deltas = computeMultiplayerVpDeltas(
-      finalSeats.map((s) => ({
-        playerId: s.playerId,
-        currentVp: s.vp ?? s.ola ?? 1200,
-        currentOla: s.ola ?? 1200,
-        matchesPlayed: 5,
-        rarityRank: byRarity.findIndex((x) => x.playerId === s.playerId) + 1,
-        survivalRank: bySurvival.findIndex((x) => x.playerId === s.playerId) + 1,
-        drawnOnceCount: s.playerId === profile?.playerId ? myDrawnOnceCountRef.current : 0,
-        rivalMultiplier: s.playerId === profile?.playerId ? lokiBonusMult : 1,
-      })),
-    );
+    // Live rooms are rated by the server (rating_update).
+    if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
-    if (profile) {
-      const mine = deltas.find((d) => d.playerId === profile.playerId) ?? null;
-      const mySeat = finalSeats.find((s) => s.playerId === profile.playerId);
-      setMyOlaDelta(mine);
-      const nextOla = mine?.nextOla ?? profile.ola;
-      if (mine) {
-        void saveGuestProfile(AsyncStorage, { ...profile, ola: nextOla });
-      }
-      const wonSurv = winners.survivorWinnerId === profile.playerId;
-      const wonRar = winners.rarityWinnerId === profile.playerId;
-      const outcome: MatchOutcomeBadge =
-        wonSurv && wonRar
-          ? 'double_crown'
-          : wonRar
-            ? 'rarity_crown'
-            : wonSurv
-              ? 'last_clover'
-              : 'completed';
-      void recordMatchHistory(AsyncStorage, {
-        mode: 'circle',
-        categories,
-        points: mySeat?.points ?? 0,
-        olaDelta: mine?.delta ?? 0,
-        outcome,
-        topWord: mySeat?.lastWord ?? undefined,
-      }).then((hist) => {
-        void loadSettings(AsyncStorage).then((s) => {
-          void syncGlobalOlaStanding(
-            {
-              playerId: profile.playerId,
-              username: profile.username,
-              ola: nextOla,
-              matchesPlayed: hist.length,
-              doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
-              drawnOnceTotal: myDrawnOnceCountRef.current,
-              writeKey: profile.writeKey,
-            },
-            s.serverHost,
-          );
+    void loadMatchHistory(AsyncStorage).then((past) => {
+      const deltas = computeMultiplayerVpDeltas(
+        finalSeats.map((s) => ({
+          playerId: s.playerId,
+          currentVp: s.vp ?? s.ola ?? 1200,
+          currentOla: s.ola ?? 1200,
+          matchesPlayed: past.length,
+          rarityRank: byRarity.findIndex((x) => x.playerId === s.playerId) + 1,
+          survivalRank: bySurvival.findIndex((x) => x.playerId === s.playerId) + 1,
+          drawnOnceCount: s.playerId === profile?.playerId ? myDrawnOnceCountRef.current : 0,
+          rivalMultiplier: s.playerId === profile?.playerId ? lokiBonusMult : 1,
+        })),
+      );
+
+      if (profile) {
+        const mine = deltas.find((d) => d.playerId === profile.playerId) ?? null;
+        const mySeat = finalSeats.find((s) => s.playerId === profile.playerId);
+        setMyOlaDelta(mine);
+        const nextOla = mine?.nextOla ?? profile.ola;
+        if (mine) {
+          void saveGuestProfile(AsyncStorage, { ...profile, ola: nextOla });
+        }
+        const wonSurv = winners.survivorWinnerId === profile.playerId;
+        const wonRar = winners.rarityWinnerId === profile.playerId;
+        const outcome: MatchOutcomeBadge =
+          wonSurv && wonRar
+            ? 'double_crown'
+            : wonRar
+              ? 'rarity_crown'
+              : wonSurv
+                ? 'last_clover'
+                : 'completed';
+        void recordMatchHistory(AsyncStorage, {
+          mode: 'circle',
+          categories,
+          points: mySeat?.points ?? 0,
+          olaDelta: mine?.delta ?? 0,
+          outcome,
+          topWord: mySeat?.lastWord ?? undefined,
+        }).then((hist) => {
+          void loadSettings(AsyncStorage).then((s) => {
+            void syncGlobalOlaStanding(
+              {
+                playerId: profile.playerId,
+                username: profile.username,
+                ola: nextOla,
+                matchesPlayed: hist.length,
+                doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
+                drawnOnceTotal: myDrawnOnceCountRef.current,
+                writeKey: profile.writeKey,
+              },
+              s.serverHost,
+            );
+          });
         });
-      });
-    }
-    setMatchStatus('finished');
+      }
+      setMatchStatus('finished');
+    });
   };
 
   const handleNextRound = () => {

@@ -1,3 +1,4 @@
+import type { VpDeltaResult } from './ola';
 export type CategoryId =
   | 'sports'
   | 'countries'
@@ -159,6 +160,11 @@ export type ServerMessage =
       isBuzzerBeater?: boolean;
       leavesInkMark?: boolean;
       firstDrawnBy?: string;
+    }
+  | {
+      type: 'rating_update';
+      /** Server-computed; the client only displays and stores it. */
+      deltas: VpDeltaResult[];
     }
   | { type: 'player_eliminated'; playerId: string; reason: 'timeout' | 'no_leaves' }
   | { type: 'host_migrated'; newHostId: string; newHostName: string };

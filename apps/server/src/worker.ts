@@ -26,6 +26,7 @@ import {
   type DrawnOnceLedger,
   type KnowledgeTierStore,
 } from './validator';
+import { rateMatch } from './ratings';
 import { createWikipediaVerifier } from './wikipedia-verifier';
 
 export interface Env {
@@ -236,17 +237,10 @@ const CORS_HEADERS = {
 };
 
 const fallbackDailyBoard = new Map<string, Map<string, DailyLeaderboardEntry>>();
-const fallbackOlaBoard = new Map<string, GlobalOlaEntry>();
 
 function sortDailyEntries(entries: DailyLeaderboardEntry[]): DailyLeaderboardEntry[] {
   return [...entries].sort(
     (a, b) => b.score - a.score || b.leavesLeft - a.leavesLeft || a.submittedAt - b.submittedAt,
-  );
-}
-
-function sortOlaEntries(entries: GlobalOlaEntry[]): GlobalOlaEntry[] {
-  return [...entries].sort(
-    (a, b) => b.ola - a.ola || b.doubleCrowns - a.doubleCrowns || b.updatedAt - a.updatedAt,
   );
 }
 
@@ -372,17 +366,19 @@ export default {
         if (playerId.length < 3 || playerId.length > 64) {
           return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
         const entryDate = String(payload?.dateKey || dateKey).slice(0, 10);
         // One day either side of UTC today covers slow submissions and clock skew.
         const dayOffset = Math.abs(Date.parse(entryDate) - Date.parse(new Date().toISOString().slice(0, 10)));
-        if (!Array.isArray(payload?.answers) || !(dayOffset <= 86_400_000) || !Number.isFinite(rawRating) || rawRating > 5000) {
+        if (!Array.isArray(payload?.answers) || !(dayOffset <= 86_400_000)) {
           return Response.json({ error: 'invalid score payload' }, { status: 400, headers: CORS_HEADERS });
         }
         if (!(await mayWriteAs(env, playerId, payload.writeKey))) {
           return Response.json({ error: 'player belongs to another device' }, { status: 403, headers: CORS_HEADERS });
         }
-        const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
+        const stored = await env.DEEPCUT_DB?.prepare('SELECT ola FROM ola_rankings WHERE player_id = ?')
+          .bind(playerId)
+          .first<{ ola: number }>();
+        const rating = stored?.ola ?? DEFAULT_STARTING_VP;
         const entry: DailyLeaderboardEntry = {
           dateKey: entryDate,
           playerId,
@@ -495,10 +491,7 @@ export default {
           }));
           return Response.json({ entries }, { headers: CORS_HEADERS });
         }
-        return Response.json(
-          { entries: sortOlaEntries(Array.from(fallbackOlaBoard.values())).slice(0, 50) },
-          { headers: CORS_HEADERS },
-        );
+        return Response.json({ entries: [] }, { headers: CORS_HEADERS });
       }
 
       if (request.method === 'POST') {
@@ -507,52 +500,16 @@ export default {
         if (playerId.length < 3 || playerId.length > 64) {
           return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
-        if (!Number.isFinite(rawRating) || rawRating < 0 || rawRating > 5000) {
-          return Response.json({ error: 'invalid vp payload' }, { status: 400, headers: CORS_HEADERS });
-        }
         if (!(await mayWriteAs(env, playerId, (payload as { writeKey?: unknown } | null)?.writeKey))) {
           return Response.json({ error: 'player belongs to another device' }, { status: 403, headers: CORS_HEADERS });
         }
-        const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
-        const matchesPlayed = Math.min(50_000, Math.max(0, Math.floor(Number(payload?.matchesPlayed ?? 1))));
-        const entry: GlobalOlaEntry = {
-          playerId,
-          username: String(payload?.username || 'DeskPlayer').trim().slice(0, 20),
-          vp: rating,
-          ola: rating,
-          matchesPlayed,
-          doubleCrowns: Math.min(matchesPlayed, Math.max(0, Math.floor(Number(payload?.doubleCrowns ?? 0)))),
-          drawnOnceTotal: Math.min(10_000, Math.max(0, Math.floor(Number(payload?.drawnOnceTotal ?? 0)))),
-          updatedAt: Date.now(),
-        };
-
+        // Ratings and records come only from matches the server ran; a client may only rename its row.
+        const username = String(payload?.username || 'DeskPlayer').trim().slice(0, 20);
         if (env.DEEPCUT_DB) {
-          await env.DEEPCUT_DB.prepare(
-            `INSERT INTO ola_rankings (player_id, username, ola, matches_played, double_crowns, drawn_once_total, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(player_id) DO UPDATE SET
-               username = excluded.username,
-               ola = excluded.ola,
-               matches_played = MAX(ola_rankings.matches_played, excluded.matches_played),
-               double_crowns = MAX(ola_rankings.double_crowns, excluded.double_crowns),
-               drawn_once_total = MAX(ola_rankings.drawn_once_total, excluded.drawn_once_total),
-               updated_at = excluded.updated_at`,
-          )
-            .bind(
-              entry.playerId,
-              entry.username,
-              entry.ola,
-              entry.matchesPlayed,
-              entry.doubleCrowns,
-              entry.drawnOnceTotal,
-              entry.updatedAt,
-            )
+          await env.DEEPCUT_DB.prepare('UPDATE ola_rankings SET username = ? WHERE player_id = ?')
+            .bind(username, playerId)
             .run();
-          return Response.json({ ok: true }, { headers: CORS_HEADERS });
         }
-
-        fallbackOlaBoard.set(entry.playerId, entry);
         return Response.json({ ok: true }, { headers: CORS_HEADERS });
       }
     }
@@ -801,6 +758,7 @@ export class CircleRoomDO {
       eliminated: res.eliminated,
       remainingLeaves: res.remainingLeaves,
     });
+    await this.rateIfFinished();
     this.broadcast({ type: 'room_state', snapshot: this.engine.getSnapshot() });
     void this.syncLobby();
   }
@@ -826,8 +784,21 @@ export class CircleRoomDO {
       leavesInkMark: result.valid ? result.leavesInkMark : undefined,
       firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
     });
+    await this.rateIfFinished();
     this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
     void this.syncLobby();
+  }
+
+  private ratedMatch = 0;
+
+  private async rateIfFinished(): Promise<void> {
+    const engine = this.engine;
+    if (!engine || engine.matchNumber === this.ratedMatch) return;
+    const snap = engine.getSnapshot();
+    if (snap.status !== 'finished') return;
+    this.ratedMatch = engine.matchNumber;
+    const deltas = await rateMatch(this.env.DEEPCUT_DB, snap).catch(() => []);
+    if (deltas.length > 0) this.broadcast({ type: 'rating_update', deltas });
   }
 
   private broadcast(payload: unknown): void {
