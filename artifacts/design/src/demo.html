@@ -47,7 +47,7 @@ svg{display:block}
 #field .hand{stroke:var(--ink);stroke-width:3}
 #marks,#crowd,#fx,#ui{inset:0;pointer-events:none}
 #ui>*{position:absolute;pointer-events:auto}
-.lane{position:absolute;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;transition:color .3s}
+.lane{display:flex;gap:5px;align-items:center;position:absolute;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;transition:color .3s}
 .wide .lane{font-size:15px}.wide .mk{font-size:16.5px}.wide .nm{font-size:16px}.wide .now{font-size:1.2em}.once .lane{color:#fff}
 .mk{position:absolute;display:flex;align-items:center;gap:5px;height:26px;white-space:nowrap;font-size:14px;font-weight:600;transition:left .45s var(--ease),top .45s var(--ease),opacity .25s}
 .mk svg{flex:none}.mk span{overflow:hidden;text-overflow:ellipsis}
@@ -77,7 +77,11 @@ svg{display:block}
 .b.w{background:var(--key);color:var(--ink)}
 .b.go{background:var(--sun);color:var(--ink)}
 .b[disabled]{background:var(--key);color:var(--ink-soft);cursor:default;filter:none}
-.f1{flex:1 1 0}.fill{flex:1;align-items:stretch}.fill .b{border-radius:28px;font-size:1.15em}
+.f1{flex:1 1 0}.fill{flex:1;align-items:stretch}.art{display:none}.fill .b{border-radius:26px;font-size:1.15em;position:relative;overflow:hidden;align-items:flex-start;justify-content:flex-start;text-align:left;padding:14px 16px}
+.fill .art{position:absolute;left:14px;right:8px;bottom:-1px;display:flex;gap:4px;align-items:flex-end}.fill .art div{width:clamp(34px,28%,60px)}.fill .art>svg{margin-bottom:12px;flex:0 1 24px}
+.hot .dock{background:#FFD0C4}.short.hot .dock{background:#FFD0C4!important}.sheet>.b:last-child{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 8px #fff}.hot .k{background:#fff}.hot .half{background:none}.hot .in{border-color:#C8321A;border-width:5px}
+#ghost{position:absolute;width:800px;display:grid;place-items:center;font:900 300px/1 Anybody;color:#1B1730;opacity:.13;pointer-events:none}
+.tk{width:100%;height:48px;display:flex;flex-direction:column;justify-content:center;line-height:1.2;white-space:nowrap}.tk b,.tk span{overflow:hidden;text-overflow:ellipsis}.tk span{font-size:13px;font-weight:600}
 .in{flex:1;height:56px;border-radius:18px;border:3px solid var(--ink);background:#fff;padding:0 14px;font-size:1.2em;font-weight:600;width:100%;user-select:text;-webkit-user-select:text}
 .in::placeholder{color:var(--ink-soft);opacity:1;font-weight:500}
 .in:focus{outline:0;box-shadow:0 0 0 4px var(--sun)}
@@ -100,7 +104,7 @@ svg{display:block}
 .nm{position:absolute;font-size:14px;line-height:18px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .nm.a{font-weight:800}
 
-.pane{background:#fff;overflow-y:auto;overscroll-behavior:contain}
+.dock .pane{padding-bottom:26px;mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}.pane{background:#fff;overflow-y:auto;overscroll-behavior:contain}
 .tiles{display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 .big .tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .tile{min-height:60px;border-radius:18px;background:var(--key);display:flex;align-items:center;gap:10px;padding:6px 12px 6px 8px;font-weight:700;text-align:left;transition:transform .12s,background .2s,color .2s;line-height:1.1}
@@ -138,7 +142,7 @@ h2{font:800 1.45em/1.1 Anybody;margin:0}
 </div>
 <div id="wrap"><div id="stage"><div class="app" id="app">
  <svg id="field" aria-hidden="true"></svg>
- <div id="marks" aria-hidden="true"></div><div id="ui"></div><div id="crowd" aria-hidden="true"></div>
+ <div id="ghost" aria-hidden="true"></div><div id="marks" aria-hidden="true"></div><div id="ui"></div><div id="crowd" aria-hidden="true"></div>
  <div id="fx" aria-hidden="true"></div>
 </div><div id="notch"></div><div id="probe" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div></div></div>
 <div class="sr" aria-live="polite" id="live"></div>
