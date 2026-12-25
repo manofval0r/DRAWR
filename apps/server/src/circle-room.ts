@@ -1,6 +1,7 @@
 import {
   CachedLeaderboard,
   DEFAULT_STARTING_VP,
+  DIFFICULTY_CLOCK,
   STARTING_CLOVER_LEAVES,
   applyCloverReward,
   BOT_LEVELS,
@@ -313,6 +314,9 @@ export class CircleRoomEngine {
     const cap = validateCircleCapacity(nextMin, nextMax);
     if (!cap.valid) return { ok: false, reason: cap.reason };
 
+    if (patch.difficulty !== undefined && !Object.hasOwn(DIFFICULTY_CLOCK, patch.difficulty)) {
+      return { ok: false, reason: 'Unknown difficulty.' };
+    }
     this.config = { ...this.config, ...patch };
     return { ok: true };
   }
@@ -678,11 +682,15 @@ export class CircleRoomEngine {
       alivePlayers,
       hasTop40Bonus,
     });
-    this.turnDurationMs = plan.turnDurationMs;
+    this.turnDurationMs = Math.round(plan.turnDurationMs * this.clockScale());
     this.graceDurationMs = computeGraceDurationMs({
       leaves: activeSeat?.leaves ?? 1,
       hasTop40Bonus,
     });
+  }
+
+  private clockScale(): number {
+    return DIFFICULTY_CLOCK[this.config.difficulty ?? 'standard'];
   }
 
   private nextSeed(): number {
