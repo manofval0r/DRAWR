@@ -5,7 +5,6 @@ export interface PerkThresholds {
   rank2StreakNeeded: number | null;
 }
 
-export const TOP_40_BONUS_TIME_MS = 2_500;
 export const STARTING_CLOVER_LEAVES = 3;
 
 export function getPerkThresholds(totalPlayers: number): PerkThresholds {
