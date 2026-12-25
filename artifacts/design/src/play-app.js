@@ -3,6 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { chro
 const [, , root, out, host] = process.argv, T = { '.js': 'text/javascript', '.html': 'text/html', '.ttf': 'font/ttf' };
 const KEY = JSON.parse(fs.readFileSync(process.argv[5], 'utf8')); // question text -> answers
 const GUESS = ['Brazil', 'France', 'Nigeria', 'Chad', 'Peru', 'Mali', 'Japan', 'Nile', 'Amazon', 'Paris', 'Kenya', 'Andorra', 'Bhutan', 'Eritrea', 'India', 'China', 'Canada', 'Mexico', 'Italy', 'Egypt', 'Oman', 'Iran', 'Cuba', 'Fiji', 'Nauru', 'Tuvalu', 'Samoa', 'Togo', 'Laos', 'Niger', 'Everest', 'Texas', 'London', 'Lagos', 'Cairo', 'Nairobi', 'Sahara', 'Austria', 'Bolivia', 'Mongolia', 'Argentina', 'Ghana', 'Germany', 'Spain', 'Russia', 'Turkey', 'Greece', 'Norway'];
+const ONLY = process.argv[6]; // 'duel' runs just the practice matches
 const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html'); r.setHeader('content-type', T[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(0, async () => {
   const b = await chromium.launch(), base = `http://localhost:${srv.address().port}`, errs = [];
   const open = async (w, h, url) => { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 900, isMobile: w < 900, serviceWorkers: 'block' }); await c.route((u) => !['localhost', '127.0.0.1'].includes(u.hostname), (r) => r.abort());
@@ -22,6 +23,6 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
     for (let i = 0; i < 160; i++) { if (await btn(p, 'Rematch').count()) break; const seen = await taken(p).catch(() => 0); if (seen && !shot && !(await p.getByLabel('Your answer').count())) { shot = 1; await p.screenshot({ path: `${out}/duel-${w}-wait.png` }); }
       if (await p.getByLabel('Your answer').count()) { await btn(p, 'Leave or skip').click(); if (await btn(p, /^Skip/).count()) await btn(p, /^Skip/).click(); else await btn(p, 'Back to the game').click(); await p.waitForTimeout(500); } else await p.waitForTimeout(150); }
     await p.waitForTimeout(900); await p.screenshot({ path: `${out}/duel-${w}-over.png` }); };
-  await Promise.all([...[[390, 844], [667, 375], [1440, 900]].map(([w, h]) => duel(w, h).catch((e) => console.log('DUEL', w, e.message.slice(0, 200)))), solo().catch((e) => console.log('SOLO', e.message.slice(0, 200))), room().catch((e) => console.log('ROOM', e.message.slice(0, 200)))]);
+  await Promise.all([...[[390, 844], [667, 375], [1440, 900]].map(([w, h]) => duel(w, h).catch((e) => console.log('DUEL', w, e.message.slice(0, 700)))), ...(ONLY ? [] : [solo().catch((e) => console.log('SOLO', e.message.slice(0, 200))), room().catch((e) => console.log('ROOM', e.message.slice(0, 200)))])]);
   console.log('errors', errs); await b.close(); srv.close();
 });

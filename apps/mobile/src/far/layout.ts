@@ -86,9 +86,9 @@ export function computeSky(p: SkyInput) {
   const fit = fitText(p.title, hw, Math.max(22, sky * p.share - rest - track * 0.5), Math.min(p.max, kind === 'short' ? 44 : kind === 'tall' ? 76 : 180), kind === 'short' ? 3 : 6);
   const hh = Math.min(fit.height + rest, sky - track), ry0 = Math.min(hh + (kind === 'wide' ? 34 : 16), Math.max(hh, sky - track - 10)), rx0 = Math.max(hw * 0.5 + 30, FW * (kind === 'wide' ? 0.36 : 0.56));
   const step = Math.max(6, (sky - ry0 - track + (kind === 'wide' ? 40 : 16)) / 5), stepx = Math.max(step * 1.35, FW * 0.07);
-  const textTop = oy - hh + p.before;
+  const wide = Math.max(fit.width, p.before ? hw : 0); // art above the question counts as part of it
   return { kind, W: p.W, H: p.H, FW, il, ir, ox, oy, topB, slot, head, track, sunR: track * 0.44, fit, hw, hh, rx0, ry0, step, stepx, sun: p.sun, fs: p.fs,
-    hill: [ox - hw / 2, oy - hh - 3, ox + hw / 2, oy] as Box, text: { x0: ox - fit.width / 2, x1: ox + fit.width / 2, y: textTop } };
+    hill: [ox - hw / 2, oy - hh - 3, ox + hw / 2, oy] as Box, text: { x0: ox - wide / 2, x1: ox + wide / 2, y: oy - hh } };
 }
 
 export const lane = (s: Sky, i: number) => ({ rx: s.rx0 + s.track * 0.9 + (i + 0.5) * s.stepx, ry: s.ry0 + s.track + (i + 0.5) * s.step });

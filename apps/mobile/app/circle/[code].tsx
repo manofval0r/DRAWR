@@ -54,7 +54,6 @@ import {
 } from '../../src/custom-packs';
 import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
-import { DEFAULT_LOCKER, loadLockerSelection } from '../../src/locker';
 import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
@@ -221,7 +220,6 @@ export default function CircleBoardScreen() {
   const [showStandingsDrawer, setShowStandingsDrawer] = useState(false);
   const [] = useState<'standings' | 'history'>('standings');
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
-  const [, setLocker] = useState(DEFAULT_LOCKER);
   const [reactions, setReactions] = useState<ActiveReactionBurst[]>([]);
   const lastPromptIdRef = useRef<string | null>(null);
   const questionNumberRef = useRef<number>(1);
@@ -315,7 +313,6 @@ export default function CircleBoardScreen() {
         startBgm(s.bgmTrack);
       }
     });
-    void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
 

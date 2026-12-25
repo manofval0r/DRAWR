@@ -5,7 +5,6 @@ import { Head } from '../src/far/art';
 import { F } from '../src/far/tokens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ScrollView,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -14,7 +13,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DailyLeaderboardEntry, DailyStreakState, GlobalOlaEntry } from '@deepcut/shared';
 import { EMPTY_DAILY_STREAK, getEffectiveDailyStreak, getOlaRank } from '@deepcut/shared';
 import { hapticSelect } from '../src/haptics';
-import { DEFAULT_LOCKER, loadLockerSelection } from '../src/locker';
 import { loadGuestProfile, type GuestProfile } from '../src/profile';
 import { loadDailyStreak } from '../src/progress-store';
 import { fetchDailyLeaderboard, fetchGlobalOlaLeaderboard } from '../src/server-client';
@@ -39,7 +37,6 @@ export default function DailyLeaderboardScreen() {
 
   const [tab, setTab] = useState<'daily' | 'ola'>('daily');
   const [profile, setProfile] = useState<GuestProfile | null>(null);
-  const [, setLocker] = useState(DEFAULT_LOCKER);
   const [streakState, setStreakState] = useState<DailyStreakState>(EMPTY_DAILY_STREAK);
   const [entries, setEntries] = useState<DailyLeaderboardEntry[]>([]);
   const [olaEntries, setOlaEntries] = useState<GlobalOlaEntry[]>([]);
@@ -69,7 +66,6 @@ export default function DailyLeaderboardScreen() {
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
-    void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadDailyStreak(AsyncStorage).then(setStreakState);
     void refresh();
   }, [refresh]);
@@ -116,11 +112,11 @@ export default function DailyLeaderboardScreen() {
 
   const shown = tab === 'daily' ? entries.length : olaEntries.length;
   return (
-    <Page title={tab === 'ola' ? 'Top ratings' : isTodaySelected ? 'Today’s five' : selectedDateOption.label} sub={effectiveStreak.activeStreak > 0 ? `${effectiveStreak.activeStreak}-day streak${effectiveStreak.protectedByFreeze ? ', kept by a freeze' : ''}` : 'Five questions, the same for everyone'} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+    <Page seats={tab === 'daily' && entries.length ? entries.slice(0, 6).map((e, i) => ({ id: e.playerId, name: e.username, i: i + 1, lives: 3, active: i === 0, me: profile?.playerId === e.playerId })) : undefined} title={tab === 'ola' ? 'Top ratings' : isTodaySelected ? 'Today’s five' : selectedDateOption.label} sub={effectiveStreak.activeStreak > 0 ? `${effectiveStreak.activeStreak}-day streak${effectiveStreak.protectedByFreeze ? ', kept by a freeze' : ''}` : 'Five questions, the same for everyone'} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       right={<Btn tone="soft" label={loading ? 'Checking' : 'Refresh'} onPress={() => void refresh()} />}
       foot={<>{challengeEntry && tab === 'daily' ? <Btn grow tone="soft" label={challengeNotice ?? (myDailyEntry ? `Challenge: beat my ${myDailyEntry.score}` : `Challenge: beat ${challengeEntry.score}`)} onPress={() => void handleShareChallenge(challengeEntry)} /> : null}<Btn grow label={isTodaySelected ? 'Play today’s five' : `Play ${selectedDateOption.label}`} onPress={handlePlaySelectedDaily} /></>}>
       <Choice label="Show" value={tab} options={[['daily', 'Daily scores'], ['ola', 'Ratings']]} onPick={setTab} />
-      {tab === 'daily' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>{archiveDates.map((d) => <Btn key={d.dateKey} tone={d.dateKey === selectedDateKey ? 'ink' : 'soft'} label={d.label} onPress={() => setSelectedDateKey(d.dateKey)} />)}</ScrollView> : null}
+      {tab === 'daily' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{archiveDates.map((d) => <Btn key={d.dateKey} tone={d.dateKey === selectedDateKey ? 'ink' : 'soft'} label={d.label} onPress={() => setSelectedDateKey(d.dateKey)} />)}</View> : null}
       {!live && !loading ? <Note>Can’t reach the server right now. Refresh to try again.</Note> : null}
       {shown === 0 ? <Note>{loading ? 'Loading…' : tab === 'ola' ? 'No ratings yet. Finish a game to be the first.' : isTodaySelected ? 'No scores yet today. Yours could be first.' : 'Nobody played this one.'}</Note>
         : tab === 'daily' ? entries.map((e, n) => <Line key={e.playerId} art={<Rank n={n} />} title={`${e.username}${profile?.playerId === e.playerId ? ' (you)' : ''}`} meta={`${e.leavesLeft} ${e.leavesLeft === 1 ? 'leaf' : 'leaves'} left${e.drawnOnceCount > 0 ? `, ${e.drawnOnceCount} Drawn Once` : ''}`} value={e.score} />)

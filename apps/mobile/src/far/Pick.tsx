@@ -1,10 +1,10 @@
 import React from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import type { CategoryId } from '@deepcut/shared';
 import { Glyph, Icon } from './art';
 import { Stage } from './Stage';
 import { C, CAT_LABEL, CAT_ORDER, F } from './tokens';
-import { Btn, IconBtn, MuteBtn, Row, T, Tap, useScreen } from './ui';
+import { Btn, IconBtn, MuteBtn, Row, Scroll, T, Tap, useScreen } from './ui';
 
 /** Panel geometry shared by every screen that is not a live turn: side by side when short (and when wide, if asked), stacked otherwise. */
 export function usePanel(wideSide = false) {
@@ -33,7 +33,7 @@ export function TopBar({ p, left, right, mid }: { p: Panel; left?: React.ReactNo
 export function Tiles({ picked, onToggle, wide }: { picked: CategoryId[]; onToggle: (c: CategoryId) => void; wide?: boolean }) {
   const { fs } = useScreen(), one = fs > 1.2;
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, paddingBottom: 14 }}>
+    <Scroll><View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
       {CAT_ORDER.map((c) => {
         const on = picked.includes(c), size = wide ? 52 : 42;
         return (
@@ -45,7 +45,7 @@ export function Tiles({ picked, onToggle, wide }: { picked: CategoryId[]; onTogg
           </View>
         );
       })}
-    </ScrollView>
+    </View></Scroll>
   );
 }
 

@@ -8,17 +8,14 @@ import {
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadDrawnOnceLedger, type DrawnOnceDiscovery } from '../src/ledger';
-import { DEFAULT_LOCKER, loadLockerSelection } from '../src/locker';
 
 export default function DrawnOnceLedgerScreen() {
   const router = useRouter();
   useWindowDimensions();
   const [entries, setEntries] = useState<DrawnOnceDiscovery[]>([]);
-  const [, setLocker] = useState(DEFAULT_LOCKER);
 
   useEffect(() => {
     void loadDrawnOnceLedger(AsyncStorage).then(setEntries);
-    void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
   const navigateBack = useCallback(() => {

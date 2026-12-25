@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, Easing, Modal, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hapticSelect } from '../haptics';
 import { loadSettings, saveSettings } from '../settings';
-import { isSoundEnabled, playSound, setSoundEnabled } from '../sound';
+import { isSoundEnabled, playSound, setSoundEnabled, subscribeSound } from '../sound';
 import { Icon, type IconName } from './art';
 import { kindOf } from './layout';
 import { C, F, type Font } from './tokens';
@@ -60,9 +61,9 @@ export const IconBtn = ({ name, label, onPress, color, on }: { name: IconName; l
 );
 
 export function MuteBtn({ color }: { color?: string }) {
-  const [on, set] = useState(isSoundEnabled);
+  const on = useSyncExternalStore(subscribeSound, isSoundEnabled, isSoundEnabled);
   return <IconBtn name={on ? 'sound' : 'mute'} color={color} label={on ? 'Turn sound off' : 'Turn sound on'} onPress={() => {
-    setSoundEnabled(!on); set(!on);
+    setSoundEnabled(!on);
     void loadSettings(AsyncStorage).then((s) => saveSettings(AsyncStorage, { ...s, soundEnabled: !on })).catch(() => {});
   }} />;
 }
@@ -71,14 +72,14 @@ export function MuteBtn({ color }: { color?: string }) {
 export function Sheet({ title, onClose, children, foot, input }: { title: string; onClose: () => void; children?: React.ReactNode; foot?: React.ReactNode; input?: boolean }) {
   const { W, H, insets, kind, fs } = useScreen(), v = useRef(new Animated.Value(0)).current, still = useReducedMotion();
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: still ? 0 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(); }, [v, still]);
-  const tall = kind === 'tall', top = input && !native ? true : input;
+  const tall = kind === 'tall', top = input;
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: top ? 'flex-start' : tall ? 'flex-end' : 'center', alignItems: 'center', paddingTop: tall ? 0 : 8, paddingBottom: tall ? 0 : 8 }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(27,23,48,0.45)' }]} />
         <Animated.View accessibilityViewIsModal style={{ backgroundColor: C.paper, width: tall ? W : Math.min(kind === 'short' ? 520 : 460, W - insets.left - insets.right - 24), maxHeight: tall ? H * 0.86 : H - 16, borderRadius: 26, borderBottomLeftRadius: tall && !top ? 0 : 26, borderBottomRightRadius: tall && !top ? 0 : 26, padding: 18, paddingTop: tall && top ? insets.top + 12 : 18, paddingBottom: tall && !top ? Math.max(insets.bottom, 18) : 18, gap: 12, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [top ? -40 : 40, 0] }) }] }}>
           <T s={23 * fs} f={F.reg} accessibilityRole="header">{title}</T>
-          {children ? <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">{children}</ScrollView> : null}
+          {children ? <Scroll shrink gap={10}>{children}</Scroll> : null}
           {foot}
         </Animated.View>
       </View>
@@ -86,3 +87,17 @@ export function Sheet({ title, onClose, children, foot, input }: { title: string
   );
 }
 export const Row = ({ children, grow, gap = 8 }: { children: React.ReactNode; grow?: boolean; gap?: number }) => <View style={[{ flexDirection: 'row', gap }, grow && { flex: 1, alignItems: 'stretch' }]}>{children}</View>;
+
+/** A scroll area that shows there is more below: the last row fades out until you reach the end. */
+export function Scroll({ children, gap = 0, shrink }: { children: React.ReactNode; gap?: number; shrink?: boolean }) {
+  const [box, setBox] = useState(0), [content, setContent] = useState(0), [y, setY] = useState(0), more = content - box - y > 8;
+  return (
+    <View style={shrink ? { flexShrink: 1 } : { flex: 1 }}>
+      <ScrollView style={shrink ? { flexShrink: 1 } : { flex: 1 }} contentContainerStyle={{ gap, paddingBottom: 14 }} keyboardShouldPersistTaps="handled" scrollEventThrottle={64}
+        onLayout={(e) => setBox(e.nativeEvent.layout.height)} onContentSizeChange={(_, h) => setContent(h)} onScroll={(e) => setY(e.nativeEvent.contentOffset.y)}>{children}</ScrollView>
+      {more ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, justifyContent: 'flex-end', alignItems: 'center' }}>
+        <Svg width="100%" height={40} style={StyleSheet.absoluteFill}><Defs><LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.paper} stopOpacity={0} /><Stop offset="1" stopColor={C.paper} stopOpacity={1} /></LinearGradient></Defs><Rect width="100%" height={40} fill="url(#fade)" /></Svg>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><Icon name="down" size={18} color={C.paper} /></View></View> : null}
+    </View>
+  );
+}

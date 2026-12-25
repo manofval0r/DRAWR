@@ -18,19 +18,16 @@ import {
 } from '@deepcut/shared';
 import { loadGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats } from '../src/progress-store';
-import { DEFAULT_LOCKER, loadLockerSelection } from '../src/locker';
 
 export default function ProgressAndAchievementsScreen() {
   const router = useRouter();
   useWindowDimensions();
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [stats, setStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
-  const [, setLocker] = useState(DEFAULT_LOCKER);
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadProgressStats(AsyncStorage).then(setStats);
-    void loadLockerSelection(AsyncStorage).then(setLocker);
   }, []);
 
   const navigateBack = useCallback(() => {

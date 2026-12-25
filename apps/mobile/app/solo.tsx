@@ -49,7 +49,6 @@ import {
   type CustomPromptPack,
 } from '../src/custom-packs';
 import { recordDrawnOnceDiscovery } from '../src/ledger';
-import { DEFAULT_LOCKER, loadLockerSelection } from '../src/locker';
 import { recordMatchHistory } from '../src/match-history';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
 import { loadProgressStats, recordDailyStreakRun, recordProgressEvent } from '../src/progress-store';
@@ -160,7 +159,6 @@ export default function SoloAfterHoursScreen() {
   }, [filteredPool]);
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
-  const [, setLocker] = useState(DEFAULT_LOCKER);
   const [, setProgressStats] = useState<PlayerProgressStats>(EMPTY_PROGRESS_STATS);
   const [ghost, setGhost] = useState<SoloGhostRun | null>(null);
   const [soloMode, setSoloMode] = useState<'endless' | 'daily'>(
@@ -299,7 +297,6 @@ export default function SoloAfterHoursScreen() {
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then(setProfile);
     void loadProgressStats(AsyncStorage).then(setProgressStats);
-    void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadSettings(AsyncStorage).then((s) => {
       serverHostRef.current = s.serverHost;
       setTypingAssist(s.typingAssist);
