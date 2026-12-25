@@ -3,9 +3,11 @@ import {
   DEFAULT_STARTING_VP,
   STARTING_CLOVER_LEAVES,
   applyCloverReward,
+  computeBotTurnTiming,
   computeGraceDurationMs,
   computeTurnTimerPlan,
   createQuestionLifecycle,
+  normalizeGuess,
   pickNextTurnPlayer,
   recordQuestionMiss,
   recordQuestionOutcome,
@@ -69,6 +71,18 @@ export interface RoomSnapshot {
 
 /** Network slack after the grace deadline before a submission counts as late. */
 export const SUBMIT_LENIENCY_MS = 350;
+
+const BOT_NAMES = ['Valor', 'Kofi', 'Nadia', 'Sam', 'Bola', 'Zara', 'Dev', 'Maya', 'Leo'];
+const BOT_MISS_RATE = 0.18;
+export const isBotId = (playerId: string) => playerId.startsWith('bot_');
+
+export interface BotMove {
+  turnId: number;
+  playerId: string;
+  delayMs: number;
+  /** Null: the bot draws a blank and lets the clock run out. */
+  answer: string | null;
+}
 
 export class CircleRoomEngine {
   private config: CircleConfig;
@@ -172,6 +186,35 @@ export class CircleRoomEngine {
     return { ok: true, role: 'player' };
   }
 
+  addBot(requesterId: string, now = Date.now()): { ok: boolean; reason?: string } {
+    if (this.status !== 'waiting') return { ok: false, reason: 'Bots join from the lobby.' };
+    if (requesterId !== this.hostId) return { ok: false, reason: 'Only the host can add bots.' };
+    const name = BOT_NAMES.find((n) => !this.seats.some((s) => s.playerId === `bot_${n.toLowerCase()}`));
+    if (!name) return { ok: false, reason: 'No bots left.' };
+    const res = this.join({ playerId: `bot_${name.toLowerCase()}`, username: name, mascot: 'owl' }, now);
+    return { ok: res.ok, reason: res.reason };
+  }
+
+  /** What the active bot will do this turn; null when it is a person's turn. */
+  planBotMove(random: () => number = Math.random): BotMove | null {
+    const playerId = this.activePlayerId;
+    if (this.status !== 'playing' || !playerId || !isBotId(playerId) || !this.currentQuestion) return null;
+    const open = this.currentQuestion.answers.filter((a) => !this.usedCanonicalKeys.has(normalizeGuess(a.canonical)));
+    const everyday = open.filter((a) => a.baseRarityScore <= 0.65);
+    const pool = everyday.length > 0 ? everyday : open;
+    const pick = random() < BOT_MISS_RATE ? undefined : pool[Math.floor(random() * pool.length)];
+    const timing = computeBotTurnTiming({
+      bot: 'other',
+      answerLength: pick?.canonical.length ?? 8,
+      turnDurationMs: this.turnDurationMs,
+    });
+    // Random hesitation on top of typing time so bots don't answer like clockwork.
+    const delayMs = Math.round(
+      Math.min(this.turnDurationMs * 0.85, timing.totalEstimatedMs + random() * random() * 8_000),
+    );
+    return { turnId: this.turnId, playerId, delayMs, answer: pick?.canonical ?? null };
+  }
+
   kickPlayer(requesterId: string, targetPlayerId: string): { ok: boolean; reason?: string } {
     if (this.status !== 'waiting') {
       return { ok: false, reason: 'Can only remove seats while waiting in lobby.' };
@@ -199,7 +242,7 @@ export class CircleRoomEngine {
     seat.connected = false;
 
     if (this.hostId === playerId) {
-      const nextHostId = transferHostFifo(this.seats, this.hostId, {
+      const nextHostId = transferHostFifo(this.seats.filter((s) => !isBotId(s.playerId)), this.hostId, {
         requireReady: false,
       });
       this.hostId = nextHostId;
@@ -353,6 +396,7 @@ export class CircleRoomEngine {
         playerName: seat.username,
         usedCanonicalKeys: this.usedCanonicalKeys,
         remainingMs,
+        record: !isBotId(playerId),
       });
     } finally {
       this.pendingChecks -= 1;

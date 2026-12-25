@@ -872,16 +872,14 @@ export default function CircleBoardScreen() {
   // Add another seat while waiting in lobby (lets host test 2 up to 10 players!)
   const handleAddSeat = () => {
     if (matchStatus !== 'waiting' || seats.length >= 10) return;
+    // In a live room the server seats and plays the bot, so friends stay connected.
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      hapticSelect();
+      wsRef.current.send(JSON.stringify({ type: 'add_bot' }));
+      return;
+    }
     const nextBot = EXTRA_BOT_ROSTER.find((b) => !seats.some((s) => s.playerId === b.id));
     if (!nextBot) return;
-    // Adding local practice bots switches cleanly out of live server room mode
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      manualDisconnectRef.current = true;
-      wsRef.current.close();
-      setWsConnected(false);
-      setWsReconnecting(false);
-      setServerPrompt(null);
-    }
     hapticSelect();
     const newSeat: PlayerSeat = {
       playerId: nextBot.id,

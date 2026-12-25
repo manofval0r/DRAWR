@@ -13,7 +13,7 @@ import {
   type DailyLeaderboardEntry,
   type GlobalOlaEntry,
 } from '@deepcut/shared';
-import { CircleRoomEngine } from './circle-room';
+import { CircleRoomEngine, isBotId, type BotMove } from './circle-room';
 import {
   LobbyDirectoryStore,
   generateRoomCode,
@@ -669,6 +669,7 @@ export class CircleRoomDO {
   private sockets = new Map<WebSocket, string>();
   private lastReactionAt = new Map<WebSocket, number>();
   private pendingConfig: CircleConfig | null = null;
+  private botMove: (BotMove & { at: number }) | null = null;
   private configHydrated = false;
 
   constructor(
@@ -742,7 +743,7 @@ export class CircleRoomDO {
             isPublic: snap.config.isPublic,
             categories: snap.config.categories,
             mode: snap.config.mode,
-            playerCount: snap.seats.filter((s) => s.connected).length,
+            playerCount: snap.seats.filter((s) => s.connected && !isBotId(s.playerId)).length,
             maxPlayers: snap.config.maxPlayers,
             status: snap.status === 'playing' ? 'playing' : 'waiting',
           }),
@@ -755,10 +756,18 @@ export class CircleRoomDO {
     if (!this.engine) return;
     const snap = this.engine.getSnapshot();
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) {
+      this.botMove = null;
       await this.state.storage?.deleteAlarm?.();
       return;
     }
-    await this.state.storage?.setAlarm?.(snap.graceEndsAt + TURN_ALARM_LENIENCY_MS);
+    if (this.botMove?.turnId !== snap.turnId) {
+      const move = this.engine.planBotMove();
+      this.botMove = move && { ...move, at: Date.now() + move.delayMs };
+    }
+    // One alarm per object: wake for the bot's answer if it has one, else for the deadline.
+    await this.state.storage?.setAlarm?.(
+      this.botMove?.answer ? this.botMove.at : snap.graceEndsAt + TURN_ALARM_LENIENCY_MS,
+    );
   }
 
   async alarm(): Promise<void> {
@@ -766,6 +775,14 @@ export class CircleRoomDO {
     const now = Date.now();
     const snap = this.engine.getSnapshot(now);
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) return;
+    const bot = this.botMove;
+    if (bot?.answer && bot.turnId === snap.turnId && now >= bot.at - 50) {
+      const { answer, playerId } = bot;
+      bot.answer = null; // one attempt; if rejected, the next alarm is the deadline
+      await this.submitAndBroadcast(playerId, answer);
+      await this.scheduleTurnAlarm();
+      return;
+    }
     // Guard against stale DO alarms firing before the current turn's authoritative grace deadline
     if (now < snap.graceEndsAt - 50) {
       await this.scheduleTurnAlarm();
@@ -785,6 +802,31 @@ export class CircleRoomDO {
       remainingLeaves: res.remainingLeaves,
     });
     this.broadcast({ type: 'room_state', snapshot: this.engine.getSnapshot() });
+    void this.syncLobby();
+  }
+
+  private async submitAndBroadcast(playerId: string, answer: string): Promise<void> {
+    const engine = this.engine;
+    if (!engine) return;
+    const result = await engine.submitAnswer(playerId, answer, engine.getRemainingTurnMs(Date.now()));
+    if (result.stale) return;
+    if (result.valid) {
+      await this.scheduleTurnAlarm();
+    }
+    this.broadcast({
+      type: 'answer_result',
+      playerId,
+      word: result.valid ? result.canonical : answer,
+      valid: result.valid,
+      retryAllowed: result.retryAllowed,
+      reason: result.valid ? undefined : result.reason,
+      tier: result.valid ? result.tier : undefined,
+      points: result.valid ? result.points : undefined,
+      isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,
+      leavesInkMark: result.valid ? result.leavesInkMark : undefined,
+      firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
+    });
+    this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
     void this.syncLobby();
   }
 
@@ -842,7 +884,7 @@ export class CircleRoomDO {
         if (msg.type === 'join') {
           const cleanId = String(msg.playerId ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 64);
           const cleanName = String(msg.username ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) || 'Player';
-          if (cleanId.length < 3) {
+          if (cleanId.length < 3 || isBotId(cleanId)) {
             server.send(JSON.stringify({ type: 'error', message: 'Invalid player ID.' }));
             return;
           }
@@ -876,6 +918,17 @@ export class CircleRoomDO {
             await this.scheduleTurnAlarm();
             this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
             void this.syncLobby();
+          }
+        } else if (msg.type === 'add_bot') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const res = engine.addBot(playerId);
+            if (!res.ok) {
+              server.send(JSON.stringify({ type: 'error', message: res.reason }));
+              return;
+            }
+            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+            await this.syncLobby();
           }
         } else if (msg.type === 'sync_clock') {
           server.send(JSON.stringify({ type: 'room_state', snapshot: engine.getSnapshot() }));
@@ -911,28 +964,7 @@ export class CircleRoomDO {
           if (playerId) {
             const cleanAnswer = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
             if (!cleanAnswer) return;
-            const now = Date.now();
-            const remainingMs = engine.getRemainingTurnMs(now);
-            const result = await engine.submitAnswer(playerId, cleanAnswer, remainingMs);
-            if (result.stale) return;
-            if (result.valid) {
-              await this.scheduleTurnAlarm();
-            }
-            this.broadcast({
-              type: 'answer_result',
-              playerId,
-              word: result.valid ? result.canonical : cleanAnswer,
-              valid: result.valid,
-              retryAllowed: result.retryAllowed,
-              reason: result.valid ? undefined : result.reason,
-              tier: result.valid ? result.tier : undefined,
-              points: result.valid ? result.points : undefined,
-              isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,
-              leavesInkMark: result.valid ? result.leavesInkMark : undefined,
-              firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
-            });
-            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
-            void this.syncLobby();
+            await this.submitAndBroadcast(playerId, cleanAnswer);
           }
         } else if (msg.type === 'kick_player') {
           const playerId = this.sockets.get(server);

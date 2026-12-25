@@ -112,6 +112,27 @@ function scheduleTurnTimer(live: LiveRoom) {
     scheduleTurnTimer(live);
   };
   live.turnTimer = setTimeout(expire, snap.turnDurationMs + snap.graceDurationMs);
+
+  const move = live.engine.planBotMove();
+  if (move?.answer) {
+    const answer = move.answer;
+    setTimeout(async () => {
+      if (live.engine.getSnapshot().turnId !== move.turnId) return;
+      const result = await live.engine.submitAnswer(move.playerId, answer, live.engine.getRemainingTurnMs());
+      if (!result.valid) return;
+      broadcast(live, {
+        type: 'answer_result',
+        playerId: move.playerId,
+        word: result.canonical,
+        valid: true,
+        tier: result.tier,
+        points: result.points,
+        firstDrawnBy: result.firstDrawnBy,
+      });
+      broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+      scheduleTurnTimer(live);
+    }, move.delayMs);
+  }
 }
 
 // No fake pre-seeded ghost tables: Open Tables lists only live hosted Circles.
@@ -347,6 +368,11 @@ wss.on('connection', (ws, req) => {
         syncDirectory(live);
         broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
         scheduleTurnTimer(live);
+      } else if (msg.type === 'add_bot' && currentPlayerId) {
+        if (live.engine.addBot(currentPlayerId).ok) {
+          syncDirectory(live);
+          broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+        }
       } else if (msg.type === 'typing' && currentPlayerId) {
         const evt = live.engine.setLiveTyping(currentPlayerId, msg.text);
         if (evt) broadcast(live, evt);
