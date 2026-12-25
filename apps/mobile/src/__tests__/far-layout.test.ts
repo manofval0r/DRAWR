@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { TIER_ORDER } from '../far/tokens';
+import { computeSky, fitText, kindOf, placeMarks, sunAt, textWidth } from '../far/layout';
+
+const PROMPTS = ['Animals that end in K', 'Famous people born in a country that no longer exists under the name it had on the day they were born', 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(2)];
+const VIEWS = [[390, 844, 47, 0], [360, 640, 24, 0], [320, 568, 20, 0], [844, 390, 0, 47], [667, 375, 0, 0], [740, 360, 0, 24], [1440, 900, 0, 0], [768, 1024, 20, 0]] as const;
+const marks = Array.from({ length: 14 }, (_, i) => ({ id: `${i}`, tier: TIER_ORDER[i % 5]!, word: i % 4 ? 'Springbok' : 'Lesser long-nosed springbok of the western Kalahari' }));
+
+describe('Far Field layout', () => {
+  it('checks height before width', () => {
+    expect(kindOf(932, 430)).toBe('short');
+    expect(kindOf(1440, 900)).toBe('wide');
+    expect(kindOf(390, 844)).toBe('tall');
+  });
+  it.each(VIEWS)('keeps text, sun and answers apart at %ix%i', (W, H, top, side) => {
+    for (const title of PROMPTS) for (const n of [2, 10]) for (const fs of [1, 1.3]) {
+      const kind = kindOf(W, H), typing = kind === 'short';
+      const s = computeSky({ W, H, insets: { top, right: side, bottom: 0, left: side }, fs, side: false, panel: 0, dock: typing ? 168 : kind === 'wide' ? 120 : 320, title, max: 84, share: typing ? 0.66 : 0.58, before: 0, after: 0, crowd: typing ? 0 : n, crowdSlots: typing ? 0 : n, sun: true });
+      expect(s.fit.width).toBeLessThanOrEqual(s.hw + 1);
+      expect(s.oy - s.hh).toBeGreaterThanOrEqual(s.topB);
+      for (let f = 0; f <= 1; f += 0.1) {
+        const [x, y] = sunAt(s, f);
+        expect(x - s.sunR).toBeGreaterThanOrEqual(side);
+        expect(x + s.sunR).toBeLessThanOrEqual(W - side);
+        if (H > 600 && x + s.sunR > s.text.x0 && x - s.sunR < s.text.x1) expect(y + s.sunR).toBeLessThanOrEqual(s.text.y + 1);
+      }
+      const p = placeMarks(s, marks), all = [...p.guides, ...p.marks];
+      expect(p.marks.length + p.more).toBe(marks.length);
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y).toBe(false)));
+    }
+  });
+  it('breaks a word only when it cannot fit, and always stays inside', () => {
+    const f = fitText(PROMPTS[2]!, 200, 120, 84);
+    for (const l of f.lines) expect(textWidth(l, f.font, f.size)).toBeLessThanOrEqual(200);
+    expect(f.height).toBeLessThanOrEqual(120);
+    expect(fitText('Duck', 300, 90, 84).lines).toEqual(['Duck']);
+  });
+});
