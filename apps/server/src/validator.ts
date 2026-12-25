@@ -99,6 +99,8 @@ export type ValidateAnswerResult =
   | {
       valid: false;
       reason: 'empty' | 'unknown_question' | 'duplicate' | 'invalid';
+      /** A curated answer the typed fragment might have meant. */
+      suggestion?: string;
     };
 
 interface IndexedEntry {
@@ -204,10 +206,13 @@ export class AnswerValidator {
     let matched: IndexedEntry | undefined = qIndex.exactMap.get(normalized);
     let source: 'exact' | 'fuzzy' | 'cache' | 'fallback' = 'exact';
 
-    // Smart phonetic, prefix-autocomplete, and typo-tolerant match ("kong" -> "Congo", "kore" -> "South Korea")
+    // Phonetic and typo-tolerant match; fragments ("kong" -> "Congo") only become a suggestion.
+    let suggestion: string | undefined;
     if (!matched) {
       const smart = findCuratedMatch(qIndex.question, input.rawInput, input.usedCanonicalKeys);
-      if (smart) {
+      if (smart?.confident === false) {
+        suggestion = smart.answer.canonical;
+      } else if (smart) {
         matched = {
           canonical: smart.answer.canonical,
           canonicalKey: smart.canonicalKey,
@@ -276,7 +281,7 @@ export class AnswerValidator {
     }
 
     if (!matched) {
-      return { valid: false, reason: 'invalid' };
+      return { valid: false, reason: 'invalid', ...(suggestion && { suggestion }) };
     }
 
     if (input.usedCanonicalKeys.has(matched.canonicalKey)) {

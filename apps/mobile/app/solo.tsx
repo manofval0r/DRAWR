@@ -843,7 +843,10 @@ export default function SoloAfterHoursScreen() {
     const submitWave = waveRef.current;
     let remoteUnreachable = false;
     const normRaw = normalizeGuess(raw);
-    let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    const curated = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    // A completed fragment isn't an answer: the judge gets a look, else we ask "Did you mean?".
+    const suggestion = curated?.confident === false ? curated.answer.canonical : undefined;
+    let match = suggestion ? null : curated;
 
     // 0ms fast-path duplicate check before ever touching the network (covers exact & alias repeats)
     if (!match) {
@@ -927,7 +930,9 @@ export default function SoloAfterHoursScreen() {
           ? `"${match.answer.canonical}" already drawn.`
           : remoteUnreachable
             ? 'Judge unreachable — check connection or try another.'
-            : `"${raw}" did not match. Edit or try another.`,
+            : suggestion
+              ? `Did you mean "${suggestion}"? Type it in full.`
+              : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }

@@ -603,6 +603,8 @@ export interface CuratedMatchResult {
   exact: boolean;
   rescued: boolean;
   matchMethod: MatchMethod;
+  /** False for a guess completed from a fragment: offer it as "Did you mean?", don't score it. */
+  confident?: false;
 }
 
 function pickPreferred(
@@ -884,6 +886,7 @@ export function findCuratedMatch(
         exact: false,
         rescued: true,
         matchMethod: 'prefix',
+        confident: false,
       };
     }
 
@@ -895,6 +898,7 @@ export function findCuratedMatch(
         exact: false,
         rescued: true,
         matchMethod: 'phonetic',
+        confident: false,
       };
     }
   }
