@@ -3,7 +3,9 @@ import {
   QUESTION_BY_ID,
   VP_FLOOR,
   damerauLevenshtein,
+  canAcceptSoloTier,
   getDailyChalkboardPrompts,
+  getSoloWaveSpec,
   getMaxTypoDistance,
   normalizeGuess,
   phoneticPhraseSignature,
@@ -117,10 +119,18 @@ async function scoreDailyRun(env: Env, dateKey: string, answers: unknown[]) {
   });
   const used = new Set<string>();
   const total = { score: 0, drawnOnceCount: 0, phantomCount: 0 };
-  // Capped to stay inside the free tier's per-request D1 query limit.
-  for (const answer of answers.slice(0, 40)) {
+  const waves = new Map<number, { points: number; answers: number }>();
+  // An honest five-wave run stays well under this.
+  for (const answer of answers.slice(0, 120)) {
     const { wave, word } = (answer ?? {}) as { wave?: unknown; word?: unknown };
-    const question = deck[(Math.max(1, Math.floor(Number(wave)) || 1) - 1) % deck.length]!;
+    const index = Math.floor(Number(wave));
+    const question = deck[index - 1]; // the daily run is waves 1-5, one prompt each
+    if (!question) continue;
+    // Same rules as the client: a wave ends once its quota is met, and boss waves refuse common words.
+    const spec = getSoloWaveSpec(index, 0, question.poolSize);
+    const minAnswers = Math.max(1, Math.min(spec.minAnswers, question.estimatedAnswerCount));
+    const tally = waves.get(index) ?? { points: 0, answers: 0 };
+    if (tally.points >= spec.quotaPoints && tally.answers >= minAnswers) continue;
     const result = await validator.validate({
       questionId: question.id,
       rawInput: String(word ?? '').slice(0, 100),
@@ -128,7 +138,8 @@ async function scoreDailyRun(env: Env, dateKey: string, answers: unknown[]) {
       playerName: '',
       remainingMs: 0,
     });
-    if (!result.valid) continue;
+    if (!result.valid || !canAcceptSoloTier(spec, result.tier)) continue;
+    waves.set(index, { points: tally.points + result.points, answers: tally.answers + 1 });
     used.add(result.canonicalKey);
     total.score += result.points;
     if (result.tier === 'drawn_once') total.drawnOnceCount += 1;

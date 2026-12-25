@@ -20,7 +20,10 @@ async function dailyScore(playerId: string, answers: Array<{ wave: number; word:
   return body.entries.find((e) => e.playerId === playerId)!.score;
 }
 const words = (wave: number, n?: number) =>
-  deck[wave - 1]!.answers.slice(0, n).map((a) => ({ wave, word: a.canonical }));
+  deck[wave - 1]!.answers
+    .filter((a) => wave < 5 || a.baseRarityScore >= 0.35) // wave 5 is a boss: no common words
+    .slice(0, n)
+    .map((a) => ({ wave, word: a.canonical }));
 
 describe('daily replay follows the wave rules', () => {
   it('stops counting a wave once it is cleared, and has only five waves', async () => {
