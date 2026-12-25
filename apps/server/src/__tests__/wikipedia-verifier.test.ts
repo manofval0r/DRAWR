@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CuratedQuestion } from '../packs/types';
-import { createTieredFallback } from '../llm-fallback';
 import {
   computeWikipediaRarityScore,
   createWikipediaVerifier,
@@ -98,8 +97,8 @@ describe('createWikipediaVerifier (Tier 2.5 zero-key open knowledge)', () => {
     expect(called).toBe(false);
   });
 
-  it('chains seamlessly inside createTieredFallback even without LLM API keys', async () => {
-    const fallback = createTieredFallback({
+  it('accepts an open-knowledge match with no API keys', async () => {
+    const fallback = createWikipediaVerifier({
       fetchImpl: makeMockFetch([
         {
           title: 'Pelagic thresher',

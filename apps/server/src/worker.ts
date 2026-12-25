@@ -13,7 +13,6 @@ import {
   type GlobalOlaEntry,
 } from '@deepcut/shared';
 import { CircleRoomEngine } from './circle-room';
-import { createTieredFallback } from './llm-fallback';
 import {
   LobbyDirectoryStore,
   generateRoomCode,
@@ -26,13 +25,12 @@ import {
   type DrawnOnceLedger,
   type KnowledgeTierStore,
 } from './validator';
+import { createWikipediaVerifier } from './wikipedia-verifier';
 
 export interface Env {
   CIRCLE_ROOM: DurableObjectNamespace;
   LOBBY_DIRECTORY: DurableObjectNamespace;
   DEEPCUT_DB?: D1Database;
-  GROQ_API_KEY?: string;
-  GEMINI_API_KEY?: string;
 }
 
 class D1DrawnOnceLedger implements DrawnOnceLedger {
@@ -74,7 +72,7 @@ class D1KnowledgeTierStore implements KnowledgeTierStore {
     normalizedInput: string;
     rawInput: string;
   }): Promise<{ canonical: string; baseRarityScore: number } | null> {
-    // 1. Check persistent LLM/Wikipedia write-through cache for this exact question
+    // 1. Check persistent Wikipedia write-through cache for this exact question
     const cached = await this.db
       .prepare(
         'SELECT canonical_label, base_rarity_score FROM cached_fallback_answers WHERE question_id = ? AND normalized_input = ?',
@@ -229,10 +227,7 @@ export default {
       const knowledgeTier: KnowledgeTierStore | undefined = env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(env.DEEPCUT_DB)
         : undefined;
-      const fallback = createTieredFallback({
-        groqApiKey: env.GROQ_API_KEY,
-        geminiApiKey: env.GEMINI_API_KEY,
-      });
+      const fallback = createWikipediaVerifier({ timeoutMs: 5500 });
       // Index ONLY the single requested question (WeakMap-cached in shared matcher -> sub-1ms CPU!)
       const validator = new AnswerValidator([targetQuestion], {
         ledger,
@@ -627,10 +622,7 @@ export class CircleRoomDO {
       const knowledgeTier: KnowledgeTierStore | undefined = this.env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(this.env.DEEPCUT_DB)
         : undefined;
-      const fallback = createTieredFallback({
-        groqApiKey: this.env.GROQ_API_KEY,
-        geminiApiKey: this.env.GEMINI_API_KEY,
-      });
+      const fallback = createWikipediaVerifier({ timeoutMs: 5500 });
       const validator = new AnswerValidator(ALL_QUESTION_PACKS, {
         ledger,
         knowledgeTier,
