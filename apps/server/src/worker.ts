@@ -878,6 +878,11 @@ export class CircleRoomDO {
               return;
             }
           }
+          // Ratings follow the playerId, which is public: only its owning device may sit as it.
+          if (!(await mayWriteAs(this.env, cleanId, msg.writeKey))) {
+            server.send(JSON.stringify({ type: 'error', message: 'This player belongs to another device.' }));
+            return;
+          }
           const joined = engine.join({
             playerId: cleanId,
             username: cleanName,

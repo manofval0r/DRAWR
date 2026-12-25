@@ -134,7 +134,7 @@ export interface GlobalOlaEntry {
 export type GlobalVpEntry = GlobalOlaEntry;
 
 export type ClientMessage =
-  | { type: 'join'; playerId: string; username: string; mascot: MascotId }
+  | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
   | { type: 'add_bot' }
