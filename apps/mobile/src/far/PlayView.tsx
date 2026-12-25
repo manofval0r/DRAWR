@@ -54,7 +54,7 @@ export function PlayView(p: PlayProps) {
 
   /* On-screen keys on every phone and on native tablets; a laptop brings its own. */
   const system = Boolean(p.systemKeyboard) && kind !== 'short', lift = system && p.mine ? p.keyboardInset ?? 0 : 0;
-  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', crowdOn = !split, inputH = Math.round(56 * (fs > 1 ? 1.08 : 1));
+  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', crowdOn = !split, inputH = split ? 52 : Math.round(56 * (fs > 1 ? 1.08 : 1));
   const input = useRef<React.ComponentRef<typeof TextInput>>(null), can = p.draft.trim().length > 0 && !p.busy;
   useEffect(() => { if (p.mine && !sheet) input.current?.focus(); }, [p.mine, sheet, p.prompt]);
   const onKey = (k: string) => p.onDraft(k === 'del' ? p.draft.slice(0, -1) : (p.draft + k).slice(0, 80));
@@ -65,7 +65,7 @@ export function PlayView(p: PlayProps) {
         style={[{ height: inputH, borderRadius: 18, borderWidth: hotLast ? 5 : 3, borderColor: hotLast ? C.alarm : C.ink, backgroundColor: C.paper, paddingHorizontal: 14, paddingVertical: 0, fontFamily: F.bold, fontSize: 20 * fs, color: C.ink, width: '100%' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]} />
     </Animated.View>
   );
-  const send = <Btn label={p.busy ? 'Wait' : 'Send'} fs={fs} disabled={!can} onPress={() => p.onSend()} />;
+  const send = <Btn h={split ? 48 : 52} label={p.busy ? 'Wait' : 'Send'} fs={fs} disabled={!can} onPress={() => p.onSend()} />;
   const hints = p.suggestions.slice(0, split ? 1 : 2), sayOn = p.mine && Boolean(p.notice || hints.length);
   const say = sayOn ? (
     <View accessibilityLiveRegion="polite" style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.say, borderRadius: 16, paddingLeft: 12, paddingRight: 4 }}>

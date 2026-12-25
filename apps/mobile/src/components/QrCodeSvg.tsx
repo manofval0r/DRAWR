@@ -2,13 +2,13 @@ import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { encodeQrMatrix } from '../qr-matrix';
-import { COLORS } from '../theme';
+import { C } from '../far/tokens';
 
 export function QrCodeSvg({
   value,
   size = 188,
-  color = COLORS.ink,
-  backgroundColor = '#fffdf7',
+  color = C.ink,
+  backgroundColor = C.paper,
 }: {
   value: string;
   size?: number;
@@ -28,7 +28,7 @@ export function QrCodeSvg({
         borderRadius: 14,
         overflow: 'hidden',
         borderWidth: 2.5,
-        borderColor: COLORS.ink,
+        borderColor: C.ink,
         backgroundColor,
       }}
     >

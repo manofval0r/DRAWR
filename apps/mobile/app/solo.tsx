@@ -40,8 +40,8 @@ import {
   type SoloDeskRelicId,
   type SoloGhostRun,
 } from '@deepcut/shared';
-import { type DrawnWordEntry } from '../src/components/DrawnHistoryStrip';
-import { type ClockRarityStamp } from '../src/components/MechanicalClock';
+import type { DrawnWordEntry } from '../src/far/props';
+import type { ClockRarityStamp } from '../src/far/props';
 import { SoloView } from '../src/far/SoloView';
 import { hapticImpact, hapticNotify, hapticSelect, setHapticsEnabled } from '../src/haptics';
 import {
@@ -748,7 +748,7 @@ export default function SoloAfterHoursScreen() {
         match
           ? `"${match.answer.canonical}" already drawn.`
           : remoteUnreachable
-            ? 'Judge unreachable — check connection or try another.'
+            ? 'Can’t check answers right now. Try again.'
             : suggestion
               ? `Did you mean "${suggestion}"? Type it in full.`
               : `"${raw}" did not match. Edit or try another.`,
@@ -1026,7 +1026,6 @@ export default function SoloAfterHoursScreen() {
         keyboardInset={keyboardInset}
         history={drawnHistory}
         username={profile?.username ?? 'You'}
-        soloBot={soloBot}
         soloMode={soloMode}
         phaseState={phaseState}
         wave={wave}

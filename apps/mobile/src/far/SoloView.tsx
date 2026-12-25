@@ -8,14 +8,14 @@ import { PlayView } from './PlayView';
 import { Stage } from './Stage';
 import { C, CAT_ORDER, F } from './tokens';
 import { Btn, IconBtn, Row, Sheet, T, Tap } from './ui';
-import type { DrawnWordEntry } from '../components/DrawnHistoryStrip';
+import type { DrawnWordEntry } from './props';
 
 export function SoloView(p: SoloViewProps & { history: DrawnWordEntry[] }) {
-  const panel = usePanel(true), { fs } = panel, daily = p.soloMode === 'daily', rival = p.soloBot === 'loki' ? 'Loki' : 'Valor';
+  const panel = usePanel(true), { fs } = panel, daily = p.soloMode === 'daily';
   const [pickTopics, setPick] = useState(true);
   const marks = useMemo(() => p.history.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: p.username, points: d.points })), [p.history, p.username]);
   if (p.phaseState === 'playing') {
-    const goal = daily ? `Question ${p.wave} of 5` : `${p.wavePoints} of ${p.waveQuotaPoints} pts, ${p.waveAnswers} of ${p.effectiveMinAnswers} answers`;
+    const goal = daily ? `Question ${p.wave} of 5` : `${p.wavePoints}/${p.waveQuotaPoints} pts, ${p.waveAnswers}/${p.effectiveMinAnswers} in`;
     return <><PlayView mine title={daily ? 'Today’s five' : `Wave ${p.wave}${p.isBossWave ? ', boss' : ''}`} sub={goal} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={[{ id: 'me', name: p.username, i: 0, lives: p.leaves, points: p.totalPoints, active: true, me: true }]} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={p.leaves} points={p.totalPoints} draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating}
       notice={p.notice} suggestions={p.suggestions} shake={p.missShakeTrigger} banner={p.sayonaraBanner} onLeave={p.onBack} onSkip={p.onSkipQuestion} onFarewell={p.onSayonara} />
@@ -30,7 +30,7 @@ export function SoloView(p: SoloViewProps & { history: DrawnWordEntry[] }) {
       after={<T s={16 * fs} lh={22 * fs} numberOfLines={2} style={{ textAlign: 'center' }}>{ended ? (p.streakAwardNote ?? (p.olaSummary ? `Rating ${p.olaSummary.delta >= 0 ? '+' : ''}${p.olaSummary.delta}, now ${p.olaSummary.nextOla}` : p.bestScore != null && p.totalPoints >= p.bestScore ? 'Your best yet' : p.ghostPaceLabel)) : 'Five questions. The same for everyone, once a day.'}</T>} afterH={46 * fs}
       top={<TopBar p={panel} left={<IconBtn name="back" label="Back" onPress={p.onBack} />} />}
       dock={<Dock p={panel} h={h}><ScrollView style={{ flex: 1 }}>{ended ? <>{fact(<Mark tier="drawn_once" size={26} />, 'Drawn Once', p.drawnOnceCount)}{fact(<Mark tier="phantom" size={26} />, 'Phantom', p.phantomCount)}{fact(<Clover leaves={p.leaves} size={28} />, daily ? 'Leaves left' : 'Wave reached', daily ? p.leaves : p.wave)}{p.bestScore != null ? fact(<Mark tier="common" size={26} />, 'Best run', Math.max(p.bestScore, p.totalPoints)) : null}</>
-        : <>{fact(<Clover leaves={3} size={28} />, 'Leaves', 3)}{fact(<Mark tier="drawn_once" size={26} />, 'Rarest answer', '+30')}{fact(<Mark tier="common" size={26} />, 'Rival on the clock', rival)}</>}</ScrollView>
+        : <>{fact(<Clover leaves={3} size={28} />, 'Leaves', 3)}{fact(<Mark tier="drawn_once" size={26} />, 'Rarest answer', '+30')}</>}</ScrollView>
         {daily ? <Row>{ended ? <Btn grow tone="soft" fs={fs} label={p.dailyShareFeedback ?? 'Share score'} onPress={p.onShareDaily} /> : null}<Btn grow tone="soft" fs={fs} label="Leaderboard" onPress={p.onOpenLeaderboard} /></Row> : null}
         <Row>{ended ? <Btn grow tone="soft" fs={fs} label="Done" onPress={p.onBack} /> : null}{ended && daily ? null : <Btn grow fs={fs} label={ended ? 'Run it again' : 'Start'} onPress={() => p.onStartRun(ended ? 'endless' : 'daily')} />}</Row></Dock>} />
   );
