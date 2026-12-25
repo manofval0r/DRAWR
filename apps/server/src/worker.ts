@@ -703,6 +703,10 @@ export class CircleRoomDO {
     }
     const activeId = snap.activePlayerId;
     const res = this.engine.handleTimeout(activeId, now);
+    if (res.deferred) {
+      await this.state.storage?.setAlarm?.(now + 500);
+      return;
+    }
     await this.scheduleTurnAlarm();
     this.broadcast({
       type: 'turn_timeout',
@@ -840,6 +844,7 @@ export class CircleRoomDO {
             const now = Date.now();
             const remainingMs = engine.getRemainingTurnMs(now);
             const result = await engine.submitAnswer(playerId, cleanAnswer, remainingMs);
+            if (result.stale) return;
             if (result.valid) {
               await this.scheduleTurnAlarm();
             }
