@@ -900,7 +900,7 @@ export class CircleRoomDO {
             server.send(JSON.stringify({ type: 'error', message: 'This player belongs to another device.' }));
             return;
           }
-          if (Array.isArray(msg.recent)) engine.remember(msg.recent.slice(-200).map(String));
+          if (Array.isArray(msg.recent)) engine.remember(msg.recent.slice(-100).map(String));
           const joined = engine.join({
             playerId: cleanId,
             username: cleanName,
