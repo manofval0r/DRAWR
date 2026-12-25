@@ -64,6 +64,7 @@ npx wrangler d1 execute drawr-db --remote --file=./migrations/0003_daily_leaderb
 npx wrangler d1 execute drawr-db --remote --file=./migrations/0004_ola_leaderboard.sql
 # Required before deploying: leaderboard writes fail without this table.
 npx wrangler d1 execute drawr-db --remote --file=./migrations/0006_player_keys.sql
+npx wrangler d1 execute drawr-db --remote --file=./migrations/0007_purge_fallback_cache.sql
 npx wrangler deploy
 ```
 
