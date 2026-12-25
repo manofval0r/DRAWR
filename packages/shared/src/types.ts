@@ -1,3 +1,4 @@
+import type { VpDeltaResult } from './ola';
 export type CategoryId =
   | 'sports'
   | 'countries'
@@ -133,9 +134,10 @@ export interface GlobalOlaEntry {
 export type GlobalVpEntry = GlobalOlaEntry;
 
 export type ClientMessage =
-  | { type: 'join'; playerId: string; username: string; mascot: MascotId }
+  | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
+  | { type: 'add_bot' }
   | { type: 'sync_clock' }
   | { type: 'typing'; text: string }
   | { type: 'submit_answer'; text: string }
@@ -153,11 +155,17 @@ export type ServerMessage =
       word: string;
       valid: boolean;
       reason?: 'duplicate' | 'invalid' | 'timeout';
+      suggestion?: string;
       tier?: RarityTier;
       points?: number;
       isBuzzerBeater?: boolean;
       leavesInkMark?: boolean;
       firstDrawnBy?: string;
+    }
+  | {
+      type: 'rating_update';
+      /** Server-computed; the client only displays and stores it. */
+      deltas: VpDeltaResult[];
     }
   | { type: 'player_eliminated'; playerId: string; reason: 'timeout' | 'no_leaves' }
   | { type: 'host_migrated'; newHostId: string; newHostName: string };

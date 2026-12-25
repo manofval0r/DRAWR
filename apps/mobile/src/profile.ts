@@ -8,6 +8,16 @@ export interface GuestProfile {
   mascot: MascotId;
   /** Stored under `ola` key for storage compatibility; displayed as Valoran Points (VP) */
   ola: number;
+  /** Secret that proves to the server this device owns playerId. Never display or share it. */
+  writeKey?: string;
+}
+
+function createWriteKey(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    // shortcut: Math.random where the runtime has no crypto; use expo-crypto if keys ever guard more than a leaderboard.
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
+  );
 }
 
 export const PROFILE_STORAGE_KEY = 'deepcut.guest_profile.v1';
@@ -33,6 +43,7 @@ export function createDefaultProfile(seed = Date.now()): GuestProfile {
     username: `Desk_${suffix}`,
     mascot: 'plane',
     ola: DEFAULT_STARTING_VP,
+    writeKey: createWriteKey(),
   };
 }
 
@@ -53,6 +64,7 @@ function parseGuestProfileJson(raw: string): GuestProfile | null {
           typeof parsed.ola === 'number' && parsed.ola >= VP_FLOOR
             ? parsed.ola
             : DEFAULT_STARTING_VP,
+        writeKey: parsed.writeKey,
       };
     }
   } catch {
@@ -66,7 +78,12 @@ export async function loadGuestProfile(storage: StorageLike): Promise<GuestProfi
     const raw = await storage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
       const parsed = parseGuestProfileJson(raw);
-      if (parsed) return parsed;
+      if (parsed) {
+        if (parsed.writeKey) return parsed;
+        const keyed = { ...parsed, writeKey: createWriteKey() };
+        await storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(keyed));
+        return keyed;
+      }
     }
   } catch {
     // Fall back to fresh guest profile
