@@ -12,8 +12,7 @@ export async function rateMatch(db: D1Database | undefined, match: RatedMatch): 
   const people = match.seats.filter((s) => !isBotId(s.playerId));
   if (!db || people.length < 2) return [];
 
-  const byRarity = [...people].sort((a, b) => b.points - a.points);
-  const bySurvival = [...people].sort((a, b) => b.leaves - a.leaves || b.points - a.points);
+  const byRarity = [...people].sort((a, b) => b.points - a.points || b.leaves - a.leaves);
   const stored = await Promise.all(
     people.map((s) =>
       db
@@ -31,7 +30,7 @@ export async function rateMatch(db: D1Database | undefined, match: RatedMatch): 
       currentVp: stored[i]?.ola ?? DEFAULT_STARTING_VP,
       matchesPlayed: stored[i]?.matches_played ?? 0,
       rarityRank: byRarity.indexOf(s) + 1,
-      survivalRank: bySurvival.indexOf(s) + 1,
+      survivalRank: byRarity.indexOf(s) + 1,
       drawnOnceCount: drawnOnce(s.username),
     })),
   );

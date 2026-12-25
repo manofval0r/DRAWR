@@ -250,6 +250,7 @@ export async function validateAnswerOnline(
   );
   if (!hit || !hit.res.ok) return null;
   const parsed = (await hit.res.json()) as OnlineValidationResponse;
+  if (parsed.reason === 'unavailable') return parsed; // try again next time
   if (validationCache.size >= 300) {
     const firstKey = validationCache.keys().next().value;
     if (firstKey) validationCache.delete(firstKey);

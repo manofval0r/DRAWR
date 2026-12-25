@@ -586,7 +586,9 @@ export default function CircleBoardScreen() {
                     playSound('wrong');
                     setDraft('');
                     showTimedRetryNotice(
-                      data.reason === 'duplicate'
+                      data.reason === 'unavailable'
+                        ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
+                        : data.reason === 'duplicate'
                         ? `"${data.word}" already drawn. Try another.`
                         : data.suggestion
                           ? `Did you mean "${data.suggestion}"? Type it in full.`
@@ -782,6 +784,7 @@ export default function CircleBoardScreen() {
       return;
     }
 
+    offlineSpareUsedRef.current = false;
     const nextDeck = freshDeck(filteredPool, currentPrompt?.id);
     setShuffledDeck(nextDeck);
     setPromptIdx(0);
@@ -965,8 +968,9 @@ export default function CircleBoardScreen() {
     }
 
     const expiredPlayerId = activePlayerIdRef.current || activePlayerId;
+    const spared = uncheckedTurnRef.current === turnNonceRef.current;
     const updatedSeats = seatsRef.current.map((s) =>
-      s.playerId === expiredPlayerId
+      s.playerId === expiredPlayerId && !spared
         ? {
             ...s,
             leaves: Math.max(0, s.leaves - 1),
@@ -1419,6 +1423,8 @@ export default function CircleBoardScreen() {
 
   // Players can ALWAYS pre-type; only broadcast live keystrokes when it's YOUR turn (60ms throttled)!
   const serverHostRef = useRef<string | undefined>(undefined);
+  const uncheckedTurnRef = useRef(-1);
+  const offlineSpareUsedRef = useRef(false);
   const wsTypingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleTypingChange = (next: string) => {
     setDraft(next);
@@ -1518,8 +1524,13 @@ export default function CircleBoardScreen() {
       ) {
         return;
       }
-      if (remote === null) {
+      if (remote === null || remote.reason === 'unavailable') {
         remoteUnreachable = true;
+        // Offline spares one leaf per match; a server-confirmed source outage always does.
+        if (remote !== null || !offlineSpareUsedRef.current) {
+          uncheckedTurnRef.current = submitTurnNonce;
+          offlineSpareUsedRef.current ||= remote === null;
+        }
       } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
@@ -1551,7 +1562,9 @@ export default function CircleBoardScreen() {
         match
           ? `"${match.answer.canonical}" already drawn. Try another.`
           : remoteUnreachable
-            ? 'Can’t check answers right now. Try again.'
+            ? uncheckedTurnRef.current === submitTurnNonce
+              ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
+              : 'Can’t check answers right now. Try again.'
             : suggestion
               ? `Did you mean "${suggestion}"? Type it in full.`
               : `"${raw}" did not match. Edit or try another.`,

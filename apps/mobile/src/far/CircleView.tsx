@@ -59,10 +59,10 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
 
 function Over({ p, seats }: { p: CircleViewProps; seats: Array<Seat & { points: number }> }) {
   const panel = usePanel(true), { fs } = panel, router = useRouter(), h = Math.round(panel.H * 0.58);
-  const last = p.winners?.survivorWinnerId, best = p.winners?.rarityWinnerId, top = seats.find((s) => s.id === (last ?? best)), rare = seats.find((s) => s.id === best);
+  const last = p.winners?.survivorWinnerId, best = p.winners?.rarityWinnerId, top = seats.find((s) => s.id === (best ?? last));
   const rows = [...seats].sort((a, b) => Number(b.id === top?.id) - Number(a.id === top?.id) || b.points - a.points).map((s) => ({ ...s, note: s.id === last && s.id === best ? 'Last one standing, most points' : s.id === last ? 'Last one standing' : s.id === best ? 'Most points' : undefined }));
   const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word })), [p.drawnHistory]);
-  const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : rare && rare !== top ? `Most points: ${rare.me ? 'you' : rare.name}` : `${top?.points ?? 0} points`;
+  const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : last && last !== top?.id ? `Last one standing: ${seats.find((s) => s.id === last)?.name ?? ''}` : `${top?.points ?? 0} points`;
   return (
     <Stage hot side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={top ? (top.me ? 'You win' : `${top.name} wins`) : 'Nobody survived'} max={96} marks={marks} seats={seats.map((s) => ({ ...s, active: s.id === top?.id }))}
       after={<T s={16 * fs} lh={24 * fs} f={F.bold} numberOfLines={1}>{sub}</T>} afterH={24 * fs} top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />}

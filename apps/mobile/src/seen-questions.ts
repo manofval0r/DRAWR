@@ -13,8 +13,9 @@ export const seenReady = AsyncStorage.getItem(KEY)
   })
   .catch(() => undefined);
 
+/** What we tell a room. Kept small: the server refuses join frames over 4 KB. */
 export function recentQuestionIds(): string[] {
-  return seen.slice(-200);
+  return seen.slice(-80);
 }
 
 export function markQuestionSeen(id: string): void {

@@ -42,7 +42,7 @@ describe('server-owned rating', () => {
     const deltas = await rateMatch(db, {
       seats: [seat('vet', 30, 2), seat('new', 5, 0), seat('bot_valor', 99, 3)],
       inkMarks: [],
-      winners: { survivorWinnerId: 'vet', rarityWinnerId: 'vet' },
+      winners: { winnerId: 'vet', survivorWinnerId: 'vet', rarityWinnerId: 'vet' },
     });
     expect(deltas.map((d) => d.playerId)).toEqual(['vet', 'new']);
     expect(deltas[0]!.currentVp).toBe(1300);

@@ -1327,8 +1327,11 @@ async function fetchWikiSearch(
 
     if (!res.ok) return null;
 
-    if (edgeCache && cacheKey) {
-      const toCache = new Response(res.clone().body, {
+    data = (await res.json()) as WikiSearchResponse;
+
+    // Never cache an error body: it would poison the lookup for a day.
+    if (edgeCache && cacheKey && !(data as { error?: unknown }).error) {
+      const toCache = new Response(JSON.stringify(data), {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
@@ -1337,8 +1340,6 @@ async function fetchWikiSearch(
       });
       void edgeCache.put(cacheKey, toCache).catch(() => {});
     }
-
-    data = (await res.json()) as WikiSearchResponse;
   }
 
   return data;
@@ -1411,11 +1412,35 @@ function passesCategoryBaseline(
  * description, non-hidden Wikipedia Categories, official redirects, and 14-day readership
  * rarity scoring), cached at the Cloudflare Edge (24h) and written through into Cloudflare D1.
  */
+/** Like buildVerifier, but a failed or throttled lookup is reported as "couldn't check", not "wrong". */
 export function createWikipediaVerifier(
   options?: WikipediaVerifierOptions,
 ): FallbackValidator {
+  const real = options?.fetchImpl ?? fetch;
+  return async (input) => {
+    let unreachable = false;
+    const watched = (async (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      try {
+        const res = await real(url, init);
+        if (res.status === 403 || res.status === 429 || res.status >= 500) unreachable = true;
+        // MediaWiki reports "too busy" and rate limits as 200 with an error body.
+        else if (res.ok) {
+          const body = (await res.clone().json().catch(() => ({ error: 'unreadable' }))) as { error?: unknown } | null;
+          if (body?.error) unreachable = true;
+        }
+        return res;
+      } catch (error) {
+        unreachable = true;
+        throw error;
+      }
+    }) as typeof fetch;
+    const result = await buildVerifier(watched, options)(input);
+    return !result.valid && unreachable ? { valid: false, unavailable: true } : result;
+  };
+}
+
+function buildVerifier(fetchFn: typeof fetch, options?: WikipediaVerifierOptions): FallbackValidator {
   const timeoutMs = options?.timeoutMs ?? 3000;
-  const fetchFn = options?.fetchImpl ?? fetch;
   const useCustomFetch = Boolean(options?.fetchImpl);
 
   return async ({ question, rawInput }) => {
