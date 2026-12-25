@@ -77,9 +77,9 @@ export function PlayView(p: PlayProps) {
   const send = <Btn h={split ? 48 : 52} label={p.busy ? 'Wait' : 'Send'} fs={fs} disabled={!can} onPress={() => p.onSend()} />;
   const hints = p.suggestions.slice(0, split ? 1 : 2), sayOn = p.mine && Boolean(p.notice || hints.length);
   const say = sayOn ? (
-    <View accessibilityLiveRegion="polite" style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.say, borderRadius: 16, paddingLeft: 12, paddingRight: 4 }}>
-      {p.notice && !(split && hints.length) ? <T s={15 * fs} lh={17 * fs} f={F.bold} numberOfLines={2} style={{ flex: 1 }}>{p.notice}</T> : null}
-      {hints.map((h) => <Tap key={h} onPress={() => p.onSend(h)} accessibilityLabel={`Send ${h}`} style={{ minHeight: 40, maxWidth: 160, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.paper }} hitSlop={6}><T s={15 * fs} f={F.bold} numberOfLines={1}>{h}</T></Tap>)}
+    <View accessibilityLiveRegion="polite" style={{ height: split ? 32 : 48, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.say, borderRadius: 16, paddingLeft: 12, paddingRight: 4 }}>
+      {p.notice && !(split && hints.length) ? <T s={15 * fs} lh={17 * fs} f={F.bold} numberOfLines={split ? 1 : 2} style={{ flex: 1 }}>{p.notice}</T> : null}
+      {hints.map((h) => <Tap key={h} onPress={() => p.onSend(h)} accessibilityLabel={`Send ${h}`} style={{ minHeight: split ? 28 : 40, maxWidth: 160, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.paper }} hitSlop={split ? 12 : 6}><T s={15 * fs} f={F.bold} numberOfLines={1}>{h}</T></Tap>)}
     </View>
   ) : null;
 
@@ -95,17 +95,17 @@ export function PlayView(p: PlayProps) {
   );
   const fg = dark ? C.paper : C.ink;
   /* Where the horizon has no room for the players, they sit in the header with their leaves. */
-  const crew = !crowdOn && p.seats.length > 1, crewW = split ? 36 : Math.min(36, (W - 16) / p.seats.length);
+  const crew = !crowdOn && p.seats.length > 1, crewW = Math.min(40, (W - (split ? insets.left + insets.right + 296 : 16)) / p.seats.length);
   const strip = crew ? (
     <View accessible accessibilityLabel={p.seats.map((s) => `${s.me ? 'You' : s.name}, ${s.lives} leaves`).join('. ')} style={{ flexDirection: 'row', justifyContent: 'center' }}>
-      {p.seats.map((s) => <View key={s.id} style={{ width: crewW, height: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 13, backgroundColor: s.active ? C.paper : 'transparent' }}><Head i={s.i} size={Math.min(21, crewW - 10)} out={s.lives < 1} up /><T s={13} lh={16} f={F.bold} c={s.active ? C.ink : fg}>{s.lives}</T></View>)}
+      {p.seats.map((s) => <View key={s.id} style={{ width: crewW, height: 28, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 10, backgroundColor: s.active ? C.paper : 'transparent', opacity: s.lives < 1 ? 0.55 : 1 }}><Head i={s.i} size={20} out={s.lives < 1} up /><View style={{ flexDirection: 'row', gap: 2, height: 4 }}>{Array.from({ length: s.lives }, (_, n) => <View key={n} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: s.active ? C.ink : fg }} />)}</View></View>)}
     </View>
   ) : null;
   const top = (
     <View style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 12 : 2), left: insets.left + pad, right: insets.right + pad, height: 48, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <IconBtn name="back" color={fg} label="Leave or skip" onPress={() => setSheet('leave')} />
       <Tap onPress={() => setSheet('board')} accessibilityLabel={p.watching ? 'Watching. Open standings' : `${p.lives} lives, ${p.points} points. Open standings`} style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 5, paddingRight: 8 }}>{p.watching ? <T s={15} f={F.bold} c={fg}>Watching</T> : <><Clover leaves={p.lives} />{W < 380 ? <View style={{ alignItems: 'center' }}><T s={17} lh={19} f={F.reg} c={fg}>{p.points}</T><T s={13} lh={15} f={F.bold} c={fg}>pts</T></View> : <><T s={19} f={F.reg} c={fg}>{p.points}</T><T s={14} f={F.bold} c={fg}>pts</T></>}</>}</Tap>
-      <View style={{ flex: 1, alignItems: 'center' }}><T s={(kind === 'wide' ? 19 : W < 360 ? 14 : 16) * Math.min(fs, 1.15)} f={F.bold} c={fg} lh={18 * Math.min(fs, 1.15)} numberOfLines={1}>{p.title}</T>{strip && split ? strip : <T s={13} f={F.bold} lh={14} c={fg} numberOfLines={W < 430 ? 2 : 1} style={{ textAlign: 'center' }}>{p.sub}</T>}</View>
+      <View style={{ flex: 1, alignItems: 'center' }}><T s={(kind === 'wide' ? 19 : W < 360 ? 14 : 16) * Math.min(fs, 1.15)} f={F.bold} c={fg} lh={18 * Math.min(fs, 1.15)} numberOfLines={1}>{p.title}</T>{strip && split ? strip : strip ? null : <T s={13} f={F.bold} lh={14} c={fg} numberOfLines={W < 430 ? 2 : 1} style={{ textAlign: 'center' }}>{p.sub}</T>}</View>
       <Tap onPress={() => setSheet('taken')} accessibilityLabel={`${p.marks.length} answers taken. Open the list`} style={{ height: 48, minWidth: 52, paddingHorizontal: 10, borderRadius: 24, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' }}><T s={17} lh={19} f={F.reg}>{p.marks.length}</T><T s={13} lh={15} f={F.bold}>taken</T></Tap>
       <MuteBtn color={fg} />
     </View>
@@ -128,7 +128,7 @@ export function PlayView(p: PlayProps) {
         title={reveal ? `${TIERS[tier].label} +${pts}` : p.prompt} before={reveal ? <View style={{ height: 44, justifyContent: 'center' }}><Mark tier={tier} size={40} inverse={dark} /></View> : p.clue ? <Clue clue={p.clue} slim={kind === 'short' || tiny} /> : undefined} beforeH={reveal ? 44 : p.clue ? clueH(kind === 'short' || tiny) : 0}
         after={reveal ? <T s={20} lh={26} f={F.bold} c={fg} numberOfLines={2} style={{ textAlign: 'center' }}>{`${fly!.m.word}`}</T> : undefined} afterH={reveal ? 30 : 0}
         seats={p.seats} hideCrowd={!crowdOn} marks={p.marks} clock={reveal ? null : clock}
-        headroom={strip && !split ? 30 : 0} over={<>{strip && !split ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 52, left: 0, right: 0 }}>{strip}</View> : null}{split && say ? <View style={{ position: 'absolute', top: insets.top + 2, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(400, W - insets.left - insets.right - 290) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 60 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={15} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
+        headroom={strip && !split ? 30 : 0} over={<>{strip && !split ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 52, left: 0, right: 0 }}>{strip}</View> : null}{split && say ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 60 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={15} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
       {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)} foot={close}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}
       {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)} foot={close}><Table rows={ranked} /></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={() => setSheet(null)} /> : null}

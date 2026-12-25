@@ -3,7 +3,7 @@ import { Field } from '../src/far/HomeView';
 import { Btn } from '../src/far/ui';
 import { CAT_LABEL } from '../src/far/tokens';
 import { Head } from '../src/far/art';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Share,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_STARTING_VP, getOlaRankProgress } from '@deepcut/shared';
+import { ALL_QUESTION_PACKS, DEFAULT_STARTING_VP, getOlaRankProgress, resolveRarityTier } from '@deepcut/shared';
 import { hapticSelect } from '../src/haptics';
 import {
   loadMatchHistory,
@@ -116,9 +116,14 @@ export default function StudentDossierScreen() {
     });
   };
 
+  /* Your best answer from each recent game, at the height it would score today. */
+  const best = useMemo(() => [...new Set(history.map((h) => h.topWord).filter((w): w is string => Boolean(w)))].slice(0, 8).map((word) => {
+    const score = Math.max(0, ...ALL_QUESTION_PACKS.flatMap((q) => q.answers).filter((a) => a.canonical === word).map((a) => a.baseRarityScore));
+    return { id: word, word, tier: resolveRarityTier({ baseRarityScore: score, globalDrawCount: 1 }) };
+  }), [history]);
   const nm = profile?.username ?? '';
   return (
-    <Page art={<Head i={0} size={60} up />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
+    <Page marks={best} art={<Head i={0} size={60} up />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
       foot={<><Btn grow tone="soft" label="Leaderboard" onPress={() => router.push('/daily-leaderboard' as Href)} /><Btn grow label="Share" onPress={() => void shareCard()} /></>}>
       <H>{nameSavedBadge ? 'Name saved' : 'Name'}</H>
       <Field value={nameInput} onChangeText={handleNameChange} onBlur={() => void commitName()} onSubmitEditing={() => void commitName()} disableFullscreenUI placeholder="Your name" accessibilityLabel="Your name" />
@@ -126,7 +131,7 @@ export default function StudentDossierScreen() {
       <Stats items={[['Games', summary.totalMatches], ['Won', `${summary.winRatePct}%`], ['Double wins', summary.doubleCrowns], ['Best score', summary.bestScore]]} />
       {summary.favoriteCategory ? <CatLine cat={summary.favoriteCategory} /> : null}
       <H>Recent games</H>
-      {history.length === 0 ? <Note>Your games show up here after you finish one.</Note> : history.map((item) => (
+      {history.length === 0 ? <Note>Your games show up here, and your best answers fly above.</Note> : history.map((item) => (
         <Line key={item.id} title={`${item.mode === 'circle' ? 'Room' : item.mode === 'solo_daily' ? 'Today’s five' : 'Solo run'}: ${OUTCOME_LABELS[item.outcome]}`} meta={`${item.categories.map((c) => CAT_LABEL[c] ?? c).join(', ')}${item.topWord ? `. Best: ${item.topWord}` : ''}. Rating ${item.olaDelta >= 0 ? '+' : ''}${item.olaDelta}`} value={item.points} />
       ))}
     </Page>

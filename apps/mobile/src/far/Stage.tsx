@@ -115,6 +115,7 @@ export function Stage(p: StageProps) {
       </Animated.View>
       {/* under the controls, so it never covers them */}
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: s.oy, borderWidth: 4 + heat * 10, borderColor: C.alarm, opacity: hot && clock ? pulse : 0 }} />
+      {hot && clock?.last ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: s.oy, borderWidth: 5, borderBottomWidth: 0, borderColor: C.alarm }} /> : null}
       {p.dock}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         {p.ghosts ? Array.from({ length: 10 - seats.length }, (_, k) => <View key={k} style={{ position: 'absolute', left: x0 + s.slot * (seats.length + k + 0.5) - s.head / 2, top: s.oy - s.head * 0.95 }}><Head i={seats.length + k} size={s.head} ghost /></View>) : null}
