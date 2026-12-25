@@ -46,7 +46,7 @@ export function PlayView(p: PlayProps) {
   const { W, H, insets, kind, fs } = useScreen(), still = useReducedMotion();
   const [sheet, setSheet] = useState<'taken' | 'leave' | 'score' | 'board' | null>(null), [out, setOut] = useState<string | null>(null), lossSeen = useRef(p.loss);
   const last = p.marks[p.marks.length - 1], fly = useFlight(last, still), dark = Boolean(fly?.done && fly.m.tier === 'drawn_once');
-  useEffect(() => { if (p.loss === lossSeen.current) return; lossSeen.current = p.loss; setOut('A leaf is gone'); const t = setTimeout(() => setOut(null), 1700); return () => clearTimeout(t); }, [p.loss]);
+  useEffect(() => { if (p.loss === lossSeen.current) return; lossSeen.current = p.loss; setOut('Time’s up for this one'); const t = setTimeout(() => setOut(null), 1700); return () => clearTimeout(t); }, [p.loss]);
   const livesSeen = useRef(p.seats);
   useEffect(() => {
     const hurt = p.seats.find((s) => (livesSeen.current.find((o) => o.id === s.id)?.lives ?? 0) > s.lives); livesSeen.current = p.seats;
@@ -146,7 +146,7 @@ export function ScoreSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Rarer answers fly further" onClose={onClose} foot={<Btn label="Got it" fs={fs} onPress={onClose} />}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
-      <T s={16 * fs}>The sun is your clock. If it sets before you answer, you lose a clover leaf. Lose them all and you’re out.</T>
+      <T s={16 * fs}>The sun is your clock. The most points wins. If the sun sets before you answer, you lose a clover leaf; lose them all and you’re out. The last one standing earns an award.</T>
       <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Leaders get 3 extra seconds. On your last leaf the sun waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>
     </Sheet>
   );

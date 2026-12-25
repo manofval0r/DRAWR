@@ -258,6 +258,8 @@ export default function SoloAfterHoursScreen() {
     soloMode === 'daily'
       ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
       : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+  const uncheckedWaveRef = useRef(0);
+  const offlineSpareUsedRef = useRef(false);
   // Remember what was actually played; the daily set is the same for everyone, so it doesn't count.
   useEffect(() => {
     if (phaseState === 'playing' && soloMode !== 'daily') markQuestionSeen(currentPrompt.id);
@@ -351,6 +353,8 @@ export default function SoloAfterHoursScreen() {
     }
     usedKeysRef.current.clear();
     runEventsRef.current = [];
+    uncheckedWaveRef.current = 0;
+    offlineSpareUsedRef.current = false;
     expiredGuardRef.current = false;
 
     const w1 = getSoloWaveSpec(1, 0, firstPrompt.poolSize);
@@ -508,7 +512,10 @@ export default function SoloAfterHoursScreen() {
     playSound('bell');
     setLossTrigger((n) => n + 1);
 
-    const nextLeaves = Math.max(0, leaves - 1);
+    // If we couldn't check an answer this wave, running out of time isn't the player's fault.
+    const spared = uncheckedWaveRef.current === waveRef.current;
+    uncheckedWaveRef.current = 0;
+    const nextLeaves = Math.max(0, leaves - (spared ? 0 : 1));
     setLeaves(nextLeaves);
     sayAsValor('player_timeout');
 
@@ -517,7 +524,7 @@ export default function SoloAfterHoursScreen() {
         void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
       }, 950);
     } else {
-      showTimedNotice('Bell rang. Lost a clover leaf, fresh wave.', 2200);
+      showTimedNotice(spared ? 'Bell rang. No leaf lost: we couldn’t check your answer.' : 'Bell rang. Lost a clover leaf, fresh wave.', 2200);
       setTimeout(() => {
         advanceWave(0, nextLeaves);
       }, 1050);
@@ -700,8 +707,13 @@ export default function SoloAfterHoursScreen() {
       ) {
         return;
       }
-      if (remote === null) {
+      if (remote === null || remote.reason === 'unavailable') {
         remoteUnreachable = true;
+        // Offline spares one leaf per run; a server-confirmed source outage always does.
+        if (remote !== null || !offlineSpareUsedRef.current) {
+          uncheckedWaveRef.current = submitWave;
+          offlineSpareUsedRef.current ||= remote === null;
+        }
       } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
@@ -728,7 +740,9 @@ export default function SoloAfterHoursScreen() {
         match
           ? `"${match.answer.canonical}" already drawn.`
           : remoteUnreachable
-            ? 'Can’t check answers right now. Try again.'
+            ? uncheckedWaveRef.current === submitWave
+              ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
+              : 'Can’t check answers right now. Try again.'
             : suggestion
               ? `Did you mean "${suggestion}"? Type it in full.`
               : `"${raw}" did not match. Edit or try another.`,

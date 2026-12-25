@@ -33,7 +33,11 @@ export const ALL_CATEGORY_IDS: readonly CategoryId[] = [
   'english',
 ] as const;
 
-export type TurnMode = 'sequence' | 'random';
+export type TurnMode = 'sequence' | 'random' | 'same_prompt';
+
+/** Shown to everyone in the lobby: it only changes how long the clock runs. */
+export type Difficulty = 'relaxed' | 'standard' | 'sharp';
+export const DIFFICULTY_CLOCK: Record<Difficulty, number> = { relaxed: 1.35, standard: 1, sharp: 0.75 };
 
 export type PoolSize = 'tight' | 'medium' | 'open';
 
@@ -88,6 +92,9 @@ export interface CircleConfig {
   categories: CategoryId[];
   mode: TurnMode;
   baseTurnDurationMs: number;
+  difficulty?: Difficulty;
+  /** Same Prompt only: 3 to 10, default 5. */
+  rounds?: number;
 }
 
 export interface QuestionPrompt {
@@ -138,6 +145,9 @@ export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string; recent?: string[] }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
+  /** Knocked-out players only. */
+  | { type: 'predict'; targetId: string }
+  | { type: 'vote_category'; category: CategoryId }
   | { type: 'add_bot'; level?: BotLevel }
   | { type: 'sync_clock' }
   | { type: 'typing'; text: string }
@@ -155,7 +165,7 @@ export type ServerMessage =
       playerId: string;
       word: string;
       valid: boolean;
-      reason?: 'duplicate' | 'invalid' | 'timeout';
+      reason?: 'duplicate' | 'invalid' | 'timeout' | 'unavailable';
       suggestion?: string;
       tier?: RarityTier;
       points?: number;

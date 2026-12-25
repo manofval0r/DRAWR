@@ -1,0 +1,14 @@
+{
+ "nigeria-cities-towns-landmarks": {
+  "accept": ["Ogbomosho","Iseyin","Ikot Ekpene","Gboko","Saki","Okitipupa","Nnewi","Bida","Ekpoma","Otukpo","Olumo Rock"],
+  "reject": ["Kumasi","Accra","Zorbington","Wole Soyinka","Table"]
+ },
+ "korea-cities-provinces": {
+  "accept": ["Gongju","Andong","Tongyeong","Mokpo","Chuncheon","Yeosu","Miryang","Boryeong"],
+  "reject": ["Osaka","Kyoto","Blorpsan","Kimchi","Chair"]
+ },
+ "animals-african-safari": {
+  "accept": ["Okapi","Gerenuk","Aardwolf","Nyala","Sitatunga","Dik-dik","Zorilla","Potto"],
+  "reject": ["Kangaroo","Jaguar","Blorptail","Keyboard","Sunshine"]
+ }
+}
