@@ -13,8 +13,8 @@ interface HowToPlayDrawerProps {
 const STEPS = [
   {
     badge: '1 OF 4 · TWO CROWNS',
-    title: 'Survive OR Out-Think Everyone',
-    body: 'Every Circle crowns two winners: Last Clover Standing (who outlasts the clock) and Rarity Crown (highest rarity score, even if eliminated early).',
+    title: 'Out-Think Everyone',
+    body: 'The most points wins the match. Outlasting everyone earns the Last Clover award. The host can set the difficulty, which changes only how long the clock runs.',
   },
   {
     badge: '2 OF 4 · RARITY & RESCUE',

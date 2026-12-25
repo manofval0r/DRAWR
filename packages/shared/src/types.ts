@@ -35,6 +35,10 @@ export const ALL_CATEGORY_IDS: readonly CategoryId[] = [
 
 export type TurnMode = 'sequence' | 'random';
 
+/** Shown to everyone in the lobby: it only changes how long the clock runs. */
+export type Difficulty = 'relaxed' | 'standard' | 'sharp';
+export const DIFFICULTY_CLOCK: Record<Difficulty, number> = { relaxed: 1.35, standard: 1, sharp: 0.75 };
+
 export type PoolSize = 'tight' | 'medium' | 'open';
 
 export type RarityTier =
@@ -88,6 +92,7 @@ export interface CircleConfig {
   categories: CategoryId[];
   mode: TurnMode;
   baseTurnDurationMs: number;
+  difficulty?: Difficulty;
 }
 
 export interface QuestionPrompt {

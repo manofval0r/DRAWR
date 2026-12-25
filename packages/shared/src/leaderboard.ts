@@ -169,6 +169,8 @@ export interface MatchOutcomePlayer {
 }
 
 export interface MatchWinners {
+  /** The match winner: most points (ties by leaves). `survivorWinnerId` is an award. */
+  winnerId: string | null;
   survivorWinnerId: string | null;
   rarityWinnerId: string | null;
 }
@@ -183,5 +185,5 @@ export function resolveMatchWinners(players: MatchOutcomePlayer[]): MatchWinners
   const byRarity = [...players].sort((a, b) => b.points - a.points || b.leaves - a.leaves);
   const rarityWinnerId = byRarity[0]?.playerId ?? null;
 
-  return { survivorWinnerId, rarityWinnerId };
+  return { winnerId: rarityWinnerId, survivorWinnerId, rarityWinnerId };
 }
