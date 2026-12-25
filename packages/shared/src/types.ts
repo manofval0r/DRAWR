@@ -33,7 +33,7 @@ export const ALL_CATEGORY_IDS: readonly CategoryId[] = [
   'english',
 ] as const;
 
-export type TurnMode = 'sequence' | 'random';
+export type TurnMode = 'sequence' | 'random' | 'same_prompt';
 
 /** Shown to everyone in the lobby: it only changes how long the clock runs. */
 export type Difficulty = 'relaxed' | 'standard' | 'sharp';
@@ -93,6 +93,8 @@ export interface CircleConfig {
   mode: TurnMode;
   baseTurnDurationMs: number;
   difficulty?: Difficulty;
+  /** Same Prompt only: 3 to 10, default 5. */
+  rounds?: number;
 }
 
 export interface QuestionPrompt {

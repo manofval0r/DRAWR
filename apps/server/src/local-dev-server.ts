@@ -90,6 +90,15 @@ function broadcast(live: LiveRoom, payload: unknown) {
 
 function scheduleTurnTimer(live: LiveRoom) {
   if (live.turnTimer) clearTimeout(live.turnTimer);
+  const wake = live.engine.nextWakeAt();
+  if (wake !== null) {
+    live.turnTimer = setTimeout(async () => {
+      await live.engine.tick();
+      broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+      scheduleTurnTimer(live);
+    }, Math.max(250, wake - Date.now()));
+    return;
+  }
   const snap = live.engine.getSnapshot();
   if (snap.status !== 'playing' || !snap.activePlayerId) return;
 
@@ -398,6 +407,12 @@ wss.on('connection', (ws, req) => {
         const remainingMs = Math.max(0, snap.turnDurationMs - elapsed);
         const result = await live.engine.submitAnswer(currentPlayerId, msg.text, remainingMs);
         if (result.stale) return;
+        if (live.engine.getSnapshot().config.mode === 'same_prompt') {
+          ws.send(JSON.stringify({ type: 'answer_result', playerId: currentPlayerId, ...result }));
+          broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+          scheduleTurnTimer(live);
+          return;
+        }
         broadcast(live, {
           type: 'answer_result',
           playerId: currentPlayerId,
