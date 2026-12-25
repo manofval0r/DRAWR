@@ -133,6 +133,8 @@ export class CircleRoomEngine {
     const existing = this.seats.find((s) => s.playerId === player.playerId);
     if (existing) {
       existing.connected = true;
+      // A lone host who dropped had nobody to hand the room to.
+      if (!this.hostId && !isBotId(existing.playerId)) this.hostId = existing.playerId;
       existing.username = player.username;
       existing.mascot = player.mascot;
       if (incomingVp) {
@@ -189,7 +191,7 @@ export class CircleRoomEngine {
   }
 
   addBot(requesterId: string, now = Date.now()): { ok: boolean; reason?: string } {
-    if (this.status !== 'waiting') return { ok: false, reason: 'Bots join from the lobby.' };
+    if (this.status === 'playing') return { ok: false, reason: 'Bots join between matches.' };
     if (requesterId !== this.hostId) return { ok: false, reason: 'Only the host can add bots.' };
     const name = BOT_NAMES.find((n) => !this.seats.some((s) => s.playerId === `bot_${n.toLowerCase()}`));
     if (!name) return { ok: false, reason: 'No bots left.' };
