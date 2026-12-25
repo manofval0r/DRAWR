@@ -1375,6 +1375,7 @@ export default function CircleBoardScreen() {
               matchesPlayed: hist.length,
               doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
               drawnOnceTotal: myDrawnOnceCountRef.current,
+              writeKey: profile.writeKey,
             },
             s.serverHost,
           );

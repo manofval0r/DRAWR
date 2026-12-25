@@ -3,6 +3,7 @@ import {
   QUESTION_BY_ID,
   VP_FLOOR,
   damerauLevenshtein,
+  getDailyChalkboardPrompts,
   getMaxTypoDistance,
   normalizeGuess,
   phoneticPhraseSignature,
@@ -62,6 +63,77 @@ class D1DrawnOnceLedger implements DrawnOnceLedger {
       firstDrawnBy: row.first_drawn_by,
     };
   }
+}
+
+/** For callers we can't trust: reports past draws but never records one. Only rooms write the ledger. */
+function readOnlyLedger(db: D1Database): DrawnOnceLedger {
+  return {
+    async recordDraw(questionId, canonicalKey, playerName) {
+      const row = await db
+        .prepare('SELECT draw_count, first_drawn_by FROM drawn_once_ledger WHERE question_id = ? AND canonical_key = ?')
+        .bind(questionId, canonicalKey)
+        .first<{ draw_count: number; first_drawn_by: string }>();
+      return { previousDrawCount: row?.draw_count ?? 0, firstDrawnBy: row?.first_drawn_by ?? playerName };
+    },
+  };
+}
+
+const fallbackPlayerKeys = new Map<string, string>();
+
+/**
+ * True if this writer may change the player's leaderboard rows.
+ * shortcut: first keyed write claims the ID, so unclaimed legacy IDs can be squatted; needs accounts to close.
+ */
+async function mayWriteAs(env: Env, playerId: string, writeKey: unknown): Promise<boolean> {
+  let hash = '';
+  if (typeof writeKey === 'string' && writeKey.length >= 16 && writeKey.length <= 128) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(writeKey));
+    hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  const db = env.DEEPCUT_DB;
+  if (!db) {
+    if (hash && !fallbackPlayerKeys.has(playerId)) fallbackPlayerKeys.set(playerId, hash);
+    const owner = fallbackPlayerKeys.get(playerId);
+    return !owner || owner === hash;
+  }
+  if (hash) {
+    await db.prepare('INSERT OR IGNORE INTO player_keys (player_id, key_hash) VALUES (?, ?)').bind(playerId, hash).run();
+  }
+  const row = await db
+    .prepare('SELECT key_hash FROM player_keys WHERE player_id = ?')
+    .bind(playerId)
+    .first<{ key_hash: string }>();
+  return !row || row.key_hash === hash;
+}
+
+/** Re-scores a Daily run from the words the player typed; the client's own totals are ignored. */
+async function scoreDailyRun(env: Env, dateKey: string, answers: unknown[]) {
+  const deck = getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5);
+  // Fresh in-memory ledger: matches the client, which scores each run from zero draws.
+  // No live lookups: long-tail words count only if /validate already confirmed and cached them.
+  const validator = new AnswerValidator(deck, {
+    knowledgeTier: env.DEEPCUT_DB ? new D1KnowledgeTierStore(env.DEEPCUT_DB) : undefined,
+  });
+  const used = new Set<string>();
+  const total = { score: 0, drawnOnceCount: 0, phantomCount: 0 };
+  // Capped to stay inside the free tier's per-request D1 query limit.
+  for (const answer of answers.slice(0, 40)) {
+    const { wave, word } = (answer ?? {}) as { wave?: unknown; word?: unknown };
+    const question = deck[(Math.max(1, Math.floor(Number(wave)) || 1) - 1) % deck.length]!;
+    const result = await validator.validate({
+      questionId: question.id,
+      rawInput: String(word ?? '').slice(0, 100),
+      usedCanonicalKeys: used,
+      playerName: '',
+      remainingMs: 0,
+    });
+    if (!result.valid) continue;
+    used.add(result.canonicalKey);
+    total.score += result.points;
+    if (result.tier === 'drawn_once') total.drawnOnceCount += 1;
+    if (result.tier === 'phantom') total.phantomCount += 1;
+  }
+  return total;
 }
 
 class D1KnowledgeTierStore implements KnowledgeTierStore {
@@ -222,7 +294,7 @@ export default {
         );
       }
       const ledger: DrawnOnceLedger = env.DEEPCUT_DB
-        ? new D1DrawnOnceLedger(env.DEEPCUT_DB)
+        ? readOnlyLedger(env.DEEPCUT_DB)
         : new InMemoryDrawnOnceLedger();
       const knowledgeTier: KnowledgeTierStore | undefined = env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(env.DEEPCUT_DB)
@@ -293,29 +365,32 @@ export default {
       }
 
       if (request.method === 'POST') {
-        const payload = (await request.json().catch(() => null)) as Partial<DailyLeaderboardEntry> | null;
+        const payload = (await request.json().catch(() => null)) as
+          | (Partial<DailyLeaderboardEntry> & { answers?: unknown; writeKey?: unknown })
+          | null;
         const playerId = String(payload?.playerId ?? '').trim();
         if (playerId.length < 3 || playerId.length > 64) {
           return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        // shortcut: server-side sanity bounds block forged scores until player accounts + HMAC tokens ship
-        const rawScore = Number(payload?.score ?? 0);
         const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
-        if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 1200 || !Number.isFinite(rawRating) || rawRating > 5000) {
+        const entryDate = String(payload?.dateKey || dateKey).slice(0, 10);
+        // One day either side of UTC today covers slow submissions and clock skew.
+        const dayOffset = Math.abs(Date.parse(entryDate) - Date.parse(new Date().toISOString().slice(0, 10)));
+        if (!Array.isArray(payload?.answers) || !(dayOffset <= 86_400_000) || !Number.isFinite(rawRating) || rawRating > 5000) {
           return Response.json({ error: 'invalid score payload' }, { status: 400, headers: CORS_HEADERS });
         }
-        const entryDate = (payload?.dateKey || dateKey).slice(0, 10);
+        if (!(await mayWriteAs(env, playerId, payload.writeKey))) {
+          return Response.json({ error: 'player belongs to another device' }, { status: 403, headers: CORS_HEADERS });
+        }
         const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
         const entry: DailyLeaderboardEntry = {
           dateKey: entryDate,
           playerId,
-          username: String(payload?.username || 'DeskPlayer').trim().slice(0, 20),
+          username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
           vp: rating,
           ola: rating,
-          score: Math.min(600, Math.max(0, Math.floor(rawScore))),
-          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload?.leavesLeft ?? 0)))),
-          drawnOnceCount: Math.min(50, Math.max(0, Math.floor(Number(payload?.drawnOnceCount ?? 0)))),
-          phantomCount: Math.min(50, Math.max(0, Math.floor(Number(payload?.phantomCount ?? 0)))),
+          ...(await scoreDailyRun(env, entryDate, payload.answers)),
+          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
           submittedAt: Date.now(),
         };
 
@@ -435,6 +510,9 @@ export default {
         const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
         if (!Number.isFinite(rawRating) || rawRating < 0 || rawRating > 5000) {
           return Response.json({ error: 'invalid vp payload' }, { status: 400, headers: CORS_HEADERS });
+        }
+        if (!(await mayWriteAs(env, playerId, (payload as { writeKey?: unknown } | null)?.writeKey))) {
+          return Response.json({ error: 'player belongs to another device' }, { status: 403, headers: CORS_HEADERS });
         }
         const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
         const matchesPlayed = Math.min(50_000, Math.max(0, Math.floor(Number(payload?.matchesPlayed ?? 1))));

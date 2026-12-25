@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ALL_QUESTION_PACKS, getDailyChalkboardPrompts } from '@deepcut/shared';
 import worker, { CircleRoomDO, LobbyDirectoryDO, type Env } from '../worker';
 
 function createMockEnv(): { env: Env; rooms: Map<string, CircleRoomDO> } {
@@ -96,7 +97,9 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
 
   it('stores and ranks Global Daily Chalkboard scores keeping each player best score', async () => {
     const { env } = createMockEnv();
-    const dateKey = '2026-11-20';
+    const dateKey = new Date().toISOString().slice(0, 10);
+    const [prompt] = getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5);
+    const answers = (n: number) => prompt!.answers.slice(0, n).map((a) => ({ wave: 1, word: a.canonical }));
 
     const p1 = await worker.fetch(
       new Request('https://deepcut-server.drawr-edge.workers.dev/daily-leaderboard', {
@@ -107,7 +110,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
           playerId: 'guest_tomi',
           username: 'Tomi',
           ola: 1420,
-          score: 88,
+          answers: answers(2),
           leavesLeft: 3,
           drawnOnceCount: 1,
           phantomCount: 2,
@@ -126,7 +129,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
           playerId: 'guest_mina',
           username: 'Mina',
           ola: 1680,
-          score: 124,
+          answers: answers(3),
           leavesLeft: 4,
           drawnOnceCount: 2,
           phantomCount: 1,
@@ -145,7 +148,7 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
           playerId: 'guest_tomi',
           username: 'Tomi',
           ola: 1420,
-          score: 40,
+          answers: answers(1),
           leavesLeft: 1,
         }),
       }),
@@ -162,9 +165,9 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
       entries: Array<{ playerId: string; score: number }>;
     };
     expect(board.entries[0]?.playerId).toBe('guest_mina');
-    expect(board.entries[0]?.score).toBe(124);
+    expect(board.entries[0]!.score).toBeGreaterThan(board.entries[1]!.score);
     expect(board.entries[1]?.playerId).toBe('guest_tomi');
-    expect(board.entries[1]?.score).toBe(88);
+    expect(board.entries[1]!.score).toBeGreaterThan(0);
   });
 
   it('validates Solo / Practice Desk answers via POST /validate', async () => {
