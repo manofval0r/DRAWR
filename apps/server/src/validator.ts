@@ -239,7 +239,7 @@ export class AnswerValidator {
       }
     }
 
-    // Tier 3: Optional fast LLM judge fallback on cache miss with persistent write-through caching
+    // Tier 3: open-knowledge (Wikipedia) fallback on cache miss with persistent write-through caching
     if (!matched && this.fallback) {
       const fb = await this.fallback({
         question: qIndex.question,

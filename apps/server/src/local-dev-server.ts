@@ -11,16 +11,13 @@ import {
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
-import { createTieredFallback } from './llm-fallback';
+import { createWikipediaVerifier } from './wikipedia-verifier';
 import { AnswerValidator, InMemoryDrawnOnceLedger } from './validator';
 
 const PORT = Number(process.env.PORT ?? 8787);
 
 const ledger = new InMemoryDrawnOnceLedger();
-const fallback = createTieredFallback({
-  groqApiKey: process.env.GROQ_API_KEY,
-  geminiApiKey: process.env.GEMINI_API_KEY,
-});
+const fallback = createWikipediaVerifier({ timeoutMs: 5500 });
 const validator = new AnswerValidator(ALL_QUESTION_PACKS, { ledger, fallback });
 const directory = new LobbyDirectoryStore();
 

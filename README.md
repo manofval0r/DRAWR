@@ -19,7 +19,7 @@ drawr/
 ├── artifacts/           # Product plan (DRAWR_PLAN.md) and design mockups
 ├── references/          # Reference drops
 ├── packages/shared/     # Rules engine, rarity, Ola Elo, Solo engine, 7 category packs, tests
-├── apps/server/         # Authoritative CircleRoom, LobbyDirectory, fuzzy + LLM validator, Cloudflare Worker + D1 SQL
+├── apps/server/         # Authoritative CircleRoom, LobbyDirectory, fuzzy + Wikipedia validator, Cloudflare Worker + D1 SQL
 └── apps/mobile/         # Expo SDK 58 React Native app (iOS & Android, Portrait & Landscape)
 ```
 
@@ -70,6 +70,4 @@ node scripts/seed-d1-knowledge.mjs --csv path/to/entities.csv --out apps/server/
 cd apps/server && npx wrangler d1 execute drawr-db --remote --file=./migrations/seed_knowledge.sql
 ```
 
-Optional fast LLM fallback keys (set as Wrangler secrets or in local `.dev.vars`, never committed):
-- `GROQ_API_KEY` (uses `llama-3.1-8b-instant` with a 600ms timeout)
-- `GEMINI_API_KEY` (uses `gemini-2.0-flash-lite` with a 600ms timeout)
+Answers outside the curated packs are checked against Wikipedia/Wikidata. No API keys are needed.
