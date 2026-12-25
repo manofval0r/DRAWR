@@ -31,7 +31,7 @@ describe('Curated 14-category question packs', () => {
 
   it('includes the signature Countries prompts across Tight, Medium, and Open pools', () => {
     const countries = getQuestionsForCategories(['countries']);
-    const texts = countries.map((q) => q.text.toLowerCase());
+    const texts = countries.map((q) => (q.judgeText ?? q.text).toLowerCase());
     expect(texts.some((t) => t.includes('ending with') && t.includes('a'))).toBe(true);
     expect(texts.some((t) => t.includes('world war i') || t.includes('wwi'))).toBe(true);
     expect(texts.some((t) => t.includes('attack on titan'))).toBe(true);
