@@ -18,6 +18,7 @@ import {
   shuffleQuestions,
   transferHostFifo,
   validateCircleCapacity,
+  type CategoryId,
   type CircleConfig,
   type LeaderboardEntry,
   type MascotId,
@@ -63,6 +64,10 @@ interface LockedAnswer {
 }
 
 export interface RoomSnapshot {
+  /** Correct "who goes out next" calls per knocked-out player: a side title, not match points. */
+  predictionScores: Record<string, number>;
+  /** Who has voted for the next category (not what they chose). */
+  voted: string[];
   /** Same Prompt only. `reveal` is the previous round; this round's words are never sent. */
   round: { number: number; of: number; locked: string[]; reveal: RoundReveal[] | null } | null;
   config: CircleConfig;
@@ -140,6 +145,10 @@ export class CircleRoomEngine {
   private seedCounter = 1;
   private pendingChecks = 0;
   private locked = new Map<string, LockedAnswer>();
+  /** Knocked-out players' side games. */
+  private predictions = new Map<string, string>();
+  private predictionScores = new Map<string, number>();
+  private votes = new Map<string, CategoryId>();
   private reveal: RoundReveal[] | null = null;
   private roundNumber = 0;
   /** Total time each player took to lock in; breaks point ties. */
@@ -508,6 +517,9 @@ export class CircleRoomEngine {
     this.inkMarks = [];
     this.turnId = 0;
     this.uncheckedTurn = 0;
+    this.predictions.clear();
+    this.predictionScores.clear();
+    this.votes.clear();
 
     // Reset seats and cached leaderboard
     for (const s of this.seats) {
@@ -572,6 +584,16 @@ export class CircleRoomEngine {
       this.turnEndsAt = now + this.turnDurationMs;
       this.graceEndsAt = this.turnEndsAt + this.graceDurationMs;
     }
+  }
+
+  /** Test hooks: move on without anyone losing a leaf. */
+  passTurnForTest(now = Date.now()): void {
+    this.advanceAfterTurn(now);
+  }
+
+  expireQuestionForTest(now = Date.now()): void {
+    this.lifecycle!.expired = true;
+    this.advanceAfterTurn(now);
   }
 
   setLiveTyping(playerId: string, text: string): ServerMessage | null {
@@ -702,6 +724,10 @@ export class CircleRoomEngine {
     if (eliminated) {
       seat.lastWord = 'Out · 0s';
       this.leaderboard.retire(playerId);
+      for (const [predictor, target] of this.predictions) {
+        if (target === playerId) this.predictionScores.set(predictor, (this.predictionScores.get(predictor) ?? 0) + 1);
+      }
+      this.predictions.clear(); // everyone picks again for the next knockout
     }
 
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'fail');
@@ -725,6 +751,8 @@ export class CircleRoomEngine {
   getSnapshot(now = Date.now()): RoomSnapshot {
     return {
       config: { ...this.config },
+      predictionScores: Object.fromEntries(this.predictionScores),
+      voted: [...this.votes.keys()],
       round:
         this.config.mode === 'same_prompt' && this.status !== 'waiting'
           ? {
@@ -825,6 +853,31 @@ export class CircleRoomEngine {
     return { questionExpired, matchFinished: false };
   }
 
+  private isKnockedOut(playerId: string): boolean {
+    return this.status === 'playing' && this.seats.some((s) => s.playerId === playerId && s.leaves === 0);
+  }
+
+  predict(playerId: string, targetId: string): { ok: boolean } {
+    const target = this.seats.find((s) => s.playerId === targetId);
+    if (!this.isKnockedOut(playerId) || !target || target.leaves === 0) return { ok: false };
+    this.predictions.set(playerId, targetId);
+    return { ok: true };
+  }
+
+  voteCategory(playerId: string, category: CategoryId): { ok: boolean } {
+    if (!this.isKnockedOut(playerId) || !this.config.categories.includes(category)) return { ok: false };
+    this.votes.set(playerId, category);
+    return { ok: true };
+  }
+
+  /** The most-voted category, or null (no votes or a tie): the normal order then applies. */
+  private votedCategory(): CategoryId | null {
+    const tally = new Map<CategoryId, number>();
+    for (const c of this.votes.values()) tally.set(c, (tally.get(c) ?? 0) + 1);
+    const [first, second] = [...tally].sort((a, b) => b[1] - a[1]);
+    return first && first[1] !== second?.[1] ? first[0] : null;
+  }
+
   private drawNextQuestion(): void {
     if (this.questionQueue.length === 0) {
       this.questionQueue = shuffleQuestions(
@@ -834,7 +887,11 @@ export class CircleRoomEngine {
         [...this.asked],
       );
     }
-    const next = this.questionQueue.shift() ?? this.allPacks[0]!;
+    const voted = this.votedCategory();
+    this.votes.clear();
+    const votedAt = voted ? this.questionQueue.findIndex((q) => q.category === voted) : -1;
+    const next =
+      (votedAt >= 0 ? this.questionQueue.splice(votedAt, 1)[0] : this.questionQueue.shift()) ?? this.allPacks[0]!;
     this.currentQuestion = next;
     this.remember([next.id]);
     this.questionNumber += 1;

@@ -386,6 +386,9 @@ wss.on('connection', (ws, req) => {
           syncDirectory(live);
           broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
         }
+      } else if ((msg.type === 'predict' || msg.type === 'vote_category') && currentPlayerId) {
+        const res = msg.type === 'predict' ? live.engine.predict(currentPlayerId, msg.targetId) : live.engine.voteCategory(currentPlayerId, msg.category);
+        if (res.ok) broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
       } else if (msg.type === 'typing' && currentPlayerId) {
         const evt = live.engine.setLiveTyping(currentPlayerId, msg.text);
         if (evt) broadcast(live, evt);

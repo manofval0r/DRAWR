@@ -969,6 +969,12 @@ export class CircleRoomDO {
             this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
             await this.syncLobby();
           }
+        } else if (msg.type === 'predict' || msg.type === 'vote_category') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const res = msg.type === 'predict' ? engine.predict(playerId, msg.targetId) : engine.voteCategory(playerId, msg.category);
+            if (res.ok) this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+          }
         } else if (msg.type === 'sync_clock') {
           server.send(JSON.stringify({ type: 'room_state', snapshot: engine.getSnapshot() }));
         } else if (msg.type === 'typing') {

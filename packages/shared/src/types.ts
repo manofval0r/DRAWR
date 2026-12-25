@@ -145,6 +145,9 @@ export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string; recent?: string[] }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
+  /** Knocked-out players only. */
+  | { type: 'predict'; targetId: string }
+  | { type: 'vote_category'; category: CategoryId }
   | { type: 'add_bot'; level?: BotLevel }
   | { type: 'sync_clock' }
   | { type: 'typing'; text: string }

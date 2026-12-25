@@ -29,7 +29,7 @@ const STEPS = [
   {
     badge: '4 OF 4 · LEAVES & PERKS',
     title: 'Fair Play Rules',
-    body: 'In Same Prompt everyone answers at once: speed and rarity score, a shared answer pays half its rarity, and nobody is knocked out. In turn play: miss a turn, lose a leaf (5 is the most). Players near the top get +3s. On your last leaf you get extra grace. Stay on top for several questions to regrow a leaf. Knocked-out players hold no perk places. In live rooms, the first turn missed while disconnected is free.',
+    body: 'In Same Prompt everyone answers at once: speed and rarity score, a shared answer pays half its rarity, and nobody is knocked out. In turn play: miss a turn, lose a leaf (5 is the most). Players near the top get +3s. On your last leaf you get extra grace. Stay on top for several questions to regrow a leaf. Knocked-out players hold no perk places, but can guess who goes next and vote on the next category. In live rooms, the first turn missed while disconnected is free.',
   },
 ];
 
