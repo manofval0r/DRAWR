@@ -95,9 +95,9 @@ export function Scroll({ children, gap = 0, shrink }: { children: React.ReactNod
     <View style={shrink ? { flexShrink: 1 } : { flex: 1 }}>
       <ScrollView style={shrink ? { flexShrink: 1 } : { flex: 1 }} contentContainerStyle={{ gap, paddingBottom: 14 }} keyboardShouldPersistTaps="handled" scrollEventThrottle={64}
         onLayout={(e) => setBox(e.nativeEvent.layout.height)} onContentSizeChange={(_, h) => setContent(h)} onScroll={(e) => setY(e.nativeEvent.contentOffset.y)}>{children}</ScrollView>
-      {more ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 32, justifyContent: 'flex-end', alignItems: 'flex-end' }}>
-        <Svg width="100%" height={32} style={StyleSheet.absoluteFill}><Defs><LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.paper} stopOpacity={0} /><Stop offset="1" stopColor={C.paper} stopOpacity={1} /></LinearGradient></Defs><Rect width="100%" height={32} fill="url(#fade)" /></Svg>
-        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><Icon name="down" size={18} color={C.paper} /></View></View> : null}
+      {more ? <View pointerEvents="none" style={{ height: 24, alignItems: 'center' }}>
+        <Svg width="100%" height={16} style={{ position: 'absolute', left: 0, right: 0, top: -16 }}><Defs><LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.paper} stopOpacity={0} /><Stop offset="1" stopColor={C.paper} stopOpacity={1} /></LinearGradient></Defs><Rect width="100%" height={16} fill="url(#fade)" /></Svg>
+        <Icon name="down" size={22} /></View> : null}
     </View>
   );
 }

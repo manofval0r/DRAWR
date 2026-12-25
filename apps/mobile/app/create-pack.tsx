@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import type { CategoryId } from '@deepcut/shared';
+import { resolveRarityTier, type CategoryId } from '@deepcut/shared';
 import {
+  customPackToQuestion,
   decodeCustomPackCode,
   deleteCustomPack,
   encodeCustomPackCode,
@@ -95,6 +96,9 @@ export default function CreatePackScreen() {
   }, [params.import]);
 
   const parsedAnswers = useMemo(() => parseAnswerList(rawAnswers), [rawAnswers]);
+
+  /* Each answer appears in the sky at the height it will score. */
+  const preview = useMemo(() => customPackToQuestion({ id: 'new', title, prompt, category, answers: parsedAnswers, createdAt: '' }).answers.map((a) => ({ id: a.canonical, word: a.canonical, tier: resolveRarityTier({ baseRarityScore: a.baseRarityScore, globalDrawCount: 1 }) })), [parsedAnswers, title, prompt, category]);
 
   const handleSave = async () => {
     const err = validateCustomPackInput(title, prompt, parsedAnswers);
@@ -190,12 +194,12 @@ export default function CreatePackScreen() {
   };
 
   return (
-    <Page art={<Glyph cat={category} size={52} />} title="Pack studio" sub="Your own question, your own answers" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} foot={<Btn grow label={parsedAnswers.length < 5 ? `Add ${5 - parsedAnswers.length} more answers` : 'Save pack'} onPress={() => void handleSave()} />}>
+    <Page marks={preview} art={<Glyph cat={category} size={52} />} title="Pack studio" sub="Your own question, your own answers" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} foot={<Btn grow label={parsedAnswers.length < 5 ? `Add ${5 - parsedAnswers.length} more answers` : 'Save pack'} onPress={() => void handleSave()} />}>
       {errorMsg ? <View accessibilityLiveRegion="polite" style={{ backgroundColor: C.say, borderRadius: 16, padding: 14 }}><T f={F.bold}>{errorMsg}</T></View> : null}
       {savedNotice ? <T f={F.bold}>{savedNotice}</T> : null}
       <H>Name</H><Field value={title} onChangeText={setTitle} placeholder="Jollof and street food" accessibilityLabel="Pack name" maxLength={48} />
       <H>Question</H><Field value={prompt} onChangeText={setPrompt} placeholder="Name a West African dish" accessibilityLabel="Question" maxLength={90} />
-      <H>{`Answers, ${parsedAnswers.length} so far`}</H><Note>Put the obvious ones first. Later answers score higher. Separate with commas or new lines.</Note>
+      <H>{`Answers, ${parsedAnswers.length} so far`}</H><Note>Put the obvious ones first. Later answers score higher; watch them land in the sky. Separate with commas or new lines.</Note>
       <Field value={rawAnswers} onChangeText={setRawAnswers} placeholder="Jollof rice, Suya, Egusi, Akara, Moi moi" accessibilityLabel="Answers" multiline textAlignVertical="top" style={{ height: 130, paddingTop: 12, fontSize: 17 }} />
       <H>Topic</H>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{CAT_ORDER.map((c) => <Btn key={c} tone={c === category ? 'ink' : 'soft'} label={CAT_LABEL[c]} onPress={() => setCategory(c)} />)}</View>

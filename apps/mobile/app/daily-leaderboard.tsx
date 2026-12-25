@@ -1,8 +1,8 @@
 import { Page, Note, Line } from '../src/far/Page';
 import { Choice } from '../src/far/HomeView';
 import { Btn, T } from '../src/far/ui';
-import { Head } from '../src/far/art';
-import { F } from '../src/far/tokens';
+import { Head, Mark } from '../src/far/art';
+import { F, TIER_ORDER } from '../src/far/tokens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useWindowDimensions,
@@ -112,7 +112,7 @@ export default function DailyLeaderboardScreen() {
 
   const shown = tab === 'daily' ? entries.length : olaEntries.length;
   return (
-    <Page seats={tab === 'daily' && entries.length ? entries.slice(0, 6).map((e, i) => ({ id: e.playerId, name: e.username, i: i + 1, lives: 3, active: i === 0, me: profile?.playerId === e.playerId })) : undefined} title={tab === 'ola' ? 'Top ratings' : isTodaySelected ? 'Today’s five' : selectedDateOption.label} sub={effectiveStreak.activeStreak > 0 ? `${effectiveStreak.activeStreak}-day streak${effectiveStreak.protectedByFreeze ? ', kept by a freeze' : ''}` : 'Five questions, the same for everyone'} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+    <Page art={<View style={{ flexDirection: 'row', gap: 6 }}>{TIER_ORDER.map((t) => <Mark key={t} tier={t} size={34} />)}</View>} seats={tab === 'daily' && entries.length ? entries.slice(0, 6).map((e, i) => ({ id: e.playerId, name: e.username, i: i + 1, lives: 3, active: i === 0, me: profile?.playerId === e.playerId })) : undefined} title={tab === 'ola' ? 'Top ratings' : isTodaySelected ? 'Today’s five' : selectedDateOption.label} sub={effectiveStreak.activeStreak > 0 ? `${effectiveStreak.activeStreak}-day streak${effectiveStreak.protectedByFreeze ? ', kept by a freeze' : ''}` : 'Five questions, the same for everyone'} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       right={<Btn tone="soft" label={loading ? 'Checking' : 'Refresh'} onPress={() => void refresh()} />}
       foot={<>{challengeEntry && tab === 'daily' ? <Btn grow tone="soft" label={challengeNotice ?? (myDailyEntry ? `Challenge: beat my ${myDailyEntry.score}` : `Challenge: beat ${challengeEntry.score}`)} onPress={() => void handleShareChallenge(challengeEntry)} /> : null}<Btn grow label={isTodaySelected ? 'Play today’s five' : `Play ${selectedDateOption.label}`} onPress={handlePlaySelectedDaily} /></>}>
       <Choice label="Show" value={tab} options={[['daily', 'Daily scores'], ['ola', 'Ratings']]} onPick={setTab} />
