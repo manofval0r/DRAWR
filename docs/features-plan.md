@@ -62,12 +62,11 @@ Order, first hit wins: exact/alias, typo or full phonetic spelling, D1 cache of 
 | P3 | Teams of two | Pooled points, shared used-answer list |
 
 ## Bots
-Now: server bots answer from curated answers, miss 18% of turns, skip the ledger and rating.
+Done: the three levels below, chosen by the host (`add_bot` with `level`), shared by server and on-device bots. A slip is a blurted used word; typed nonsense is not simulated.
 
 | P | Item |
 |---|---|
-| P1 | Three levels below; labelled as bots; difficulty chosen by host |
-| P1 | Occasionally try a used or wrong answer, so they look fallible |
+| P1 | Difficulty picker in the lobby (redesign) |
 | P2 | Per-bot strong and weak categories; simulate 1,000 matches to check the order holds |
 
 | Bot | Finds answer | Wrong/duplicate try | Rarity | Median delay |

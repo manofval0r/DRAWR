@@ -44,4 +44,4 @@ Two winners: last with leaves (ties by leaves, then points) and most points. Liv
 | App shows the bonus badge in live rooms | It ignored the server's standings; fixed, not run |
 | Solo boss-wave leaf | Present in code |
 | Knocked-out players still occupy ranked places | Open: a knocked-out leader can hold the only bonus slot |
-| `TOP_40_BONUS_TIME_MS` (2500) in `leaderboard.ts` is unused; the real bonus is 3000 | Cleanup |
+| A second, unused bonus constant (2500) sat beside the real 3000 | Removed |
