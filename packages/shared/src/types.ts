@@ -155,7 +155,7 @@ export type ServerMessage =
       playerId: string;
       word: string;
       valid: boolean;
-      reason?: 'duplicate' | 'invalid' | 'timeout';
+      reason?: 'duplicate' | 'invalid' | 'timeout' | 'unavailable';
       suggestion?: string;
       tier?: RarityTier;
       points?: number;
