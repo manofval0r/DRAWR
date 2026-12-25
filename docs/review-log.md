@@ -13,3 +13,14 @@
 | 7 | Old public IDs can be claimed by a script before their owners | Open: needs accounts. `DELETE FROM ola_rankings` at deploy removes the value of claiming old rows |
 
 Deploy order: migrations 0006 and 0007, then the server and the app update together.
+
+## Answer checking: accuracy and latency
+
+`scripts/eval/eval-answers.mts`, 156 labelled cases, offline curated matcher (the tier that judges curated answers on both clients and the server).
+
+| Version | Accuracy | Wrong accepts | Real answers lost | p50 / p95 |
+|---|---|---|---|---|
+| Base branch matcher (unchanged until the fragment fix) | 92.3% | 12/80 | 0/76 | 0.18 / 2.5 ms |
+| Fragments become "Did you mean?" | 98.7% | 2/80 | 0/76 | 0.18 / 2.5 ms |
+
+Not measured: the removed LLM judge (no keys here) and the Wikipedia tier (host blocked in this container). The set was written by the author of the fix, so treat the score as optimistic until real disputes are added to it.
