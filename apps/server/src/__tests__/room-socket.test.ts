@@ -62,3 +62,26 @@ describe('live room identity', () => {
     expect(thief.sent.map((m) => m.type)).toEqual(['error']);
   });
 });
+
+describe('live typing', () => {
+  it('relays only the active player, capped and rate limited', async () => {
+    const room = new CircleRoomDO({ id: 'TYPE' }, env);
+    const a = await connect(room);
+    await a.say({ type: 'join', playerId: 'guest_typist_a', username: 'A', mascot: 'owl' });
+    const b = await connect(room);
+    await b.say({ type: 'join', playerId: 'guest_typist_b', username: 'B', mascot: 'owl' });
+    await a.say({ type: 'start_game' });
+    const state = b.sent.findLast((m) => m.type === 'room_state') as unknown as { snapshot: { activePlayerId: string } };
+    const [active, idle] = state.snapshot.activePlayerId === 'guest_typist_a' ? [a, b] : [b, a];
+    const typed = () => idle.sent.filter((m) => m.type === 'typing_update') as unknown as Array<{ text: string }>;
+
+    await idle.say({ type: 'typing', text: 'not my turn' });
+    expect(typed()).toEqual([]);
+    for (let i = 0; i < 20; i++) await active.say({ type: 'typing', text: 'x'.repeat(200) });
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]!.text).toHaveLength(32);
+    // Clearing the box is never dropped.
+    await active.say({ type: 'typing', text: '' });
+    expect(typed().at(-1)!.text).toBe('');
+  });
+});
