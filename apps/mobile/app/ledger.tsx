@@ -1,5 +1,5 @@
 import { Page, Note, Line } from '../src/far/Page';
-import { Glyph } from '../src/far/art';
+import { Glyph, Mark } from '../src/far/art';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Platform,
@@ -48,7 +48,7 @@ export default function DrawnOnceLedgerScreen() {
 
 
   return (
-    <Page title="Your ledger" sub="Answers you were the first ever to play" onBack={navigateBack} marks={entries.slice(-8).map((e) => ({ id: e.id, tier: 'drawn_once' as const, word: e.word }))}>
+    <Page art={<Mark tier="drawn_once" size={52} />} title="Your ledger" sub="Answers you were the first ever to play" onBack={navigateBack} marks={entries.slice(-8).map((e) => ({ id: e.id, tier: 'drawn_once' as const, word: e.word }))}>
       {entries.length === 0 ? <Note>Nothing yet. Play an answer nobody has ever played and it lands here for good, with your name on it.</Note>
         : entries.map((item) => <Line key={item.id} art={<Glyph cat={item.category} size={36} />} title={item.word} meta={`${item.promptText} First played by ${item.discoveredBy}.`} />)}
     </Page>

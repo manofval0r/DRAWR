@@ -1,6 +1,8 @@
 import { Page, H, Note } from '../../src/far/Page';
 import { Field } from '../../src/far/HomeView';
 import { Btn } from '../../src/far/ui';
+import { View } from 'react-native';
+import { Head } from '../../src/far/art';
 import React, { useEffect, useState } from 'react';
 import {
   Platform,
@@ -68,7 +70,7 @@ export default function InstantWebJoinGateScreen() {
   const isWeb = Platform.OS === 'web';
 
   return (
-    <Page title={isValidCode ? roomCode : 'Broken invite'} sub={isValidCode ? 'You’re invited. No account needed.' : 'This link has no room code in it.'} onBack={() => router.replace('/' as Href)}
+    <Page art={<View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3].map((i) => <Head key={i} i={i} size={54} up look={2 - i} />)}</View>} title={isValidCode ? roomCode : 'Broken invite'} sub={isValidCode ? 'You’re invited. No account needed.' : 'This link has no room code in it.'} onBack={() => router.replace('/' as Href)}
       foot={isValidCode ? <>{defaultSpectate ? null : <Btn grow tone="soft" label="Just watch" onPress={() => void handleSpectate()} />}<Btn grow label={defaultSpectate ? 'Watch the game' : 'Join the room'} onPress={() => void (defaultSpectate ? handleSpectate() : handleSitDown())} /></> : <Btn grow label="Go to Wayward" onPress={() => router.replace('/' as Href)} />}>
       {isValidCode ? <><H>Your name</H><Field value={nameDraft} onChangeText={setNameDraft} placeholder="Your name" accessibilityLabel="Your name" maxLength={18} disableFullscreenUI autoFocus={isWeb} returnKeyType="go" onSubmitEditing={() => void (defaultSpectate ? handleSpectate() : handleSitDown())} />
         {isWideWeb ? <Btn tone="soft" label="Show this room on a big screen" onPress={handleOpenProjector} /> : null}</> : <Note>Ask for a new link, or start your own room.</Note>}

@@ -190,7 +190,7 @@ export default function CreatePackScreen() {
   };
 
   return (
-    <Page title="Pack studio" sub="Your own question, your own answers" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} foot={<Btn grow label={parsedAnswers.length < 5 ? `Add ${5 - parsedAnswers.length} more answers` : 'Save pack'} onPress={() => void handleSave()} />}>
+    <Page art={<Glyph cat={category} size={52} />} title="Pack studio" sub="Your own question, your own answers" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} foot={<Btn grow label={parsedAnswers.length < 5 ? `Add ${5 - parsedAnswers.length} more answers` : 'Save pack'} onPress={() => void handleSave()} />}>
       {errorMsg ? <View accessibilityLiveRegion="polite" style={{ backgroundColor: C.say, borderRadius: 16, padding: 14 }}><T f={F.bold}>{errorMsg}</T></View> : null}
       {savedNotice ? <T f={F.bold}>{savedNotice}</T> : null}
       <H>Name</H><Field value={title} onChangeText={setTitle} placeholder="Jollof and street food" accessibilityLabel="Pack name" maxLength={48} />

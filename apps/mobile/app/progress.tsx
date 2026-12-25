@@ -64,7 +64,7 @@ export default function ProgressAndAchievementsScreen() {
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   return (
-    <Page title={vpProgress.currentRank.label} sub={vpProgress.nextRank ? `Rating ${vpProgress.currentOla}. ${vpProgress.pointsToNext} to ${vpProgress.nextRank.label}` : `Rating ${vpProgress.currentOla}. Top rank`} onBack={navigateBack}>
+    <Page art={<Mark tier="phantom" size={52} />} title={vpProgress.currentRank.label} sub={vpProgress.nextRank ? `Rating ${vpProgress.currentOla}. ${vpProgress.pointsToNext} to ${vpProgress.nextRank.label}` : `Rating ${vpProgress.currentOla}. Top rank`} onBack={navigateBack}>
       <Bar value={vpProgress.ratio} />
       <Note>Solo can take you to 1500. Rooms take you all the way.</Note>
       {VP_RANKS.map((r) => <Line key={r.id} art={<Mark tier={vp >= r.minVp ? 'phantom' : 'common'} size={28} />} title={r.label} meta={vp >= r.minVp ? 'Reached' : undefined} value={r.minVp} />)}

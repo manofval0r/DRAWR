@@ -2,6 +2,7 @@ import { Page, H, Note, Line, Stats, Bar, CatLine } from '../src/far/Page';
 import { Field } from '../src/far/HomeView';
 import { Btn } from '../src/far/ui';
 import { CAT_LABEL } from '../src/far/tokens';
+import { Head } from '../src/far/art';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Platform,
@@ -120,7 +121,7 @@ export default function StudentDossierScreen() {
 
   const nm = profile?.username ?? '';
   return (
-    <Page title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
+    <Page art={<Head i={0} size={60} up />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
       foot={<><Btn grow tone="soft" label="Leaderboard" onPress={() => router.push('/daily-leaderboard' as Href)} /><Btn grow label="Share" onPress={() => void shareCard()} /></>}>
       <H>{nameSavedBadge ? 'Name saved' : 'Name'}</H>
       <Field value={nameInput} onChangeText={handleNameChange} onBlur={() => void commitName()} onSubmitEditing={() => void commitName()} disableFullscreenUI placeholder="Your name" accessibilityLabel="Your name" />

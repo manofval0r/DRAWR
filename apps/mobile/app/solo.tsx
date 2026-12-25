@@ -35,7 +35,6 @@ import {
   type CuratedQuestion,
   type GhostEvent,
   type PlayerProgressStats,
-  type RarityTier,
   type SoloDeskRelic,
   type SoloDeskRelicId,
   type SoloGhostRun,
@@ -215,7 +214,7 @@ export default function SoloAfterHoursScreen() {
     pickBotQuip({ bot: 'valor', event: 'practice_tip' }),
   );
   const [notice, setNotice] = useState<string | null>(null);
-  const [, setClockRarityStamp] = useState<ClockRarityStamp | null>(null);
+  const [] = useState<ClockRarityStamp | null>(null);
   const [drawnHistory, setDrawnHistory] = useState<DrawnWordEntry[]>([]);
   const [olaSummary, setOlaSummary] = useState<{ nextOla: number; delta: number; capped: boolean } | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -242,25 +241,6 @@ export default function SoloAfterHoursScreen() {
     }
   };
 
-  const triggerClockRarityStamp = (
-    tier: RarityTier,
-    word: string,
-    points: number,
-    subtitle?: string,
-  ) => {
-    if (tier === 'common') return;
-    if (rarityStampTimerRef.current) {
-      clearTimeout(rarityStampTimerRef.current);
-      rarityStampTimerRef.current = null;
-    }
-    const id = `${tier}-${normalizeGuess(word)}-${Date.now()}`;
-    setClockRarityStamp({ id, tier, word, points, subtitle });
-    const durationMs = tier === 'drawn_once' || tier === 'phantom' ? 2100 : 1650;
-    rarityStampTimerRef.current = setTimeout(() => {
-      setClockRarityStamp((cur) => (cur?.id === id ? null : cur));
-      rarityStampTimerRef.current = null;
-    }, durationMs);
-  };
 
   const usedKeysRef = useRef<Set<string>>(new Set());
   const globalDrawsRef = useRef<Map<string, number>>(new Map());
@@ -389,7 +369,6 @@ export default function SoloAfterHoursScreen() {
     setStreakAwardNote(null);
     setOlaSummary(null);
     showTimedNotice(null);
-    setClockRarityStamp(null);
     setSayonaraBanner(null);
     setDrawnHistory([]);
     setDraft('');
@@ -571,7 +550,6 @@ export default function SoloAfterHoursScreen() {
     playSound('bell');
     setDraft('');
     showTimedNotice(null);
-    setClockRarityStamp(null);
     setLeaves(0);
     setSayonaraBanner(customSayonaraMessage);
     sayAsValor('player_win');
@@ -798,16 +776,6 @@ export default function SoloAfterHoursScreen() {
     } else {
       playAcceptChime(soloStreakRef.current);
     }
-    triggerClockRarityStamp(
-      scored.tier,
-      match.answer.canonical,
-      awardedPoints,
-      scored.isBuzzerBeater
-        ? 'BUZZER BEATER!'
-        : awardedPoints > scored.points
-          ? 'LOKI 1.25×!'
-          : undefined,
-    );
     setDrawnHistory((prev) => [
       ...prev,
       {
