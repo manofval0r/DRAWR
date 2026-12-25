@@ -607,6 +607,7 @@ export default function CircleBoardScreen() {
                   playerId: p.playerId,
                   username: p.username,
                   mascot: p.mascot,
+                  writeKey: p.writeKey,
                 }),
               );
               clearKeepalive();
@@ -812,7 +813,9 @@ export default function CircleBoardScreen() {
                   const mine = (data.deltas as OlaDeltaResult[]).find((d) => d.playerId === p.playerId);
                   if (mine) {
                     setMyOlaDelta(mine);
-                    void saveGuestProfile(AsyncStorage, { ...p, ola: mine.nextOla });
+                    void loadGuestProfile(AsyncStorage).then((latest) =>
+                      saveGuestProfile(AsyncStorage, { ...latest, ola: mine.nextOla }),
+                    );
                   }
                 } else if (data.type === 'turn_timeout') {
                   playSound('bell');
