@@ -18,9 +18,12 @@ import Svg, { Circle, Ellipse, Path, Polygon } from 'react-native-svg';
 import {
   ALL_QUESTION_PACKS,
   BOT_PERSONAS,
+  applyCloverReward,
   CachedLeaderboard,
   LOKI_MIN_VP_MULTIPLIER,
   computeBotTurnTiming,
+  planBotAnswer,
+  type BotLevel,
   computeGraceDurationMs,
   computeLokiClockShrinkMs,
   computeMultiplayerVpDeltas,
@@ -653,6 +656,9 @@ export default function CircleBoardScreen() {
                   const snap = data.snapshot;
                   const prevActiveId = activePlayerIdRef.current;
                   setSeats(snap.seats);
+                  // Bonus-time badges read the local leaderboard, so mirror the server's.
+                  lbRef.current = new CachedLeaderboard(snap.standings);
+                  for (const e of snap.standings) lbRef.current.addPoints(e.playerId, e.points);
                   setHostId(snap.hostId);
                   setMatchStatus(snap.status);
                   if (Array.isArray(snap.config?.categories) && snap.config.categories.length > 0) {
@@ -888,7 +894,9 @@ export default function CircleBoardScreen() {
     // In a live room the server seats and plays the bot, so friends stay connected.
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       hapticSelect();
-      wsRef.current.send(JSON.stringify({ type: 'add_bot' }));
+      const level: BotLevel =
+        botDifficulty === 'casual' ? 'rookie' : botDifficulty === 'grandmaster' ? 'loki' : 'valor';
+      wsRef.current.send(JSON.stringify({ type: 'add_bot', level }));
       return;
     }
     const nextBot = EXTRA_BOT_ROSTER.find((b) => !seats.some((s) => s.playerId === b.id));
@@ -1270,7 +1278,7 @@ export default function CircleBoardScreen() {
           seed: Date.now(),
         });
         setLifecycle(fresh);
-        advanceTurn(fresh, updatedSeats);
+        advanceTurn(fresh, withStreakClovers(updatedSeats));
       } else {
         setLifecycle(nextLifecycle);
         advanceTurn(nextLifecycle, updatedSeats);
@@ -1429,6 +1437,15 @@ export default function CircleBoardScreen() {
     setMatchStatus('waiting');
   };
 
+  /** A question just expired: players who stayed on top long enough grow a leaf. */
+  const withStreakClovers = (list: PlayerSeat[]) => {
+    const rewarded = new Set(lbRef.current.completeQuestionAndCheckStreaks());
+    const next = list.map((s) => (rewarded.has(s.playerId) ? { ...s, leaves: applyCloverReward(s.leaves) } : s));
+    seatsRef.current = next;
+    setSeats(next);
+    return next;
+  };
+
   const advanceTurn = (activeLifecycle = lifecycle, seatsOverride?: PlayerSeat[]) => {
     const currentSeats = seatsOverride ?? seatsRef.current;
     const alive = currentSeats.filter((s) => s.leaves > 0);
@@ -1469,23 +1486,22 @@ export default function CircleBoardScreen() {
       updateBotQuip('bot_turn', { bot: isLokiTurn ? 'loki' : 'valor' });
     }
 
-    const pool = currentPrompt.answers.filter(
-      (a) => !usedKeysRef.current.has(normalizeGuess(a.canonical)),
-    );
-    const tierPool = isLokiTurn
-      ? pool.filter((a) => a.baseRarityScore >= 0.58)
-      : isValorTurn
-        ? pool.filter((a) => a.baseRarityScore <= 0.65)
+    const level: BotLevel = isLokiTurn
+      ? 'loki'
+      : isValorTurn || botDifficulty === 'sharp'
+        ? 'valor'
         : botDifficulty === 'casual'
-          ? pool.filter((a) => a.baseRarityScore <= 0.55)
-          : botDifficulty === 'grandmaster'
-            ? pool.filter((a) => a.baseRarityScore >= 0.6)
-            : pool;
-    const effectivePool = tierPool.length > 0 ? tierPool : pool;
-    const chosen = effectivePool[Math.floor(Math.random() * effectivePool.length)];
+          ? 'rookie'
+          : 'loki';
+    const { answer: chosen } = planBotAnswer({
+      level,
+      answers: currentPrompt.answers,
+      usedKeys: usedKeysRef.current,
+      turnDurationMs: totalTurnMs,
+    });
 
     if (!chosen) {
-      // Let them think and run into grace/timeout naturally when all answers are exhausted
+      // It drew a blank: let the clock run into grace and timeout.
       return;
     }
 
@@ -1694,7 +1710,7 @@ export default function CircleBoardScreen() {
         seed: Date.now(),
       });
       setLifecycle(fresh);
-      advanceTurn(fresh, updatedSeats);
+      advanceTurn(fresh, withStreakClovers(updatedSeats));
     } else {
       setLifecycle(nextLifecycle);
       advanceTurn(nextLifecycle, updatedSeats);
