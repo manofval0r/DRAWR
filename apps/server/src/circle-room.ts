@@ -190,11 +190,18 @@ export class CircleRoomEngine {
     return { ok: true, role: 'player' };
   }
 
+  private reopenLobby(): void {
+    if (this.status !== 'finished') return;
+    this.status = 'waiting';
+    this.winners = null;
+  }
+
   addBot(requesterId: string, now = Date.now()): { ok: boolean; reason?: string } {
     if (this.status === 'playing') return { ok: false, reason: 'Bots join between matches.' };
     if (requesterId !== this.hostId) return { ok: false, reason: 'Only the host can add bots.' };
     const name = BOT_NAMES.find((n) => !this.seats.some((s) => s.playerId === `bot_${n.toLowerCase()}`));
     if (!name) return { ok: false, reason: 'No bots left.' };
+    this.reopenLobby();
     const res = this.join({ playerId: `bot_${name.toLowerCase()}`, username: name, mascot: 'owl' }, now);
     return { ok: res.ok, reason: res.reason };
   }
@@ -220,7 +227,7 @@ export class CircleRoomEngine {
   }
 
   kickPlayer(requesterId: string, targetPlayerId: string): { ok: boolean; reason?: string } {
-    if (this.status !== 'waiting') {
+    if (this.status === 'playing') {
       return { ok: false, reason: 'Can only remove seats while waiting in lobby.' };
     }
     if (requesterId !== this.hostId) {
@@ -229,6 +236,7 @@ export class CircleRoomEngine {
     if (targetPlayerId === this.hostId) {
       return { ok: false, reason: 'Host cannot kick themselves.' };
     }
+    this.reopenLobby();
     const before = this.seats.length;
     this.seats = this.seats.filter((s) => s.playerId !== targetPlayerId);
     if (this.seats.length === before) {
