@@ -656,6 +656,7 @@ export class CircleRoomDO {
   private async ensureStoredConfig(): Promise<void> {
     if (this.configHydrated) return;
     this.configHydrated = true;
+    this.storedSeen = (await this.state.storage?.get?.<string[]>('asked')) ?? [];
     if (!this.pendingConfig) {
       const saved = await this.state.storage?.get?.<CircleConfig>('config');
       if (saved) this.pendingConfig = saved;
@@ -691,12 +692,18 @@ export class CircleRoomDO {
           baseTurnDurationMs: 20_000,
         };
       this.engine = new CircleRoomEngine(effectiveConfig, validator, ALL_QUESTION_PACKS);
+      this.engine.remember(this.storedSeen);
     }
     return this.engine;
   }
 
   private async syncLobby(): Promise<void> {
     if (!this.engine) return;
+    const seen = this.engine.seenQuestionIds();
+    if (seen.at(-1) !== this.savedSeen) {
+      this.savedSeen = seen.at(-1);
+      await this.state.storage?.put?.('asked', seen);
+    }
     const snap = this.engine.getSnapshot();
     const lobbyStub = this.env.LOBBY_DIRECTORY.get(
       this.env.LOBBY_DIRECTORY.idFromName('global-lobby'),
@@ -810,6 +817,8 @@ export class CircleRoomDO {
   }
 
   private ratedMatch = 0;
+  private savedSeen: string | undefined;
+  private storedSeen: string[] = [];
 
   private async rateIfFinished(): Promise<void> {
     const engine = this.engine;
@@ -891,6 +900,7 @@ export class CircleRoomDO {
             server.send(JSON.stringify({ type: 'error', message: 'This player belongs to another device.' }));
             return;
           }
+          if (Array.isArray(msg.recent)) engine.remember(msg.recent.slice(-200).map(String));
           const joined = engine.join({
             playerId: cleanId,
             username: cleanName,
