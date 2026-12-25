@@ -70,7 +70,7 @@ import {
 } from '../../src/settings';
 import { useClockIntensity } from '../../src/clock-intensity';
 import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm } from '../../src/sound';
-import { CATEGORY_META, COLORS } from '../../src/theme';
+import { CATEGORY_META } from '../../src/theme';
 import { useKeyboardInset } from '../../src/useKeyboardInset';
 import {
   focusWebDeskInput,
@@ -126,24 +126,24 @@ export default function CircleBoardScreen() {
   const [mode, setMode] = useState<TurnMode>(initialMode);
   const [categories, setCategories] = useState<CategoryId[]>(initialCategories);
   const [customPack, setCustomPack] = useState<CustomPromptPack | null>(null);
-  const [activeBotPersona] = useState<BotPersonaId>(initialBot);
+  const [] = useState<BotPersonaId>(initialBot);
   const [botDifficulty] = useState<'casual' | 'sharp' | 'grandmaster'>(
     initialBot === 'loki' ? 'grandmaster' : 'sharp',
   );
   const [showQrDrawer, setShowQrDrawer] = useState(false);
   const [wsReconnecting, setWsReconnecting] = useState(false);
-  const [, setWsReconnectAttempt] = useState(0);
+  const [] = useState(0);
   const manualDisconnectRef = useRef(false);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wsCleanupRef = useRef<(() => void) | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [customSayonaraMessage, setCustomSayonaraMessage] = useState(DEFAULT_SAYONARA_MESSAGE);
   const [sayonaraBanner, setSayonaraBanner] = useState<string | null>(null);
-  const [, setBotSpeechText] = useState<string>(() =>
+  const [] = useState<string>(() =>
     pickBotQuip({ bot: initialBot, event: 'match_start' }),
   );
-  const [, setClockSiphonActive] = useState(false);
-  const [, setClockSiphonShrinkMs] = useState(0);
+  const [] = useState(false);
+  const [] = useState(0);
   const lokiVpMultiplierRef = useRef<number>(1.0);
   const playerTurnStartRef = useRef<number>(0);
   const playerResponseTimesRef = useRef<number[]>([]);
@@ -229,7 +229,7 @@ export default function CircleBoardScreen() {
   // Exact full-circle clock + grace period state (authoritative server wall-clock synced)
   const [totalTurnMs, setTotalTurnMs] = useState(30_000);
   const [remainingMs, setRemainingMs] = useState(30_000);
-  const [, setTotalGraceMs] = useState(2_200);
+  const [] = useState(2_200);
   const [graceRemainingMs, setGraceRemainingMs] = useState(2_200);
   const [lossTrigger, setLossTrigger] = useState(0);
   const clockOffsetMsRef = useRef(0);
@@ -239,12 +239,12 @@ export default function CircleBoardScreen() {
   const totalGraceMsRef = useRef(2_200);
 
   const [] = useState({ width: 320, height: 320 });
-  const [, setStampBanner] = useState<{
+  const [] = useState<{
     title: string;
     sub: string;
     color: string;
   } | null>(null);
-  const [, setClockRarityStamp] = useState<ClockRarityStamp | null>(null);
+  const [] = useState<ClockRarityStamp | null>(null);
   const rarityStampTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stampBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -271,26 +271,7 @@ export default function CircleBoardScreen() {
     }
   };
 
-  const triggerClockRarityStamp = (
-    tier: RarityTier,
-    word: string,
-    points: number,
-    subtitle?: string,
-  ) => {
-    if (tier === 'common') return;
-    if (rarityStampTimerRef.current) {
-      clearTimeout(rarityStampTimerRef.current);
-      rarityStampTimerRef.current = null;
-    }
-    const id = `${tier}-${normalizeGuess(word)}-${Date.now()}`;
-    setClockRarityStamp({ id, tier, word, points, subtitle });
-    const durationMs = tier === 'drawn_once' || tier === 'phantom' ? 2100 : 1650;
-    rarityStampTimerRef.current = setTimeout(() => {
-      setClockRarityStamp((cur) => (cur?.id === id ? null : cur));
-      rarityStampTimerRef.current = null;
-    }, durationMs);
-  };
-  const [, setInkMarks] = useState<Array<{ id: string; text: string; color: string }>>([]);
+  const [] = useState<Array<{ id: string; text: string; color: string }>>([]);
   const [matchWinners, setMatchWinners] = useState<MatchWinners | null>(null);
   const [myOlaDelta, setMyOlaDelta] = useState<OlaDeltaResult | null>(null);
   const myDrawnOnceCountRef = useRef(0);
@@ -437,7 +418,6 @@ export default function CircleBoardScreen() {
               attempt = 0;
               setWsConnected(true);
               setWsReconnecting(false);
-              setWsReconnectAttempt(0);
               socket.send(
                 JSON.stringify({
                   type: 'join',
@@ -465,7 +445,6 @@ export default function CircleBoardScreen() {
               if (!manualDisconnectRef.current && attempt < 6) {
                 attempt += 1;
                 setWsReconnecting(true);
-                setWsReconnectAttempt(attempt);
                 // If primary LAN host failed on first attempt, step over to Edge Cloud candidate
                 if (wsCandidates.length > 1 && attempt >= 2) {
                   activeWsIndex = (activeWsIndex + 1) % wsCandidates.length;
@@ -507,7 +486,6 @@ export default function CircleBoardScreen() {
                   if (snap.turnDurationMs) setTotalTurnMs(snap.turnDurationMs);
                   if (snap.graceDurationMs) {
                     totalGraceMsRef.current = snap.graceDurationMs;
-                    setTotalGraceMs(snap.graceDurationMs);
                   }
 
                   if (
@@ -573,13 +551,6 @@ export default function CircleBoardScreen() {
                     }));
                   }
                   if (Array.isArray(snap.inkMarks)) {
-                    setInkMarks(
-                      snap.inkMarks.slice(-4).map((m: { id: string; word: string; tier: 'phantom' | 'drawn_once' }) => ({
-                        id: m.id,
-                        text: `${m.tier === 'drawn_once' ? 'Drawn Once' : 'Phantom'} · ${m.word}`,
-                        color: COLORS.rarity[m.tier] ?? COLORS.rarity.phantom,
-                      })),
-                    );
                   }
                   if (snap.status === 'finished' && snap.winners) {
                     setMatchWinners(snap.winners);
@@ -636,14 +607,6 @@ export default function CircleBoardScreen() {
                       if (data.leavesInkMark) {
                         hapticNotify(Haptics.NotificationFeedbackType.Success);
                       }
-                      triggerClockRarityStamp(
-                        tier,
-                        wordStr,
-                        pts,
-                        tier === 'drawn_once' && data.firstDrawnBy
-                          ? `First by ${String(data.firstDrawnBy)}`
-                          : undefined,
-                      );
                     }
                   }
                 } else if (data.type === 'error') {
@@ -659,7 +622,6 @@ export default function CircleBoardScreen() {
                 } else if (data.type === 'turn_timeout') {
                   playSound('bell');
                   setLossTrigger((n) => n + 1);
-                  showStamp('TIME UP', 'Both hands locked on seat', COLORS.rarity.drawn_once);
                 }
               } catch {
                 // ignore malformed payload
@@ -793,16 +755,6 @@ export default function CircleBoardScreen() {
       playerLeading?: boolean;
     },
   ) => {
-    const botId = opts?.bot ?? (seats.some((s) => s.playerId === 'bot_loki') ? 'loki' : activeBotPersona);
-    setBotSpeechText(
-      pickBotQuip({
-        bot: botId,
-        event,
-        playerLastWord: opts?.playerLastWord ?? lastPlayerWordRef.current,
-        playerMissedWord: opts?.playerMissedWord ?? lastMissedWordRef.current,
-        playerLeading: opts?.playerLeading,
-      }),
-    );
   };
 
   // Host starts the match (strictly requires >1 player!)
@@ -833,12 +785,8 @@ export default function CircleBoardScreen() {
     lokiVpMultiplierRef.current = seats.some((s) => s.playerId === 'bot_loki')
       ? LOKI_MIN_VP_MULTIPLIER
       : 1.0;
-    setClockSiphonActive(false);
-    setClockSiphonShrinkMs(0);
     setSayonaraBanner(null);
 
-    const isLoki = seats.some((s) => s.playerId === 'bot_loki');
-    setBotSpeechText(pickBotQuip({ bot: isLoki ? 'loki' : 'valor', event: 'match_start' }));
 
     const firstPrompt = freshDeck[0] ?? currentPrompt;
 
@@ -904,8 +852,6 @@ export default function CircleBoardScreen() {
           adaptabilityScore,
         });
         effectiveTurnMs = siphon.effectiveTurnMs;
-        setClockSiphonActive(siphon.active);
-        setClockSiphonShrinkMs(siphon.shrinkMs);
         lokiVpMultiplierRef.current = Math.max(
           lokiVpMultiplierRef.current,
           siphon.vpBonusMultiplier,
@@ -919,12 +865,8 @@ export default function CircleBoardScreen() {
           });
         }
       } else {
-        setClockSiphonActive(false);
-        setClockSiphonShrinkMs(0);
       }
     } else {
-      setClockSiphonActive(false);
-      setClockSiphonShrinkMs(0);
     }
 
     const now = Date.now();
@@ -934,7 +876,6 @@ export default function CircleBoardScreen() {
     localGraceEndsAtRef.current = now + effectiveTurnMs + graceMs;
     setTotalTurnMs(effectiveTurnMs);
     setRemainingMs(effectiveTurnMs);
-    setTotalGraceMs(graceMs);
     setGraceRemainingMs(graceMs);
   };
 
@@ -1024,7 +965,6 @@ export default function CircleBoardScreen() {
     );
     seatsRef.current = updatedSeats;
     setSeats(updatedSeats);
-    showStamp('TIME UP', 'Both hands locked on seat', COLORS.rarity.drawn_once);
 
     const timer = setTimeout(() => {
       const nextLifecycle = recordQuestionOutcome(lifecycle, 'fail');
@@ -1079,24 +1019,12 @@ export default function CircleBoardScreen() {
     spawnReactionBurst(profile?.username ?? 'You', reactionId);
   };
 
-  const showStamp = (title: string, sub: string, color: string) => {
-    if (stampBannerTimerRef.current) {
-      clearTimeout(stampBannerTimerRef.current);
-      stampBannerTimerRef.current = null;
-    }
-    setStampBanner({ title, sub, color });
-    stampBannerTimerRef.current = setTimeout(() => {
-      setStampBanner(null);
-      stampBannerTimerRef.current = null;
-    }, 1600);
-  };
 
   const finalizeMatchAndUpdateOla = (finalSeats: PlayerSeat[]) => {
     const winners = resolveMatchWinners(
       finalSeats.map((s) => ({ playerId: s.playerId, leaves: s.leaves, points: s.points })),
     );
     setMatchWinners(winners);
-    setClockSiphonActive(false);
 
     const byRarity = [...finalSeats].sort((a, b) => b.points - a.points);
     const bySurvival = [...finalSeats].sort((a, b) => b.leaves - a.leaves || b.points - a.points);
@@ -1186,12 +1114,10 @@ export default function CircleBoardScreen() {
     usedKeysRef.current.clear();
     myDrawnOnceCountRef.current = 0;
     setDrawnHistory([]);
-    setInkMarks([]);
     setMatchWinners(null);
     setMyOlaDelta(null);
     setDraft('');
     showTimedRetryNotice(null);
-    setClockRarityStamp(null);
     const resetSeats = seats.map((s) => ({
       ...s,
       leaves: 3,
@@ -1372,20 +1298,9 @@ export default function CircleBoardScreen() {
       if (scored.leavesInkMark) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      triggerClockRarityStamp(
-        scored.tier,
-        canonical,
-        scored.points,
-        scored.tier === 'drawn_once' ? `First by ${player?.username ?? 'You'}` : undefined,
-      );
     }
 
     if (scored.leavesInkMark) {
-      const color = COLORS.rarity[scored.tier];
-      setInkMarks((prev) => [
-        ...prev.slice(-3),
-        { id: `${key}-${Date.now()}`, text: `${scored.label} · ${canonical}`, color },
-      ]);
       if (scored.tier === 'drawn_once' && playerId === profile?.playerId) {
         myDrawnOnceCountRef.current += 1;
         void recordDrawnOnceDiscovery(AsyncStorage, {
@@ -1656,7 +1571,6 @@ export default function CircleBoardScreen() {
     );
     seatsRef.current = updatedSeats;
     setSeats(updatedSeats);
-    showStamp('SKIPPED', 'Lost 1 clover leaf · Fresh question', COLORS.rarity.drawn_once);
 
     const alive = updatedSeats.filter((s) => s.leaves > 0);
     if (alive.length <= 1) {
@@ -1848,6 +1762,7 @@ export default function CircleBoardScreen() {
 
   return (
       <CircleView
+        wsConnected={wsConnected}
         systemKeyboard={useSystemKeyboard}
         keyboardInset={keyboardInset}
         code={code}

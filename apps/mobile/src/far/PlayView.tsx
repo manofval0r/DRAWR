@@ -18,7 +18,9 @@ export interface PlayProps {
   draft: string; onDraft: (t: string) => void; onSend: (word?: string) => void; busy: boolean; notice: string | null; suggestions: string[]; shake?: number;
   banner?: string | null; reactions?: Array<{ id: string; username: string; reactionId: ReactionId }>; onReact?: (r: ReactionId) => void;
   clue?: VisualClue; systemKeyboard?: boolean; keyboardInset?: number;
-  onLeave: () => void; onSkip: () => void; onFarewell: () => void;
+  onLeave: () => void; /** Left out in live rooms, where the server has no skip. */
+  onSkip?: () => void; /** Only works on the last leaf. */
+  onFarewell?: () => void;
 }
 const REACT: Record<ReactionId, string> = { clap: 'Nice', spark: 'How?!', respect: 'Respect' };
 
@@ -41,10 +43,15 @@ function useFlight(last: PlayMark | undefined, still: boolean) {
 }
 
 export function PlayView(p: PlayProps) {
-  const { W, insets, kind, fs } = useScreen(), still = useReducedMotion();
-  const [sheet, setSheet] = useState<'taken' | 'leave' | 'score' | 'board' | null>(null), [out, setOut] = useState(false), lossSeen = useRef(p.loss);
+  const { W, H, insets, kind, fs } = useScreen(), still = useReducedMotion();
+  const [sheet, setSheet] = useState<'taken' | 'leave' | 'score' | 'board' | null>(null), [out, setOut] = useState<string | null>(null), lossSeen = useRef(p.loss);
   const last = p.marks[p.marks.length - 1], fly = useFlight(last, still), dark = Boolean(fly?.done && fly.m.tier === 'drawn_once');
-  useEffect(() => { if (p.loss === lossSeen.current) return; lossSeen.current = p.loss; setOut(true); const t = setTimeout(() => setOut(false), 1600); return () => clearTimeout(t); }, [p.loss]);
+  useEffect(() => { if (p.loss === lossSeen.current) return; lossSeen.current = p.loss; setOut('A leaf is gone'); const t = setTimeout(() => setOut(null), 1700); return () => clearTimeout(t); }, [p.loss]);
+  const livesSeen = useRef(p.seats);
+  useEffect(() => {
+    const hurt = p.seats.find((s) => (livesSeen.current.find((o) => o.id === s.id)?.lives ?? 0) > s.lives); livesSeen.current = p.seats;
+    if (hurt) setOut((o) => o && `${hurt.me ? 'You lost' : `${hurt.name} lost`} a leaf, ${hurt.lives} left`);
+  }, [p.seats]);
 
   const shake = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (p.shake && !still) Animated.sequence([-9, 8, -5, 3, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 55, useNativeDriver: Platform.OS !== 'web' }))).start(); }, [p.shake, still, shake]);
@@ -54,7 +61,7 @@ export function PlayView(p: PlayProps) {
 
   /* On-screen keys on every phone and on native tablets; a laptop brings its own. */
   const system = Boolean(p.systemKeyboard) && kind !== 'short', lift = system && p.mine ? p.keyboardInset ?? 0 : 0;
-  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', crowdOn = !split, inputH = split ? 52 : Math.round(56 * (fs > 1 ? 1.08 : 1));
+  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', tiny = kind === 'tall' && H - insets.top - insets.bottom < 640, crowdOn = !split && !(tiny && p.mine), inputH = split ? 52 : Math.round(56 * (fs > 1 ? 1.08 : 1));
   const input = useRef<React.ComponentRef<typeof TextInput>>(null), can = p.draft.trim().length > 0 && !p.busy;
   useEffect(() => { if (p.mine && !sheet) input.current?.focus(); }, [p.mine, sheet, p.prompt]);
   const onKey = (k: string) => p.onDraft(k === 'del' ? p.draft.slice(0, -1) : (p.draft + k).slice(0, 80));
@@ -88,7 +95,7 @@ export function PlayView(p: PlayProps) {
   const top = (
     <View style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 12 : 2), left: insets.left + pad, right: insets.right + pad, height: 48, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <IconBtn name="back" color={fg} label="Leave or skip" onPress={() => setSheet('leave')} />
-      <Tap onPress={() => setSheet('board')} accessibilityLabel={`${p.lives} lives, ${p.points} points. Open standings`} style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 5, paddingRight: 8 }}><Clover leaves={p.lives} /><T s={19} f={F.reg} c={fg}>{p.points}</T><T s={14} f={F.bold} c={fg}>pts</T></Tap>
+      <Tap onPress={() => setSheet('board')} accessibilityLabel={p.watching ? 'Watching. Open standings' : `${p.lives} lives, ${p.points} points. Open standings`} style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 5, paddingRight: 8 }}>{p.watching ? <T s={15} f={F.bold} c={fg}>Watching</T> : <><Clover leaves={p.lives} /><T s={19} f={F.reg} c={fg}>{p.points}</T></>}{p.watching || W < 380 ? null : <T s={14} f={F.bold} c={fg}>pts</T>}</Tap>
       <View style={{ flex: 1, alignItems: 'center' }}><T s={(kind === 'wide' ? 19 : 16) * Math.min(fs, 1.15)} f={F.bold} c={fg} numberOfLines={1}>{p.title}</T><T s={13} f={F.bold} c={fg} numberOfLines={1}>{p.sub}</T></View>
       <Tap onPress={() => setSheet('taken')} accessibilityLabel={`${p.marks.length} answers taken. Open the list`} style={{ height: 48, minWidth: 52, paddingHorizontal: 10, borderRadius: 24, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' }}><T s={17} lh={19} f={F.reg}>{p.marks.length}</T><T s={13} lh={15} f={F.bold}>taken</T></Tap>
       <MuteBtn color={fg} />
@@ -98,9 +105,9 @@ export function PlayView(p: PlayProps) {
   const pill = out || (fly && p.mine) || p.banner ? (
     <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 72 : 54), left: 12 + insets.left, right: 12 + insets.right, alignItems: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.paper, borderRadius: 28, paddingVertical: 9, paddingLeft: 12, paddingRight: 18, maxWidth: 520, borderWidth: 3, borderColor: C.ink }}>
-        {out ? <Clover leaves={p.lives} size={36} /> : fly ? <Mark tier={tier} size={36} /> : null}
+        {out ? <Clover leaves={Number(/(\d) left$/.exec(out)?.[1] ?? p.lives)} size={36} /> : fly ? <Mark tier={tier} size={36} /> : null}
         <View style={{ flexShrink: 1 }}><T s={19} lh={22} f={F.reg} numberOfLines={1}>{out ? 'The sun set' : fly ? `${TIERS[tier].label} +${pts}` : p.banner}</T>
-          {out || fly ? <T s={15} f={F.bold} numberOfLines={1}>{out ? 'One leaf lost' : fly!.m.word}</T> : null}</View>
+          {out || fly ? <T s={15} f={F.bold} numberOfLines={1}>{out ? out : fly!.m.word}</T> : null}</View>
       </View>
     </View>
   ) : null;
@@ -108,7 +115,7 @@ export function PlayView(p: PlayProps) {
   const ranked = [...p.seats].sort((a, b) => b.points - a.points), close = <Btn label="Back to the game" fs={fs} onPress={() => setSheet(null)} />;
   return (
     <>
-      <Stage hot={p.mine} dark={dark} top={top} dock={dock} dockH={dockH} max={kind === 'wide' ? 84 : 84} share={kind === 'short' ? 0.66 : p.prompt.length > 60 || fs > 1.1 ? 0.6 : 0.5}
+      <Stage hot={p.mine} dark={dark} top={top} dock={dock} dockH={dockH} max={reveal ? (kind === 'wide' ? 84 : 46) : 84} share={tiny ? 0.78 : kind === 'short' ? 0.66 : p.prompt.length > 60 || fs > 1.1 ? 0.6 : 0.5}
         title={reveal ? `${TIERS[tier].label} +${pts}` : p.prompt} before={reveal ? <View style={{ height: 44, justifyContent: 'center' }}><Mark tier={tier} size={40} inverse={dark} /></View> : p.clue ? <Clue clue={p.clue} /> : undefined} beforeH={reveal ? 44 : p.clue ? CLUE_H : 0}
         after={reveal ? <T s={20} lh={26} f={F.bold} c={fg} numberOfLines={2} style={{ textAlign: 'center' }}>{`${fly!.m.word}`}</T> : undefined} afterH={reveal ? 30 : 0}
         seats={p.seats} hideCrowd={!crowdOn} marks={p.marks} clock={reveal ? null : clock}
@@ -117,9 +124,9 @@ export function PlayView(p: PlayProps) {
       {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)} foot={close}><Table rows={ranked} /></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={() => setSheet(null)} /> : null}
       {sheet === 'leave' ? <Sheet title="Game menu" onClose={() => setSheet(null)} foot={close}>
-        {p.mine ? <Btn tone="soft" fs={fs} label="Skip this one (costs a leaf)" onPress={() => { setSheet(null); p.onSkip(); }} /> : null}
+        {p.mine && p.onSkip ? <Btn tone="soft" fs={fs} label="Skip this one (costs a leaf)" onPress={() => { setSheet(null); p.onSkip?.(); }} /> : null}
         <Btn tone="soft" fs={fs} label="How scoring works" onPress={() => setSheet('score')} />
-        {p.watching ? null : <Btn tone="soft" fs={fs} label="Say goodbye and forfeit" onPress={() => { setSheet(null); p.onFarewell(); }} />}
+        {p.watching || !p.onFarewell || p.lives !== 1 ? null : <Btn tone="soft" fs={fs} label="Say goodbye and forfeit" onPress={() => { setSheet(null); p.onFarewell?.(); }} />}
         <Btn tone="soft" fs={fs} label="Leave the game" onPress={p.onLeave} /></Sheet> : null}
     </>
   );

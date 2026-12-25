@@ -1,6 +1,7 @@
 import type { BotPersonaId, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSummary, MatchWinners, OlaDeltaResult, PlayerSeat, RarityTier, ReactionId, TurnMode } from '@deepcut/shared';
 
 export interface CircleViewProps {
+  wsConnected: boolean;
   systemKeyboard: boolean;
   keyboardInset: number;
   code: string;

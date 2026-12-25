@@ -30,7 +30,7 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
     <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.isYourTurn ? 'Your turn' : active ? `${active.me ? 'You' : active.name}’s turn` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
       draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating} notice={p.retryNotice} suggestions={p.suggestions} shake={p.missShakeTrigger}
-      banner={p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={p.onSkipTurn} onFarewell={p.onSayonara} />
+      banner={p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={p.wsConnected ? undefined : p.onSkipTurn} onFarewell={p.wsConnected ? undefined : p.onSayonara} />
   );
 }
 
