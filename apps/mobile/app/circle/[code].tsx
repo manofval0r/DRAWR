@@ -40,7 +40,6 @@ import {
   recordQuestionOutcome,
   resolveMatchWinners,
   scoreAnswer,
-  shuffleQuestions,
   type BotPersonaId,
   type BotQuipEvent,
   type CategoryId,
@@ -86,6 +85,7 @@ import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
 import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
+import { freshDeck, markQuestionSeen, recentQuestionIds, seenReady } from '../../src/seen-questions';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import {
   getServerWsCandidates,
@@ -340,7 +340,7 @@ export default function CircleBoardScreen() {
   }, [categories, customPack]);
 
   const [shuffledDeck, setShuffledDeck] = useState<CuratedQuestion[]>(() =>
-    shuffleQuestions(filteredPool),
+    freshDeck(filteredPool),
   );
   const [serverPrompt, setServerPrompt] = useState<CuratedQuestion | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
@@ -469,6 +469,10 @@ export default function CircleBoardScreen() {
 
   const currentPrompt =
     serverPrompt ?? shuffledDeck[promptIdx % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
+  // Remember what was played on this device so the next deck avoids it.
+  useEffect(() => {
+    if (matchStatus === 'playing') markQuestionSeen(currentPrompt.id);
+  }, [matchStatus, currentPrompt.id]);
   const isHost = Boolean(profile && hostId === profile.playerId);
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && activePlayerId === profile.playerId,
@@ -611,6 +615,7 @@ export default function CircleBoardScreen() {
                   username: p.username,
                   mascot: p.mascot,
                   writeKey: p.writeKey,
+                  recent: recentQuestionIds(),
                 }),
               );
               clearKeepalive();
@@ -840,7 +845,7 @@ export default function CircleBoardScreen() {
           }
         };
 
-        void loadSettings(AsyncStorage).then((appSettings) => {
+        void Promise.all([loadSettings(AsyncStorage), seenReady]).then(([appSettings]) => {
           wsCandidates = getServerWsCandidates(appSettings.serverHost);
           activeWsIndex = 0;
           openSocket(wsCandidates[0]!);
@@ -1048,8 +1053,8 @@ export default function CircleBoardScreen() {
       return;
     }
 
-    const freshDeck = shuffleQuestions(filteredPool, currentPrompt?.id);
-    setShuffledDeck(freshDeck);
+    const nextDeck = freshDeck(filteredPool, currentPrompt?.id);
+    setShuffledDeck(nextDeck);
     setPromptIdx(0);
     usedKeysRef.current.clear();
     setDrawnHistory([]);
@@ -1069,7 +1074,7 @@ export default function CircleBoardScreen() {
     const isLoki = seats.some((s) => s.playerId === 'bot_loki');
     setBotSpeechText(pickBotQuip({ bot: isLoki ? 'loki' : 'valor', event: 'match_start' }));
 
-    const firstPrompt = freshDeck[0] ?? currentPrompt;
+    const firstPrompt = nextDeck[0] ?? currentPrompt;
 
     const freshLifecycle = createQuestionLifecycle({
       alivePlayers: seats.length,
@@ -1264,7 +1269,7 @@ export default function CircleBoardScreen() {
         const nextCursor = promptIdx + 1;
         let nextP = shuffledDeck[nextCursor];
         if (!nextP) {
-          const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+          const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
           setShuffledDeck(reshuffled);
           setPromptIdx(0);
           nextP = reshuffled[0]!;
@@ -1434,7 +1439,7 @@ export default function CircleBoardScreen() {
       resetSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
     );
     setSeats(resetSeats);
-    setShuffledDeck(shuffleQuestions(filteredPool, currentPrompt?.id));
+    setShuffledDeck(freshDeck(filteredPool, currentPrompt?.id));
     setPromptIdx(0);
     setMatchStatus('waiting');
   };
@@ -1697,7 +1702,7 @@ export default function CircleBoardScreen() {
       const nextCursor = promptIdx + 1;
       let nextP = shuffledDeck[nextCursor];
       if (!nextP) {
-        const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+        const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
         setShuffledDeck(reshuffled);
         setPromptIdx(0);
         nextP = reshuffled[0]!;
@@ -1910,7 +1915,7 @@ export default function CircleBoardScreen() {
     const nextCursor = promptIdx + 1;
     let nextP = shuffledDeck[nextCursor];
     if (!nextP) {
-      const reshuffled = shuffleQuestions(filteredPool, currentPrompt?.id);
+      const reshuffled = freshDeck(filteredPool, currentPrompt?.id);
       setShuffledDeck(reshuffled);
       setPromptIdx(0);
       nextP = reshuffled[0]!;
