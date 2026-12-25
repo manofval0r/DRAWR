@@ -3,11 +3,12 @@ import {
   DEFAULT_STARTING_VP,
   STARTING_CLOVER_LEAVES,
   applyCloverReward,
-  computeBotTurnTiming,
+  BOT_LEVELS,
+  planBotAnswer,
+  type BotLevel,
   computeGraceDurationMs,
   computeTurnTimerPlan,
   createQuestionLifecycle,
-  normalizeGuess,
   pickNextTurnPlayer,
   recordQuestionMiss,
   recordQuestionOutcome,
@@ -72,9 +73,9 @@ export interface RoomSnapshot {
 /** Network slack after the grace deadline before a submission counts as late. */
 export const SUBMIT_LENIENCY_MS = 350;
 
-const BOT_NAMES = ['Valor', 'Kofi', 'Nadia', 'Sam', 'Bola', 'Zara', 'Dev', 'Maya', 'Leo'];
-const BOT_MISS_RATE = 0.18;
 export const isBotId = (playerId: string) => playerId.startsWith('bot_');
+/** Ids look like bot_loki or bot_rookie_2; the middle part is the level. */
+const botLevelOf = (playerId: string) => playerId.split('_')[1] as BotLevel;
 
 export interface BotMove {
   turnId: number;
@@ -82,6 +83,8 @@ export interface BotMove {
   delayMs: number;
   /** Null: the bot draws a blank and lets the clock run out. */
   answer: string | null;
+  /** A used word the bot blurts first, like a person would; the room rejects it. */
+  fumble: string | null;
 }
 
 export class CircleRoomEngine {
@@ -196,13 +199,16 @@ export class CircleRoomEngine {
     this.winners = null;
   }
 
-  addBot(requesterId: string, now = Date.now()): { ok: boolean; reason?: string } {
+  addBot(requesterId: string, level: BotLevel = 'valor', now = Date.now()): { ok: boolean; reason?: string } {
     if (this.status === 'playing') return { ok: false, reason: 'Bots join between matches.' };
     if (requesterId !== this.hostId) return { ok: false, reason: 'Only the host can add bots.' };
-    const name = BOT_NAMES.find((n) => !this.seats.some((s) => s.playerId === `bot_${n.toLowerCase()}`));
-    if (!name) return { ok: false, reason: 'No bots left.' };
+    if (!Object.hasOwn(BOT_LEVELS, level)) return { ok: false, reason: 'Unknown bot level.' };
     this.reopenLobby();
-    const res = this.join({ playerId: `bot_${name.toLowerCase()}`, username: name, mascot: 'owl' }, now);
+    let n = 1;
+    const id = () => (n === 1 ? `bot_${level}` : `bot_${level}_${n}`);
+    while (this.seats.some((s) => s.playerId === id())) n += 1;
+    const name = n === 1 ? BOT_LEVELS[level].name : `${BOT_LEVELS[level].name} ${n}`;
+    const res = this.join({ playerId: id(), username: name, mascot: level === 'loki' ? 'mask' : 'owl' }, now);
     return { ok: res.ok, reason: res.reason };
   }
 
@@ -210,20 +216,21 @@ export class CircleRoomEngine {
   planBotMove(random: () => number = Math.random): BotMove | null {
     const playerId = this.activePlayerId;
     if (this.status !== 'playing' || !playerId || !isBotId(playerId) || !this.currentQuestion) return null;
-    const open = this.currentQuestion.answers.filter((a) => !this.usedCanonicalKeys.has(normalizeGuess(a.canonical)));
-    const everyday = open.filter((a) => a.baseRarityScore <= 0.65);
-    const pool = everyday.length > 0 ? everyday : open;
-    const pick = random() < BOT_MISS_RATE ? undefined : pool[Math.floor(random() * pool.length)];
-    const timing = computeBotTurnTiming({
-      bot: 'other',
-      answerLength: pick?.canonical.length ?? 8,
+    const plan = planBotAnswer({
+      level: botLevelOf(playerId),
+      answers: this.currentQuestion.answers,
+      usedKeys: this.usedCanonicalKeys,
       turnDurationMs: this.turnDurationMs,
+      random,
     });
-    // Random hesitation on top of typing time so bots don't answer like clockwork.
-    const delayMs = Math.round(
-      Math.min(this.turnDurationMs * 0.85, timing.totalEstimatedMs + random() * random() * 8_000),
-    );
-    return { turnId: this.turnId, playerId, delayMs, answer: pick?.canonical ?? null };
+    const used = [...this.usedCanonicalKeys];
+    return {
+      turnId: this.turnId,
+      playerId,
+      delayMs: plan.delayMs,
+      answer: plan.answer?.canonical ?? null,
+      fumble: plan.fumble ? (used[Math.floor(random() * used.length)] ?? null) : null,
+    };
   }
 
   kickPlayer(requesterId: string, targetPlayerId: string): { ok: boolean; reason?: string } {

@@ -1,4 +1,37 @@
+import { normalizeGuess } from './packs/phonetic';
 export type BotPersonaId = 'valor' | 'loki';
+
+export type BotLevel = 'rookie' | 'valor' | 'loki';
+
+/** One table for the server's bots and on-device practice. Rarity is the band a bot reaches for. */
+export const BOT_LEVELS: Record<
+  BotLevel,
+  { name: string; findRate: number; fumbleRate: number; medianMs: number; minRarity: number; maxRarity: number }
+> = {
+  rookie: { name: 'Rookie', findRate: 0.65, fumbleRate: 0.2, medianMs: 11_000, minRarity: 0, maxRarity: 0.35 },
+  valor: { name: 'Valor', findRate: 0.82, fumbleRate: 0.1, medianMs: 8_000, minRarity: 0.35, maxRarity: 0.65 },
+  loki: { name: 'Loki', findRate: 0.93, fumbleRate: 0.04, medianMs: 6_000, minRarity: 0.65, maxRarity: 1 },
+};
+
+/** Decides one bot turn: what it answers (if anything), whether it slips first, and when. */
+export function planBotAnswer<A extends { canonical: string; baseRarityScore: number }>(input: {
+  level: BotLevel;
+  answers: readonly A[];
+  usedKeys: ReadonlySet<string>;
+  turnDurationMs: number;
+  random?: () => number;
+}): { answer: A | null; fumble: boolean; delayMs: number } {
+  const { level, answers, usedKeys, turnDurationMs, random = Math.random } = input;
+  const bot = BOT_LEVELS[level];
+  const open = answers.filter((a) => !usedKeys.has(normalizeGuess(a.canonical)));
+  const band = open.filter((a) => a.baseRarityScore >= bot.minRarity && a.baseRarityScore <= bot.maxRarity);
+  const pool = band.length > 0 ? band : open;
+  const answer = random() < bot.findRate ? (pool[Math.floor(random() * pool.length)] ?? null) : null;
+  const fumble = random() < bot.fumbleRate;
+  // Median at r = 0.5, with a long tail so it doesn't answer like clockwork.
+  const delayMs = Math.round(Math.min(turnDurationMs * 0.85, bot.medianMs * (0.6 + 1.6 * random() ** 2)));
+  return { answer, fumble, delayMs };
+}
 
 export interface BotPersonaMeta {
   id: BotPersonaId;
