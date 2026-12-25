@@ -33,7 +33,7 @@ A streak is counted each time a question ends, and resets on losing the place. A
 No ranking. Each wave needs a points quota and a minimum number of answers. Clearing a boss wave (every 5th, common answers refused) adds a leaf.
 
 ## Match winners and rating
-Two winners: last with leaves (ties by leaves, then points) and most points (ties by leaves). Live matches with 2+ people are rated by the server, weighted 60% points rank and 40% survival rank.
+One winner: most points (ties by leaves). Last with leaves is an award. Live matches with 2+ people are rated by the server on points rank. Same Prompt scoring is described in `rules-review.md`.
 
 ## Verified, and gaps
 | Check | Result |

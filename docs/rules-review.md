@@ -24,11 +24,11 @@ All of these are written in How to Play except tie-break, round order and repeat
 | Repeated answers within a question, host transfer, typo forgiveness | Fine |
 | Buzzer beater scores nothing | Fine: a speed bonus would punish slow typists |
 
-## For the owner to decide (changes the feel)
-| Idea | Why it might help | Risk |
-|---|---|---|
-| Eliminated players predict who goes out next, scored as a side title | Notes: soft elimination keeps people in | New UI and rules |
-| Eliminated players vote on the next category | Same | Slows the pace |
-| Same Prompt mode | Removes waiting and elimination | New mode |
-| One winner by points instead of two crowns | Easier to explain | Changes identity |
-| Match question difficulty to the group | Fewer dead turns for new players | Needs answer-rate data; hidden tuning risks distrust, so show a "difficulty" setting |
+## Accepted by the owner and built
+| Idea | How it works |
+|---|---|
+| Same Prompt mode | 3-10 rounds (default 5), 30 s scaled by difficulty; one locked answer, retries until the clock ends; points are ten times the turn scale plus up to half again for speed (server receive time); shared answers keep half their rarity points; words hidden until the round closes; disconnected players are not waited for; ties go to faster total time, then join order |
+| Knocked-out predictions | Guess who goes out next; correct calls count toward a side title, not match points |
+| Knocked-out category vote | Majority picks the next question's category; a tie or no vote changes nothing; nobody waits |
+| One winner | Most points (ties by leaves). Last clover standing is an award; ratings follow points |
+| Visible difficulty | Relaxed, standard or sharp; only the clock length changes |
