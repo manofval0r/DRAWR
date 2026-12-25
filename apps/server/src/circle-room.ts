@@ -67,6 +67,9 @@ export interface RoomSnapshot {
   winners: MatchWinners | null;
 }
 
+/** Network slack after the grace deadline before a submission counts as late. */
+export const SUBMIT_LENIENCY_MS = 350;
+
 export class CircleRoomEngine {
   private config: CircleConfig;
   private validator: AnswerValidator;
@@ -92,6 +95,7 @@ export class CircleRoomEngine {
   private inkMarks: InkStampMark[] = [];
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
+  private pendingChecks = 0;
 
   constructor(
     config: CircleConfig,
@@ -323,6 +327,8 @@ export class CircleRoomEngine {
       retryAllowed?: boolean;
       questionExpired?: boolean;
       matchFinished?: boolean;
+      /** The turn moved on while this answer was being checked; nothing was applied. */
+      stale?: boolean;
     }
   > {
     if (this.status !== 'playing' || playerId !== this.activePlayerId || !this.currentQuestion || !this.lifecycle) {
@@ -331,14 +337,29 @@ export class CircleRoomEngine {
 
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat) return { valid: false, reason: 'invalid', retryAllowed: false };
+    if (this.graceEndsAt !== null && now > this.graceEndsAt + SUBMIT_LENIENCY_MS) {
+      return { valid: false, reason: 'invalid', retryAllowed: false };
+    }
 
-    const result = await this.validator.validate({
-      questionId: this.currentQuestion.id,
-      rawInput,
-      playerName: seat.username,
-      usedCanonicalKeys: this.usedCanonicalKeys,
-      remainingMs,
-    });
+    const turnId = this.turnId;
+    const questionId = this.currentQuestion.id;
+    const checkStartedAt = Date.now();
+    this.pendingChecks += 1;
+    let result: ValidateAnswerResult;
+    try {
+      result = await this.validator.validate({
+        questionId,
+        rawInput,
+        playerName: seat.username,
+        usedCanonicalKeys: this.usedCanonicalKeys,
+        remainingMs,
+      });
+    } finally {
+      this.pendingChecks -= 1;
+    }
+    if (this.turnId !== turnId || this.currentQuestion.id !== questionId || this.status !== 'playing') {
+      return { valid: false, reason: 'invalid', retryAllowed: false, stale: true };
+    }
 
     if (!result.valid) {
       // Wrong or duplicate answer: reject instantly so the player keeps trying until time runs out!
@@ -373,7 +394,8 @@ export class CircleRoomEngine {
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid', {
       responseRatioRemaining,
     });
-    const { questionExpired, matchFinished } = this.advanceAfterTurn(now);
+    // The next turn's clock starts when the verdict lands, not when the answer was sent.
+    const { questionExpired, matchFinished } = this.advanceAfterTurn(now + (Date.now() - checkStartedAt));
     return { ...result, retryAllowed: false, questionExpired, matchFinished };
   }
 
@@ -385,10 +407,15 @@ export class CircleRoomEngine {
     remainingLeaves: number;
     questionExpired: boolean;
     matchFinished: boolean;
+    /** An in-time answer is still being checked; call again shortly. */
+    deferred?: boolean;
   } {
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat || this.status !== 'playing' || playerId !== this.activePlayerId || !this.lifecycle) {
       return { eliminated: false, remainingLeaves: seat?.leaves ?? 0, questionExpired: false, matchFinished: false };
+    }
+    if (this.pendingChecks > 0) {
+      return { eliminated: false, remainingLeaves: seat.leaves, questionExpired: false, matchFinished: false, deferred: true };
     }
 
     seat.liveTyping = '';

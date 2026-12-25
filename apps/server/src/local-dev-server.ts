@@ -98,8 +98,12 @@ function scheduleTurnTimer(live: LiveRoom) {
 
   const activeId = snap.activePlayerId;
   live.turnStartedAt = Date.now();
-  live.turnTimer = setTimeout(() => {
+  const expire = () => {
     const res = live.engine.handleTimeout(activeId);
+    if (res.deferred) {
+      live.turnTimer = setTimeout(expire, 500);
+      return;
+    }
     broadcast(live, {
       type: 'turn_timeout',
       playerId: activeId,
@@ -109,7 +113,8 @@ function scheduleTurnTimer(live: LiveRoom) {
     broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
     syncDirectory(live);
     scheduleTurnTimer(live);
-  }, snap.turnDurationMs + snap.graceDurationMs);
+  };
+  live.turnTimer = setTimeout(expire, snap.turnDurationMs + snap.graceDurationMs);
 }
 
 // No fake pre-seeded ghost tables: Open Tables lists only live hosted Circles.
@@ -365,6 +370,7 @@ wss.on('connection', (ws, req) => {
         const elapsed = Date.now() - live.turnStartedAt;
         const remainingMs = Math.max(0, snap.turnDurationMs - elapsed);
         const result = await live.engine.submitAnswer(currentPlayerId, msg.text, remainingMs);
+        if (result.stale) return;
         broadcast(live, {
           type: 'answer_result',
           playerId: currentPlayerId,
