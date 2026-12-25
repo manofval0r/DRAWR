@@ -10,10 +10,10 @@ import { IconBtn, Row, Scroll, T, useScreen } from './ui';
 
 /** Every screen that is not a turn: its title is the hill, its content the panel. */
 export function Page({ title, art, sub, onBack, right, foot, seats, marks, hot, children }: { title: string; art?: React.ReactNode; sub?: string; onBack: () => void; right?: React.ReactNode; foot?: React.ReactNode; seats?: Seat[]; marks?: SkyMark[]; hot?: boolean; children?: React.ReactNode }) {
-  const p = usePanel(true), pic = art && (p.side || p.H > 700) ? art : null, h = Math.round(p.H * (marks || seats ? 0.62 : 0.72));
+  const p = usePanel(true), busy = !p.side && Boolean(marks?.length), pic = art && !busy && (p.side || p.H > 700) ? art : null, h = Math.round(p.H * (marks || seats ? 0.62 : 0.72));
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stage plain={!marks} hot={hot} share={0.94} before={pic ? <View style={{ height: 62, justifyContent: 'flex-end' }}>{pic}</View> : undefined} beforeH={pic ? 62 : 0} side={p.side} panel={p.panel} dockH={groundH(p, h, Boolean(seats))} title={title} max={p.kind === 'tall' ? 48 : 84} marks={marks} seats={seats}
+      <Stage plain={!marks} hot={hot} share={busy ? 0.42 : 0.94} before={pic ? <View style={{ height: 62, justifyContent: 'flex-end' }}>{pic}</View> : undefined} beforeH={pic ? 62 : 0} side={p.side} panel={p.panel} dockH={groundH(p, h, Boolean(seats))} title={title} max={p.kind === 'tall' ? 48 : 84} marks={marks} seats={seats}
         after={sub ? <T s={15 * p.fs} lh={20 * p.fs} numberOfLines={2} style={{ textAlign: 'center' }}>{sub}</T> : undefined} afterH={sub ? 42 * p.fs : 0}
         top={<TopBar p={p} left={<IconBtn name="back" label="Back" onPress={onBack} />} right={right} />}
         dock={<Dock p={p} h={h} names={Boolean(seats)}><Scroll gap={12}>{children}</Scroll>{foot ? <Row>{foot}</Row> : null}</Dock>} />

@@ -98,7 +98,7 @@ export function PlayView(p: PlayProps) {
   const crew = !crowdOn && p.seats.length > 1, crewW = Math.min(40, (W - (split ? insets.left + insets.right + 296 : 16)) / p.seats.length);
   const strip = crew ? (
     <View accessible accessibilityLabel={p.seats.map((s) => `${s.me ? 'You' : s.name}, ${s.lives} leaves`).join('. ')} style={{ flexDirection: 'row', justifyContent: 'center' }}>
-      {p.seats.map((s) => <View key={s.id} style={{ width: crewW, height: 28, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 10, backgroundColor: s.active ? C.paper : 'transparent', opacity: s.lives < 1 ? 0.55 : 1 }}><Head i={s.i} size={20} out={s.lives < 1} up /><View style={{ flexDirection: 'row', gap: 2, height: 4 }}>{Array.from({ length: s.lives }, (_, n) => <View key={n} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: s.active ? C.ink : fg }} />)}</View></View>)}
+      {p.seats.map((s) => <View key={s.id} style={{ width: crewW, height: 28, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 10, backgroundColor: s.active ? C.paper : 'transparent', opacity: s.lives < 1 ? 0.55 : 1 }}><Head i={s.i} size={20} out={s.lives < 1} up /><View style={{ flexDirection: 'row', gap: 1.5, height: 5 }}>{Array.from({ length: s.lives }, (_, n) => <View key={n} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: s.active ? C.ink : fg }} />)}</View></View>)}
     </View>
   ) : null;
   const top = (

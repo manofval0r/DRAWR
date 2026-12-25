@@ -106,7 +106,7 @@ export function Stage(p: StageProps) {
       {clock?.last ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, width: s.FW, top: s.topB, height: ghostH, alignItems: 'center', justifyContent: 'center', opacity: 0.13 }, scale(1.06)]}><T s={ghostH * 1.1} lh={ghostH * 1.1} f={F.wide}>{clock.secs}</T></Animated.View> : null}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s.FW, height: s.oy }}>
         {p.slices || p.plain ? null : <Labels items={placed.guides} dark={dark} />}<Labels items={placed.marks} dark={dark} />
-        {placed.more && p.clock && !p.busy ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
+        {placed.more && !p.busy ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
       </View>
       <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: s.ox - s.hw / 2, width: s.hw, top: s.oy - s.hh, alignItems: 'center' }, clock?.last && scale(1.035)]}>
         {p.before}

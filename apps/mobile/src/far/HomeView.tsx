@@ -50,7 +50,7 @@ export function HomeView(p: HomeViewProps) {
   const solo = <Btn grow tall={t} fs={fs} tone="soft" label="Play solo" art={heads(0)} onPress={() => setView('solo')} />, daily = <Btn grow tall={t} fs={fs} tone="sun" label="Today’s five" art={TIER_ORDER.map((x) => <View key={x} style={{ marginBottom: 14, flexShrink: 1 }}><Mark tier={x} size={22} /></View>)} onPress={() => router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)} />;
   return (
     <>
-      <Stage side={panel.side} panel={panel.panel} dockH={groundH(panel, h)} title="Wayward" max={150} marks={SAMPLE}
+      <Stage side={panel.side} panel={panel.panel} dockH={groundH(panel, h)} title="Wayward" busy max={150} marks={SAMPLE}
         after={<T s={(kind === 'wide' ? 18 : 16) * fs} lh={21 * fs} style={{ textAlign: 'center', maxWidth: 420, marginTop: 4 }}>Beat the sun with an answer your friends won’t think of. The rarer it is, the further it flies.</T>} afterH={(kind === 'wide' ? 46 : 67) * fs + 4}
         top={<TopBar p={panel} left={<IconBtn name="menu" label="Menu" onPress={() => setSheet('menu')} />} right={<>{p.publicCircles.length ? <Btn tone="soft" label={`${p.publicCircles.length} open`} hint="Shows rooms anyone can join" onPress={() => setSheet('rooms')} /> : null}<IconBtn name="help" label="How to play" onPress={() => setSheet('score')} /></>} mid={p.serverStatus === 'offline' ? <T s={14} f={F.bold} numberOfLines={1}>Offline. Solo still works</T> : null} />}
         dock={<Dock p={panel} h={h}>{kind === 'wide' ? <Row>{room}{join}{solo}{daily}</Row> : <><Row grow={t}>{room}{join}</Row><Row grow={t}>{solo}{daily}</Row></>}</Dock>} />
