@@ -659,6 +659,7 @@ export default function CircleBoardScreen() {
                   // Bonus-time badges read the local leaderboard, so mirror the server's.
                   lbRef.current = new CachedLeaderboard(snap.standings);
                   for (const e of snap.standings) lbRef.current.addPoints(e.playerId, e.points);
+                  for (const seat of snap.seats) if (seat.leaves <= 0) lbRef.current.retire(seat.playerId);
                   setHostId(snap.hostId);
                   setMatchStatus(snap.status);
                   if (Array.isArray(snap.config?.categories) && snap.config.categories.length > 0) {
@@ -1096,6 +1097,7 @@ export default function CircleBoardScreen() {
     maxAnswersOverride?: number,
   ) => {
     const alivePlayers = Math.max(2, currentSeats.filter((s) => s.leaves > 0).length);
+    for (const s of seatsRef.current) if (s.leaves <= 0) lbRef.current.retire(s.playerId);
     const hasTop40Bonus = lbRef.current.hasBonusTime(playerId);
     const targetSeat = currentSeats.find((s) => s.playerId === playerId);
 
@@ -1439,6 +1441,7 @@ export default function CircleBoardScreen() {
 
   /** A question just expired: players who stayed on top long enough grow a leaf. */
   const withStreakClovers = (list: PlayerSeat[]) => {
+    for (const s of list) if (s.leaves <= 0) lbRef.current.retire(s.playerId);
     const rewarded = new Set(lbRef.current.completeQuestionAndCheckStreaks());
     const next = list.map((s) => (rewarded.has(s.playerId) ? { ...s, leaves: applyCloverReward(s.leaves) } : s));
     seatsRef.current = next;
