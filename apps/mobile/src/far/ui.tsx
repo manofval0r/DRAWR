@@ -44,11 +44,11 @@ export function Tap({ children, style, onPress, quiet, ...p }: { children: React
   );
 }
 
-export function Btn({ label, onPress, tone = 'ink', disabled, grow, tall, art, fs = 1, hint }: { label: string; onPress: () => void; tone?: 'ink' | 'soft' | 'sun'; disabled?: boolean; grow?: boolean; tall?: boolean; art?: React.ReactNode; fs?: number; hint?: string }) {
+export function Btn({ label, onPress, tone = 'ink', disabled, grow, tall, art, fs = 1, hint, h = 52 }: { label: string; onPress: () => void; tone?: 'ink' | 'soft' | 'sun'; disabled?: boolean; grow?: boolean; tall?: boolean; art?: React.ReactNode; fs?: number; hint?: string; h?: number }) {
   const bg = disabled ? C.key : tone === 'ink' ? C.ink : tone === 'sun' ? C.sun : C.key, fg = disabled ? C.inkSoft : tone === 'ink' ? C.paper : C.ink;
   return (
     <Tap onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: Boolean(disabled) }}
-      style={[{ minHeight: 52, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 26, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, grow && { flex: 1 }, tall && { alignItems: 'flex-start', justifyContent: 'space-between', padding: 14, paddingBottom: 0, overflow: 'hidden' }]}>
+      style={[{ minHeight: h, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 26, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, grow && { flex: 1 }, tall && { alignItems: 'flex-start', justifyContent: 'space-between', padding: 14, paddingBottom: 0, overflow: 'hidden' }]}>
       <T s={(tall ? 18 : 17) * fs} f={F.bold} c={fg} lh={(tall ? 21 : 20) * fs} numberOfLines={2} style={{ textAlign: tall ? 'left' : 'center' }}>{label}</T>
       {tall ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginBottom: -1 }}>{art}</View> : null}
     </Tap>

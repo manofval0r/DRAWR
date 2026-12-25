@@ -11,7 +11,7 @@ import { C, CAT_ORDER, F, TIER_ORDER } from './tokens';
 import { Btn, IconBtn, Row, Sheet, T } from './ui';
 
 const SAMPLE = ([['common', 'Shark'], ['common', 'Duck'], ['clever', 'Yak'], ['clever', 'Chipmunk'], ['clever', 'Peacock'], ['obscure', 'Springbok'], ['obscure', 'Skink'], ['phantom', 'Dik-dik'], ['drawn_once', 'Bobolink'], ['obscure', 'Aardvark'], ['phantom', 'Whelk']] as Array<[RarityTier, string]>).map(([tier, word]) => ({ id: word, tier, word }));
-const MENU: Array<[string, string]> = [['Profile', '/profile'], ['Progress', '/progress'], ['Daily leaderboard', '/daily-leaderboard'], ['Your Drawn Once ledger', '/ledger'], ['Locker', '/locker'], ['Pack studio', '/create-pack']];
+const MENU: Array<[string, string]> = [['Profile', '/profile'], ['Progress', '/progress'], ['Daily leaderboard', '/daily-leaderboard'], ['Your ledger', '/ledger'], ['Pack studio', '/create-pack']];
 const heads = (...i: number[]) => i.map((n) => <Head key={n} i={n} size={42} look={n % 2 ? 0.8 : -0.8} up />);
 
 export function Field(p: React.ComponentProps<typeof TextInput>) {

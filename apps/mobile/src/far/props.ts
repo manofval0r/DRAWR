@@ -1,6 +1,4 @@
 import type { BotPersonaId, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSummary, MatchWinners, OlaDeltaResult, PlayerSeat, RarityTier, ReactionId, TurnMode } from '@deepcut/shared';
-import type { ActiveReactionBurst } from '../components/ChalkReactions';
-import type { DrawnWordEntry } from '../components/DrawnHistoryStrip';
 
 export interface CircleViewProps {
   systemKeyboard: boolean;
@@ -61,7 +59,6 @@ export interface SoloViewProps {
   relics: SoloDeskRelic[] | null;
   onPickRelic: (relic: SoloDeskRelic) => void;
   username: string;
-  soloBot: 'valor' | 'loki';
   soloMode: 'endless' | 'daily';
   phaseState: 'ready' | 'playing' | 'ended';
   wave: number;
@@ -131,3 +128,26 @@ export interface HomeViewProps {
 }
 
 export type SoloPlayType = 'duel' | 'sprint';
+
+export interface ActiveReactionBurst {
+  id: string;
+  username: string;
+  reactionId: ReactionId;
+  offsetX: number;
+}
+
+export interface DrawnWordEntry {
+  id: string;
+  word: string;
+  tier: RarityTier;
+  points: number;
+  playerName: string;
+}
+
+export interface ClockRarityStamp {
+  id: string;
+  tier: Exclude<RarityTier, 'common'>;
+  word: string;
+  points: number;
+  subtitle?: string;
+}

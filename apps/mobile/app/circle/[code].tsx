@@ -40,11 +40,11 @@ import {
   type ReactionId,
   type TurnMode,
 } from '@deepcut/shared';
-import {
-  type ActiveReactionBurst,
-} from '../../src/components/ChalkReactions';
-import { type DrawnWordEntry } from '../../src/components/DrawnHistoryStrip';
-import { type ClockRarityStamp } from '../../src/components/MechanicalClock';
+import type {
+  ActiveReactionBurst,
+} from '../../src/far/props';
+import type { DrawnWordEntry } from '../../src/far/props';
+import type { ClockRarityStamp } from '../../src/far/props';
 import { CircleView } from '../../src/far/CircleView';
 import { rotateSeatsForViewer } from '../../src/crew-layout';
 import {
@@ -1615,7 +1615,7 @@ export default function CircleBoardScreen() {
         match
           ? `"${match.answer.canonical}" already drawn. Try another.`
           : remoteUnreachable
-            ? 'Judge unreachable — check connection or try another.'
+            ? 'Can’t check answers right now. Try again.'
             : suggestion
               ? `Did you mean "${suggestion}"? Type it in full.`
               : `"${raw}" did not match. Edit or try another.`,
