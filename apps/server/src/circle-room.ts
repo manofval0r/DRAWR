@@ -9,6 +9,7 @@ import {
   computeGraceDurationMs,
   computeTurnTimerPlan,
   createQuestionLifecycle,
+  mixSeed,
   pickNextTurnPlayer,
   recordQuestionMiss,
   recordQuestionOutcome,
@@ -116,7 +117,7 @@ export class CircleRoomEngine {
   /** Random order: who has had a turn this round. */
   private hadTurn = new Set<string>();
   private usedDisconnectPass = new Set<string>();
-  /** Questions this room has seen, across rematches. */
+  /** Questions this room or its players have seen, oldest first. */
   private asked = new Set<string>();
   /** Counts matches in this room so each is rated once. */
   matchNumber = 0;
@@ -196,6 +197,22 @@ export class CircleRoomEngine {
     }
 
     return { ok: true, role: 'player' };
+  }
+
+  /** Marks questions as seen: asked here, or reported by a joining player's device. */
+  remember(ids: readonly string[]): void {
+    for (const id of ids) {
+      this.asked.delete(id);
+      this.asked.add(id);
+    }
+    for (const id of this.asked) {
+      if (this.asked.size <= 600) break;
+      this.asked.delete(id);
+    }
+  }
+
+  seenQuestionIds(): string[] {
+    return [...this.asked];
   }
 
   private reopenLobby(): void {
@@ -619,15 +636,13 @@ export class CircleRoomEngine {
       this.questionQueue = shuffleQuestions(
         this.questionPool,
         this.currentQuestion?.id,
-        () => (Math.abs(this.nextSeed()) % 100_000) / 100_000,
+        () => (this.nextSeed() >>> 0) / 2 ** 32,
+        [...this.asked],
       );
-      // Unseen questions first, so a rematch doesn't replay the last one.
-      if (this.questionQueue.every((q) => this.asked.has(q.id))) this.asked.clear();
-      this.questionQueue.sort((a, b) => Number(this.asked.has(a.id)) - Number(this.asked.has(b.id)));
     }
     const next = this.questionQueue.shift() ?? this.allPacks[0]!;
     this.currentQuestion = next;
-    this.asked.add(next.id);
+    this.remember([next.id]);
     this.questionNumber += 1;
     this.usedCanonicalKeys.clear();
     const aliveCount = Math.max(2, this.seats.filter((s) => s.leaves > 0).length);
@@ -666,6 +681,6 @@ export class CircleRoomEngine {
 
   private nextSeed(): number {
     this.seedCounter = (Math.imul(this.seedCounter, 1664525) + 1013904223) | 0;
-    return this.seedCounter;
+    return mixSeed(this.seedCounter) | 0;
   }
 }
