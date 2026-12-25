@@ -28,3 +28,13 @@ describe('when the source cannot be reached', () => {
     expect(engine.handleTimeout(id).remainingLeaves).toBe(3);
   });
 });
+
+describe('other ways a source fails', () => {
+  it.each([
+    ['a 403 block', new Response('no', { status: 403 })],
+    ['an error body with status 200', Response.json({ error: { code: 'cirrussearch-too-busy-error' } })],
+  ])('treats %s as unchecked, not wrong', async (_name, response) => {
+    const verify = createWikipediaVerifier({ fetchImpl: (async () => response.clone()) as typeof fetch });
+    expect(await verify({ question: open, rawInput: 'some rare creature' })).toEqual({ valid: false, unavailable: true });
+  });
+});
