@@ -462,6 +462,7 @@ export default function SoloAfterHoursScreen() {
       ? dailyDeck[(wave - 1) % dailyDeck.length] ?? ALL_QUESTION_PACKS[0]!
       : shuffledDeck[deckCursor % Math.max(1, shuffledDeck.length)] ?? ALL_QUESTION_PACKS[0]!;
   const uncheckedWaveRef = useRef(0);
+  const offlineSpareUsedRef = useRef(false);
   // Remember what was actually played; the daily set is the same for everyone, so it doesn't count.
   useEffect(() => {
     if (phaseState === 'playing' && soloMode !== 'daily') markQuestionSeen(currentPrompt.id);
@@ -556,6 +557,8 @@ export default function SoloAfterHoursScreen() {
     }
     usedKeysRef.current.clear();
     runEventsRef.current = [];
+    uncheckedWaveRef.current = 0;
+    offlineSpareUsedRef.current = false;
     expiredGuardRef.current = false;
 
     const w1 = getSoloWaveSpec(1, 0, firstPrompt.poolSize);
@@ -912,7 +915,11 @@ export default function SoloAfterHoursScreen() {
       }
       if (remote === null || remote.reason === 'unavailable') {
         remoteUnreachable = true;
-        uncheckedWaveRef.current = submitWave;
+        // Offline spares one leaf per run; a server-confirmed source outage always does.
+        if (remote !== null || !offlineSpareUsedRef.current) {
+          uncheckedWaveRef.current = submitWave;
+          offlineSpareUsedRef.current ||= remote === null;
+        }
       } else if (remote.valid && remote.canonical) {
         const canonicalKey = remote.canonicalKey ?? normalizeGuess(remote.canonical);
         const isExact = canonicalKey === normalizeGuess(raw);
@@ -939,7 +946,9 @@ export default function SoloAfterHoursScreen() {
         match
           ? `"${match.answer.canonical}" already drawn.`
           : remoteUnreachable
-            ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
+            ? uncheckedWaveRef.current === submitWave
+              ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
+              : 'Judge unreachable — check your connection.'
             : suggestion
               ? `Did you mean "${suggestion}"? Type it in full.`
               : `"${raw}" did not match. Edit or try another.`,
