@@ -3,6 +3,9 @@ import {
   QUESTION_BY_ID,
   VP_FLOOR,
   damerauLevenshtein,
+  canAcceptSoloTier,
+  getDailyChalkboardPrompts,
+  getSoloWaveSpec,
   getMaxTypoDistance,
   normalizeGuess,
   phoneticPhraseSignature,
@@ -12,8 +15,7 @@ import {
   type DailyLeaderboardEntry,
   type GlobalOlaEntry,
 } from '@deepcut/shared';
-import { CircleRoomEngine } from './circle-room';
-import { createTieredFallback } from './llm-fallback';
+import { CircleRoomEngine, isBotId, type BotMove } from './circle-room';
 import {
   LobbyDirectoryStore,
   generateRoomCode,
@@ -26,13 +28,13 @@ import {
   type DrawnOnceLedger,
   type KnowledgeTierStore,
 } from './validator';
+import { rateMatch } from './ratings';
+import { createWikipediaVerifier } from './wikipedia-verifier';
 
 export interface Env {
   CIRCLE_ROOM: DurableObjectNamespace;
   LOBBY_DIRECTORY: DurableObjectNamespace;
   DEEPCUT_DB?: D1Database;
-  GROQ_API_KEY?: string;
-  GEMINI_API_KEY?: string;
 }
 
 class D1DrawnOnceLedger implements DrawnOnceLedger {
@@ -66,6 +68,86 @@ class D1DrawnOnceLedger implements DrawnOnceLedger {
   }
 }
 
+/** For callers we can't trust: reports past draws but never records one. Only rooms write the ledger. */
+function readOnlyLedger(db: D1Database): DrawnOnceLedger {
+  return {
+    async recordDraw(questionId, canonicalKey, playerName) {
+      const row = await db
+        .prepare('SELECT draw_count, first_drawn_by FROM drawn_once_ledger WHERE question_id = ? AND canonical_key = ?')
+        .bind(questionId, canonicalKey)
+        .first<{ draw_count: number; first_drawn_by: string }>();
+      return { previousDrawCount: row?.draw_count ?? 0, firstDrawnBy: row?.first_drawn_by ?? playerName };
+    },
+  };
+}
+
+const fallbackPlayerKeys = new Map<string, string>();
+
+/**
+ * True if this writer may change the player's leaderboard rows.
+ * shortcut: first keyed write claims the ID, so unclaimed legacy IDs can be squatted; needs accounts to close.
+ */
+async function mayWriteAs(env: Env, playerId: string, writeKey: unknown): Promise<boolean> {
+  let hash = '';
+  if (typeof writeKey === 'string' && writeKey.length >= 16 && writeKey.length <= 128) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(writeKey));
+    hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  const db = env.DEEPCUT_DB;
+  if (!db) {
+    if (hash && !fallbackPlayerKeys.has(playerId)) fallbackPlayerKeys.set(playerId, hash);
+    const owner = fallbackPlayerKeys.get(playerId);
+    return !owner || owner === hash;
+  }
+  if (hash) {
+    await db.prepare('INSERT OR IGNORE INTO player_keys (player_id, key_hash) VALUES (?, ?)').bind(playerId, hash).run();
+  }
+  const row = await db
+    .prepare('SELECT key_hash FROM player_keys WHERE player_id = ?')
+    .bind(playerId)
+    .first<{ key_hash: string }>();
+  return !row || row.key_hash === hash;
+}
+
+/** Re-scores a Daily run from the words the player typed; the client's own totals are ignored. */
+async function scoreDailyRun(env: Env, dateKey: string, answers: unknown[]) {
+  const deck = getDailyChalkboardPrompts(ALL_QUESTION_PACKS, dateKey, 5);
+  // Fresh in-memory ledger: matches the client, which scores each run from zero draws.
+  // No live lookups: long-tail words count only if /validate already confirmed and cached them.
+  const validator = new AnswerValidator(deck, {
+    knowledgeTier: env.DEEPCUT_DB ? new D1KnowledgeTierStore(env.DEEPCUT_DB) : undefined,
+  });
+  const used = new Set<string>();
+  const total = { score: 0, drawnOnceCount: 0, phantomCount: 0 };
+  const waves = new Map<number, { points: number; answers: number }>();
+  // An honest five-wave run stays well under this.
+  for (const answer of answers.slice(0, 120)) {
+    const { wave, word } = (answer ?? {}) as { wave?: unknown; word?: unknown };
+    const index = Math.floor(Number(wave));
+    const question = deck[index - 1]; // the daily run is waves 1-5, one prompt each
+    if (!question) continue;
+    // Same rules as the client: a wave ends once its quota is met, and boss waves refuse common words.
+    const spec = getSoloWaveSpec(index, 0, question.poolSize);
+    const minAnswers = Math.max(1, Math.min(spec.minAnswers, question.estimatedAnswerCount));
+    const tally = waves.get(index) ?? { points: 0, answers: 0 };
+    if (tally.points >= spec.quotaPoints && tally.answers >= minAnswers) continue;
+    const result = await validator.validate({
+      questionId: question.id,
+      rawInput: String(word ?? '').slice(0, 100),
+      usedCanonicalKeys: used,
+      playerName: '',
+      remainingMs: 0,
+    });
+    if (!result.valid || !canAcceptSoloTier(spec, result.tier)) continue;
+    waves.set(index, { points: tally.points + result.points, answers: tally.answers + 1 });
+    used.add(result.canonicalKey);
+    total.score += result.points;
+    if (result.tier === 'drawn_once') total.drawnOnceCount += 1;
+    if (result.tier === 'phantom') total.phantomCount += 1;
+  }
+  return total;
+}
+
 class D1KnowledgeTierStore implements KnowledgeTierStore {
   constructor(private db: D1Database) {}
 
@@ -74,7 +156,7 @@ class D1KnowledgeTierStore implements KnowledgeTierStore {
     normalizedInput: string;
     rawInput: string;
   }): Promise<{ canonical: string; baseRarityScore: number } | null> {
-    // 1. Check persistent LLM/Wikipedia write-through cache for this exact question
+    // 1. Check persistent Wikipedia write-through cache for this exact question
     const cached = await this.db
       .prepare(
         'SELECT canonical_label, base_rarity_score FROM cached_fallback_answers WHERE question_id = ? AND normalized_input = ?',
@@ -166,17 +248,10 @@ const CORS_HEADERS = {
 };
 
 const fallbackDailyBoard = new Map<string, Map<string, DailyLeaderboardEntry>>();
-const fallbackOlaBoard = new Map<string, GlobalOlaEntry>();
 
 function sortDailyEntries(entries: DailyLeaderboardEntry[]): DailyLeaderboardEntry[] {
   return [...entries].sort(
     (a, b) => b.score - a.score || b.leavesLeft - a.leavesLeft || a.submittedAt - b.submittedAt,
-  );
-}
-
-function sortOlaEntries(entries: GlobalOlaEntry[]): GlobalOlaEntry[] {
-  return [...entries].sort(
-    (a, b) => b.ola - a.ola || b.doubleCrowns - a.doubleCrowns || b.updatedAt - a.updatedAt,
   );
 }
 
@@ -224,15 +299,12 @@ export default {
         );
       }
       const ledger: DrawnOnceLedger = env.DEEPCUT_DB
-        ? new D1DrawnOnceLedger(env.DEEPCUT_DB)
+        ? readOnlyLedger(env.DEEPCUT_DB)
         : new InMemoryDrawnOnceLedger();
       const knowledgeTier: KnowledgeTierStore | undefined = env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(env.DEEPCUT_DB)
         : undefined;
-      const fallback = createTieredFallback({
-        groqApiKey: env.GROQ_API_KEY,
-        geminiApiKey: env.GEMINI_API_KEY,
-      });
+      const fallback = createWikipediaVerifier({ timeoutMs: 5500 });
       // Index ONLY the single requested question (WeakMap-cached in shared matcher -> sub-1ms CPU!)
       const validator = new AnswerValidator([targetQuestion], {
         ledger,
@@ -298,29 +370,34 @@ export default {
       }
 
       if (request.method === 'POST') {
-        const payload = (await request.json().catch(() => null)) as Partial<DailyLeaderboardEntry> | null;
+        const payload = (await request.json().catch(() => null)) as
+          | (Partial<DailyLeaderboardEntry> & { answers?: unknown; writeKey?: unknown })
+          | null;
         const playerId = String(payload?.playerId ?? '').trim();
         if (playerId.length < 3 || playerId.length > 64) {
           return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        // shortcut: server-side sanity bounds block forged scores until player accounts + HMAC tokens ship
-        const rawScore = Number(payload?.score ?? 0);
-        const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
-        if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 1200 || !Number.isFinite(rawRating) || rawRating > 5000) {
+        const entryDate = String(payload?.dateKey || dateKey).slice(0, 10);
+        // One day either side of UTC today covers slow submissions and clock skew.
+        const dayOffset = Math.abs(Date.parse(entryDate) - Date.parse(new Date().toISOString().slice(0, 10)));
+        if (!Array.isArray(payload?.answers) || !(dayOffset <= 86_400_000)) {
           return Response.json({ error: 'invalid score payload' }, { status: 400, headers: CORS_HEADERS });
         }
-        const entryDate = (payload?.dateKey || dateKey).slice(0, 10);
-        const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
+        if (!(await mayWriteAs(env, playerId, payload.writeKey))) {
+          return Response.json({ error: 'player belongs to another device' }, { status: 403, headers: CORS_HEADERS });
+        }
+        const stored = await env.DEEPCUT_DB?.prepare('SELECT ola FROM ola_rankings WHERE player_id = ?')
+          .bind(playerId)
+          .first<{ ola: number }>();
+        const rating = stored?.ola ?? DEFAULT_STARTING_VP;
         const entry: DailyLeaderboardEntry = {
           dateKey: entryDate,
           playerId,
-          username: String(payload?.username || 'DeskPlayer').trim().slice(0, 20),
+          username: String(payload.username || 'DeskPlayer').trim().slice(0, 20),
           vp: rating,
           ola: rating,
-          score: Math.min(600, Math.max(0, Math.floor(rawScore))),
-          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload?.leavesLeft ?? 0)))),
-          drawnOnceCount: Math.min(50, Math.max(0, Math.floor(Number(payload?.drawnOnceCount ?? 0)))),
-          phantomCount: Math.min(50, Math.max(0, Math.floor(Number(payload?.phantomCount ?? 0)))),
+          ...(await scoreDailyRun(env, entryDate, payload.answers)),
+          leavesLeft: Math.max(0, Math.min(4, Math.floor(Number(payload.leavesLeft ?? 0)))),
           submittedAt: Date.now(),
         };
 
@@ -425,10 +502,7 @@ export default {
           }));
           return Response.json({ entries }, { headers: CORS_HEADERS });
         }
-        return Response.json(
-          { entries: sortOlaEntries(Array.from(fallbackOlaBoard.values())).slice(0, 50) },
-          { headers: CORS_HEADERS },
-        );
+        return Response.json({ entries: [] }, { headers: CORS_HEADERS });
       }
 
       if (request.method === 'POST') {
@@ -437,49 +511,16 @@ export default {
         if (playerId.length < 3 || playerId.length > 64) {
           return Response.json({ error: 'valid playerId required' }, { status: 400, headers: CORS_HEADERS });
         }
-        const rawRating = Number(payload?.vp ?? payload?.ola ?? DEFAULT_STARTING_VP);
-        if (!Number.isFinite(rawRating) || rawRating < 0 || rawRating > 5000) {
-          return Response.json({ error: 'invalid vp payload' }, { status: 400, headers: CORS_HEADERS });
+        if (!(await mayWriteAs(env, playerId, (payload as { writeKey?: unknown } | null)?.writeKey))) {
+          return Response.json({ error: 'player belongs to another device' }, { status: 403, headers: CORS_HEADERS });
         }
-        const rating = Math.min(4000, Math.max(VP_FLOOR, Math.floor(rawRating)));
-        const matchesPlayed = Math.min(50_000, Math.max(0, Math.floor(Number(payload?.matchesPlayed ?? 1))));
-        const entry: GlobalOlaEntry = {
-          playerId,
-          username: String(payload?.username || 'DeskPlayer').trim().slice(0, 20),
-          vp: rating,
-          ola: rating,
-          matchesPlayed,
-          doubleCrowns: Math.min(matchesPlayed, Math.max(0, Math.floor(Number(payload?.doubleCrowns ?? 0)))),
-          drawnOnceTotal: Math.min(10_000, Math.max(0, Math.floor(Number(payload?.drawnOnceTotal ?? 0)))),
-          updatedAt: Date.now(),
-        };
-
+        // Ratings and records come only from matches the server ran; a client may only rename its row.
+        const username = String(payload?.username || 'DeskPlayer').trim().slice(0, 20);
         if (env.DEEPCUT_DB) {
-          await env.DEEPCUT_DB.prepare(
-            `INSERT INTO ola_rankings (player_id, username, ola, matches_played, double_crowns, drawn_once_total, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(player_id) DO UPDATE SET
-               username = excluded.username,
-               ola = excluded.ola,
-               matches_played = MAX(ola_rankings.matches_played, excluded.matches_played),
-               double_crowns = MAX(ola_rankings.double_crowns, excluded.double_crowns),
-               drawn_once_total = MAX(ola_rankings.drawn_once_total, excluded.drawn_once_total),
-               updated_at = excluded.updated_at`,
-          )
-            .bind(
-              entry.playerId,
-              entry.username,
-              entry.ola,
-              entry.matchesPlayed,
-              entry.doubleCrowns,
-              entry.drawnOnceTotal,
-              entry.updatedAt,
-            )
+          await env.DEEPCUT_DB.prepare('UPDATE ola_rankings SET username = ? WHERE player_id = ?')
+            .bind(username, playerId)
             .run();
-          return Response.json({ ok: true }, { headers: CORS_HEADERS });
         }
-
-        fallbackOlaBoard.set(entry.playerId, entry);
         return Response.json({ ok: true }, { headers: CORS_HEADERS });
       }
     }
@@ -596,6 +637,7 @@ export class CircleRoomDO {
   private sockets = new Map<WebSocket, string>();
   private lastReactionAt = new Map<WebSocket, number>();
   private pendingConfig: CircleConfig | null = null;
+  private botMove: (BotMove & { at: number }) | null = null;
   private configHydrated = false;
 
   constructor(
@@ -627,10 +669,7 @@ export class CircleRoomDO {
       const knowledgeTier: KnowledgeTierStore | undefined = this.env.DEEPCUT_DB
         ? new D1KnowledgeTierStore(this.env.DEEPCUT_DB)
         : undefined;
-      const fallback = createTieredFallback({
-        groqApiKey: this.env.GROQ_API_KEY,
-        geminiApiKey: this.env.GEMINI_API_KEY,
-      });
+      const fallback = createWikipediaVerifier({ timeoutMs: 5500 });
       const validator = new AnswerValidator(ALL_QUESTION_PACKS, {
         ledger,
         knowledgeTier,
@@ -672,7 +711,7 @@ export class CircleRoomDO {
             isPublic: snap.config.isPublic,
             categories: snap.config.categories,
             mode: snap.config.mode,
-            playerCount: snap.seats.filter((s) => s.connected).length,
+            playerCount: snap.seats.filter((s) => s.connected && !isBotId(s.playerId)).length,
             maxPlayers: snap.config.maxPlayers,
             status: snap.status === 'playing' ? 'playing' : 'waiting',
           }),
@@ -685,10 +724,18 @@ export class CircleRoomDO {
     if (!this.engine) return;
     const snap = this.engine.getSnapshot();
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) {
+      this.botMove = null;
       await this.state.storage?.deleteAlarm?.();
       return;
     }
-    await this.state.storage?.setAlarm?.(snap.graceEndsAt + TURN_ALARM_LENIENCY_MS);
+    if (this.botMove?.turnId !== snap.turnId) {
+      const move = this.engine.planBotMove();
+      this.botMove = move && { ...move, at: Date.now() + move.delayMs };
+    }
+    // One alarm per object: wake for the bot's answer if it has one, else for the deadline.
+    await this.state.storage?.setAlarm?.(
+      this.botMove?.answer ? this.botMove.at : snap.graceEndsAt + TURN_ALARM_LENIENCY_MS,
+    );
   }
 
   async alarm(): Promise<void> {
@@ -696,6 +743,14 @@ export class CircleRoomDO {
     const now = Date.now();
     const snap = this.engine.getSnapshot(now);
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) return;
+    const bot = this.botMove;
+    if (bot?.answer && bot.turnId === snap.turnId && now >= bot.at - 50) {
+      const { answer, playerId } = bot;
+      bot.answer = null; // one attempt; if rejected, the next alarm is the deadline
+      await this.submitAndBroadcast(playerId, answer);
+      await this.scheduleTurnAlarm();
+      return;
+    }
     // Guard against stale DO alarms firing before the current turn's authoritative grace deadline
     if (now < snap.graceEndsAt - 50) {
       await this.scheduleTurnAlarm();
@@ -703,6 +758,10 @@ export class CircleRoomDO {
     }
     const activeId = snap.activePlayerId;
     const res = this.engine.handleTimeout(activeId, now);
+    if (res.deferred) {
+      await this.state.storage?.setAlarm?.(now + 500);
+      return;
+    }
     await this.scheduleTurnAlarm();
     this.broadcast({
       type: 'turn_timeout',
@@ -710,8 +769,48 @@ export class CircleRoomDO {
       eliminated: res.eliminated,
       remainingLeaves: res.remainingLeaves,
     });
+    await this.rateIfFinished();
     this.broadcast({ type: 'room_state', snapshot: this.engine.getSnapshot() });
     void this.syncLobby();
+  }
+
+  private async submitAndBroadcast(playerId: string, answer: string): Promise<void> {
+    const engine = this.engine;
+    if (!engine) return;
+    const result = await engine.submitAnswer(playerId, answer, engine.getRemainingTurnMs(Date.now()));
+    if (result.stale) return;
+    if (result.valid) {
+      await this.scheduleTurnAlarm();
+    }
+    this.broadcast({
+      type: 'answer_result',
+      playerId,
+      word: result.valid ? result.canonical : answer,
+      valid: result.valid,
+      retryAllowed: result.retryAllowed,
+      reason: result.valid ? undefined : result.reason,
+      suggestion: result.valid ? undefined : result.suggestion,
+      tier: result.valid ? result.tier : undefined,
+      points: result.valid ? result.points : undefined,
+      isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,
+      leavesInkMark: result.valid ? result.leavesInkMark : undefined,
+      firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
+    });
+    await this.rateIfFinished();
+    this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+    void this.syncLobby();
+  }
+
+  private ratedMatch = 0;
+
+  private async rateIfFinished(): Promise<void> {
+    const engine = this.engine;
+    if (!engine || engine.matchNumber === this.ratedMatch) return;
+    const snap = engine.getSnapshot();
+    if (snap.status !== 'finished') return;
+    this.ratedMatch = engine.matchNumber;
+    const deltas = await rateMatch(this.env.DEEPCUT_DB, snap).catch(() => []);
+    if (deltas.length > 0) this.broadcast({ type: 'rating_update', deltas });
   }
 
   private broadcast(payload: unknown): void {
@@ -768,7 +867,7 @@ export class CircleRoomDO {
         if (msg.type === 'join') {
           const cleanId = String(msg.playerId ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 64);
           const cleanName = String(msg.username ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) || 'Player';
-          if (cleanId.length < 3) {
+          if (cleanId.length < 3 || isBotId(cleanId)) {
             server.send(JSON.stringify({ type: 'error', message: 'Invalid player ID.' }));
             return;
           }
@@ -778,6 +877,11 @@ export class CircleRoomDO {
               server.send(JSON.stringify({ type: 'error', message: 'Player is already connected in this Circle.' }));
               return;
             }
+          }
+          // Ratings follow the playerId, which is public: only its owning device may sit as it.
+          if (!(await mayWriteAs(this.env, cleanId, msg.writeKey))) {
+            server.send(JSON.stringify({ type: 'error', message: 'This player belongs to another device.' }));
+            return;
           }
           const joined = engine.join({
             playerId: cleanId,
@@ -802,6 +906,17 @@ export class CircleRoomDO {
             await this.scheduleTurnAlarm();
             this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
             void this.syncLobby();
+          }
+        } else if (msg.type === 'add_bot') {
+          const playerId = this.sockets.get(server);
+          if (playerId) {
+            const res = engine.addBot(playerId);
+            if (!res.ok) {
+              server.send(JSON.stringify({ type: 'error', message: res.reason }));
+              return;
+            }
+            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
+            await this.syncLobby();
           }
         } else if (msg.type === 'sync_clock') {
           server.send(JSON.stringify({ type: 'room_state', snapshot: engine.getSnapshot() }));
@@ -837,27 +952,7 @@ export class CircleRoomDO {
           if (playerId) {
             const cleanAnswer = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
             if (!cleanAnswer) return;
-            const now = Date.now();
-            const remainingMs = engine.getRemainingTurnMs(now);
-            const result = await engine.submitAnswer(playerId, cleanAnswer, remainingMs);
-            if (result.valid) {
-              await this.scheduleTurnAlarm();
-            }
-            this.broadcast({
-              type: 'answer_result',
-              playerId,
-              word: result.valid ? result.canonical : cleanAnswer,
-              valid: result.valid,
-              retryAllowed: result.retryAllowed,
-              reason: result.valid ? undefined : result.reason,
-              tier: result.valid ? result.tier : undefined,
-              points: result.valid ? result.points : undefined,
-              isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,
-              leavesInkMark: result.valid ? result.leavesInkMark : undefined,
-              firstDrawnBy: result.valid ? result.firstDrawnBy : undefined,
-            });
-            this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
-            void this.syncLobby();
+            await this.submitAndBroadcast(playerId, cleanAnswer);
           }
         } else if (msg.type === 'kick_player') {
           const playerId = this.sockets.get(server);

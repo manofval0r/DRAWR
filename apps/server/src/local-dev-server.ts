@@ -11,16 +11,13 @@ import {
 import { CircleRoomEngine } from './circle-room';
 import { LobbyDirectoryStore, generateRoomCode } from './lobby-directory';
 import { ALL_QUESTION_PACKS } from './packs';
-import { createTieredFallback } from './llm-fallback';
+import { createWikipediaVerifier } from './wikipedia-verifier';
 import { AnswerValidator, InMemoryDrawnOnceLedger } from './validator';
 
 const PORT = Number(process.env.PORT ?? 8787);
 
 const ledger = new InMemoryDrawnOnceLedger();
-const fallback = createTieredFallback({
-  groqApiKey: process.env.GROQ_API_KEY,
-  geminiApiKey: process.env.GEMINI_API_KEY,
-});
+const fallback = createWikipediaVerifier({ timeoutMs: 5500 });
 const validator = new AnswerValidator(ALL_QUESTION_PACKS, { ledger, fallback });
 const directory = new LobbyDirectoryStore();
 
@@ -98,8 +95,12 @@ function scheduleTurnTimer(live: LiveRoom) {
 
   const activeId = snap.activePlayerId;
   live.turnStartedAt = Date.now();
-  live.turnTimer = setTimeout(() => {
+  const expire = () => {
     const res = live.engine.handleTimeout(activeId);
+    if (res.deferred) {
+      live.turnTimer = setTimeout(expire, 500);
+      return;
+    }
     broadcast(live, {
       type: 'turn_timeout',
       playerId: activeId,
@@ -109,7 +110,29 @@ function scheduleTurnTimer(live: LiveRoom) {
     broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
     syncDirectory(live);
     scheduleTurnTimer(live);
-  }, snap.turnDurationMs + snap.graceDurationMs);
+  };
+  live.turnTimer = setTimeout(expire, snap.turnDurationMs + snap.graceDurationMs);
+
+  const move = live.engine.planBotMove();
+  if (move?.answer) {
+    const answer = move.answer;
+    setTimeout(async () => {
+      if (live.engine.getSnapshot().turnId !== move.turnId) return;
+      const result = await live.engine.submitAnswer(move.playerId, answer, live.engine.getRemainingTurnMs());
+      if (!result.valid) return;
+      broadcast(live, {
+        type: 'answer_result',
+        playerId: move.playerId,
+        word: result.canonical,
+        valid: true,
+        tier: result.tier,
+        points: result.points,
+        firstDrawnBy: result.firstDrawnBy,
+      });
+      broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+      scheduleTurnTimer(live);
+    }, move.delayMs);
+  }
 }
 
 // No fake pre-seeded ghost tables: Open Tables lists only live hosted Circles.
@@ -345,6 +368,11 @@ wss.on('connection', (ws, req) => {
         syncDirectory(live);
         broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
         scheduleTurnTimer(live);
+      } else if (msg.type === 'add_bot' && currentPlayerId) {
+        if (live.engine.addBot(currentPlayerId).ok) {
+          syncDirectory(live);
+          broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+        }
       } else if (msg.type === 'typing' && currentPlayerId) {
         const evt = live.engine.setLiveTyping(currentPlayerId, msg.text);
         if (evt) broadcast(live, evt);
@@ -365,6 +393,7 @@ wss.on('connection', (ws, req) => {
         const elapsed = Date.now() - live.turnStartedAt;
         const remainingMs = Math.max(0, snap.turnDurationMs - elapsed);
         const result = await live.engine.submitAnswer(currentPlayerId, msg.text, remainingMs);
+        if (result.stale) return;
         broadcast(live, {
           type: 'answer_result',
           playerId: currentPlayerId,
@@ -372,6 +401,7 @@ wss.on('connection', (ws, req) => {
           valid: result.valid,
           retryAllowed: result.retryAllowed,
           reason: result.valid ? undefined : result.reason,
+          suggestion: result.valid ? undefined : result.suggestion,
           tier: result.valid ? result.tier : undefined,
           points: result.valid ? result.points : undefined,
           isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,

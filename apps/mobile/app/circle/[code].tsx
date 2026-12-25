@@ -81,7 +81,7 @@ import {
 import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { DEFAULT_LOCKER, loadLockerSelection, resolveActiveDeskTheme } from '../../src/locker';
-import { recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
+import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 import {
@@ -607,6 +607,7 @@ export default function CircleBoardScreen() {
                   playerId: p.playerId,
                   username: p.username,
                   mascot: p.mascot,
+                  writeKey: p.writeKey,
                 }),
               );
               clearKeepalive();
@@ -770,7 +771,9 @@ export default function CircleBoardScreen() {
                     showTimedRetryNotice(
                       data.reason === 'duplicate'
                         ? `"${data.word}" already drawn. Try another.`
-                        : `"${data.word}" did not match. Keep trying.`,
+                        : data.suggestion
+                          ? `Did you mean "${data.suggestion}"? Type it in full.`
+                          : `"${data.word}" did not match. Keep trying.`,
                     );
                   } else if (data.valid) {
                     usedKeysRef.current.add(normalizeGuess(String(data.word ?? '')));
@@ -805,6 +808,16 @@ export default function CircleBoardScreen() {
                           : undefined,
                       );
                     }
+                  }
+                } else if (data.type === 'error') {
+                  showTimedRetryNotice(String(data.message));
+                } else if (data.type === 'rating_update') {
+                  const mine = (data.deltas as OlaDeltaResult[]).find((d) => d.playerId === p.playerId);
+                  if (mine) {
+                    setMyOlaDelta(mine);
+                    void loadGuestProfile(AsyncStorage).then((latest) =>
+                      saveGuestProfile(AsyncStorage, { ...latest, ola: mine.nextOla }),
+                    );
                   }
                 } else if (data.type === 'turn_timeout') {
                   playSound('bell');
@@ -872,16 +885,14 @@ export default function CircleBoardScreen() {
   // Add another seat while waiting in lobby (lets host test 2 up to 10 players!)
   const handleAddSeat = () => {
     if (matchStatus !== 'waiting' || seats.length >= 10) return;
+    // In a live room the server seats and plays the bot, so friends stay connected.
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      hapticSelect();
+      wsRef.current.send(JSON.stringify({ type: 'add_bot' }));
+      return;
+    }
     const nextBot = EXTRA_BOT_ROSTER.find((b) => !seats.some((s) => s.playerId === b.id));
     if (!nextBot) return;
-    // Adding local practice bots switches cleanly out of live server room mode
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      manualDisconnectRef.current = true;
-      wsRef.current.close();
-      setWsConnected(false);
-      setWsReconnecting(false);
-      setServerPrompt(null);
-    }
     hapticSelect();
     const newSeat: PlayerSeat = {
       playerId: nextBot.id,
@@ -1327,61 +1338,67 @@ export default function CircleBoardScreen() {
       });
     }
 
-    const deltas = computeMultiplayerVpDeltas(
-      finalSeats.map((s) => ({
-        playerId: s.playerId,
-        currentVp: s.vp ?? s.ola ?? 1200,
-        currentOla: s.ola ?? 1200,
-        matchesPlayed: 5,
-        rarityRank: byRarity.findIndex((x) => x.playerId === s.playerId) + 1,
-        survivalRank: bySurvival.findIndex((x) => x.playerId === s.playerId) + 1,
-        drawnOnceCount: s.playerId === profile?.playerId ? myDrawnOnceCountRef.current : 0,
-        rivalMultiplier: s.playerId === profile?.playerId ? lokiBonusMult : 1,
-      })),
-    );
+    // Live rooms are rated by the server (rating_update).
+    if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
-    if (profile) {
-      const mine = deltas.find((d) => d.playerId === profile.playerId) ?? null;
-      const mySeat = finalSeats.find((s) => s.playerId === profile.playerId);
-      setMyOlaDelta(mine);
-      const nextOla = mine?.nextOla ?? profile.ola;
-      if (mine) {
-        void saveGuestProfile(AsyncStorage, { ...profile, ola: nextOla });
-      }
-      const wonSurv = winners.survivorWinnerId === profile.playerId;
-      const wonRar = winners.rarityWinnerId === profile.playerId;
-      const outcome: MatchOutcomeBadge =
-        wonSurv && wonRar
-          ? 'double_crown'
-          : wonRar
-            ? 'rarity_crown'
-            : wonSurv
-              ? 'last_clover'
-              : 'completed';
-      void recordMatchHistory(AsyncStorage, {
-        mode: 'circle',
-        categories,
-        points: mySeat?.points ?? 0,
-        olaDelta: mine?.delta ?? 0,
-        outcome,
-        topWord: mySeat?.lastWord ?? undefined,
-      }).then((hist) => {
-        void loadSettings(AsyncStorage).then((s) => {
-          void syncGlobalOlaStanding(
-            {
-              playerId: profile.playerId,
-              username: profile.username,
-              ola: nextOla,
-              matchesPlayed: hist.length,
-              doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
-              drawnOnceTotal: myDrawnOnceCountRef.current,
-            },
-            s.serverHost,
-          );
+    void loadMatchHistory(AsyncStorage).then((past) => {
+      const deltas = computeMultiplayerVpDeltas(
+        finalSeats.map((s) => ({
+          playerId: s.playerId,
+          currentVp: s.vp ?? s.ola ?? 1200,
+          currentOla: s.ola ?? 1200,
+          matchesPlayed: past.length,
+          rarityRank: byRarity.findIndex((x) => x.playerId === s.playerId) + 1,
+          survivalRank: bySurvival.findIndex((x) => x.playerId === s.playerId) + 1,
+          drawnOnceCount: s.playerId === profile?.playerId ? myDrawnOnceCountRef.current : 0,
+          rivalMultiplier: s.playerId === profile?.playerId ? lokiBonusMult : 1,
+        })),
+      );
+
+      if (profile) {
+        const mine = deltas.find((d) => d.playerId === profile.playerId) ?? null;
+        const mySeat = finalSeats.find((s) => s.playerId === profile.playerId);
+        setMyOlaDelta(mine);
+        const nextOla = mine?.nextOla ?? profile.ola;
+        if (mine) {
+          void saveGuestProfile(AsyncStorage, { ...profile, ola: nextOla });
+        }
+        const wonSurv = winners.survivorWinnerId === profile.playerId;
+        const wonRar = winners.rarityWinnerId === profile.playerId;
+        const outcome: MatchOutcomeBadge =
+          wonSurv && wonRar
+            ? 'double_crown'
+            : wonRar
+              ? 'rarity_crown'
+              : wonSurv
+                ? 'last_clover'
+                : 'completed';
+        void recordMatchHistory(AsyncStorage, {
+          mode: 'circle',
+          categories,
+          points: mySeat?.points ?? 0,
+          olaDelta: mine?.delta ?? 0,
+          outcome,
+          topWord: mySeat?.lastWord ?? undefined,
+        }).then((hist) => {
+          void loadSettings(AsyncStorage).then((s) => {
+            void syncGlobalOlaStanding(
+              {
+                playerId: profile.playerId,
+                username: profile.username,
+                ola: nextOla,
+                matchesPlayed: hist.length,
+                doubleCrowns: hist.filter((h) => h.outcome === 'double_crown').length,
+                drawnOnceTotal: myDrawnOnceCountRef.current,
+                writeKey: profile.writeKey,
+              },
+              s.serverHost,
+            );
+          });
         });
-      });
-    }
-    setMatchStatus('finished');
+      }
+      setMatchStatus('finished');
+    });
   };
 
   const handleNextRound = () => {
@@ -1726,7 +1743,10 @@ export default function CircleBoardScreen() {
     const submitTurnNonce = turnNonceRef.current;
     let remoteUnreachable = false;
     const normRaw = normalizeGuess(raw);
-    let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    const curated = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    // A completed fragment isn't an answer: the judge gets a look, else we ask "Did you mean?".
+    const suggestion = curated?.confident === false ? curated.answer.canonical : undefined;
+    let match = suggestion ? null : curated;
 
     // 0ms fast-path duplicate check before ever touching the network
     if (!match) {
@@ -1816,7 +1836,9 @@ export default function CircleBoardScreen() {
           ? `"${match.answer.canonical}" already drawn. Try another.`
           : remoteUnreachable
             ? 'Judge unreachable — check connection or try another.'
-            : `"${raw}" did not match. Edit or try another.`,
+            : suggestion
+              ? `Did you mean "${suggestion}"? Type it in full.`
+              : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }

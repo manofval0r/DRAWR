@@ -78,6 +78,8 @@ export interface ValidateAnswerInput {
   playerName: string;
   usedCanonicalKeys: ReadonlySet<string>;
   remainingMs: number;
+  /** False for bots: score the answer but leave the global draw ledger alone. */
+  record?: boolean;
 }
 
 export type ValidateAnswerResult =
@@ -97,6 +99,8 @@ export type ValidateAnswerResult =
   | {
       valid: false;
       reason: 'empty' | 'unknown_question' | 'duplicate' | 'invalid';
+      /** A curated answer the typed fragment might have meant. */
+      suggestion?: string;
     };
 
 interface IndexedEntry {
@@ -202,10 +206,13 @@ export class AnswerValidator {
     let matched: IndexedEntry | undefined = qIndex.exactMap.get(normalized);
     let source: 'exact' | 'fuzzy' | 'cache' | 'fallback' = 'exact';
 
-    // Smart phonetic, prefix-autocomplete, and typo-tolerant match ("kong" -> "Congo", "kore" -> "South Korea")
+    // Phonetic and typo-tolerant match; fragments ("kong" -> "Congo") only become a suggestion.
+    let suggestion: string | undefined;
     if (!matched) {
       const smart = findCuratedMatch(qIndex.question, input.rawInput, input.usedCanonicalKeys);
-      if (smart) {
+      if (smart?.confident === false) {
+        suggestion = smart.answer.canonical;
+      } else if (smart) {
         matched = {
           canonical: smart.answer.canonical,
           canonicalKey: smart.canonicalKey,
@@ -239,7 +246,7 @@ export class AnswerValidator {
       }
     }
 
-    // Tier 3: Optional fast LLM judge fallback on cache miss with persistent write-through caching
+    // Tier 3: open-knowledge (Wikipedia) fallback on cache miss with persistent write-through caching
     if (!matched && this.fallback) {
       const fb = await this.fallback({
         question: qIndex.question,
@@ -274,19 +281,22 @@ export class AnswerValidator {
     }
 
     if (!matched) {
-      return { valid: false, reason: 'invalid' };
+      return { valid: false, reason: 'invalid', ...(suggestion && { suggestion }) };
     }
 
     if (input.usedCanonicalKeys.has(matched.canonicalKey)) {
       return { valid: false, reason: 'duplicate' };
     }
 
-    const { previousDrawCount, firstDrawnBy } = await this.ledger.recordDraw(
-      input.questionId,
-      matched.canonicalKey,
-      input.playerName,
-      matched.canonical,
-    );
+    const { previousDrawCount, firstDrawnBy } =
+      input.record === false
+        ? { previousDrawCount: 1, firstDrawnBy: '' } // a bot never claims a first draw
+        : await this.ledger.recordDraw(
+            input.questionId,
+            matched.canonicalKey,
+            input.playerName,
+            matched.canonical,
+          );
 
     const scored = scoreAnswer({
       baseRarityScore: matched.baseRarityScore,

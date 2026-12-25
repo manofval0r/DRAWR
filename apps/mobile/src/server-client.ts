@@ -186,7 +186,11 @@ export async function fetchDailyLeaderboard(
 }
 
 export async function submitDailyScore(
-  entry: Omit<DailyLeaderboardEntry, 'submittedAt'>,
+  entry: Omit<DailyLeaderboardEntry, 'submittedAt'> & {
+    /** The server scores the run from these. */
+    answers: Array<{ wave: number; word: string }>;
+    writeKey?: string;
+  },
   hostOverride?: string,
 ): Promise<DailyLeaderboardEntry[] | null> {
   const hit = await fetchResilient(
@@ -264,7 +268,7 @@ export async function fetchGlobalOlaLeaderboard(
 }
 
 export async function syncGlobalOlaStanding(
-  entry: Omit<GlobalOlaEntry, 'updatedAt'>,
+  entry: Omit<GlobalOlaEntry, 'updatedAt'> & { writeKey?: string },
   hostOverride?: string,
 ): Promise<boolean> {
   const hit = await fetchResilient(

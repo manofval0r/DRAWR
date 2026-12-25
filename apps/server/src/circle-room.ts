@@ -3,9 +3,11 @@ import {
   DEFAULT_STARTING_VP,
   STARTING_CLOVER_LEAVES,
   applyCloverReward,
+  computeBotTurnTiming,
   computeGraceDurationMs,
   computeTurnTimerPlan,
   createQuestionLifecycle,
+  normalizeGuess,
   pickNextTurnPlayer,
   recordQuestionMiss,
   recordQuestionOutcome,
@@ -67,6 +69,21 @@ export interface RoomSnapshot {
   winners: MatchWinners | null;
 }
 
+/** Network slack after the grace deadline before a submission counts as late. */
+export const SUBMIT_LENIENCY_MS = 350;
+
+const BOT_NAMES = ['Valor', 'Kofi', 'Nadia', 'Sam', 'Bola', 'Zara', 'Dev', 'Maya', 'Leo'];
+const BOT_MISS_RATE = 0.18;
+export const isBotId = (playerId: string) => playerId.startsWith('bot_');
+
+export interface BotMove {
+  turnId: number;
+  playerId: string;
+  delayMs: number;
+  /** Null: the bot draws a blank and lets the clock run out. */
+  answer: string | null;
+}
+
 export class CircleRoomEngine {
   private config: CircleConfig;
   private validator: AnswerValidator;
@@ -92,6 +109,9 @@ export class CircleRoomEngine {
   private inkMarks: InkStampMark[] = [];
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
+  private pendingChecks = 0;
+  /** Counts matches in this room so each is rated once. */
+  matchNumber = 0;
 
   constructor(
     config: CircleConfig,
@@ -113,6 +133,8 @@ export class CircleRoomEngine {
     const existing = this.seats.find((s) => s.playerId === player.playerId);
     if (existing) {
       existing.connected = true;
+      // A lone host who dropped had nobody to hand the room to.
+      if (!this.hostId && !isBotId(existing.playerId)) this.hostId = existing.playerId;
       existing.username = player.username;
       existing.mascot = player.mascot;
       if (incomingVp) {
@@ -168,8 +190,44 @@ export class CircleRoomEngine {
     return { ok: true, role: 'player' };
   }
 
+  private reopenLobby(): void {
+    if (this.status !== 'finished') return;
+    this.status = 'waiting';
+    this.winners = null;
+  }
+
+  addBot(requesterId: string, now = Date.now()): { ok: boolean; reason?: string } {
+    if (this.status === 'playing') return { ok: false, reason: 'Bots join between matches.' };
+    if (requesterId !== this.hostId) return { ok: false, reason: 'Only the host can add bots.' };
+    const name = BOT_NAMES.find((n) => !this.seats.some((s) => s.playerId === `bot_${n.toLowerCase()}`));
+    if (!name) return { ok: false, reason: 'No bots left.' };
+    this.reopenLobby();
+    const res = this.join({ playerId: `bot_${name.toLowerCase()}`, username: name, mascot: 'owl' }, now);
+    return { ok: res.ok, reason: res.reason };
+  }
+
+  /** What the active bot will do this turn; null when it is a person's turn. */
+  planBotMove(random: () => number = Math.random): BotMove | null {
+    const playerId = this.activePlayerId;
+    if (this.status !== 'playing' || !playerId || !isBotId(playerId) || !this.currentQuestion) return null;
+    const open = this.currentQuestion.answers.filter((a) => !this.usedCanonicalKeys.has(normalizeGuess(a.canonical)));
+    const everyday = open.filter((a) => a.baseRarityScore <= 0.65);
+    const pool = everyday.length > 0 ? everyday : open;
+    const pick = random() < BOT_MISS_RATE ? undefined : pool[Math.floor(random() * pool.length)];
+    const timing = computeBotTurnTiming({
+      bot: 'other',
+      answerLength: pick?.canonical.length ?? 8,
+      turnDurationMs: this.turnDurationMs,
+    });
+    // Random hesitation on top of typing time so bots don't answer like clockwork.
+    const delayMs = Math.round(
+      Math.min(this.turnDurationMs * 0.85, timing.totalEstimatedMs + random() * random() * 8_000),
+    );
+    return { turnId: this.turnId, playerId, delayMs, answer: pick?.canonical ?? null };
+  }
+
   kickPlayer(requesterId: string, targetPlayerId: string): { ok: boolean; reason?: string } {
-    if (this.status !== 'waiting') {
+    if (this.status === 'playing') {
       return { ok: false, reason: 'Can only remove seats while waiting in lobby.' };
     }
     if (requesterId !== this.hostId) {
@@ -178,6 +236,7 @@ export class CircleRoomEngine {
     if (targetPlayerId === this.hostId) {
       return { ok: false, reason: 'Host cannot kick themselves.' };
     }
+    this.reopenLobby();
     const before = this.seats.length;
     this.seats = this.seats.filter((s) => s.playerId !== targetPlayerId);
     if (this.seats.length === before) {
@@ -195,7 +254,7 @@ export class CircleRoomEngine {
     seat.connected = false;
 
     if (this.hostId === playerId) {
-      const nextHostId = transferHostFifo(this.seats, this.hostId, {
+      const nextHostId = transferHostFifo(this.seats.filter((s) => !isBotId(s.playerId)), this.hostId, {
         requireReady: false,
       });
       this.hostId = nextHostId;
@@ -247,6 +306,7 @@ export class CircleRoomEngine {
     this.seedCounter = seed;
     this.status = 'playing';
     this.winners = null;
+    this.matchNumber += 1;
     this.inkMarks = [];
     this.turnId = 0;
 
@@ -323,6 +383,8 @@ export class CircleRoomEngine {
       retryAllowed?: boolean;
       questionExpired?: boolean;
       matchFinished?: boolean;
+      /** The turn moved on while this answer was being checked; nothing was applied. */
+      stale?: boolean;
     }
   > {
     if (this.status !== 'playing' || playerId !== this.activePlayerId || !this.currentQuestion || !this.lifecycle) {
@@ -331,14 +393,30 @@ export class CircleRoomEngine {
 
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat) return { valid: false, reason: 'invalid', retryAllowed: false };
+    if (this.graceEndsAt !== null && now > this.graceEndsAt + SUBMIT_LENIENCY_MS) {
+      return { valid: false, reason: 'invalid', retryAllowed: false };
+    }
 
-    const result = await this.validator.validate({
-      questionId: this.currentQuestion.id,
-      rawInput,
-      playerName: seat.username,
-      usedCanonicalKeys: this.usedCanonicalKeys,
-      remainingMs,
-    });
+    const turnId = this.turnId;
+    const questionId = this.currentQuestion.id;
+    const checkStartedAt = Date.now();
+    this.pendingChecks += 1;
+    let result: ValidateAnswerResult;
+    try {
+      result = await this.validator.validate({
+        questionId,
+        rawInput,
+        playerName: seat.username,
+        usedCanonicalKeys: this.usedCanonicalKeys,
+        remainingMs,
+        record: !isBotId(playerId),
+      });
+    } finally {
+      this.pendingChecks -= 1;
+    }
+    if (this.turnId !== turnId || this.currentQuestion.id !== questionId || this.status !== 'playing') {
+      return { valid: false, reason: 'invalid', retryAllowed: false, stale: true };
+    }
 
     if (!result.valid) {
       // Wrong or duplicate answer: reject instantly so the player keeps trying until time runs out!
@@ -373,7 +451,8 @@ export class CircleRoomEngine {
     this.lifecycle = recordQuestionOutcome(this.lifecycle, 'valid', {
       responseRatioRemaining,
     });
-    const { questionExpired, matchFinished } = this.advanceAfterTurn(now);
+    // The next turn's clock starts when the verdict lands, not when the answer was sent.
+    const { questionExpired, matchFinished } = this.advanceAfterTurn(now + Math.floor((Date.now() - checkStartedAt) / 100) * 100);
     return { ...result, retryAllowed: false, questionExpired, matchFinished };
   }
 
@@ -385,10 +464,15 @@ export class CircleRoomEngine {
     remainingLeaves: number;
     questionExpired: boolean;
     matchFinished: boolean;
+    /** An in-time answer is still being checked; call again shortly. */
+    deferred?: boolean;
   } {
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat || this.status !== 'playing' || playerId !== this.activePlayerId || !this.lifecycle) {
       return { eliminated: false, remainingLeaves: seat?.leaves ?? 0, questionExpired: false, matchFinished: false };
+    }
+    if (this.pendingChecks > 0) {
+      return { eliminated: false, remainingLeaves: seat.leaves, questionExpired: false, matchFinished: false, deferred: true };
     }
 
     seat.liveTyping = '';
