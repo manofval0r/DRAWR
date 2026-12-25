@@ -12,19 +12,24 @@ interface HowToPlayDrawerProps {
 
 const STEPS = [
   {
-    badge: '1 OF 3 · TWO CROWNS',
+    badge: '1 OF 4 · TWO CROWNS',
     title: 'Survive OR Out-Think Everyone',
     body: 'Every Circle crowns two winners: Last Clover Standing (who outlasts the clock) and Rarity Crown (highest rarity score, even if eliminated early).',
   },
   {
-    badge: '2 OF 3 · RARITY & RESCUE',
+    badge: '2 OF 4 · RARITY & RESCUE',
     title: 'Rare Words Beat Safe Ones',
     body: 'Common answers earn 1 pt, Clever 3 pts, Obscure 8 pts, Phantom 16 pts, and a first-ever Drawn Once earns 30 pts + permanent Ledger credit. Typos and shorthands rescue automatically on submit.',
   },
   {
-    badge: '3 OF 3 · CLOCK & PRE-TYPING',
+    badge: '3 OF 4 · CLOCK & PRE-TYPING',
     title: 'Type Early, Strike on Your Turn',
     body: 'The long hand points at the active player while the short hand sweeps 360 degrees. Draft your word anytime while waiting, then hit DRAW! when the clock swings to you. Wrong guesses let you retry until time runs out.',
+  },
+  {
+    badge: '4 OF 4 · LEAVES & PERKS',
+    title: 'Fair Play Rules',
+    body: 'Miss a turn, lose a leaf (5 is the most). Players near the top get +3s. On your last leaf you get extra grace. Stay on top for several questions to regrow a leaf. Knocked-out players hold no perk places. In live rooms, the first turn missed while disconnected is free.',
   },
 ];
 
