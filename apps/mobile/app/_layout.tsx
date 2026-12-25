@@ -1,25 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import React, { useEffect } from 'react';
+import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
-import { IllustrativeSplash } from '../src/components/IllustrativeSplash';
+import { useFonts } from 'expo-font';
+import { C } from '../src/far/tokens';
 import { applyGlobalFontScaleGuard } from '../src/font-guard';
 import { installWebAudioUnlock } from '../src/sound';
 
 applyGlobalFontScaleGuard();
-
-// Ensure system appearance / font-scale reloads never replay the splash over an active screen
-let splashPlayedThisSession = false;
-
-function shouldSkipWebSplash(): boolean {
-  if (splashPlayedThisSession) return true;
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  const path = (window.location?.pathname ?? '/').replace(/\/+$/, '') || '/';
-  // Only play the Observatory splash when entering the root landing page; skip on direct deep links
-  return path !== '/' && path !== '/index.html';
-}
 
 function registerWebServiceWorker(): void {
   if (typeof __DEV__ !== 'undefined' && __DEV__) return;
@@ -41,8 +31,17 @@ function registerWebServiceWorker(): void {
   }
 }
 
+const FONTS = {
+  Anybody130: require('../assets/fonts/Anybody130.ttf'),
+  Anybody100: require('../assets/fonts/Anybody100.ttf'),
+  Anybody75: require('../assets/fonts/Anybody75.ttf'),
+  Anybody55: require('../assets/fonts/Anybody55.ttf'),
+  Instrument500: require('../assets/fonts/Instrument500.ttf'),
+  Instrument700: require('../assets/fonts/Instrument700.ttf'),
+};
+
 export default function RootLayout() {
-  const [showSplash, setShowSplash] = useState(() => !shouldSkipWebSplash());
+  const [fonts, fontError] = useFonts(FONTS);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -51,28 +50,22 @@ export default function RootLayout() {
     }
   }, []);
 
+  if (!fonts && !fontError) return <View style={{ flex: 1, backgroundColor: C.sky }} />;
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Stack
           screenOptions={{
             headerShown: false,
             animation: 'fade',
             animationDuration: 180,
             contentStyle: {
-              backgroundColor: Platform.OS === 'web' ? '#f6efe1' : '#241810',
+              backgroundColor: C.sky,
             },
           }}
         />
-        {showSplash && (
-          <IllustrativeSplash
-            onFinished={() => {
-              splashPlayedThisSession = true;
-              setShowSplash(false);
-            }}
-          />
-        )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

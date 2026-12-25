@@ -1,0 +1,149 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Platform, TextInput, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import type { ReactionId, RarityTier, VisualClue } from '@deepcut/shared';
+import { Clue, CLUE_H } from './Clue';
+import { hapticImpact } from '../haptics';
+import { playSound } from '../sound';
+import { Clover, Head, Mark } from './art';
+import { Keys } from './Keys';
+import { Burst, Stage, type Seat } from './Stage';
+import { C, F, TIERS, TIER_ORDER } from './tokens';
+import { Btn, IconBtn, MuteBtn, Row, Sheet, T, Tap, useReducedMotion, useScreen } from './ui';
+
+export interface PlayMark { id: string; tier: RarityTier; word: string; by: string; points: number }
+export interface PlayProps {
+  mine: boolean; watching?: boolean; title: string; sub: string; prompt: string; seats: Array<Seat & { points: number }>; marks: PlayMark[];
+  remainingMs: number; totalMs: number; graceMs: number; beat: number; loss: number; lives: number; points: number;
+  draft: string; onDraft: (t: string) => void; onSend: (word?: string) => void; busy: boolean; notice: string | null; suggestions: string[]; shake?: number;
+  banner?: string | null; reactions?: Array<{ id: string; username: string; reactionId: ReactionId }>; onReact?: (r: ReactionId) => void;
+  clue?: VisualClue; systemKeyboard?: boolean; keyboardInset?: number;
+  onLeave: () => void; onSkip: () => void; onFarewell: () => void;
+}
+const REACT: Record<ReactionId, string> = { clap: 'Nice', spark: 'How?!', respect: 'Respect' };
+
+/** The newest answer climbs through the bands, one note and one buzz per band, then settles. */
+function useFlight(last: PlayMark | undefined, still: boolean) {
+  const [fly, set] = useState<{ m: PlayMark; step: number; done: boolean } | null>(null), seen = useRef(last?.id);
+  useEffect(() => {
+    if (!last || last.id === seen.current) return;
+    seen.current = last.id;
+    const end = TIERS[last.tier].i, timers: Array<ReturnType<typeof setTimeout>> = []; let at = 0;
+    for (let i = still ? end : 0; i <= end; i++) {
+      timers.push(setTimeout(() => { set({ m: last, step: i, done: i === end }); playSound(i === end ? 'accept' : 'tick'); hapticImpact(i > 2 ? Haptics.ImpactFeedbackStyle.Heavy : i > 0 ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light); }, at));
+      at += 200 + i * 45;
+    }
+    timers.push(setTimeout(() => set(null), at + (end === 4 ? 2200 : 1300)));
+    AccessibilityInfo.announceForAccessibility(`${last.by}: ${last.word}. ${TIERS[last.tier].label}, ${last.points} points`);
+    return () => timers.forEach(clearTimeout);
+  }, [last, still]);
+  return fly;
+}
+
+export function PlayView(p: PlayProps) {
+  const { W, insets, kind, fs } = useScreen(), still = useReducedMotion();
+  const [sheet, setSheet] = useState<'taken' | 'leave' | 'score' | 'board' | null>(null), [out, setOut] = useState(false), lossSeen = useRef(p.loss);
+  const last = p.marks[p.marks.length - 1], fly = useFlight(last, still), dark = Boolean(fly?.done && fly.m.tier === 'drawn_once');
+  useEffect(() => { if (p.loss === lossSeen.current) return; lossSeen.current = p.loss; setOut(true); const t = setTimeout(() => setOut(false), 1600); return () => clearTimeout(t); }, [p.loss]);
+
+  const shake = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (p.shake && !still) Animated.sequence([-9, 8, -5, 3, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 55, useNativeDriver: Platform.OS !== 'web' }))).start(); }, [p.shake, still, shake]);
+  const secs = Math.max(0, Math.ceil((p.remainingMs > 0 ? p.remainingMs : p.graceMs) / 1000)), hotLast = p.mine && secs <= 5;
+  useEffect(() => { if (p.mine) AccessibilityInfo.announceForAccessibility(`Your turn. ${p.prompt}`); }, [p.mine, p.prompt]);
+  useEffect(() => { if (p.mine && (secs === 10 || secs === 5) && p.remainingMs > 0) AccessibilityInfo.announceForAccessibility(`${secs} seconds left`); }, [secs, p.mine]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* On-screen keys on every phone and on native tablets; a laptop brings its own. */
+  const system = Boolean(p.systemKeyboard) && kind !== 'short', lift = system && p.mine ? p.keyboardInset ?? 0 : 0;
+  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', crowdOn = !split, inputH = Math.round(56 * (fs > 1 ? 1.08 : 1));
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null), can = p.draft.trim().length > 0 && !p.busy;
+  useEffect(() => { if (p.mine && !sheet) input.current?.focus(); }, [p.mine, sheet, p.prompt]);
+  const onKey = (k: string) => p.onDraft(k === 'del' ? p.draft.slice(0, -1) : (p.draft + k).slice(0, 80));
+  const field = (
+    <Animated.View style={{ flex: split ? undefined : 1, transform: [{ translateX: shake }] }}>
+      <TextInput ref={input} value={p.draft} onChangeText={(t) => p.onDraft(t.slice(0, 80))} onSubmitEditing={() => can && p.onSend()} submitBehavior="submit" maxLength={80} allowFontScaling={false} accessibilityLabel="Your answer" placeholder={p.busy ? 'Checking…' : split ? 'Answer' : 'Type an answer'} placeholderTextColor={C.inkSoft}
+        autoCorrect={false} autoCapitalize="none" autoComplete="off" spellCheck={false} returnKeyType="send" showSoftInputOnFocus={!keys} {...(Platform.OS === 'web' && keys ? { inputMode: 'none' as const } : null)}
+        style={[{ height: inputH, borderRadius: 18, borderWidth: hotLast ? 5 : 3, borderColor: hotLast ? C.alarm : C.ink, backgroundColor: C.paper, paddingHorizontal: 14, paddingVertical: 0, fontFamily: F.bold, fontSize: 20 * fs, color: C.ink, width: '100%' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]} />
+    </Animated.View>
+  );
+  const send = <Btn label={p.busy ? 'Wait' : 'Send'} fs={fs} disabled={!can} onPress={() => p.onSend()} />;
+  const hints = p.suggestions.slice(0, split ? 1 : 2), sayOn = p.mine && Boolean(p.notice || hints.length);
+  const say = sayOn ? (
+    <View accessibilityLiveRegion="polite" style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.say, borderRadius: 16, paddingLeft: 12, paddingRight: 4 }}>
+      {p.notice && !(split && hints.length) ? <T s={15 * fs} lh={17 * fs} f={F.bold} numberOfLines={2} style={{ flex: 1 }}>{p.notice}</T> : null}
+      {hints.map((h) => <Tap key={h} onPress={() => p.onSend(h)} accessibilityLabel={`Send ${h}`} style={{ minHeight: 40, maxWidth: 160, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.paper }} hitSlop={6}><T s={15 * fs} f={F.bold} numberOfLines={1}>{h}</T></Tap>)}
+    </View>
+  ) : null;
+
+  const pad = kind === 'wide' ? 24 : 10, base = Math.max(insets.bottom, 10), names = crowdOn ? 26 : 0, col = { width: '100%' as const, maxWidth: 760, alignSelf: 'center' as const };
+  const showReact = !p.mine && Boolean(p.onReact);
+  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : names + 8 + (p.mine ? (sayOn ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 : 0) + (lift ? 10 + lift : base);
+  const dock = (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: dockH, paddingTop: split ? 6 : names + 8, paddingBottom: split ? Math.max(insets.bottom, 6) : lift ? 10 + lift : base, paddingLeft: Math.max(insets.left, split ? 6 : pad), paddingRight: Math.max(insets.right, split ? 6 : pad), backgroundColor: hotLast ? C.hotDock : C.paper, borderTopWidth: 3, borderColor: C.ink, gap: 10 }}>
+      {split ? <Keys split hot={hotLast} onKey={onKey} half={Math.max(215, Math.min(270, (W - Math.max(insets.left, 6) - Math.max(insets.right, 6) - 210) / 2))} mid={(space) => <>{field}{say ?? send}{space}</>} />
+        : p.mine ? <View style={[col, { gap: 10 }]}>{say}<Row>{field}{send}</Row>{keys ? <Keys hot={hotLast} onKey={onKey} /> : null}</View>
+        : showReact ? <View style={col}><Row>{(Object.keys(REACT) as ReactionId[]).map((r) => <Btn key={r} grow tone="soft" fs={fs} label={REACT[r]} onPress={() => p.onReact!(r)} />)}</Row></View> : null}
+    </View>
+  );
+  const fg = dark ? C.paper : C.ink;
+  const top = (
+    <View style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 12 : 2), left: insets.left + pad, right: insets.right + pad, height: 48, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <IconBtn name="back" color={fg} label="Leave or skip" onPress={() => setSheet('leave')} />
+      <Tap onPress={() => setSheet('board')} accessibilityLabel={`${p.lives} lives, ${p.points} points. Open standings`} style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 5, paddingRight: 8 }}><Clover leaves={p.lives} /><T s={19} f={F.reg} c={fg}>{p.points}</T><T s={14} f={F.bold} c={fg}>pts</T></Tap>
+      <View style={{ flex: 1, alignItems: 'center' }}><T s={(kind === 'wide' ? 19 : 16) * Math.min(fs, 1.15)} f={F.bold} c={fg} numberOfLines={1}>{p.title}</T><T s={13} f={F.bold} c={fg} numberOfLines={1}>{p.sub}</T></View>
+      <Tap onPress={() => setSheet('taken')} accessibilityLabel={`${p.marks.length} answers taken. Open the list`} style={{ height: 48, minWidth: 52, paddingHorizontal: 10, borderRadius: 24, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' }}><T s={17} lh={19} f={F.reg}>{p.marks.length}</T><T s={13} lh={15} f={F.bold}>taken</T></Tap>
+      <MuteBtn color={fg} />
+    </View>
+  );
+  const reveal = fly && !p.mine && !out, tier = fly ? TIER_ORDER[fly.step]! : 'common', pts = fly ? (fly.done ? fly.m.points : TIERS[tier].pts) : 0;
+  const pill = out || (fly && p.mine) || p.banner ? (
+    <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 72 : 54), left: 12 + insets.left, right: 12 + insets.right, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.paper, borderRadius: 28, paddingVertical: 9, paddingLeft: 12, paddingRight: 18, maxWidth: 520, borderWidth: 3, borderColor: C.ink }}>
+        {out ? <Clover leaves={p.lives} size={36} /> : fly ? <Mark tier={tier} size={36} /> : null}
+        <View style={{ flexShrink: 1 }}><T s={19} lh={22} f={F.reg} numberOfLines={1}>{out ? 'The sun set' : fly ? `${TIERS[tier].label} +${pts}` : p.banner}</T>
+          {out || fly ? <T s={15} f={F.bold} numberOfLines={1}>{out ? 'One leaf lost' : fly!.m.word}</T> : null}</View>
+      </View>
+    </View>
+  ) : null;
+  const clock = useMemo(() => ({ f: 1 - Math.max(0, p.remainingMs) / Math.max(1, p.totalMs), secs, beat: p.beat, last: hotLast }), [p.remainingMs, p.totalMs, secs, p.beat, hotLast]);
+  const ranked = [...p.seats].sort((a, b) => b.points - a.points), close = <Btn label="Back to the game" fs={fs} onPress={() => setSheet(null)} />;
+  return (
+    <>
+      <Stage hot={p.mine} dark={dark} top={top} dock={dock} dockH={dockH} max={kind === 'wide' ? 84 : 84} share={kind === 'short' ? 0.66 : p.prompt.length > 60 || fs > 1.1 ? 0.6 : 0.5}
+        title={reveal ? `${TIERS[tier].label} +${pts}` : p.prompt} before={reveal ? <View style={{ height: 44, justifyContent: 'center' }}><Mark tier={tier} size={40} inverse={dark} /></View> : p.clue ? <Clue clue={p.clue} /> : undefined} beforeH={reveal ? 44 : p.clue ? CLUE_H : 0}
+        after={reveal ? <T s={20} lh={26} f={F.bold} c={fg} numberOfLines={2} style={{ textAlign: 'center' }}>{`${fly!.m.word}`}</T> : undefined} afterH={reveal ? 30 : 0}
+        seats={p.seats} hideCrowd={!crowdOn} marks={p.marks} clock={reveal ? null : clock}
+        over={<>{dark ? <Burst /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 60 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={15} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
+      {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)} foot={close}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}
+      {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)} foot={close}><Table rows={ranked} /></Sheet> : null}
+      {sheet === 'score' ? <ScoreSheet onClose={() => setSheet(null)} /> : null}
+      {sheet === 'leave' ? <Sheet title="Game menu" onClose={() => setSheet(null)} foot={close}>
+        {p.mine ? <Btn tone="soft" fs={fs} label="Skip this one (costs a leaf)" onPress={() => { setSheet(null); p.onSkip(); }} /> : null}
+        <Btn tone="soft" fs={fs} label="How scoring works" onPress={() => setSheet('score')} />
+        {p.watching ? null : <Btn tone="soft" fs={fs} label="Say goodbye and forfeit" onPress={() => { setSheet(null); p.onFarewell(); }} />}
+        <Btn tone="soft" fs={fs} label="Leave the game" onPress={p.onLeave} /></Sheet> : null}
+    </>
+  );
+}
+
+export function ScoreSheet({ onClose }: { onClose: () => void }) {
+  const { fs, kind } = useScreen();
+  return (
+    <Sheet title="Rarer answers fly further" onClose={onClose} foot={<Btn label="Got it" fs={fs} onPress={onClose} />}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
+      <T s={16 * fs}>The sun is your clock. If it sets before you answer, you lose a clover leaf. Lose all three and you’re out.</T>
+    </Sheet>
+  );
+}
+
+export function Table({ rows, onKick }: { rows: Array<Seat & { points: number; best?: { tier: RarityTier; word: string } | null; note?: string }>; onKick?: (id: string) => void }) {
+  const { fs } = useScreen();
+  return <>{rows.map((r, n) => (
+    <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 2, borderColor: C.key }}>
+      <T f={F.reg} s={18} style={{ width: 26 }}>{n + 1}</T><Head i={r.i} size={40} out={r.lives < 1} />
+      <View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{r.name}{r.me && r.name !== 'You' ? ' (you)' : ''}</T>
+        {r.best ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Mark tier={r.best.tier} size={16} /><T s={14} c={C.inkSoft} style={{ flex: 1 }}>{r.best.word}</T></View> : r.note ? <T s={14} c={C.inkSoft}>{r.note}</T> : null}</View>
+      <Clover leaves={r.lives} size={24} />
+      {onKick && !r.me ? <IconBtn name="close" label={`Remove ${r.name}`} onPress={() => onKick(r.id)} /> : <T f={F.reg} s={19} style={{ minWidth: 34, textAlign: 'right' }}>{r.points}</T>}
+    </View>
+  ))}</>;
+}
