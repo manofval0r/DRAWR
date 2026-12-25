@@ -12,7 +12,18 @@
 | 6 | Lone host lost the room on reconnect | Fixed |
 | 7 | Old public IDs can be claimed by a script before their owners | Open: needs accounts. `DELETE FROM ola_rankings` at deploy removes the value of claiming old rows |
 
-Deploy order: migrations 0006 and 0007, then the server and the app update together.
+Deploy order: migration 0006, then the server, then 0007 (the old server can still write verdicts until it is replaced), then the app update.
+
+## Round 2: same QA agent. Score 7.5/10
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | Add bot after a match brought the winners podium back | Fixed |
+| 2 | Old app builds cannot post Daily scores | Accepted, as in round 1 |
+| 3 | Player IDs with no key yet can be claimed by others | Open: needs accounts |
+| 4 | App never showed server errors (refused join, full room) | Fixed; not run on a device |
+
+No meaningful regression found in the "Did you mean?" change (8 of 51,137 generated label variants now ask instead of scoring).
 
 ## Answer checking: accuracy and latency
 
