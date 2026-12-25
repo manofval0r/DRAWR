@@ -770,7 +770,9 @@ export default function CircleBoardScreen() {
                     showTimedRetryNotice(
                       data.reason === 'duplicate'
                         ? `"${data.word}" already drawn. Try another.`
-                        : `"${data.word}" did not match. Keep trying.`,
+                        : data.suggestion
+                          ? `Did you mean "${data.suggestion}"? Type it in full.`
+                          : `"${data.word}" did not match. Keep trying.`,
                     );
                   } else if (data.valid) {
                     usedKeysRef.current.add(normalizeGuess(String(data.word ?? '')));
@@ -1736,7 +1738,10 @@ export default function CircleBoardScreen() {
     const submitTurnNonce = turnNonceRef.current;
     let remoteUnreachable = false;
     const normRaw = normalizeGuess(raw);
-    let match = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    const curated = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
+    // A completed fragment isn't an answer: the judge gets a look, else we ask "Did you mean?".
+    const suggestion = curated?.confident === false ? curated.answer.canonical : undefined;
+    let match = suggestion ? null : curated;
 
     // 0ms fast-path duplicate check before ever touching the network
     if (!match) {
@@ -1826,7 +1831,9 @@ export default function CircleBoardScreen() {
           ? `"${match.answer.canonical}" already drawn. Try another.`
           : remoteUnreachable
             ? 'Judge unreachable — check connection or try another.'
-            : `"${raw}" did not match. Edit or try another.`,
+            : suggestion
+              ? `Did you mean "${suggestion}"? Type it in full.`
+              : `"${raw}" did not match. Edit or try another.`,
       );
       return;
     }

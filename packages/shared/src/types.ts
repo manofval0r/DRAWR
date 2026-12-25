@@ -155,6 +155,7 @@ export type ServerMessage =
       word: string;
       valid: boolean;
       reason?: 'duplicate' | 'invalid' | 'timeout';
+      suggestion?: string;
       tier?: RarityTier;
       points?: number;
       isBuzzerBeater?: boolean;

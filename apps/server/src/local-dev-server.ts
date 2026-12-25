@@ -401,6 +401,7 @@ wss.on('connection', (ws, req) => {
           valid: result.valid,
           retryAllowed: result.retryAllowed,
           reason: result.valid ? undefined : result.reason,
+          suggestion: result.valid ? undefined : result.suggestion,
           tier: result.valid ? result.tier : undefined,
           points: result.valid ? result.points : undefined,
           isBuzzerBeater: result.valid ? result.isBuzzerBeater : undefined,
