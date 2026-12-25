@@ -636,6 +636,7 @@ export class CircleRoomDO {
   private engine: CircleRoomEngine | null = null;
   private sockets = new Map<WebSocket, string>();
   private lastReactionAt = new Map<WebSocket, number>();
+  private lastTypingAt = new WeakMap<WebSocket, number>();
   private pendingConfig: CircleConfig | null = null;
   private botMove: (BotMove & { at: number }) | null = null;
   private configHydrated = false;
@@ -733,8 +734,9 @@ export class CircleRoomDO {
       this.botMove = move && { ...move, at: Date.now() + move.delayMs };
     }
     // One alarm per object: wake for the bot's answer if it has one, else for the deadline.
+    const bot = this.botMove;
     await this.state.storage?.setAlarm?.(
-      this.botMove?.answer ? this.botMove.at : snap.graceEndsAt + TURN_ALARM_LENIENCY_MS,
+      bot && (bot.fumble || bot.answer) ? bot.at : snap.graceEndsAt + TURN_ALARM_LENIENCY_MS,
     );
   }
 
@@ -744,10 +746,16 @@ export class CircleRoomDO {
     const snap = this.engine.getSnapshot(now);
     if (snap.status !== 'playing' || !snap.activePlayerId || snap.graceEndsAt === null) return;
     const bot = this.botMove;
-    if (bot?.answer && bot.turnId === snap.turnId && now >= bot.at - 50) {
-      const { answer, playerId } = bot;
-      bot.answer = null; // one attempt; if rejected, the next alarm is the deadline
-      await this.submitAndBroadcast(playerId, answer);
+    const word = bot && (bot.fumble ?? bot.answer);
+    if (bot && word && bot.turnId === snap.turnId && now >= bot.at - 50) {
+      // Each word is tried once. After a slip the real answer follows; after that, the deadline.
+      if (bot.fumble) {
+        bot.fumble = null;
+        bot.at = now + 2_000;
+      } else {
+        bot.answer = null;
+      }
+      await this.submitAndBroadcast(bot.playerId, word);
       await this.scheduleTurnAlarm();
       return;
     }
@@ -910,7 +918,7 @@ export class CircleRoomDO {
         } else if (msg.type === 'add_bot') {
           const playerId = this.sockets.get(server);
           if (playerId) {
-            const res = engine.addBot(playerId);
+            const res = engine.addBot(playerId, msg.level);
             if (!res.ok) {
               server.send(JSON.stringify({ type: 'error', message: res.reason }));
               return;
@@ -922,7 +930,10 @@ export class CircleRoomDO {
           server.send(JSON.stringify({ type: 'room_state', snapshot: engine.getSnapshot() }));
         } else if (msg.type === 'typing') {
           const playerId = this.sockets.get(server);
-          if (playerId) {
+          const now = Date.now();
+          // Honest clients send at most one frame per 60 ms; clearing the box is never dropped.
+          if (playerId && (!msg.text || now - (this.lastTypingAt.get(server) ?? 0) >= 50)) {
+            this.lastTypingAt.set(server, now);
             const cleanText = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, '').slice(0, 80);
             const out = engine.setLiveTyping(playerId, cleanText);
             if (out) this.broadcast(out);

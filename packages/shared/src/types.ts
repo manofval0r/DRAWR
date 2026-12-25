@@ -1,3 +1,4 @@
+import type { BotLevel } from './bots';
 import type { VpDeltaResult } from './ola';
 export type CategoryId =
   | 'sports'
@@ -137,7 +138,7 @@ export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
-  | { type: 'add_bot' }
+  | { type: 'add_bot'; level?: BotLevel }
   | { type: 'sync_clock' }
   | { type: 'typing'; text: string }
   | { type: 'submit_answer'; text: string }
