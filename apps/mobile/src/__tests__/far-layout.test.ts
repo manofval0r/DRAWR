@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TIER_ORDER } from '../far/tokens';
-import { computeSky, fitText, kindOf, placeMarks, sunAt, textWidth } from '../far/layout';
+import { computeSky, dialAt, fitText, heroAt, kindOf, placeMarks, textWidth } from '../far/layout';
 
 const PROMPTS = ['Animals that end in K', 'Famous people born in a country that no longer exists under the name it had on the day they were born', 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(2)];
 const VIEWS = [[390, 844, 47, 0], [360, 640, 24, 0], [320, 568, 20, 0], [844, 390, 0, 47], [667, 375, 0, 0], [740, 360, 0, 24], [1440, 900, 0, 0], [768, 1024, 20, 0]] as const;
@@ -13,17 +13,17 @@ describe('Far Field layout', () => {
     expect(kindOf(390, 844)).toBe('tall');
   });
   it.each(VIEWS)('keeps text, sun and answers apart at %ix%i', (W, H, top, side) => {
-    for (const title of PROMPTS) for (const n of [2, 10]) for (const fs of [1, 1.3]) {
+    for (const title of PROMPTS) for (const fs of [1, 1.3]) {
       const kind = kindOf(W, H), typing = kind === 'short';
-      const s = computeSky({ W, H, insets: { top, right: side, bottom: 0, left: side }, fs, side: false, panel: 0, dock: typing ? 168 : kind === 'wide' ? 120 : 320, title, max: 84, share: typing ? 0.66 : 0.58, before: 0, after: 0, crowd: typing ? 0 : n, crowdSlots: typing ? 0 : n, sun: true });
+      const s = computeSky({ W, H, insets: { top, right: side, bottom: 0, left: side }, fs, side: false, panel: 0, dock: typing ? 168 : kind === 'wide' ? 120 : 320, title, max: 84, share: typing ? 0.66 : 0.58, before: 0, after: 0, crowd: 0, crowdSlots: 0, duel: true, sun: true });
       expect(s.fit.width).toBeLessThanOrEqual(s.hw + 1);
       expect(s.oy - s.hh).toBeGreaterThanOrEqual(s.topB);
-      for (let f = 0; f <= 1; f += 0.1) {
-        const [x, y] = sunAt(s, f);
-        expect(x - s.sunR).toBeGreaterThanOrEqual(side);
-        expect(x + s.sunR).toBeLessThanOrEqual(W - side);
-        if (H > 600 && x + s.sunR > s.text.x0 && x - s.sunR < s.text.x1) expect(y + s.sunR).toBeLessThanOrEqual(s.text.y + 1);
-      }
+      const [x, y] = dialAt(s), r = s.dial / 2;
+      expect(Math.abs(x - W / 2)).toBeLessThan(1);
+      if (H > 600) expect(y + r).toBeLessThanOrEqual(s.oy - s.hh + 1);
+      const [ax] = heroAt(s, true), [bx, by] = heroAt(s, false);
+      expect(ax).toBeGreaterThanOrEqual(side); expect(bx + s.hero).toBeLessThanOrEqual(W - side); expect(ax + s.hero).toBeLessThan(bx);
+      if (s.wing) expect(s.text.x0).toBeGreaterThanOrEqual(ax + s.hero); else expect(by).toBeGreaterThanOrEqual(s.oy - s.row - 1);
       const p = placeMarks(s, marks), all = [...p.guides, ...p.marks];
       expect(p.marks.length + p.more).toBe(marks.length);
       all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y).toBe(false)));

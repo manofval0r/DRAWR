@@ -70,6 +70,8 @@ export function fitText(text: string, width: number, maxH: number, hi: number, m
 export interface SkyInput {
   W: number; H: number; insets: Insets; fs: number; side: boolean; panel: number; dock: number;
   title: string; max: number; share: number; before: number; after: number; crowd: number; crowdSlots: number; sun: boolean; headroom?: number;
+  /** You on the left, your rival on the right. */
+  duel?: boolean;
 }
 
 export type Sky = ReturnType<typeof computeSky>;
@@ -80,38 +82,40 @@ export function computeSky(p: SkyInput) {
   const oy = p.H - p.dock, ox = il + (FW - il - ir) / 2, topB = p.insets.top + (kind === 'wide' ? 66 : 52) + (p.headroom ?? 0), sky = Math.max(60, oy - topB);
   const usable = FW - il - ir - 16, slot = p.crowdSlots ? Math.min(usable / p.crowdSlots, kind === 'wide' ? 128 : 108) : 0;
   const head = p.crowd ? Math.min(kind === 'wide' ? 64 : kind === 'short' ? 40 : 46, slot - 3) : 0;
-  const track = p.sun ? (kind === 'short' ? 46 : kind === 'wide' ? 84 : 58) : 0;
-  const hw = Math.min(FW - il - ir - 32, kind === 'wide' ? 860 : kind === 'short' ? 640 : 600);
-  const rest = p.before + p.after + (head ? head + 8 : 6);
-  const fit = fitText(p.title, hw, Math.max(22, sky * p.share - rest - track * 0.5), Math.min(p.max, kind === 'short' ? 44 : kind === 'tall' ? 76 : 180), kind === 'short' ? 3 : 6);
+  const tiny = kind === 'tall' && sky < 330;
+  const dial = p.sun ? Math.round(kind === 'wide' ? Math.min(150, sky * 0.22) : kind === 'short' ? 54 : tiny ? 58 : 92) : 0, track = dial ? dial + 10 : 0;
+  /* the two rivals: a row under the question when tall, a column each side otherwise */
+  const hero = !p.duel ? 0 : Math.round(kind === 'wide' ? Math.min(190, sky * 0.3) : kind === 'short' ? 62 : tiny ? 50 : 74), wing = !p.duel ? 0 : kind === 'wide' ? Math.max(230, FW * 0.19) : kind === 'short' ? 128 : 0, row = p.duel && kind === 'tall' ? hero + (tiny ? 8 : 38) : 0;
+  const hw = Math.min(FW - il - ir - 32 - wing * 2, kind === 'wide' ? 860 : kind === 'short' ? 640 : 600);
+  const rest = p.before + p.after + (row || (head ? head + 8 : 6));
+  const fit = fitText(p.title, hw, Math.max(22, sky * p.share - rest - (p.duel ? 0 : track * 0.5)), Math.min(p.max, kind === 'short' ? 44 : kind === 'tall' ? 76 : 180), kind === 'short' ? 3 : 6);
   const hh = Math.min(fit.height + rest, sky - track), ry0 = Math.min(hh + (kind === 'wide' ? 34 : 16), Math.max(hh, sky - track - 10)), rx0 = Math.max(hw * 0.5 + 30, FW * (kind === 'wide' ? 0.36 : 0.56));
   const step = Math.max(6, (sky - ry0 - track + (kind === 'wide' ? 40 : 16)) / 5), stepx = Math.max(step * 1.35, FW * 0.07);
   const wide = Math.max(fit.width, p.before ? hw : 0); // art above the question counts as part of it
-  return { kind, W: p.W, H: p.H, FW, il, ir, ox, oy, topB, slot, head, track, sunR: track * 0.44, fit, hw, hh, rx0, ry0, step, stepx, sun: p.sun, fs: p.fs,
+  return { kind, W: p.W, H: p.H, FW, il, ir, ox, oy, topB, slot, head, track, dial, hero, wing, row, sunR: dial / 2, fit, hw, hh, rx0, ry0, step, stepx, sun: p.sun, fs: p.fs,
     hill: [ox - hw / 2, oy - hh - 3, ox + hw / 2, oy] as Box, text: { x0: ox - wide / 2, x1: ox + wide / 2, y: oy - hh } };
 }
 
 export const lane = (s: Sky, i: number) => ({ rx: s.rx0 + s.track * 0.9 + (i + 0.5) * s.stepx, ry: s.ry0 + s.track + (i + 0.5) * s.step });
 
-/** f runs 0 to 1. The path lifts over the question so the sun never covers it. */
-export function sunAt(s: Sky, f: number): [number, number] {
-  const r = s.sunR, a = s.rx0 + s.track * 0.45, b = s.ry0 + s.track * 0.5, x0 = s.il + r + 8, x1 = s.FW - s.ir - r - 8;
-  const x = x0 + (x1 - x0) * clamp(f, 0, 1), u = clamp((x - s.ox) / a, -0.999, 0.999);
-  const y = Math.min(s.oy - b * Math.sqrt(1 - u * u), s.oy - r - 6 - s.head, s.text.y - r - 5 + Math.max(0, s.text.x0 - x - r, x - r - s.text.x1) * 1.1);
-  return [x, Math.max(s.topB + r, y)];
-}
+/** The clock sits still above the question, so the number is always in the same place. */
+export const dialAt = (s: Sky): [number, number] => [s.ox, Math.max(s.topB + s.dial / 2, s.oy - s.hh - s.dial / 2 - 6)];
+
+/** Where each rival stands: [left edge, top edge] of the character. */
+export const heroAt = (s: Sky, mine: boolean): [number, number] => [mine ? s.il + (s.kind === 'wide' ? 34 : 10) : s.FW - s.ir - (s.kind === 'wide' ? 34 : 10) - s.hero, s.oy - s.hero * 0.94];
 
 const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-export interface SkyMark { id: string; tier: RarityTier; word: string }
-export interface Placed { id: string; tier: RarityTier; label: string; x: number; y: number; w: number; h: number; mark: number; px: number }
+export interface SkyMark { id: string; tier: RarityTier; word: string; /** Whose answer: their character sits beside it. */ i?: number }
+export interface Placed { i?: number; id: string; tier: RarityTier; label: string; x: number; y: number; w: number; h: number; mark: number; px: number }
 
 /** Gives every answer a free, labelled spot in its band. What does not fit is counted in `more`, never dropped silently. */
-export function placeMarks(s: Sky, marks: SkyMark[], extra: Box[] = []): { guides: Placed[]; marks: Placed[]; more: number } {
+export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[] = []): { guides: Placed[]; marks: Placed[]; more: number } {
   const lo = s.il + 6, hi = s.FW - s.ir - 6, small = s.step < 25, wide = s.kind === 'wide', boxes: Box[] = [s.hill, ...extra];
   const guides: Placed[] = [], out: Placed[] = [];
   let more = 0;
-  if (s.sun) for (let f = 0; f <= 1; f += 0.03) { const [x, y] = sunAt(s, f), o = s.sunR * 1.25; boxes.push([x - o, y - o, x + o, y + o]); }
-  if (s.step >= 17) TIER_ORDER.forEach((tier, i) => {
+  if (s.dial) { const [x, y] = dialAt(s), o = s.dial * 0.62; boxes.push([x - o, y - o, x + o, y + o]); }
+  if (s.hero && s.wing) { const w = s.wing + 6, h = s.hero * 1.95; boxes.push([0, s.oy - h, s.il + w, s.oy], [s.FW - s.ir - w, s.kind === 'wide' ? 0 : s.oy - h, s.FW, s.oy]); }
+  if (ladder && s.step >= 14) TIER_ORDER.forEach((tier, i) => {
     const { rx, ry } = lane(s, i), px = wide ? 15 : 13, mk = wide ? 18 : 14, label = `${TIERS[tier].label} +${TIERS[tier].pts}`, w = mk + 7 + textWidth(label, F.bold, px);
     const x = Math.max(wide ? lo + 18 : lo, s.ox - rx * 0.97), u = (x + w / 2 - s.ox) / rx;
     if (Math.abs(u) >= 1) return;
@@ -119,12 +123,12 @@ export function placeMarks(s: Sky, marks: SkyMark[], extra: Box[] = []): { guide
     if (y > s.oy - 14 || b[1] < s.topB - 14 || boxes.some((o) => hit(b, o))) return;
     boxes.push(b); guides.push({ id: tier, tier, label, x, y: y - 9, w: w + 2, h: 18, mark: mk, px });
   });
-  const px = small ? 13 : wide ? 16.5 : 14 * s.fs, bh = small ? 10 : wide ? 15 : 13, mk = small ? clamp(s.step, 16, 20) : wide ? 30 : 22;
-  const rows = s.step > bh * 4 ? [-0.22, 0.22, 0] : [0], strip = s.kind === 'short' && s.step < 17;
+  const px = small ? 14 : wide ? 20 : 15 * s.fs, bh = small ? 11 : wide ? 18 : 14, mk = small ? clamp(s.step, 18, 20) : wide ? 34 : 24;
+  const who = (m: SkyMark) => (m.i == null ? 0 : mk + 4), rows = s.step > bh * 4 ? [-0.22, 0.22, 0] : [0], strip = s.kind === 'short' && s.dial > 0;
   let sx = lo + 8;
   [...marks].reverse().forEach((m, n) => {
-    const label = clip(m.word, F.bold, px, wide ? 280 : 170), w = mk + 7 + textWidth(label, F.bold, px) + 3;
-    const put = (x: number, y: number) => out.push({ id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
+    const label = clip(m.word, F.bold, px, wide ? 280 : 170), w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
+    const put = (x: number, y: number) => out.push({ i: m.i, id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
     if (strip) { if (more || sx + w > hi - 76) more++; else { put(sx, s.topB + 9); sx += w + 14; } return; }
     const t = TIERS[m.tier].i, { rx } = lane(s, t), want = s.ox + (((n * 0.37 + t * 0.23) % 1) - 0.5) * (hi - lo) * 0.7;
     for (let d = 0; d < s.FW; d += 7) for (const sg of d ? [1, -1] : [1]) for (const jy of rows) {
