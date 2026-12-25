@@ -3,6 +3,7 @@
 Wayward has one idea: **the obvious answer is close, the rare answer is far away.** The whole screen is a picture of that. The question is a hill. Bands of sky rise from it, one per rarity. A sun crosses the sky and is the turn clock. Your friends stand on the horizon and watch whoever is up.
 
 Demo: `demo.html` (source in `src/`, rebuild with `src/build.py`).
+App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web, iOS and Android run the same code. `src/shoot-app.js` and `src/play-app.js` photograph and play the real build.
 
 ## Principles, each tied to a mechanic
 
@@ -12,7 +13,7 @@ Demo: `demo.html` (source in `src/`, rebuild with `src/build.py`).
 | The turn clock | The whole screen is the clock. The sun carries the seconds; the colour behind it wipes the sky. No separate dial. |
 | Whose turn | The ground changes. Yours is hot (yellow, wiped by coral). Everyone else's is cool (two blues). You can tell from across a table. |
 | Drawn Once | The only dark moment in the game. Nothing else may use a dark ground. |
-| Lives | Three clover leaves. A lost leaf stays as a dashed outline, so the loss is visible. |
+| Lives | Three clover leaves to start, up to five earned. A lost leaf stays as a dashed outline, so the loss is visible. |
 | Friends | Players are characters with eyes, and the eyes follow the active player. |
 | Category mix | The sky splits into one slice per picked topic. |
 
@@ -95,11 +96,11 @@ The layout is computed from the bottom up: dock height sets the horizon, fitted 
 | One unbreakable word | Breaks only at the smallest size |
 | Long player name | Ellipsis on the horizon, full name in standings |
 | Long answer | 80 characters max; ellipsis in the field, full text on the hill |
-| 10 players on a phone | Heads shrink to fit; only the active name shows |
-| Crowded bands | Each mark tests for a free spot; label drops first, then the mark |
+| 10 players on a phone | Heads shrink to fit and short names sit under them. When typing in landscape or on a very small phone, heads and leaf counts move to the header |
+| Crowded bands | Each mark looks for a free, labelled spot; the rest are counted in "+N more", and the taken button lists all of them |
 | Sun over the question | Its path is lifted above the text box |
 | Large text | Text scales; buttons and tiles use minimum heights and wrap |
-| Rejected answer | Reason stays until the next key; "Count it?" sends it for review |
+| Rejected answer | The reason shows above the input (in the header when short), and Send never moves. "Count it?" is in the demo only; the app needs a server endpoint for it |
 | Colour-blind play | Shape, word, points and distance all carry the tier |
 
 ## Three.js
