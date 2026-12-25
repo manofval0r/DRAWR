@@ -32,8 +32,15 @@ let bgmTimer: ReturnType<typeof setInterval> | null = null;
 let bgmStep = 0;
 let bgmMasterGain: GainNode | null = null;
 
+const soundListeners = new Set<() => void>();
+export function subscribeSound(fn: () => void): () => void {
+  soundListeners.add(fn);
+  return () => soundListeners.delete(fn);
+}
+
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
+  soundListeners.forEach((fn) => fn());
   if (!enabled) {
     stopBgm();
   }

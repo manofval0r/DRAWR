@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { hapticSelect } from '../haptics';
 import { playSound } from '../sound';
@@ -7,6 +7,7 @@ import { C, F } from './tokens';
 import { T } from './ui';
 
 const ABC = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], NUM = ['1234567890', "-'&.,:!?/", '()+éáñü'];
+const DEL = <Icon name="del" size={24} />;
 const Key = React.memo(function Key({ k, label, w, hot, onKey }: { k: string; label?: React.ReactNode; w?: number; hot?: boolean; onKey: (k: string) => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={k === 'del' ? 'Delete' : k === ' ' ? 'Space' : k === 'alt' ? 'Switch between letters and numbers' : k} onPressIn={() => { hapticSelect(); playSound('key'); onKey(k); }}
@@ -19,9 +20,9 @@ const Key = React.memo(function Key({ k, label, w, hot, onKey }: { k: string; la
 /** Full width when tall. When short it splits so each thumb has a half, with `mid` between them. */
 export function Keys({ split, half, mid, hot, onKey }: { split?: boolean; half?: number; mid?: (space: React.ReactNode) => React.ReactNode; hot?: boolean; onKey: (k: string) => void }) {
   const [alt, setAlt] = useState(false), rows = alt ? NUM : ABC;
-  const press = (k: string) => (k === 'alt' ? setAlt(!alt) : onKey(k));
+  const press = useCallback((k: string) => (k === 'alt' ? setAlt((a) => !a) : onKey(k)), [onKey]);
   const row = (s: string, more?: React.ReactNode, pre?: React.ReactNode) => <View key={s} style={{ flexDirection: 'row', gap: 5 }}>{pre}{[...s].map((k) => <Key key={k} k={k} hot={hot} onKey={press} />)}{more}</View>;
-  const del = <Key k="del" w={1.5} hot={hot} label={<Icon name="del" size={24} />} onKey={press} />, sw = <Key k="alt" w={1.5} hot={hot} label={alt ? 'abc' : '123'} onKey={press} />;
+  const del = <Key k="del" w={1.5} hot={hot} label={DEL} onKey={press} />, sw = <Key k="alt" w={1.5} hot={hot} label={alt ? 'abc' : '123'} onKey={press} />;
   if (split) {
     return (
       <View style={{ flexDirection: 'row', gap: 8 }}>

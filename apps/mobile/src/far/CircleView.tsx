@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { CategoryId, PlayerSeat } from '@deepcut/shared';
-import { ScrollView } from 'react-native';
 import { QrCodeSvg } from '../components/QrCodeSvg';
 import type { CircleViewProps } from './props';
 import { Glyph, Head } from './art';
@@ -10,7 +9,7 @@ import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
 import { PlayView, Table } from './PlayView';
 import { Stage, type Seat } from './Stage';
 import { C, CAT_ORDER, F } from './tokens';
-import { Btn, IconBtn, Row, Sheet, T } from './ui';
+import { Btn, IconBtn, Row, Scroll, Sheet, T } from './ui';
 
 /** Same character for the same player on every phone: order of joining, not order on this screen. */
 export function seatsFor(display: PlayerSeat[], active: string, me?: string): Array<Seat & { points: number }> {
@@ -39,10 +38,10 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
   const n = seats.length, can = p.isHost && n >= 2, h = 26 + 10 + 3 + panel.base + 112;
   const all = () => p.onSetCategories(p.categories.length === CAT_ORDER.length ? p.categories.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   if (topics) return <Pick picked={p.categories} onToggle={p.onToggleCategory} onAll={all} onBack={() => setTopics(false)}><Btn grow fs={fs} label="Back to the room" onPress={() => setTopics(false)} /></Pick>;
-  const head = (i: number) => <Head i={i} size={42} look={0.7} up />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
+  const head = (i: number) => <Head i={i} size={62} look={0.7} up />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
   const invite = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label={p.copiedLink ? 'Invite copied' : 'Send invite'} art={head(5)} onPress={p.onShareInvite} />, qr = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label="Show QR code" art={head(6)} onPress={() => setSheet('qr')} />;
   const bot = <Btn grow tall={t} fs={fs} tone="soft" label={n >= 10 ? 'Room is full' : 'Add a bot'} disabled={n >= 10 || !p.isHost} art={head(7)} onPress={p.onAddSeat} />;
-  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 4).map((s) => <Head key={s.id} i={s.i} size={34} up />)} onPress={p.onHostStart} />;
+  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 4).map((s) => <Head key={s.id} i={s.i} size={46} up />)} onPress={p.onHostStart} />;
   return (
     <>
       <Stage side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}
@@ -63,10 +62,10 @@ function Over({ p, seats }: { p: CircleViewProps; seats: Array<Seat & { points: 
   const last = p.winners?.survivorWinnerId, best = p.winners?.rarityWinnerId, top = seats.find((s) => s.id === (last ?? best)), rare = seats.find((s) => s.id === best);
   const rows = [...seats].sort((a, b) => Number(b.id === top?.id) - Number(a.id === top?.id) || b.points - a.points).map((s) => ({ ...s, note: s.id === last && s.id === best ? 'Last one standing, most points' : s.id === last ? 'Last one standing' : s.id === best ? 'Most points' : undefined }));
   const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word })), [p.drawnHistory]);
-  const sub = p.olaDelta ? `Your rating: ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}` : rare && rare !== top ? `Most points: ${rare.me ? 'you' : rare.name}` : `${top?.points ?? 0} points`;
+  const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : rare && rare !== top ? `Most points: ${rare.me ? 'you' : rare.name}` : `${top?.points ?? 0} points`;
   return (
     <Stage hot side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={top ? (top.me ? 'You win' : `${top.name} wins`) : 'Nobody survived'} max={96} marks={marks} seats={seats.map((s) => ({ ...s, active: s.id === top?.id }))}
       after={<T s={16 * fs} lh={24 * fs} f={F.bold} numberOfLines={1}>{sub}</T>} afterH={24 * fs} top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />}
-      dock={<Dock p={panel} h={h} names><ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}><Table rows={rows} /></ScrollView><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></Dock>} />
+      dock={<Dock p={panel} h={h} names><Scroll><Table rows={rows} /></Scroll><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></Dock>} />
   );
 }

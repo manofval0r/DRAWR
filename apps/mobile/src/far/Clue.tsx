@@ -112,12 +112,12 @@ function AnimalSilhouetteSvg({ iconId, size = 26 }: { iconId: string; size?: num
   }
 }
 
-export const CLUE_H = 58;
-export function Clue({ clue }: { clue: VisualClue }) {
+export const clueH = (slim: boolean) => (slim ? 34 : 58);
+export function Clue({ clue, slim }: { clue: VisualClue; slim: boolean }) {
   return (
-    <View accessible accessibilityLabel={`Picture clue: ${clue.hint}`} style={{ height: CLUE_H - 6, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, maxWidth: 420 }}>
-      <AnimalSilhouetteSvg iconId={clue.iconId} size={40} />
-      <T s={15} lh={18} f={F.bold} c={C.paper} numberOfLines={2} style={{ flexShrink: 1 }}>{clue.hint}</T>
+    <View accessible accessibilityLabel={`Picture clue: ${clue.hint}`} style={{ height: clueH(slim) - 6, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, maxWidth: '100%' }}>
+      <AnimalSilhouetteSvg iconId={clue.iconId} size={slim ? 24 : 40} />
+      <T s={slim ? 13 : 15} lh={18} f={F.bold} c={C.paper} numberOfLines={slim ? 1 : 2} style={{ flexShrink: 1 }}>{clue.hint}</T>
     </View>
   );
 }

@@ -20,11 +20,6 @@ import {
 } from '@deepcut/shared';
 import { hapticImpact, hapticSelect, setHapticsEnabled } from '../src/haptics';
 import {
-  DEFAULT_LOCKER,
-  loadLockerSelection,
-  type LockerSelection,
-} from '../src/locker';
-import {
   loadGuestProfile,
   type GuestProfile,
 } from '../src/profile';
@@ -58,7 +53,6 @@ import {
   startBgm,
   stopBgm,
 } from '../src/sound';
-import { useWebInstall } from '../src/useWebInstall';
 import { HomeView } from '../src/far/HomeView';
 import { SettingsSheet } from '../src/far/SettingsSheet';
 import { buildWebUrl, shareOrCopyText } from '../src/web-share';
@@ -80,7 +74,6 @@ const HOST_COACH_KEY = 'deepcut.has_hosted_circle.v1';
 export default function HomeDeskScreen() {
   const router = useRouter();
   useWindowDimensions();
-  useWebInstall();
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [, setNameInput] = useState('');
@@ -91,7 +84,6 @@ export default function HomeDeskScreen() {
     'none' | 'create' | 'spar' | 'rules' | 'ranks' | 'settings' | 'menu' | 'tables'
   >('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [, setLocker] = useState<LockerSelection>(DEFAULT_LOCKER);
   const [dailyStreak, setDailyStreak] = useState<DailyStreakState>(EMPTY_DAILY_STREAK);
   const [otaState, setOtaState] = useState<OtaUpdateState>(() => {
     const meta = getOtaMetadata();
@@ -163,7 +155,6 @@ export default function HomeDeskScreen() {
       setBgmTrack(s.bgmTrack);
       void probeServer(s.serverHost);
     });
-    void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadDailyStreak(AsyncStorage).then(setDailyStreak);
     if (Platform.OS !== 'web') {
       void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
@@ -252,7 +243,6 @@ export default function HomeDeskScreen() {
         setBgmTrack(s.bgmTrack);
         void probeServer(s.serverHost, { silent: true });
       });
-      void loadLockerSelection(AsyncStorage).then(setLocker);
     void loadDailyStreak(AsyncStorage).then(setDailyStreak);
     }, [probeServer]),
   );
@@ -413,7 +403,7 @@ export default function HomeDeskScreen() {
           onSetIsPublic={setIsPublic}
           creatingCircle={creatingCircle}
           onHostCircle={() => void handleHostCircle()}
-          onOpenSettings={() => setActiveDrawer('settings')}
+          onOpenSettings={() => void loadSettings(AsyncStorage).then((s) => { settingsRef.current = s; setSettings(s); setActiveDrawer('settings'); })}
           onStartSoloBot={(bot, playType = 'duel') => {
             if (playType === 'duel') {
               router.push({
@@ -444,7 +434,7 @@ export default function HomeDeskScreen() {
             server={serverStatus}
             serverLabel={serverHostLabel}
             servers={[['Wayward cloud', PRODUCTION_EDGE_HOST], ['This network', detectLiveLanServerHost()]]}
-            onServer={(serverHost) => { void updateSettings({ serverHost }); void probeServer(serverHost); }}
+            onServer={(serverHost) => { void updateSettings({ serverHost }); }}
           />
         ) : null}
     </>

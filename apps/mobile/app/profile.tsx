@@ -13,7 +13,6 @@ import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_STARTING_VP, getOlaRankProgress } from '@deepcut/shared';
 import { hapticSelect } from '../src/haptics';
-import { DEFAULT_LOCKER, loadLockerSelection } from '../src/locker';
 import {
   loadMatchHistory,
   summarizeMatchHistory,
@@ -36,7 +35,6 @@ export default function StudentDossierScreen() {
   profileRef.current = profile;
   nameInputRef.current = nameInput;
   const [history, setHistory] = useState<MatchHistoryRecord[]>([]);
-  const [, setLocker] = useState(DEFAULT_LOCKER);
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then((p) => {
@@ -44,7 +42,6 @@ export default function StudentDossierScreen() {
       setNameInput(p.username);
     });
     void loadMatchHistory(AsyncStorage).then(setHistory);
-    void loadLockerSelection(AsyncStorage).then(setLocker);
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };

@@ -15,6 +15,8 @@ export interface StageProps {
   seats?: Seat[]; ghosts?: boolean; hideCrowd?: boolean; marks?: SkyMark[]; slices?: CategoryId[];
   /** Turn clock: 0 to 1, with whole seconds left. */
   clock?: { f: number; secs: number; beat: number; last: boolean } | null;
+  /** A message is on screen, so the overflow count steps aside. */
+  busy?: boolean;
   /** Hides the rarity guide where nothing is scored. */
   plain?: boolean; dock: React.ReactNode; dockH: number; side?: boolean; panel?: number; top: React.ReactNode; over?: React.ReactNode;
 }
@@ -56,7 +58,7 @@ function Player({ p, s, x, look, act }: { p: Seat; s: Sky; x: number; look: numb
   return (
     <View style={{ position: 'absolute', left: x - s.slot / 2, top: s.oy - size * 0.95, width: s.slot, alignItems: 'center' }}>
       <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.16] }) }] }}><Head i={p.i} size={size} look={look} up={act} out={p.lives < 1} /></Animated.View>
-      <T s={14} lh={18} f={act ? F.bold : F.body} style={{ position: 'absolute', top: size * 0.95 + 4 }} numberOfLines={1}>{clip(p.me ? 'You' : first, F.bold, 14, s.slot)}</T>
+      <T s={s.slot < 82 ? 13 : 14} lh={18} f={act ? F.bold : F.body} style={{ position: 'absolute', top: size * 0.95 + 4 }} numberOfLines={1}>{clip(p.me ? 'You' : first, act ? F.bold : F.body, s.slot < 82 ? 13 : 14, s.slot + (s.slot < 82 ? 2 : -4))}</T>
     </View>
   );
 }
@@ -103,7 +105,7 @@ export function Stage(p: StageProps) {
       {clock?.last ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, width: s.FW, top: s.topB, height: ghostH, alignItems: 'center', justifyContent: 'center', opacity: 0.13 }, scale(1.06)]}><T s={ghostH * 1.1} lh={ghostH * 1.1} f={F.wide}>{clock.secs}</T></Animated.View> : null}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s.FW, height: s.oy }}>
         {p.slices || p.plain ? null : <Labels items={placed.guides} dark={dark} />}<Labels items={placed.marks} dark={dark} />
-        {placed.more && p.clock ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
+        {placed.more && p.clock && !p.busy ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
       </View>
       <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: s.ox - s.hw / 2, width: s.hw, top: s.oy - s.hh, alignItems: 'center' }, clock?.last && scale(1.035)]}>
         {p.before}
