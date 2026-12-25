@@ -48,7 +48,7 @@ svg{display:block}
 #marks,#crowd,#fx,#ui{inset:0;pointer-events:none}
 #ui>*{position:absolute;pointer-events:auto}
 .lane{position:absolute;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;transition:color .3s}
-.once .lane{color:#fff}
+.wide .lane{font-size:15px}.wide .mk{font-size:16.5px}.wide .nm{font-size:16px}.wide .now{font-size:1.2em}.once .lane{color:#fff}
 .mk{position:absolute;display:flex;align-items:center;gap:5px;height:26px;white-space:nowrap;font-size:14px;font-weight:600;transition:left .45s var(--ease),top .45s var(--ease),opacity .25s}
 .mk svg{flex:none}.mk span{overflow:hidden;text-overflow:ellipsis}
 .once .mk span{color:#fff}
@@ -263,7 +263,7 @@ const VIEWS = {
     dock: `<div class="row acts"><button class="b f1" data-a="room">Start a room</button><button class="b w f1" data-a="join">Join with a code</button></div><div class="row acts"><button class="b w f1" data-a="solo">Play solo</button><button class="b go f1" data-a="daily">Today’s five</button></div>` }),
   pick: () => ({
     top: bar(`<button class="ic" data-a="home" aria-label="Back">${ICON.back}</button>`, '', mic()),
-    hill: `<h1 class="big1" data-max="54">${G.picks.size ? `${G.picks.size} ${G.picks.size > 1 ? 'topics' : 'topic'}` : 'Pick a topic'}</h1>`,
+    hill: `<h1 class="big1" data-max="${kind() === 'tall' ? 40 : 54}">${G.picks.size ? `${G.picks.size} ${G.picks.size > 1 ? 'topics' : 'topic'}` : 'Pick a topic'}</h1>`,
     dock: `<div class="pane tiles" id="tiles">${CATS.map(c => `<button class="tile" data-c="${c[0]}" aria-pressed="${G.picks.has(c[0])}"><b>${glyph(c)}<i>${ICON.tick}</i></b><span>${c[1]}</span></button>`).join('')}</div>
       <div class="row foot"><button class="b w" data-a="all">${G.picks.size === CATS.length ? 'Clear' : 'All 14'}</button><button class="b f1" data-a="go" ${G.picks.size ? '' : 'disabled'}>${G.mode === 'room' ? 'Open the room' : 'Play solo'}</button></div>` }),
   lobby: () => ({
@@ -394,7 +394,7 @@ function drawMarks() {
   if (st.scr === 'play' && !G.hill) for (let f = 0; f <= 1; f += .03) { const [x, y] = sunPos(f, q); boxes.push([x - L.sunR - 2, y - L.sunR - 2, x + L.sunR + 2, y + L.sunR + 2]); }
   let html = '';
   if (q.step >= 17) for (let i = 0; i < 5; i++) {
-    const { rx, ry } = lane(i, q), t = `${TIERS[i][0]} +${TIERS[i][1]}`, w = t.length * 7.4, x = L.k === 'wide' ? Math.max(lo + 14, 24) : lo;
+    const { rx, ry } = lane(i, q), t = `${TIERS[i][0]} +${TIERS[i][1]}`, w = t.length * (L.k === 'wide' ? 8.6 : 7.4), x = Math.max(L.k === 'wide' ? lo + 18 : lo, q.ox - rx * .97);
     const dx = x + w / 2 - q.ox; if (Math.abs(dx) >= rx) continue;
     const y = q.oy - ry * Math.sqrt(1 - (dx / rx) ** 2), b = [x, y - 10, x + w + 4, y + 10];
     if (y > q.oy - 14 || b[1] < 4 || boxes.some(o => hit(b, o))) continue;
@@ -405,7 +405,7 @@ function drawMarks() {
   [...src].reverse().forEach((m, k) => {
     const { rx, ry } = lane(m.t, q);
     for (const lab of q.step < 13 ? [0] : [1, 0]) {
-      const w = lab ? Math.min(s + 9 + m.w.length * 8.6 * fs, L.k === 'wide' ? 260 : 150) : s;
+      const w = lab ? Math.min(s + 9 + m.w.length * (L.k === 'wide' ? 9.8 : 8.6) * fs, L.k === 'wide' ? 260 : 150) : s;
       for (let j = 0; j < th.length; j++) {
         const a = th[(j + (m.t * 2 + 1)) % th.length] * Math.PI / 180, x = q.ox + rx * Math.cos(a) - w / 2, y = q.oy - ry * Math.sin(a), bh = small ? 10 : 13, b = [x, y - bh, x + w, y + bh];
         if (x < lo || x + w > hiX || b[1] < 2 || b[3] > q.oy - (st.scr === 'home' ? 4 : L.hs + 10) || boxes.some(o => hit(b, o))) continue;
@@ -541,9 +541,9 @@ function next() {
 function submit() {
   const w = G.text.trim(); if (!w || G.phase !== 'live' || G.turn) return;
   const n = w.toLowerCase().replace(/[^a-z]/g, ''), all = PROMPTS[G.p].a;
-  if ([...G.used].some(u => u.replace(/[^a-z]/g, '') === n)) return no(`${w} is taken. Try another.`);
+  if ([...G.used].some(u => u.replace(/[^a-z]/g, '') === n)) return no(L.k === 'short' ? 'Already taken' : `${w} is taken. Try another.`);
   for (let t = 0; t < 5; t++) { const f = all[t].find(a => a.toLowerCase().replace(/[^a-z]/g, '') === n); if (f) return reveal(f, t); }
-  no(`${w} isn’t on the list.`, true);
+  no(L.k === 'short' ? 'Not on the list' : `${w} isn’t on the list.`, true);
 }
 function no(t, d) { G.say = { t, d }; S.bad(); buzz([40, 30, 40]); live(t); render(); if (!reduced()) $('#ans')?.animate([0, -9, 8, -5, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280 }); }
 function type(c) {
