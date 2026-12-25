@@ -1,0 +1,34 @@
+{
+ "countries-ending-a": {
+  "accept": [["China","China"],["india","India"],["CANADA","Canada"],["South Africa","South Africa"],["Australia!","Australia"],["Argentnia","Argentina"],["Austrlia","Australia"],["Nigria","Nigeria"],["Colmbia","Colombia"],["Indonezia","Indonesia"],["Keyna","Kenya"],["south korea","South Korea"],["Gahna","Ghana"]],
+  "reject": ["France","Niger","Iran","Chile","Peru","Egypt","Japan","chin","arge","kong","austr","nige","qzxv"]
+ },
+ "animals-big-cats-felines": {
+  "accept": [["lion","Lion"],["Snow Leopard","Snow Leopard"],["Leopad","Leopard"],["Cheeta","Cheetah"],["jagur","Jaguar"],["Caracl","Caracal"],["ocelot","Ocelot"],["Clouded Leopad","Clouded Leopard"],["servl","Serval"]],
+  "reject": ["Wolf","Hyena","Bear","Dog","Meerkat","Otter","tig","chee","Line","Zebra","Coyote"]
+ },
+ "movies-one-word-pre-2000": {
+  "accept": [["Titanic","Titanic"],["jaws","Jaws"],["The Matrix","Matrix"],["Titanc","Titanic"],["Gladiatr","Gladiator"],["Ghostbuster","Ghostbusters"],["Aladin","Aladdin"],["Terminater","Terminator"],["Supermen","Superman"]],
+  "reject": ["Frozen","Inception","Avatar","Shrek","Oppenheimer","titan","glad","super","Interstellar"]
+ },
+ "sports-fifa-winners": {
+  "accept": [["Brazil","Brazil"],["england","England"],["Brazl","Brazil"],["Germny","Germany"],["Urugay","Uruguay"],["Argentin","Argentina"],["Itly","Italy"],["Frnace","France"]],
+  "reject": ["Netherlands","Austria","Portugal","Mexico","Belgium","Croatia","Sweden","arg","bra","Ireland"]
+ },
+ "music-african-grammy": {
+  "accept": [["Burna Boy","Burna Boy"],["wizkid","Wizkid"],["Tems","Tems"],["Fela","Fela Kuti"],["Angelique Kidjo","Angelique Kidjo"],["Wiskid","Wizkid"],["Burna Boi","Burna Boy"],["Angelique Kidgo","Angelique Kidjo"],["Youssou Ndour","Youssou N'Dour"],["cesaria evora","Cesária Évora"]],
+  "reject": ["Drake","Davido","Rema","Asake","Olamide","Burn","Fire Boy","Beyonce","Black Sheep"]
+ },
+ "people-surname-units": {
+  "accept": [["Isaac Newton","Isaac Newton"],["newton","Isaac Newton"],["Tesla","Nikola Tesla"],["Watt","James Watt"],["Fahrenheit","Daniel Gabriel Fahrenheit"],["Nikola Telsa","Nikola Tesla"],["Isac Newton","Isaac Newton"],["Farenheit","Daniel Gabriel Fahrenheit"],["Kelvin","Lord Kelvin"],["Volta","Alessandro Volta"]],
+  "reject": ["Shakespeare","Picasso","Mozart","Freud","Columbus","Isaac","James","new","Lincoln","Aristotle"]
+ },
+ "heroes-no-superpowers": {
+  "accept": [["Batman","Batman"],["ironman","Iron Man"],["Hawkey","Hawkeye"],["Nightwin","Nightwing"],["Black Widow","Black Widow"],["Green Arow","Green Arrow"],["Punisher","Punisher"],["Cat Woman","Catwoman"],["Antman","Ant-Man"]],
+  "reject": ["Superman","Thor","Hulk","Flash","Storm","Wolverine","Spiderman","bat","iron","Magneto"]
+ },
+ "history-ancient-empires": {
+  "accept": [["Roman Empire","Roman Empire"],["Ottoman","Ottoman Empire"],["Otoman Empire","Ottoman Empire"],["Byzantin Empire","Byzantine Empire"],["Mongol Empir","Mongol Empire"],["aztec","Aztec Empire"],["Songhai","Songhai Empire"],["Persain Empire","Persian Empire"]],
+  "reject": ["Galactic Empire","Empire","Holy","Napoleon","Empire State","Umpire","ancient","Sparta Empir Kingdom"]
+ }
+}
