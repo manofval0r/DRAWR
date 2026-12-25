@@ -1773,7 +1773,7 @@ export function createWikipediaVerifier(
         } else {
           const domainOk = matchesDomain(
             question.category,
-            question.text,
+            question.judgeText ?? question.text,
             cand.title,
             `${cand.description} ${cand.categories.join(' ')}`,
           );
