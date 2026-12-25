@@ -47,7 +47,7 @@ svg{display:block}
 #field .hand{stroke:var(--ink);stroke-width:3}
 #marks,#crowd,#fx,#ui{inset:0;pointer-events:none}
 #ui>*{position:absolute;pointer-events:auto}
-.lane{position:absolute;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;transition:color .3s}
+.lane{display:flex;gap:5px;align-items:center;position:absolute;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;transition:color .3s}
 .wide .lane{font-size:15px}.wide .mk{font-size:16.5px}.wide .nm{font-size:16px}.wide .now{font-size:1.2em}.once .lane{color:#fff}
 .mk{position:absolute;display:flex;align-items:center;gap:5px;height:26px;white-space:nowrap;font-size:14px;font-weight:600;transition:left .45s var(--ease),top .45s var(--ease),opacity .25s}
 .mk svg{flex:none}.mk span{overflow:hidden;text-overflow:ellipsis}
@@ -77,7 +77,11 @@ svg{display:block}
 .b.w{background:var(--key);color:var(--ink)}
 .b.go{background:var(--sun);color:var(--ink)}
 .b[disabled]{background:var(--key);color:var(--ink-soft);cursor:default;filter:none}
-.f1{flex:1 1 0}.fill{flex:1;align-items:stretch}.fill .b{border-radius:28px;font-size:1.15em}
+.f1{flex:1 1 0}.fill{flex:1;align-items:stretch}.art{display:none}.fill .b{border-radius:26px;font-size:1.15em;position:relative;overflow:hidden;align-items:flex-start;justify-content:flex-start;text-align:left;padding:14px 16px}
+.fill .art{position:absolute;left:14px;right:8px;bottom:-1px;display:flex;gap:4px;align-items:flex-end}.fill .art div{width:clamp(34px,28%,60px)}.fill .art>svg{margin-bottom:12px;flex:0 1 24px}
+.hot .dock{background:#FFD0C4}.short.hot .dock{background:#FFD0C4!important}.sheet>.b:last-child{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 8px #fff}.hot .k{background:#fff}.hot .half{background:none}.hot .in{border-color:#C8321A;border-width:5px}
+#ghost{position:absolute;width:800px;display:grid;place-items:center;font:900 300px/1 Anybody;color:#1B1730;opacity:.13;pointer-events:none}
+.tk{width:100%;height:48px;display:flex;flex-direction:column;justify-content:center;line-height:1.2;white-space:nowrap}.tk b,.tk span{overflow:hidden;text-overflow:ellipsis}.tk span{font-size:13px;font-weight:600}
 .in{flex:1;height:56px;border-radius:18px;border:3px solid var(--ink);background:#fff;padding:0 14px;font-size:1.2em;font-weight:600;width:100%;user-select:text;-webkit-user-select:text}
 .in::placeholder{color:var(--ink-soft);opacity:1;font-weight:500}
 .in:focus{outline:0;box-shadow:0 0 0 4px var(--sun)}
@@ -100,7 +104,7 @@ svg{display:block}
 .nm{position:absolute;font-size:14px;line-height:18px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .nm.a{font-weight:800}
 
-.pane{background:#fff;overflow-y:auto;overscroll-behavior:contain}
+.dock .pane{padding-bottom:26px;mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}.pane{background:#fff;overflow-y:auto;overscroll-behavior:contain}
 .tiles{display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 .big .tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .tile{min-height:60px;border-radius:18px;background:var(--key);display:flex;align-items:center;gap:10px;padding:6px 12px 6px 8px;font-weight:700;text-align:left;transition:transform .12s,background .2s,color .2s;line-height:1.1}
@@ -138,7 +142,7 @@ h2{font:800 1.45em/1.1 Anybody;margin:0}
 </div>
 <div id="wrap"><div id="stage"><div class="app" id="app">
  <svg id="field" aria-hidden="true"></svg>
- <div id="marks" aria-hidden="true"></div><div id="ui"></div><div id="crowd" aria-hidden="true"></div>
+ <div id="ghost" aria-hidden="true"></div><div id="marks" aria-hidden="true"></div><div id="ui"></div><div id="crowd" aria-hidden="true"></div>
  <div id="fx" aria-hidden="true"></div>
 </div><div id="notch"></div><div id="probe" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div></div></div>
 <div class="sr" aria-live="polite" id="live"></div>
@@ -242,7 +246,7 @@ const sidePanel = () => { const k = kind(); return (k === 'short' && ['home', 'p
 function fit(el, max, hi, lines = 6) {
   if (!el) return;
   el.style.overflowWrap = 'normal';
-  for (let s = hi; s >= 18; s -= 2) for (const w of [130, 100, 75, 55]) {
+  for (const [top, min, ws] of [[hi, 22, [130, 100, 75]], [30, 18, [55]]]) for (let s = Math.min(hi, top); s >= min; s -= 2) for (const w of ws) {
     el.style.fontSize = s + 'px'; el.style.fontStretch = w + '%';
     if (el.scrollHeight <= max && el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= s * 1.03 * lines + 2) return;
   }
@@ -256,11 +260,13 @@ const bar = (left, mid = '', right = '') => `<div class="top" data-ob>${left}<di
 const mic = () => `<button class="ic" data-a="mute" aria-label="${mute ? 'Turn sound on' : 'Turn sound off'}" aria-pressed="${mute}">${mute ? ICON.mute : ICON.snd}</button>`;
 
 /* ---------- screens ---------- */
+const bot1 = i => `<div>${head({ lives: 3 }, i, i % 2 ? -.7 : .7, -.6)}</div>`;
+const art = (...i) => `<span class="art" aria-hidden="true">${i.map(x => typeof x === 'number' ? bot1(x) : x).join('')}</span>`;
 const VIEWS = {
   home: () => ({
     top: bar(`<button class="ic" data-a="menu" aria-label="Menu">${ICON.menu}</button>`, '', mic() + `<button class="ic" data-a="help" aria-label="How to play">${ICON.help}</button>`),
     hill: `<h1 class="big1" data-max="150">Wayward</h1><p>Beat the sun with an answer your friends won’t think of. The rarer it is, the further it flies.</p>`,
-    dock: `<div class="row acts"><button class="b f1" data-a="room">Start a room</button><button class="b w f1" data-a="join">Join with a code</button></div><div class="row acts"><button class="b w f1" data-a="solo">Play solo</button><button class="b go f1" data-a="daily">Today’s five</button></div>` }),
+    dock: `<div class="row acts"><button class="b f1" data-a="room">Start a room${art(1, 2, 3)}</button><button class="b w f1" data-a="join">Join with a code${art(4)}</button></div><div class="row acts"><button class="b w f1" data-a="solo">Play solo${art(0)}</button><button class="b go f1" data-a="daily">Today’s five${art(...[0, 1, 2, 3, 4].map(i => mark(i, 24)))}</button></div>` }),
   pick: () => ({
     top: bar(`<button class="ic" data-a="home" aria-label="Back">${ICON.back}</button>`, '', mic()),
     hill: `<h1 class="big1" data-max="${kind() === 'tall' ? 40 : 54}">${G.picks.size ? `${G.picks.size} ${G.picks.size > 1 ? 'topics' : 'topic'}` : 'Pick a topic'}</h1>`,
@@ -269,7 +275,7 @@ const VIEWS = {
   lobby: () => ({
     top: bar(`<button class="ic" data-a="home" aria-label="Leave room">${ICON.back}</button>`, '', mic()),
     hill: `<p style="margin:0 0 .2em">Room code</p><h1 class="big1" data-max="120" aria-label="W Y R 4 K">WYR4K</h1><p>${G.players.length} of 10 here</p>`,
-    dock: `<div class="row acts"><button class="b w f1" data-a="copy">Copy invite link</button><button class="b w f1" data-a="qr">Show QR code</button></div><div class="row acts"><button class="b w f1" data-a="bot" ${G.players.length > 9 ? 'disabled' : ''}>Add a bot</button><button class="b f1" data-a="start" ${G.players.length < 2 ? 'disabled' : ''}>${G.players.length < 2 ? 'Waiting for one more' : `Start with ${G.players.length}`}</button></div>` }),
+    dock: `<div class="row acts"><button class="b w f1" data-a="copy">Copy invite link${art(5)}</button><button class="b w f1" data-a="qr">Show QR code${art(6)}</button></div><div class="row acts"><button class="b w f1" data-a="bot" ${G.players.length > 9 ? 'disabled' : ''}>Add a bot${art(7)}</button><button class="b f1" data-a="start" ${G.players.length < 2 ? 'disabled' : ''}>${G.players.length < 2 ? 'Waiting for one more' : `Start with ${G.players.length}`}${art(...G.players.map((_, i) => i).slice(0, 4))}</button></div>` }),
   play: () => {
     const mine = G.turn === 0, h = G.hill, k = kind(), typing = mine && !h;
     const nxt = G.players[nextSeat()];
@@ -283,7 +289,7 @@ const VIEWS = {
       : `${say}<div class="row wideform">${inp}${send}</div>${k === 'tall' ? kbTall() : ''}`;
     return {
       top: bar(`<button class="ic" data-a="home" aria-label="Leave match">${ICON.back}</button><button class="life" data-a="board" aria-label="${me().lives} lives, ${me().pts} points. Open standings">${clover(me().lives)}<span>${me().pts}<small> pts</small></span></button>`,
-        mine ? `Your turn` : `${esc(cur().n)}’s turn${nxt === me() ? '. You’re next' : ''}`, `<button class="ic" data-a="help" aria-label="How to play">${ICON.help}</button>` + mic()),
+        `<button class="tk" data-a="taken"><b>${mine ? 'Your turn' : `${esc(cur().n)}’s turn`}</b><span>${nxt === me() ? 'You’re next' : `${esc(nxt.n.length > 12 ? nxt.n.slice(0, 11) + '…' : nxt.n)} next`}, ${G.used.size} taken</span></button>`, `<button class="ic" data-a="help" aria-label="How to play">${ICON.help}</button>` + mic()),
       hill: h || `<h1 class="big1" data-max="84">${esc(prompt())}</h1>`, dock };
   },
   over: () => {
@@ -293,12 +299,13 @@ const VIEWS = {
       hill: `<h1 class="big1" data-max="96">${w === me() ? 'You win' : esc(w.n) + ' wins'}</h1><p>${w.best ? `Furthest out: ${esc(w.best.w)}, ${TIERS[w.best.t][0]}` : `${w.pts} points`}</p>`,
       dock: `<div class="pane">${table(r)}<h2 style="margin:20px 0 10px;font-size:1.15em">Nobody said these</h2><div class="lad">${missed().map(([w, t]) => `${mark(t, 28)}<span>${w}</span><span>${TIERS[t][0]} +${TIERS[t][1]}</span>`).join('')}</div></div><div class="row foot"><button class="b w f1" data-a="share">Share</button><button class="b f1" data-a="rematch">Rematch</button></div>` };
   } };
-const table = r => r.map((p, i) => `<div class="st"><b class="rk">${i + 1}</b><div style="width:40px;height:40px">${head(p, G.players.indexOf(p))}</div><div class="n">${esc(p.n)}<small>${p.best ? `${mark(p.best.t, 16)}${esc(p.best.w)}` : 'No answers yet'}</small></div><b>${p.pts}</b></div>`).join('');
+const table = r => r.map((p, i) => `<div class="st"><b class="rk">${i + 1}</b><div style="width:40px;height:40px">${head(p, G.players.indexOf(p))}</div><div class="n">${esc(p.n)} ${st.scr === 'play' ? clover(p.lives, 20) : ''}<small>${p.best ? `${mark(p.best.t, 16)}${esc(p.best.w)}` : 'No answers yet'}</small></div><b>${p.pts}</b></div>`).join('');
 const missed = () => PROMPTS[0].a.flatMap((l, t) => l.map(w => [w, t])).filter(([w]) => !G.used.has(w.toLowerCase())).reverse().slice(0, 3);
 const SHEETS = {
   help: () => `<h2>Rarer answers fly further</h2><div class="lad">${TIERS.map((t, i) => `${mark(i, 32)}<span>${t[0]}</span><span>+${t[1]}</span>`).join('')}</div><p style="margin:0">The sun is your clock. If it sets before you answer, you lose a clover leaf. Lose all three and you’re out.</p><button class="b" data-a="close">Got it</button>`,
   qr: () => `<h2>Scan to join WYR4K</h2>${qr()}<button class="b" data-a="close">Done</button>`,
   board: () => `<h2>Standings</h2><div>${table([...G.players].sort((a, b) => b.pts - a.pts))}</div><button class="b" data-a="close">Back to the game</button>`,
+  taken: () => `<h2>${G.marks.length ? 'Already taken' : 'Nothing taken yet'}</h2><div class="lad">${[...G.marks].sort((a, b) => b.t - a.t).map(m => `${mark(m.t, 26)}<span style="overflow-wrap:anywhere">${esc(m.w)}</span><span>${esc(G.players[m.i].n.slice(0, 10))}</span>`).join('')}</div><button class="b" data-a="close">Back to the game</button>`,
   menu: () => `<h2>Menu</h2>${['Profile and rating', 'Answer ledger', 'Avatar locker', 'Settings'].map(t => `<button class="b w" data-a="close">${t}</button>`).join('')}<button class="b" data-a="close">Close</button>`,
   join: () => `<h2>Join a room</h2><input class="in" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="5-letter code" style="flex:none;text-transform:uppercase;letter-spacing:.12em"><div class="row"><button class="b w f1" data-a="close">Cancel</button><button class="b f1" data-a="dojoin">Join</button></div>` };
 
@@ -346,8 +353,8 @@ function render() {
   const hw = Math.min(FW - il - (side ? 0 : ir) - (k === 'short' ? 30 : 36), k === 'wide' ? 860 : k === 'short' ? 640 : 600);
   hill.style.width = hw + 'px'; hill.style.paddingBottom = crowdPad + 'px';
   const big1 = $('.big1', hill), rest = hill.offsetHeight - (big1?.offsetHeight || 0);
-  const share = play ? (k === 'short' ? .62 : .5) : .72;
-  if (big1) fit(big1, Math.max(26, sky * share - rest - track * .5), Math.min(+big1.dataset.max, k === 'short' ? 44 : k === 'tall' ? 76 : 200), k === 'short' ? 3 : 5);
+  const share = play ? (k === 'short' ? .66 : st.big || st.long ? .58 : .5) : .72;
+  if (big1) fit(big1, Math.max(26, sky * share - rest - track * .5), Math.min(+big1.dataset.max, k === 'short' ? 44 : k === 'tall' ? 76 : 200), k === 'short' ? 3 : 6);
   const hh = hill.offsetHeight; place(hill, ox - hw / 2, oy - hh);
   const ry0 = Math.min(hh + (k === 'wide' ? 34 : 16), sky - track - 10), rx0 = Math.max(hw * .5 + 30, FW * (k === 'wide' ? .36 : .56));
   const step = Math.max(6, (sky - ry0 - track + (k === 'wide' ? 40 : 16)) / 5);
@@ -355,7 +362,7 @@ function render() {
   geom(); drawMarks(); drawCrowd(showCrowd, n, slot, hs, ox, oy, names);
   drawSun();
   const sh = $('.sheet', ui);
-  if (sh) { const sw = k === 'wide' ? 440 : k === 'short' ? Math.min(420, W - il - ir - 24) : W; sh.style.maxHeight = (k === 'tall' ? H * .86 : H - 16) + 'px'; sh.style.borderRadius = k === 'tall' ? '26px 26px 0 0' : '26px'; if (k === 'tall') sh.style.paddingBottom = Math.max(ib, 18) + 'px'; sh.style.width = sw + 'px'; sh.style.left = (W - sw) / 2 + 'px'; sh.style.top = (k === 'tall' ? H - sh.offsetHeight : (H - sh.offsetHeight) / 2) + 'px'; $('.scrim', ui).style.zIndex = 5; sh.style.zIndex = 6; }
+  if (sh) { const sw = k === 'wide' ? 440 : k === 'short' ? Math.min(420, W - il - ir - 24) : W; sh.style.maxHeight = (k === 'tall' ? H * .86 : H - 16) + 'px'; sh.style.borderRadius = k === 'tall' ? '26px 26px 0 0' : '26px'; if (k === 'tall') sh.style.paddingBottom = Math.max(ib, 18) + 'px'; sh.style.width = sw + 'px'; sh.style.left = (W - sw) / 2 + 'px'; sh.style.top = (k === 'tall' ? H - sh.offsetHeight : k === 'short' && $('input', sh) ? 8 : (H - sh.offsetHeight) / 2) + 'px'; $('.scrim', ui).style.zIndex = 5; sh.style.zIndex = 6; }
   ui.style.zIndex = G.sheet ? 5 : 'auto'; crowd.style.zIndex = G.sheet ? 0 : 2;
   if (keepTiles) $('#tiles') && ($('#tiles').scrollTop = keepTiles);
   if (focused === 'ans' || (mine && k === 'wide' && !G.sheet)) { const a = $('#ans'); if (a) { a.focus({ preventScroll: true }); a.setSelectionRange(a.value.length, a.value.length); } }
@@ -381,9 +388,11 @@ function wedges() {
   return c.map((c, i) => {
     const a = Math.PI * (1 - i / n), b = Math.PI * (1 - (i + 1) / n), m = (a + b) / 2, P = t => `${g.ox + R * Math.cos(t)} ${g.oy - R * Math.sin(t)}`;
     const f = fills[i === n - 1 && n % 4 === 1 && n > 1 ? 1 : i % 4];
-    return `<path d="M${g.ox} ${g.oy}L${P(a)}L${P(m)}L${P(b)}z" fill="${f}" stroke="${INK}" stroke-width="3"/>${s > 15 ? `<g transform="translate(${g.ox + rx * Math.cos(m) - s / 2} ${g.oy - Math.max(r * Math.sin(m), s * .8) - s / 2}) scale(${s / 42})" fill="#fff" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${c[2]}</g>` : ''}`;
+    return `<path d="M${g.ox} ${g.oy}L${P(a)}L${P(m)}L${P(b)}z" fill="${f}" stroke="${INK}" stroke-width="3"/>${s > 15 ? `<g transform="translate(${g.ox + rx * Math.cos(m) - s / 2} ${Math.min(g.oy - Math.max(r * Math.sin(m), s * .8), g.oy - g.ry0 * Math.sqrt(Math.max(0, 1 - (rx * Math.cos(m) / g.rx0) ** 2)) - s * .55) - s / 2}) scale(${s / 42})" fill="#fff" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${c[2]}</g>` : ''}`;
   }).join('');
 }
+const cx2 = document.createElement('canvas').getContext('2d'), tw = (t, px) => { cx2.font = `600 ${px}px "Instrument Sans"`; return Math.ceil(cx2.measureText(t).width); };
+const short = (n, w) => { n = n.split(/[ _-]/)[0]; while (n.length > 2 && tw(n, 14) > w) n = n.slice(0, -1); return n; };
 const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 function drawMarks() {
   if (st.scr === 'pick') { marks.innerHTML = ''; return; }
@@ -391,45 +400,49 @@ function drawMarks() {
   $$('.top,.dock [data-ob]', ui).forEach(e => { const r = e.getBoundingClientRect(); boxes.push([(r.left - base.left) / sc - 4, (r.top - base.top) / sc - 2, (r.right - base.left) / sc + 4, (r.bottom - base.top) / sc + 2]); });
   boxes.push(L.hill);
   const lo = L.il + 6, hiX = L.FW - L.ir - 6, fs = st.big ? 1.15 : 1, small = q.step < 25, s = small ? clamp(q.step, 16, 20) : L.k === 'wide' ? 30 : 22;
-  if (st.scr === 'play' && !G.hill) for (let f = 0; f <= 1; f += .03) { const [x, y] = sunPos(f, q); boxes.push([x - L.sunR - 2, y - L.sunR - 2, x + L.sunR + 2, y + L.sunR + 2]); }
+  if (st.scr === 'play' && !G.hill) for (let f = 0; f <= 1; f += .03) { const [x, y] = sunPos(f, q); const o = L.sunR * 1.25; boxes.push([x - o, y - o, x + o, y + o]); }
   let html = '';
   if (q.step >= 17) for (let i = 0; i < 5; i++) {
-    const { rx, ry } = lane(i, q), t = `${TIERS[i][0]} +${TIERS[i][1]}`, w = t.length * (L.k === 'wide' ? 8.6 : 7.4), x = Math.max(L.k === 'wide' ? lo + 18 : lo, q.ox - rx * .97);
+    const { rx, ry } = lane(i, q), t = `${TIERS[i][0]} +${TIERS[i][1]}`, ms = L.k === 'wide' ? 18 : 14, w = ms + 5 + tw(t, L.k === 'wide' ? 15 : 13), x = Math.max(L.k === 'wide' ? lo + 18 : lo, q.ox - rx * .97);
     const dx = x + w / 2 - q.ox; if (Math.abs(dx) >= rx) continue;
     const y = q.oy - ry * Math.sqrt(1 - (dx / rx) ** 2), b = [x, y - 10, x + w + 4, y + 10];
     if (y > q.oy - 14 || b[1] < 4 || boxes.some(o => hit(b, o))) continue;
-    boxes.push(b); html += `<div class="lane" style="left:${x}px;top:${y - 9}px">${t}</div>`;
+    boxes.push(b); html += `<div class="lane" style="left:${x}px;top:${y - 9}px">${mark(i, ms, G.phase === 'once')}${t}</div>`;
   }
-  const src = st.scr === 'home' ? HOME : G.marks, placed = [];
-  const th = [90, 72, 108, 58, 122, 46, 134, 36, 144, 27, 153, 19, 161, 12, 168, 80, 100, 65, 115, 52, 128];
-  [...src].reverse().forEach((m, k) => {
-    const { rx, ry } = lane(m.t, q);
-    for (const lab of q.step < 13 ? [0] : [1, 0]) {
-      const w = lab ? Math.min(s + 9 + m.w.length * (L.k === 'wide' ? 9.8 : 8.6) * fs, L.k === 'wide' ? 260 : 150) : s;
-      for (let j = 0; j < th.length; j++) {
-        const a = th[(j + (m.t * 2 + 1)) % th.length] * Math.PI / 180, x = q.ox + rx * Math.cos(a) - w / 2, y = q.oy - ry * Math.sin(a), bh = small ? 10 : 13, b = [x, y - bh, x + w, y + bh];
-        if (x < lo || x + w > hiX || b[1] < 2 || b[3] > q.oy - (st.scr === 'home' ? 4 : L.hs + 10) || boxes.some(o => hit(b, o))) continue;
-        boxes.push([b[0] - 4, b[1] - 1, b[2] + 4, b[3] + 1]);
-        placed.push(m); m.xy = [x + s / 2, y];
-        html += `<div class="mk" style="left:${x}px;top:${y - (small ? 10 : 13)}px;${small ? 'font-size:13px;height:20px;' : ''}width:${w + 2}px;${G.fly === m ? 'opacity:0' : ''}">${mark(m.t, s, G.phase === 'once')}${lab ? `<span>${esc(m.w)}</span>` : ''}</div>`; return;
-      }
+  const src = st.scr === 'home' ? HOME : st.scr === 'lobby' ? CATS.filter(c => G.picks.has(c[0])).slice(0, 8).map((c, i) => ({ t: 1 + i % 3, w: c[1], g: c })) : G.marks;
+  const px = small ? 13 : L.k === 'wide' ? 16.5 : 14 * fs, bh = small ? 10 : L.k === 'wide' ? 15 : 13, rows = q.step > bh * 4 ? [-.22, .22, 0] : [0];
+  const strip = L.k === 'short' && st.scr === 'play' && q.step < 17; let sx = lo + 8, left = 0;
+  [...src].reverse().forEach((m, n) => {
+    const sz = m.g ? s * 1.5 : s, w = sz + 7 + Math.min(tw(m.w, px) + 2, L.k === 'wide' ? 280 : 170);
+    const put = (x, y) => { html += `<div class="mk" style="left:${x}px;top:${y - bh}px;height:${bh * 2}px;font-size:${px}px;width:${w}px;${G.fly === m ? 'opacity:0' : ''}">${m.g ? glyph(m.g).replace('<svg', `<svg width="${sz}" height="${sz}"`) : mark(m.t, sz, G.phase === 'once')}<span>${esc(m.w)}</span></div>`; };
+    if (strip) { if (left || sx + w > hiX - 8) { left++; return; } put(sx, L.topB + 8); sx += w + 14; return; } /* no room for bands: one readable row */
+    const { rx } = lane(m.t, q), want = q.ox + ((n * .37 + m.t * .23) % 1 - .5) * (hiX - lo) * .7;
+    for (let d = 0; d < L.FW; d += 7) for (const sg of d ? [1, -1] : [1]) for (const jy of rows) {
+      const x = want + d * sg - w / 2, u = (x + w / 2 - q.ox) / rx; if (Math.abs(u) >= 1) continue;
+      const y = q.oy - lane(m.t + jy, q).ry * Math.sqrt(1 - u * u), b = [x, y - bh, x + w, y + bh];
+      if (x < lo || x + w > hiX || b[1] < 2 || b[3] > q.oy - (st.scr === 'home' ? 4 : L.hs + 10) || boxes.some(o => hit(b, o))) continue;
+      boxes.push([b[0] - 8, b[1] - 1, b[2] + 8, b[3] + 1]); return put(x, y);
     }
   });
   marks.innerHTML = html;
 }
 function drawCrowd(on, n, slot, hs, ox, oy, names) {
   if (!on) { crowd.innerHTML = ''; crowd.dataset.n = ''; return; }
+  $$('.gh', crowd).forEach(e => e.remove());
+  if (st.scr === 'lobby') { slot = Math.min(slot, (L.FW - L.il - L.ir - 16) / 10, 130); hs = Math.min(hs, slot - 3); }
+  const N = st.scr === 'lobby' ? 10 : n;
   if (crowd.dataset.n !== String(n)) { crowd.innerHTML = G.players.map(() => '<div class="who"></div>').join('') + G.players.map(() => '<div class="nm"></div>').join(''); crowd.dataset.n = n; }
-  const all = slot >= 82, act = st.scr === 'play' ? G.turn : st.scr === 'over' ? G.players.indexOf([...G.players].sort((a, b) => b.pts - a.pts)[0]) : -1, x0 = ox - slot * n / 2;
-  const w = $$('.who', crowd), nm = $$('.nm', crowd);
+  const all = slot >= 82, act = st.scr === 'play' ? G.turn : st.scr === 'over' ? G.players.indexOf([...G.players].sort((a, b) => b.pts - a.pts)[0]) : -1, x0 = ox - slot * N / 2;
+  const w = $$('.who:not(.gh)', crowd), nm = $$('.nm', crowd);
+  for (let i = n; i < N; i++) crowd.insertAdjacentHTML('beforeend', `<div class="who gh" style="left:${x0 + slot * (i + .5) - hs / 2}px;top:${oy - hs * .95}px;width:${hs}px;height:${hs}px"><svg viewBox="0 0 40 40"><path d="${SHAPES[i % 5]}" fill="#fff" fill-opacity=".5" stroke="${INK}" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 4"/></svg></div>`);
   G.players.forEach((p, i) => {
     const cx = x0 + slot * (i + .5), a = i === act, s = a ? Math.min(hs * 1.12, slot) : hs;
     w[i].className = 'who' + (a && p.lives ? ' act' : ''); place(w[i], cx - s / 2, oy - s * .95, s, s);
     const dx = act < 0 ? (cx < ox ? .5 : -.5) : a ? 0 : Math.sign(act - i), sig = `${p.lives > 0}${dx}${a}`;
     if (w[i].dataset.sig !== sig) { w[i].innerHTML = head(p, i, dx * .8, a || act < 0 ? -.9 : -.1); w[i].dataset.sig = sig; }
-    const show = all || a || (act < 0 && i === 0), nw = all ? slot - 8 : Math.min(200, L.FW - 20), nx = all ? cx - nw / 2 : clamp(cx - nw / 2, 10, L.FW - nw - 10);
-    nm[i].className = 'nm' + (a ? ' a' : ''); nm[i].textContent = show ? p.n : ''; place(nm[i], nx, oy + 5, nw);
-    if (!all && show) nm[i].style.textAlign = cx < nw / 2 + 10 ? 'left' : cx > L.FW - nw / 2 - 10 ? 'right' : 'center';
+    const show = true, nw = all ? slot - 8 : slot, nx = cx - nw / 2;
+    nm[i].className = 'nm' + (a ? ' a' : ''); nm[i].textContent = all ? p.n : short(p.n, slot - 3); place(nm[i], nx, oy + 5, nw);
+    
   });
 }
 
@@ -453,7 +466,7 @@ function sunAt(f) {
   sunEl.style.left = x - r + 'px'; sunEl.style.top = y - r + 'px';
   const an = Math.atan2(g.oy - y, x - g.ox), R = W + H, hx = g.ox + R * Math.cos(an), hy = g.oy - R * Math.sin(an);
   $('#sw')?.setAttribute('d', `M${g.ox} ${g.oy}L${-R} ${g.oy}L${-R} ${-R}L${Math.max(hx, -R)} ${-R}L${hx} ${hy}z`);
-  const h = $('#hand'); if (h) { h.setAttribute('visibility', 'visible'); h.setAttribute('x1', x); h.setAttribute('y1', y); h.setAttribute('x2', x + Math.cos(an) * r * 1.7); h.setAttribute('y2', y - Math.sin(an) * r * 1.7); }
+  const h = $('#hand'); if (h) { h.setAttribute('visibility', 'visible'); h.setAttribute('x1', x); h.setAttribute('y1', y); h.setAttribute('x2', x + Math.cos(an) * r * 1.3); h.setAttribute('y2', y - Math.sin(an) * r * 1.3); }
 }
 
 /* ---------- turn loop ---------- */
@@ -466,13 +479,15 @@ function frame(t) {
   if (st.scr === 'play' && G.phase === 'live' && !G.sheet) {
     const left = G.start + G.dur - performance.now(); frac = clamp(1 - left / G.dur, 0, 1); sunAt(frac);
     const s = Math.max(0, Math.ceil(left / 1000)), mine = G.turn === 0;
-    if (s !== lastSec) { lastSec = s; sunEl && (sunEl.textContent = s); if (mine && (s === 10 || s === 5)) live(`${s} seconds left`); sunEl?.classList.toggle('hot', mine && s <= 5); }
+    if (s !== lastSec) { lastSec = s; sunEl && (sunEl.textContent = s); if (mine && (s === 10 || s === 5)) live(`${s} seconds left`); const hot = mine && s <= 5; sunEl?.classList.toggle('hot', hot); app.classList.toggle('hot', hot); const gh = $('#ghost'); gh.textContent = hot ? s : ''; if (hot) { const h = Math.min(L.oy - L.topB - L.hill[3] + L.hill[1], 460); gh.style.cssText = `font-size:${h * 1.15}px;left:${L.ox - 400}px;top:${L.topB}px;height:${h}px`; } }
     if (mine) {
       const heat = clamp(1 - left / 12000, 0, 1), gap = 1050 - heat * 700;
       if (left < 12000 && left > 0 && t - lastBeat > gap) {
         lastBeat = t; S.beat(heat); buzz(left < 5000 ? [30, 60, 30] : 18);
         if (!reduced()) {
           sunEl?.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.1 + heat * .22})` }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+          app.animate([{ boxShadow: 'none' }, { boxShadow: `inset 0 0 0 ${4 + heat * 10}px #C8321A` }, { boxShadow: 'none' }], { duration: 300 });
+          if (left < 5000) for (const e of [$('.hill', ui), $('.in', ui), $('#ghost')]) e?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 260 });
           field.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + heat * .02})` }, { transform: 'scale(1)' }], { duration: 280, easing: 'ease-out' });
         }
       }
@@ -485,7 +500,7 @@ const nextSeat = () => { for (let i = 1; i <= G.players.length; i++) { const j =
 const alive = run => run === G.run && st.scr === 'play';
 function begin(seat, dur = 20000, at = 0) {
   G.turn = seat; G.dur = dur; G.start = performance.now() - at; G.phase = 'live'; G.hill = null; G.say = null; G.text = ''; frac = at / dur; lastSec = -1; lastBeat = 0;
-  const run = ++G.run; render();
+  const run = ++G.run; $('#ghost').textContent = ''; render();
   if (seat === 0) { S.turn(); buzz([20, 40, 40]); live(`Your turn. ${prompt()}`); if (!reduced()) app.animate([{ transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.2,.9,.25,1)' }); }
   else { live(`${cur().n}’s turn`); bot(run); }
 }
@@ -501,8 +516,8 @@ async function bot(run) {
 async function reveal(w, t) {
   const run = ++G.run, p = cur(), mine = G.turn === 0, rm = reduced(), m = { t, w, i: G.turn };
   G.phase = 'reveal'; G.used.add(w.toLowerCase()); G.marks.push(m); G.fly = m; G.text = ''; G.say = null;
-  const show = i => `<div class="sum">${mark(i, 40)}<span>${TIERS[i][0]}</span></div><p style="font-size:1.25em;font-weight:700;overflow-wrap:anywhere">${esc(w)}</p>`;
-  G.hill = show(rm ? t : 0); render();
+  const show = i => `<div class="sum">${mark(i, 40)}<span>${TIERS[i][0]}</span><span>+${TIERS[i][1]}</span></div><p style="font-size:1.25em;font-weight:700;overflow-wrap:anywhere">${esc(w)}</p>`;
+  $('#ghost').textContent = ''; G.hill = show(rm ? t : 0); render();
   const f = document.createElement('div'); f.className = 'mk'; f.style.transition = 'none'; fx.append(f);
   const size = L.k === 'wide' ? 64 : 44, at = i => [tgt.ox - size / 2, tgt.oy - (i < 0 ? tgt.ry0 : lane(i, tgt).ry) - size / 2];
   if (!rm) for (let i = 0; i <= t; i++) {
@@ -528,7 +543,7 @@ function burst() {
 async function timeout() {
   const run = ++G.run, p = cur(); G.phase = 'out'; p.lives--; S.out(); buzz(220);
   G.hill = `<div class="pop" style="display:flex;justify-content:center">${clover(p.lives, L.k === 'short' ? 60 : 84)}</div><div class="sum" style="font-size:1.7em;margin-top:.2em">${p.lives ? 'The sun set' : 'Out of leaves'}</div><p>${esc(p.n)} ${p === me() ? 'have' : 'has'} ${p.lives} ${p.lives === 1 ? 'leaf' : 'leaves'} left.</p>`;
-  live(`Time’s up. ${p.n}, ${p.lives} leaves left`); render();
+  $('#ghost').textContent = ''; live(`Time’s up. ${p.n}, ${p.lives} leaves left`); render();
   await wait(1900); if (alive(run)) next();
 }
 function next() {
@@ -561,7 +576,7 @@ const seed = k => { newPlayers(); G.used = new Set; G.marks = []; G.p = 0; G.rou
   if (k) [[0, 'Shark'], [1, 'Yak'], [2, 'Skink'], [0, 'Duck'], [1, 'Chipmunk'], [3, 'Dik-dik'], [2, 'Springbok'], [1, 'Peacock']].forEach(([t, w], j) => { const i = (j + 1) % st.n, p = G.players[i], m = { t, w: st.long && j === 6 ? 'Lesser long-nosed springbok of the western Kalahari' : w, i }; G.marks.push(m); G.used.add(w.toLowerCase()); p.pts += TIERS[t][1]; if (!p.best || t > p.best.t) p.best = m; }); };
 function go(s) {
   G.run++; G.sheet = null; G.hill = null; G.phase = ''; G.fly = null; G.hold = false; fx.innerHTML = ''; sunEl = null; $$('.boom').forEach(b => b.remove());
-  const was = st.scr; st.scr = s; render();
+  $('#ghost').textContent = ''; const was = st.scr; st.scr = s; render();
   if (was !== s && !reduced()) [$('.hill', ui), $('.dock', ui)].forEach((e, i) => e?.animate([{ opacity: 0, transform: `translateY(${i ? 24 : 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.25,1)' }));
 }
 function jump(s) {
@@ -581,7 +596,7 @@ const ACT = {
   bot: () => { if (G.players.length < 10) { G.players.push({ n: (st.long ? LONGS : NAMES)[G.players.length], lives: 3, pts: 0, best: null }); S.join(); buzz(15); render(); } },
   all: () => { G.picks = new Set(G.picks.size === CATS.length ? [] : CATS.map(c => c[0])); render(); },
   copy: () => { navigator.clipboard?.writeText('Join my Wayward room: WYR4K').catch(() => {}); toast('Invite copied'); }, share: () => { navigator.clipboard?.writeText('I played Wayward').catch(() => {}); toast('Result copied'); },
-  help: () => open('help'), qr: () => open('qr'), board: () => open('board'), menu: () => open('menu'), join: () => open('join'), close: () => open(null),
+  help: () => open('help'), qr: () => open('qr'), board: () => open('board'), taken: () => open('taken'), menu: () => open('menu'), join: () => open('join'), close: () => open(null),
   dojoin: () => { if ($('#code').value.trim().length < 5) { $('#code').focus(); return toast('Codes have 5 characters'); } seed(); go('lobby'); }, dispute: () => { G.say = { t: 'Sent for review. Try another.' }; render(); },
   mute: () => { mute = !mute; render(); if (!mute) S.tap(); }, send: submit };
 const open = s => { G.sheet = s; render(); };

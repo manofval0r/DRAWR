@@ -15,14 +15,14 @@ const audit = () => {
 };
 (async () => {
   const b = await chromium.launch(); let fails = 0;
-  const cases = []; for (const d in D) { for (const s of S) cases.push([d, s, 4, 0, 0]); for (const s of ['lobby', 'turn', 'wait', 'over']) cases.push([d, s, 10, 1, 0]); for (const s of ['home', 'pick', 'turn']) cases.push([d, s, 4, 0, 1]); cases.push([d, 'turn', 2, 1, 1]); cases.push([d, 'late', 4, 0, 0], [d, 'wrong', 4, 0, 0], [d, 'help', 4, 0, 0], [d, 'qr', 4, 0, 0]); }
+  const cases = []; for (const d in D) { for (const s of S) cases.push([d, s, 4, 0, 0]); for (const s of ['lobby', 'turn', 'wait', 'over']) cases.push([d, s, 10, 1, 0]); for (const s of ['home', 'pick', 'turn']) cases.push([d, s, 4, 0, 1]); cases.push([d, 'turn', 2, 1, 1]); cases.push([d, 'wait', 10, 0, 0], [d, 'late', 4, 0, 0], [d, 'join', 4, 0, 0], [d, 'taken', 4, 0, 0], [d, 'wrong', 4, 0, 0], [d, 'help', 4, 0, 0], [d, 'qr', 4, 0, 0]); }
   const run = async ([d, s, n, long, big]) => {
     const name = `${d}-${s}-${n}${long ? '-long' : ''}${big ? '-big' : ''}`; if (!name.includes(filt)) return;
     const p = await b.newPage({ viewport: { width: Math.max(D[d][0], 900), height: D[d][1] } }); p.on('pageerror', e => { fails++; console.log(name, 'ERR', e.message); });
     await p.goto('file://' + path.resolve(__dirname, '../demo.html'));
     await p.addStyleTag({ content: '#bar{display:none!important}#stage{left:0!important;top:0!important;transform:none!important;border-radius:0!important;box-shadow:none!important}' });
-    await p.evaluate(([d, s, n, long, big]) => { demo.st.dev = d; demo.st.n = n; demo.st.long = !!long; demo.st.big = !!big; demo.size(); document.querySelector('#stage').dataset.scale = 1; demo.jump({ late: 'turn', wrong: 'turn', help: 'turn', qr: 'lobby' }[s] || s);
-      if (s === 'late') demo.G.start -= 11500; if (s === 'wrong') demo.submit('Zebra'); if (s === 'help' || s === 'qr') { demo.G.sheet = s; demo.render(); } }, [d, s, n, long, big]);
+    await p.evaluate(([d, s, n, long, big]) => { demo.st.dev = d; demo.st.n = n; demo.st.long = !!long; demo.st.big = !!big; demo.size(); document.querySelector('#stage').dataset.scale = 1; demo.jump({ late: 'turn', wrong: 'turn', help: 'turn', qr: 'lobby', join: 'home', taken: 'turn' }[s] || s);
+      if (s === 'late') demo.G.start -= 11500; if (s === 'wrong') demo.submit('Zebra'); if (['help', 'qr', 'join', 'taken'].includes(s)) { demo.G.sheet = s; demo.render(); } }, [d, s, n, long, big]);
     await p.waitForTimeout({ reveal: 2300, once: 3600 }[s] || 900);
     const bad = await p.evaluate(audit); if (bad.length) { fails += bad.length; console.log(name, [...new Set(bad)].slice(0, 8).join(' | ')); }
     await p.screenshot({ path: `${out}/${name}.png`, clip: { x: 0, y: 0, width: D[d][0], height: D[d][1] } }); await p.close();
