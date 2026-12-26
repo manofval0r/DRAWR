@@ -215,6 +215,7 @@ type OnlineValidationResponse = {
   tier?: RarityTier;
   points?: number;
   reason?: string;
+  suggestion?: string;
 };
 
 const validationCache = new Map<string, OnlineValidationResponse>();

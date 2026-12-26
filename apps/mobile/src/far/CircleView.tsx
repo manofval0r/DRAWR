@@ -24,7 +24,7 @@ export function seatsFor(display: PlayerSeat[], active: string, me?: string, bon
 
 export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {
   const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId, p.bonusPlayerIds), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId, p.bonusPlayerIds]);
-  const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: d.playerName, points: d.points, i: seats.find((s) => s.name === d.playerName)?.i })), [p.drawnHistory, seats]);
+  const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, fixed: d.fixed, by: d.playerName, points: d.points, i: seats.find((s) => s.name === d.playerName)?.i })), [p.drawnHistory, seats]);
   if (p.matchStatus === 'waiting') return <Lobby p={p} seats={seats} />;
   if (p.matchStatus === 'finished') return <Over p={p} seats={seats} />;
   if (p.round && (p.remainingMs > p.totalTurnMs || !p.isYourTurn)) return <Together p={p} seats={seats} />;

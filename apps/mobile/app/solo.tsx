@@ -27,6 +27,7 @@ import {
   getSoloWaveSpec,
   isSoloWaveCleared,
   normalizeGuess,
+  isSpellingFix,
   pickBossRelicChoices,
   pickBotQuip,
   scoreAnswer,
@@ -659,6 +660,7 @@ export default function SoloAfterHoursScreen() {
     const curated = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     // A completed fragment isn't an answer: the judge gets a look, else we ask "Did you mean?".
     const suggestion = curated?.confident === false ? curated.answer.canonical : undefined;
+    let meant = suggestion;
     let match = suggestion ? null : curated;
 
     // 0ms fast-path duplicate check before ever touching the network (covers exact & alias repeats)
@@ -714,6 +716,7 @@ export default function SoloAfterHoursScreen() {
       ) {
         return;
       }
+      meant = remote?.suggestion ?? meant;
       if (remote === null || remote.reason === 'unavailable') {
         remoteUnreachable = true;
         // Offline spares one leaf per run; a server-confirmed source outage always does.
@@ -750,9 +753,10 @@ export default function SoloAfterHoursScreen() {
             ? uncheckedWaveRef.current === submitWave
               ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
               : 'Can’t check answers right now. Try again.'
-            : suggestion
-              ? `Did you mean "${suggestion}"? Type it in full.`
+            : meant
+              ? `Did you mean "${meant}"? Tap it.`
               : `"${raw}" did not match. Edit or try another.`,
+        meant ? 6000 : undefined,
       );
       return;
     }
@@ -807,12 +811,13 @@ export default function SoloAfterHoursScreen() {
         tier: scored.tier,
         points: awardedPoints,
         playerName: profile?.username ?? 'You',
+        fixed: isSpellingFix(raw, match.answer.canonical),
       },
     ]);
     setDraft('');
     showTimedNotice(
       match.rescued
-        ? `Rescued "${raw}" -> ${match.answer.canonical}`
+        ? `Corrected to ${match.answer.canonical}`
         : null,
       2000,
     );

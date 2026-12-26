@@ -13,7 +13,7 @@ import { Burst, Stage, type Seat } from './Stage';
 import { C, F, TIERS, TIER_ORDER } from './tokens';
 import { Btn, IconBtn, MuteBtn, Row, Item, Sheet, T, Tap, useReducedMotion, useScreen } from './ui';
 
-export interface PlayMark { id: string; tier: RarityTier; word: string; by: string; points: number; i?: number }
+export interface PlayMark { id: string; tier: RarityTier; word: string; by: string; points: number; i?: number; fixed?: boolean }
 export interface PlayProps {
   mine: boolean; watching?: boolean; title: string; sub: string; prompt: string; seats: Rival[]; marks: PlayMark[];
   remainingMs: number; totalMs: number; graceMs: number; beat: number; loss: number; lives: number; points: number;
@@ -86,7 +86,9 @@ export function PlayView(p: PlayProps) {
     </Animated.View>
   );
   const send = <Btn h={split ? 48 : 52} label={p.busy ? 'Wait' : 'Send'} fs={fs} disabled={!can} onPress={() => p.onSend()} />;
-  const hints = p.suggestions.slice(0, split ? 1 : 2), sayOn = p.mine && Boolean(p.notice || hints.length);
+  /* A "did you mean" is accepted with one tap, never retyped against the clock. */
+  const meant = /^Did you mean "(.+)"\?/.exec(p.notice ?? '')?.[1];
+  const hints = meant ? [meant] : p.suggestions.slice(0, split ? 1 : 2), sayOn = p.mine && Boolean(p.notice || hints.length);
   const say = sayOn ? (
     <View accessibilityLiveRegion="polite" style={{ height: split ? 32 : 48, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.say, borderRadius: 16, paddingLeft: 12, paddingRight: 4 }}>
       {p.notice && !(split && hints.length) ? <T s={15 * fs} lh={17 * fs} f={F.bold} numberOfLines={split ? 1 : 2} style={{ flex: 1 }}>{p.notice}</T> : null}
@@ -135,7 +137,7 @@ export function PlayView(p: PlayProps) {
     <>
       <Stage busy={Boolean(pill)} hot={p.mine} dark={dark} plain={!fly} flash={fly?.done ? fly.m.tier : null} duel={duel} top={top} dock={dock} dockH={dockH} max={fly ? (kind === 'wide' ? 120 : 52) : kind === 'wide' ? 104 : 84} share={tiny ? 0.62 : kind === 'short' ? 0.72 : p.prompt.length > 60 || fs > 1.1 ? 0.68 : 0.62}
         title={fly ? `${TIERS[tier].label} +${pts}` : p.prompt} before={fly ? <View style={{ height: 52, justifyContent: 'center' }}><Mark tier={tier} size={48} inverse={dark} /></View> : p.clue ? <Clue clue={p.clue} slim={kind === 'short' || tiny} /> : undefined} beforeH={fly ? 52 : p.clue ? clueH(kind === 'short' || tiny) : 0}
-        after={fly ? <T s={kind === 'wide' ? 28 : 19} lh={kind === 'wide' ? 34 : 24} f={F.bold} c={fg} numberOfLines={1}>{`${fly.m.by}: ${fly.m.word}`}</T> : undefined} afterH={fly ? (kind === 'wide' ? 36 : 26) : 0}
+        after={fly ? <T s={kind === 'wide' ? 28 : 19} lh={kind === 'wide' ? 34 : 24} f={F.bold} c={fg} numberOfLines={1}>{`${fly.m.by}: ${fly.m.word}${fly.m.fixed ? ' (spelling fixed)' : ''}`}</T> : undefined} afterH={fly ? (kind === 'wide' ? 36 : 26) : 0}
         marks={p.marks} clock={fly && kind === 'short' ? null : clock} headroom={kind === 'tall' && others.length ? 56 : 0}
         over={<>{kind === 'tall' && others.length ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 54, left: 8, right: 8 }}><Others list={others} w={W - 16} fg={fg} /></View> : null}{split && say ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{hand ? <Handover key={hand.id} who={hand} W={W} H={H - dockH + 12} onDone={() => setHand(null)} /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 110 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={17} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
       {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}

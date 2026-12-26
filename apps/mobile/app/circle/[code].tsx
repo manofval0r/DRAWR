@@ -25,6 +25,7 @@ import {
   getClockUrgencyPhase,
   getQuestionsForCategories,
   normalizeGuess,
+  isSpellingFix,
   pickBotQuip,
   pickNextTurnPlayer,
   recordQuestionMiss,
@@ -259,6 +260,7 @@ export default function CircleBoardScreen() {
     };
   }, []);
 
+  const lastSentRef = useRef('');
   const showTimedRetryNotice = (msg: string | null, durationMs = 2500) => {
     if (retryNoticeTimerRef.current) {
       clearTimeout(retryNoticeTimerRef.current);
@@ -593,7 +595,7 @@ export default function CircleBoardScreen() {
                         : data.reason === 'duplicate'
                         ? `"${data.word}" already drawn. Try another.`
                         : data.suggestion
-                          ? `Did you mean "${data.suggestion}"? Type it in full.`
+                          ? `Did you mean "${data.suggestion}"? Tap it.`
                           : `"${data.word}" did not match. Keep trying.`,
                     );
                   } else if (data.valid) {
@@ -610,6 +612,7 @@ export default function CircleBoardScreen() {
                         tier,
                         points: pts,
                         playerName: String(data.username ?? data.playerId ?? 'Player'),
+                        fixed: data.playerId === p.playerId && isSpellingFix(lastSentRef.current, wordStr),
                       },
                     ]);
                     if (data.playerId === p.playerId) {
@@ -1460,6 +1463,7 @@ export default function CircleBoardScreen() {
     if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
       if (wsTypingTimerRef.current) clearTimeout(wsTypingTimerRef.current);
       setDraft('');
+      lastSentRef.current = raw;
       wsRef.current.send(JSON.stringify({ type: 'submit_answer', text: raw }));
       return;
     }
@@ -1470,6 +1474,7 @@ export default function CircleBoardScreen() {
     const curated = findCuratedMatch(currentPrompt, raw, usedKeysRef.current);
     // A completed fragment isn't an answer: the judge gets a look, else we ask "Did you mean?".
     const suggestion = curated?.confident === false ? curated.answer.canonical : undefined;
+    let meant = suggestion;
     let match = suggestion ? null : curated;
 
     // 0ms fast-path duplicate check before ever touching the network
@@ -1526,6 +1531,7 @@ export default function CircleBoardScreen() {
       ) {
         return;
       }
+      meant = remote?.suggestion ?? meant;
       if (remote === null || remote.reason === 'unavailable') {
         remoteUnreachable = true;
         // Offline spares one leaf per match; a server-confirmed source outage always does.
@@ -1567,8 +1573,8 @@ export default function CircleBoardScreen() {
             ? uncheckedTurnRef.current === submitTurnNonce
               ? 'Couldn’t check that one. No leaf at risk this turn; try another.'
               : 'Can’t check answers right now. Try again.'
-            : suggestion
-              ? `Did you mean "${suggestion}"? Type it in full.`
+            : meant
+              ? `Did you mean "${meant}"? Tap it.`
               : `"${raw}" did not match. Edit or try another.`,
       );
       return;
@@ -1576,7 +1582,7 @@ export default function CircleBoardScreen() {
 
     setDraft('');
     showTimedRetryNotice(
-      match.rescued ? `Rescued "${raw}" -> ${match.answer.canonical}` : null,
+      match.rescued ? `Corrected to ${match.answer.canonical}` : null,
     );
     commitWordForPlayer(profile.playerId, match.answer.canonical, match.answer.baseRarityScore);
   };
