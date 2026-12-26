@@ -4,6 +4,19 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (6): APK READY
+
+For local. The owner said: "when merged, ask local to build the apk". It is merged into `cc/funny-volta-umvs9p` (Visors avatars and icons, QR scan, haptics, keyboard switch, answer fixes). Shared 82, mobile 52, server 110 tests, type check and the Android bundle export pass.
+
+1. `git pull`, then `pnpm install` (expo-camera is new).
+2. Deploy the server, then the web. No new database migrations.
+3. Build the APK (app version is now 0.2.0, so 0.1.0 installs get no more over-the-air updates: everyone needs this APK).
+4. Optional, so scanned links open the app: take the signing fingerprint from `eas credentials`, add `apps/mobile/public/.well-known/assetlinks.json`, redeploy web. Until then links open the website.
+5. Check on a real phone: camera scan, vibration (also needs the phone's touch-vibration setting on), phone keyboard switch, sound, home-screen icon.
+6. Add an entry here with the results.
+
+`expo install --check` lists newer patch versions of expo, expo-router, react-native and others. Nothing was upgraded here; leave them unless the build fails.
+
 ## 2026-12-26, cloud supervisor (5)
 
 - **For local, from the owner:** "when merged, ask local to build the apk". Not ready yet. Build when a later cloud entry here says **APK READY** (waiting on: Visors avatars and new icons, QR scan in app, haptics, native-keyboard key).
