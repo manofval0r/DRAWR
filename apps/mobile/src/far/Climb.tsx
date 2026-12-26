@@ -25,7 +25,7 @@ function Column({ r, w, h, head, gap, delay, crown, badge, done, tight }: { r: R
         {roomy ? <T s={line} lh={line + 4} f={F.bold} numberOfLines={1}>{clip(r.me ? 'You' : r.name, F.bold, line, w - 12)}</T> : null}
         <Clover leaves={r.lives} size={tight ? 26 : Math.min(44, w * 0.6)} />
         {roomy ? null : <View style={{ width: 80, height: 80, alignItems: 'center', justifyContent: 'center' }}><T s={16} f={F.bold} numberOfLines={1} style={{ width: 78, transform: [{ rotate: '90deg' }] }}>{clip(r.me ? 'You' : r.name, F.bold, 16, 76)}</T></View>}
-        {roomy && !tight && gap > 0 ? <T s={w > 110 ? 18 : 15} lh={w > 110 ? 23 : 19} f={F.bold}>{gap} behind</T> : null}
+        {roomy && gap > 0 ? <T s={tight ? 14 : w > 110 ? 18 : 15} lh={tight ? 17 : w > 110 ? 23 : 19} f={F.bold}>{gap} behind</T> : null}
         {roomy && !tight && badge ? <View style={{ backgroundColor: C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 6, marginTop: 4 }}><T s={14} lh={18} f={F.bold} style={{ textAlign: 'center' }}>{badge}</T></View> : null}
       </View>
     </Animated.View>
@@ -39,12 +39,12 @@ export function Climb({ W, H, seats, title, sub, badges, crown = true, done }: {
   const order: Rival[] = []; ranked.forEach((r, i) => (n <= 3 && i % 2 ? order.unshift(r) : order.push(r)));
   const w = Math.min(W > 900 ? 190 : 124, (W - 12) / n), head = Math.min(w * 0.92, H * 0.24, 150), side = title && W > H * 1.6 && H < 430;
   const fit = title ? fitText(title, side ? W * 0.42 : W - 40, H * (side ? 0.34 : 0.17), side ? 48 : Math.min(130, W * 0.17), 2) : null, area = side ? W * 0.55 : W, cw = Math.min(w, (area - 12) / n), hd = Math.min(head, cw * 0.95), headH = side ? 6 : (fit?.height ?? 0) + (sub ? (W > 900 ? 42 : 34) : 0) + 6;
-  const base = Math.min(cw < 74 ? 150 : 126, H * 0.34), room = Math.max(10, H - headH - hd * (crown ? 1.4 : 1.05) - (done ? 36 : 0) - base), max = Math.max(1, top?.points ?? 1), x0 = (side ? W - area : 0) + (area - cw * n) / 2;
+  const base = Math.min(cw < 74 ? 150 : 152, H * (side || H < 330 ? 0.38 : 0.4)), room = Math.max(10, H - headH - hd * (crown ? 1.4 : 1.05) - (done ? 36 : 0) - base), max = Math.max(1, top?.points ?? 1), x0 = (side ? W - area : 0) + (area - cw * n) / 2;
   return (
     <View style={{ width: W, height: H, overflow: 'hidden' }}>
       {crown && top ? <Svg width={H * 1.6} height={H * 1.6} viewBox="0 0 100 100" style={{ position: 'absolute', left: x0 + cw * (order.indexOf(top) + 0.5) - H * 0.8, top: headH + hd * 0.7 - H * 0.8 }}><Polygon points={RAYS} fill="#FFFFFF" fillOpacity={0.35} /></Svg> : null}
       {fit ? <View style={side ? { position: 'absolute', left: 16, width: W * 0.43, top: H * 0.22 } : { alignItems: 'center' }}><View accessible accessibilityRole="header" accessibilityLabel={title}>{fit.lines.map((l, i) => <T key={i} s={fit.size} lh={fit.lineHeight} f={fit.font} style={{ textAlign: side ? 'left' : 'center' }}>{l}</T>)}</View>{sub ? <T s={W > 900 ? 26 : 18} lh={W > 900 ? 36 : 28} f={F.bold} style={{ textAlign: side ? 'left' : 'center' }}>{sub}</T> : null}</View> : null}
-      {order.map((r, i) => <View key={r.id} style={{ position: 'absolute', left: x0 + cw * i, top: H, width: cw }}><Column r={r} w={cw} head={hd} h={base + room * (Math.max(0, r.points) / max)} gap={(top?.points ?? 0) - r.points} delay={(n - r.place) * 110} crown={crown && r === top} done={done?.includes(r.id)} tight={base < 110} badge={badges?.[r.id]} /></View>)}
+      {order.map((r, i) => <View key={r.id} style={{ position: 'absolute', left: x0 + cw * i, top: H, width: cw }}><Column r={r} w={cw} head={hd} h={base + room * (Math.max(0, r.points) / max)} gap={(top?.points ?? 0) - r.points} delay={(n - r.place) * 110} crown={crown && r === top} done={done?.includes(r.id)} tight={base < 130} badge={badges?.[r.id]} /></View>)}
     </View>
   );
 }
