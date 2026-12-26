@@ -4,6 +4,11 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (5)
+
+- **For local, from the owner:** "when merged, ask local to build the apk". Not ready yet. Build when a later cloud entry here says **APK READY** (waiting on: Visors avatars and new icons, QR scan in app, haptics, native-keyboard key).
+- At that point: deploy server and web first, then build the APK from `cc/funny-volta-umvs9p`.
+
 ## 2026-12-26, cloud supervisor (4)
 
 - Merged and pushed: forgiving spelling for short names, "spelling fixed" notice, one-tap "did you mean", and description answers offered back by name. Shared 82, mobile 46, server 110 tests and type check pass. The description search has only been tested with a mocked Wikipedia (rate limited here): try it on the local server.
