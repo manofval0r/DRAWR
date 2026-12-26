@@ -152,6 +152,8 @@ export class CircleRoomEngine {
   private votes = new Map<string, CategoryId>();
   private reveal: RoundReveal[] | null = null;
   private roundNumber = 0;
+  /** Set while the last round's answers are on show: when the match then ends. */
+  private finishAt: number | null = null;
   /** Total time each player took to lock in; breaks point ties. */
   private answerMs = new Map<string, number>();
   private botQueue: Array<{ playerId: string; word: string; at: number }> = [];
@@ -265,6 +267,7 @@ export class CircleRoomEngine {
   }
 
   private startRound(at: number): void {
+    this.finishAt = null;
     this.roundNumber += 1;
     this.turnId += 1;
     this.locked.clear();
@@ -335,7 +338,8 @@ export class CircleRoomEngine {
   }
 
   private closeRoundIfDone(now: number, timedOut = false): void {
-    if (this.pendingChecks > 0 || this.status !== 'playing') return;
+    // Nothing to close while a reveal is on screen (a disconnect can land here).
+    if (this.pendingChecks > 0 || this.status !== 'playing' || this.finishAt !== null || now < this.turnStartedAt!) return;
     const waiting = this.seats.some((s) => s.connected && !this.locked.has(s.playerId));
     if (waiting && !timedOut) return;
 
@@ -354,14 +358,26 @@ export class CircleRoomEngine {
     });
 
     if (this.roundNumber >= Math.max(3, Math.min(10, this.config.rounds ?? 5))) {
-      this.finishSamePrompt();
+      this.holdFinalReveal(now);
       return;
     }
     this.drawNextQuestion();
     this.startRound(now + ROUND_REVEAL_MS);
   }
 
+  /** The app shows the reveal while more time is left than a turn lasts, so keep both true until the end. */
+  private holdFinalReveal(now: number): void {
+    this.locked.clear();
+    this.botQueue = [];
+    this.turnId += 1;
+    this.finishAt = now + ROUND_REVEAL_MS;
+    this.turnDurationMs = 1;
+    // Past the finish, so the countdown can't run out on screen before the result arrives.
+    this.turnStartedAt = this.turnEndsAt = this.graceEndsAt = this.finishAt + 2_000;
+  }
+
   private finishSamePrompt(): void {
+    this.finishAt = null;
     this.status = 'finished';
     this.clearTurnClockTimestamps();
     this.locked.clear();
@@ -379,12 +395,16 @@ export class CircleRoomEngine {
   /** When the server should next call `tick`; null outside a Same Prompt match. */
   nextWakeAt(): number | null {
     if (this.config.mode !== 'same_prompt' || this.status !== 'playing') return null;
-    return Math.min(this.botQueue[0]?.at ?? Infinity, this.turnEndsAt! + SUBMIT_LENIENCY_MS);
+    return this.finishAt ?? Math.min(this.botQueue[0]?.at ?? Infinity, this.turnEndsAt! + SUBMIT_LENIENCY_MS);
   }
 
   /** Plays due bot answers and closes the round once its clock has run out. */
   async tick(now = Date.now()): Promise<void> {
     if (this.nextWakeAt() === null) return;
+    if (this.finishAt !== null) {
+      if (now >= this.finishAt) this.finishSamePrompt();
+      return;
+    }
     while (this.botQueue[0] && this.botQueue[0].at <= now && this.status === 'playing') {
       const { playerId, word, at } = this.botQueue.shift()!;
       await this.lockAnswer(playerId, word, at);

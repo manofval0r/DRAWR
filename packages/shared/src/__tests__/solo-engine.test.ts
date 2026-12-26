@@ -11,6 +11,7 @@ import {
   getEffectiveDailyStreak,
   getGhostEventAtTime,
   getSoloWaveSpec,
+  isSoloWaveCleared,
   grantStreakFreeze,
   pickBossRelicChoices,
   recordDailyCompletion,
@@ -88,6 +89,15 @@ describe('Solo Mode ("After Hours") engine', () => {
     const alreadyAbove = computeSoloOlaUpdate({ currentOla: 1720, wavesCleared: 6, drawnOnceCount: 2 });
     expect(alreadyAbove.nextOla).toBe(1720);
     expect(alreadyAbove.delta).toBe(0);
+  });
+
+  it('gives an idle run no rating: a wave counts only when both quotas are met', () => {
+    const wave = { quotaPoints: 10, minAnswers: 5 };
+    expect(isSoloWaveCleared({ ...wave, points: 0, answers: 0 })).toBe(false);
+    expect(isSoloWaveCleared({ ...wave, points: 40, answers: 4 })).toBe(false);
+    expect(isSoloWaveCleared({ ...wave, points: 9, answers: 5 })).toBe(false);
+    expect(isSoloWaveCleared({ ...wave, points: 10, answers: 5 })).toBe(true);
+    expect(computeSoloOlaUpdate({ currentOla: 1000, wavesCleared: 0, drawnOnceCount: 0 }).delta).toBe(0);
   });
 
   it('replays Past-You Ghost Seat events accurately by wave and timestamp', () => {
