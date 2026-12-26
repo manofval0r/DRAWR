@@ -10,7 +10,7 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
   const set = async (p, bird, name) => { await p.goto(base + '/settings'); await p.getByRole('radio', { name: bird }).click(); await p.getByLabel('Your name').fill(name); await p.waitForTimeout(1100); };
   try {
     const a = await device(1440, 900, false), z = await device(390, 844, true);
-    await set(a, 'Toucan', 'Ada'); await set(z, 'Flamingo', 'Tobi');
+    await set(a, 'Racer', 'Ada'); await set(z, 'Fencer', 'Tobi');
     assert.deepEqual([(await store(a, 'deepcut.guest_profile.v1')).mascot, (await store(a, 'deepcut.guest_profile.v1')).username], ['toucan', 'Ada']);
     const music = a.getByRole('switch', { name: 'Music' }); await music.click(); await music.click(); await a.waitForTimeout(900);
     await a.getByRole('radiogroup', { name: 'Track' }).getByRole('button', { name: 'Fast' }).click(); await a.waitForTimeout(900); console.log('loops', JSON.stringify(await a.evaluate(() => window.loops)));
@@ -19,12 +19,12 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
     await a.reload(); await a.waitForTimeout(900); assert.equal(await a.getByRole('switch', { name: 'Reduce motion' }).getAttribute('aria-checked'), 'true');
     await a.goto(base); await btn(a, 'Start a room').click(); await btn(a, 'Open the room').click(); await a.waitForURL(/circle\/(?!DESK)/); const code = a.url().match(/circle\/(\w+)/)[1];
     await z.goto(`${base}/c/${code}`); await btn(z, 'Join the room').click(); await a.getByText('Tobi').first().waitFor(); await z.getByText('Ada').first().waitFor(); await a.waitForTimeout(700);
-    /* a bird is told apart by its first painted shape */
-    const birds = (p) => p.evaluate(() => [...document.querySelectorAll('svg')].map((s) => s.querySelector('path[stroke-width="4"]:not([stroke-dasharray])')?.getAttribute('d')?.slice(0, 9)).filter(Boolean));
-    for (const p of [a, z]) { const seen = await birds(p); assert(seen.includes('M12 98C8 ') && seen.includes('M14 98C16'), 'avatars missing: ' + seen); }
+    /* a character is told apart by its first painted shape */
+    const faces = (p) => p.evaluate(() => [...document.querySelectorAll('svg[viewBox="-1 -6 102 102"]')].map((s) => s.querySelector('path')?.getAttribute('d')?.slice(0, 12)));
+    for (const p of [a, z]) { const seen = await faces(p); assert(seen.includes('M50 3C23 3 9') && seen.includes('M50 80L20 66'), 'avatars missing: ' + seen); }
     await a.screenshot({ path: `${out}/lobby-desk.png` }); await z.screenshot({ path: `${out}/lobby-phone.png` });
     await btn(z, 'Show QR code').click(); await z.waitForTimeout(500); await z.screenshot({ path: `${out}/drawer.png` });
-    const t = await z.getByText('Scan to join').boundingBox(); const cdp = await z.context().newCDPSession(z), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y == null ? [] : [{ x: t.x + 60, y }] }); await touch('touchStart', t.y + 10); for (let d = 20; d < 260; d += 24) { await touch('touchMove', t.y + d); await z.waitForTimeout(16); } await touch('touchEnd'); await z.waitForTimeout(600); assert.equal(await z.getByText('Scan to join').count(), 0, 'drag did not close the drawer');
+    const t = await z.getByText(/^Scan to join \w+$/).boundingBox(); const cdp = await z.context().newCDPSession(z), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y == null ? [] : [{ x: t.x + 60, y }] }); await touch('touchStart', t.y + 10); for (let d = 20; d < 260; d += 24) { await touch('touchMove', t.y + d); await z.waitForTimeout(16); } await touch('touchEnd'); await z.waitForTimeout(600); assert.equal(await z.getByText(/^Scan to join \w+$/).count(), 0, 'drag did not close the drawer');
     await btn(a, 'Rules').click(); await a.waitForTimeout(400); await a.screenshot({ path: `${out}/rules.png` }); await a.keyboard.press('Escape'); await a.waitForTimeout(500); assert.equal(await a.getByText('Room rules').count(), 0, 'Escape did not close the drawer');
     await btn(a, /^Start with/).click(); await a.waitForTimeout(5000); await a.screenshot({ path: `${out}/turn-desk.png` }); await z.screenshot({ path: `${out}/turn-phone.png` });
     console.log('ok', errs);

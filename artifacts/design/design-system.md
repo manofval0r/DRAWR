@@ -16,7 +16,7 @@ App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web,
 | Rivalry | You and your rival stand on opposite sides, each with score, place and clover. Live typing shows above each head. Everyone else is in a ranked list (wide) or a strip (phones). |
 | Winning | Most points wins. Results are a climb: everyone stands as high as their score, with the gap to the winner. Last standing is an award. |
 | Lives | Three clover leaves to start, up to five earned. A lost leaf stays as a dashed outline, so the loss is visible. |
-| Friends | Players are the Flock: ten birds in profile, so two rivals face each other beak to beak. |
+| Friends | Players are Visors: masked characters with one lit slit, mirrored so two rivals face off. |
 | Category mix | The sky splits into one slice per picked topic, in that topic's own colour (`CAT_COLOR`). |
 
 If an element does not explain a mechanic or let the player act, it goes.
@@ -67,10 +67,10 @@ The pointier the rarer. Marks always have an ink outline (white on dark), so the
 |---|---|---|---|
 | Press | Scale .94, 120 ms | Soft tick | Light |
 | Your turn starts | Ground turns hot, 450 ms; screen settles from 1.03 | Three rising notes | Double |
-| Turn change | The next player's bird charges across in their own colour with their name, and drags the new turn in behind it. You come from the left, rivals from the right. 820 ms, after the answer has had its moment; typing works all the while | None | None |
+| Turn change | The next player charges across in their own colour with their name, and drags the new turn in behind it. You come from the left, rivals from the right. 820 ms, after the answer has had its moment; typing works all the while | None | None |
 | Last 12 s | Each beat sends a ring out of the hill, floods the sky red and swells the number and question. Beat gap 1,050 ms down to 350 ms, flood up to 60% | Low double thump, louder | Each beat |
 | Last 10 s: warning | The number turns coral, grows, and every new second slams in from 1.45 times its size | Low double thump | Each beat |
-| Last 5 s: critical | Deep red number up to 1.9 times its size on each slam; other answers clear away; both birds look worried | Same | Double beat |
+| Last 5 s: critical | Deep red number up to 1.9 times its size on each slam; other answers clear away; both visors narrow | Same | Double beat |
 | Answer accepted | Mark hops band by band, about 250 ms each; word and shape change on each hop | One note per band, rising | Stronger per band |
 | Drawn Once | Burst, then the sky goes dark | Chord | Long pattern |
 | Rejected | Input shakes, strip names the reason | Low buzz | Triple |
@@ -111,11 +111,13 @@ The layout is computed from the bottom up: dock height sets the horizon, fitted 
 | Rejected answer | The reason shows above the input (in the header when short), and Send never moves. "Count it?" is in the demo only; the app needs a server endpoint for it |
 | Colour-blind play | Shape, word, points and distance all carry the tier |
 
-## The Flock
+## Visors
 
-Ten birds, drawn once in `src/far/birds.ts` as plain shapes. Rules for a new one: a different outline at 28 px (beak plus crest), one body colour from `PLAYER_COLORS`, one darker shade, a 4 unit ink outline, cut flat by the ground. No smiles and no wide round stares: these are rivals, not nursery animals. Four moods: calm (each bird has its own heavy eyelid, from bored to fierce), pleased (narrowed eyes), worried (small pupil, raised brow), out (grey, crossed eyes). The other two directions tried are in `characters/directions.html`.
+Ten masked characters, drawn once in `src/far/visors.ts` as flat planes. Rules for a new one: no outline, no face, light from the left, its own silhouette at 28 px, one podium colour that ink reads on, and one lit slit. All ten in every state: `characters/visors.png`.
 
-You choose your bird in settings or on your profile. The owl and the cardinal belong to the bots Valor and Loki, so you choose from eight. Nobody shares one in a room: whoever joined first keeps their pick, the next player gets the next free bird, and every phone works out the same answer.
+The slit is how they act. It breathes while that player is up, flashes with every letter typed, stutters when a leaf goes, narrows in the last seconds, flares on a win or a good answer, and is dark when they are out. Rivals are mirrored, so they face off.
+
+The Knight is Valor and the Trickster is Loki; players choose from the other eight. Nobody shares one in a room: whoever joined first keeps their pick, the next player gets the next free one, and every phone works out the same answer. The styles that were not chosen are in `characters/round3.html` and `characters/directions.html`.
 
 ## Drawers and lists
 
@@ -148,4 +150,8 @@ The game's own keys are the default. The keyboard key on them hands over to the 
 
 ## Brand images
 
-App icon, splash, favicon and link preview are drawn by `brand/make.mjs` from the same bird paths the app uses. The mark is the kingfisher on yellow: the clearest outline at 48 px, and not a bot character. Run it again after changing a bird. The visible name is Waywarrd, with two r's.
+App icon, splash, favicon and link preview are drawn by `brand/make.mjs` from the same shapes the app uses. The mark is the Racer on yellow: one lit slit, readable at 48 px, and not a bot character. Run it again after changing a character. The visible name is Waywarrd, with two r's.
+
+## Joining by QR
+
+The room's QR code sits in the lobby sky above the typed code, on any screen with room for it; elsewhere it is one tap away. The app scans it from "Join a room"; only our own links and bare codes are accepted. On the web, the phone's own camera opens the link.

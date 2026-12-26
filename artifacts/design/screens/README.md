@@ -11,6 +11,7 @@ From the web build. `port` is a phone upright, `land` a phone sideways, `desk` a
 | Categories, room options | `port-categories`, `land-categories`, `desk-categories`, `port-options`, `land-options`, `desk-options` | Redesigned, checked |
 | Create pack | `port-create-pack`, `land-create-pack`, `desk-create-pack` | Redesigned, checked |
 | Lobby, room rules | `port-lobby`, `land-lobby`, `desk-lobby`, `room-rules` | Redesigned, played live on a local server |
+| Join a room | `port-join-drawer`, `land-join-drawer`, `desk-join-drawer` | Redesigned. The camera scanner exists only in the phone app and has not been run |
 | Join by link (`c/[code]`) | `port-join`, `land-join`, `desk-join` | Redesigned, checked |
 | Turn | `port-turn`, `land-turn`, `desk-turn`, `port-turn-last-seconds`, `desk-turn-last-seconds`, `turn-change-frames`, `port-turn-phone-keyboard`, `land-turn-phone-keyboard`, `port-turn-live`, `port-friend-turn-10-players`, `port-reveal`, `port-knocked-out`, `port-game-menu`, `land-game-menu`, `desk-game-menu` | Redesigned, played live on a local server |
 | Results | `port-results`, `land-results`, `port-results-10`, `desk-results-10`, `port-duel-results` | Redesigned, played live on a local server |
