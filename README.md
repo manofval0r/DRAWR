@@ -1,4 +1,4 @@
-# Deepcut
+# Waywarrd
 
 A tabletop classroom word and trivia game for mobile (2 to 10 players in multiplayer Circles, plus Solo "After Hours"), built with React Native + Expo SDK 58, `pnpm` workspaces, and Cloudflare Workers + Durable Objects.
 
@@ -15,7 +15,7 @@ A tabletop classroom word and trivia game for mobile (2 to 10 players in multipl
 ## Monorepo structure
 
 ```text
-drawr/
+waywarrd/
 ├── artifacts/           # Product plan (DRAWR_PLAN.md) and design mockups
 ├── references/          # Reference drops
 ├── packages/shared/     # Rules engine, rarity, Ola Elo, Solo engine, 7 category packs, tests
