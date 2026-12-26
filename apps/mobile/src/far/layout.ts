@@ -81,14 +81,14 @@ export function computeSky(p: SkyInput) {
   const kind = kindOf(p.W, p.H), FW = p.W - p.panel, il = p.insets.left, ir = p.side ? 0 : p.insets.right;
   const oy = p.H - p.dock, ox = il + (FW - il - ir) / 2, topB = p.insets.top + (kind === 'wide' ? 66 : 52) + (p.headroom ?? 0), sky = Math.max(60, oy - topB);
   const usable = FW - il - ir - 16, slot = p.crowdSlots ? Math.min(usable / p.crowdSlots, kind === 'wide' ? 150 : 108) : 0;
-  const head = p.crowd ? Math.min(kind === 'wide' ? 116 : kind === 'short' ? 44 : 64, slot - 3, sky * 0.2) : 0;
+  const head = p.crowd ? Math.min(kind === 'wide' ? 140 : kind === 'short' ? 46 : 66, slot - 3, sky * 0.26) : 0;
   const tiny = kind === 'tall' && sky < 330;
   const dial = p.sun ? Math.round(kind === 'wide' ? Math.min(150, sky * 0.22) : kind === 'short' ? 54 : tiny ? 58 : 92) : 0, track = dial ? dial + 10 : 0;
   /* the two rivals: a row under the question when tall, a column each side otherwise */
   const hero = !p.duel ? 0 : Math.round(kind === 'wide' ? Math.min(190, sky * 0.3) : kind === 'short' ? 62 : tiny ? 50 : 74), wing = !p.duel ? 0 : kind === 'wide' ? Math.max(230, FW * 0.19) : kind === 'short' ? 128 : 0, row = p.duel && kind === 'tall' ? hero + (tiny ? 8 : 38) : 0;
   const hw = Math.min(FW - il - ir - 32 - wing * 2, kind === 'wide' ? 860 : kind === 'short' ? 640 : 600);
   const rest = p.before + p.after + (row || (head ? (head + 24) * (p.crowdRows ?? 1) - 14 : 6));
-  const fit = fitText(p.title, hw, Math.max(22, sky * p.share - rest - (p.duel ? 0 : track * 0.5)), Math.min(p.max, kind === 'short' ? 44 : kind === 'tall' ? 76 : 180), kind === 'short' ? 3 : 6);
+  const fit = fitText(p.title, hw, Math.max(22, Math.min(sky - track - rest, sky * p.share - rest - (p.duel ? 0 : track * 0.5))), Math.min(p.max, kind === 'short' ? 44 : kind === 'tall' ? 76 : 180), kind === 'short' ? 4 : 6);
   const hh = Math.min(fit.height + rest, sky - track), ry0 = Math.min(hh + (kind === 'wide' ? 34 : 16), Math.max(hh, sky - track - 10)), rx0 = Math.max(hw * 0.5 + 30, FW * (kind === 'wide' ? 0.36 : 0.56));
   const step = Math.max(6, (sky - ry0 - track + (kind === 'wide' ? 40 : 16)) / 5), stepx = Math.max(step * 1.35, FW * 0.07);
   const wide = Math.max(fit.width, p.before ? hw : 0); // art above the question counts as part of it
@@ -116,7 +116,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
   if (s.dial) { const [x, y] = dialAt(s), o = s.dial * 0.62; boxes.push([x - o, y - o, x + o, y + o]); }
   if (s.hero && s.wing) { const w = s.wing + 6, h = s.hero * 1.95; boxes.push([0, s.oy - h, s.il + w, s.oy], [s.FW - s.ir - w, s.kind === 'wide' ? 0 : s.oy - h, s.FW, s.oy]); }
   if (ladder && s.step >= 14) TIER_ORDER.forEach((tier, i) => {
-    const { rx, ry } = lane(s, i), px = wide ? 15 : 13, mk = wide ? 18 : 14, label = `${TIERS[tier].label} +${TIERS[tier].pts}`, w = mk + 7 + textWidth(label, F.bold, px);
+    const { rx, ry } = lane(s, i), px = s.dial ? (wide ? 22 : small ? 14 : 16) : wide ? 17 : 13, mk = px + 3, label = `${TIERS[tier].label} +${TIERS[tier].pts}`, w = mk + 7 + textWidth(label, F.bold, px);
     const x = Math.max(wide ? lo + 18 : lo, s.ox - rx * 0.97), u = (x + w / 2 - s.ox) / rx;
     if (Math.abs(u) >= 1) return;
     const y = s.oy - ry * Math.sqrt(1 - u * u), b: Box = [x, y - 10, x + w + 4, y + 10];
@@ -128,7 +128,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
   const who = (m: SkyMark) => (m.i == null ? 0 : mk + 4), rows = s.step > bh * 4 ? [-0.22, 0.22, 0] : [0], strip = s.kind === 'short' && s.dial > 0;
   let sx = lo + 8;
   [...marks].reverse().forEach((m, n) => {
-    const label = clip(m.word, F.bold, px, wide ? 280 : 170), w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
+    const label = `${clip(m.word, F.bold, px, wide ? 300 : 165)} +${TIERS[m.tier].pts}`, w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
     const put = (x: number, y: number) => out.push({ i: m.i, id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
     if (strip && s.dial) { const [dx] = dialAt(s), half = s.dial * 0.75; if (sx + w > dx - half && sx < dx + half) sx = dx + half; } // step over the clock
     if (strip) { if (more || sx + w > hi - 76) more++; else { put(sx, s.topB + 9); sx += w + 14; } return; }

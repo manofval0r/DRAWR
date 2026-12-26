@@ -136,7 +136,7 @@ export function Stage(p: StageProps) {
       {clock && s.dial ? <View pointerEvents="none" style={{ position: 'absolute', left: dialAt(s)[0] - s.dial / 2, top: dialAt(s)[1] - s.dial / 2 }}><Dial size={s.dial} f={clock.f} secs={clock.secs} beat={clock.beat} mine={Boolean(hot)} /></View> : null}
       {p.duel?.me ? <RivalSide r={p.duel.me} s={s} dark={dark} worried={clock?.last && hot} /> : null}
       {p.duel?.foe ? <RivalSide r={p.duel.foe} s={s} dark={dark} worried={!hot && clock != null && clock.secs <= 5} /> : null}
-      {p.duel && s.kind === 'wide' && p.duel.others.length ? <View pointerEvents="none" style={{ position: 'absolute', right: s.ir + 30, top: s.topB + 14 }}><Others column list={p.duel.others} w={s.wing + 10} fg={fg} /></View> : null}
+      {p.duel && s.kind === 'wide' && p.duel.others.length ? <View pointerEvents="none" style={{ position: 'absolute', right: s.ir + 30, top: s.topB + 14 }}><Others column list={p.duel.others} w={s.wing + 24} room={s.oy - s.topB - 14 - s.hero - 190} fg={fg} /></View> : null}
       {p.top}{p.over}
     </View>
   );

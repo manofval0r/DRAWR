@@ -18,6 +18,7 @@ describe('Far Field layout', () => {
       const s = computeSky({ W, H, insets: { top, right: side, bottom: 0, left: side }, fs, side: false, panel: 0, dock: typing ? 168 : kind === 'wide' ? 120 : 320, title, max: 84, share: typing ? 0.66 : 0.58, before: 0, after: 0, crowd: 0, crowdSlots: 0, duel: true, sun: true });
       expect(s.fit.width).toBeLessThanOrEqual(s.hw + 1);
       expect(s.oy - s.hh).toBeGreaterThanOrEqual(s.topB);
+      expect(s.fit.height).toBeLessThanOrEqual(s.hh + 1);
       const [x, y] = dialAt(s), r = s.dial / 2;
       expect(Math.abs(x - W / 2)).toBeLessThan(1);
       if (H > 600) expect(y + r).toBeLessThanOrEqual(s.oy - s.hh + 1);
