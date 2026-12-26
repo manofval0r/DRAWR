@@ -117,7 +117,7 @@ export function Clue({ clue, slim }: { clue: VisualClue; slim: boolean }) {
   return (
     <View accessible accessibilityLabel={`Picture clue: ${clue.hint}`} style={{ height: clueH(slim) - 6, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, maxWidth: '100%' }}>
       <AnimalSilhouetteSvg iconId={clue.iconId} size={slim ? 24 : 40} />
-      <T s={slim ? 14 : 15} lh={slim ? 15 : 18} f={slim ? F.thin : F.bold} c={C.paper} numberOfLines={2} style={{ flexShrink: 1 }}>{clue.hint}</T>
+      <T s={slim ? 14 : 15} lh={slim ? 14 : 18} f={slim ? F.thin : F.bold} c={C.paper} numberOfLines={2} style={{ flexShrink: 1 }}>{clue.hint}</T>
     </View>
   );
 }
