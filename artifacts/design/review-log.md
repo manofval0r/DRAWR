@@ -18,4 +18,16 @@ After round 4 the two phone defects were fixed (the title shrinks so the answers
 
 Relayed by the supervisor session: aesthetics 7/10, usability 4/10. The owner's own comments on the demo said it was too small, the rankings made no sense, the players looked like a team, the clovers and leaderboard were weak, space was wasted, the clock lacked urgency, and opponents should stand on opposing sides.
 
-What changed: you and your rival stand on opposite sides with large scores and clovers; live typing shows above each head; the clock has three stages; the rarity ladder shows only when an answer scores; results are a full-screen climb; ten redesigned characters; topics own their colours; solo offers your past self, Valor or Loki; Same Prompt, room rules, bot levels, predictions and votes have screens. The demo now runs the app's own components. No critic has scored this version yet.
+What changed: you and your rival stand on opposite sides with large scores and clovers; live typing shows above each head; the clock has three stages; the rarity ladder shows only when an answer scores; results are a full-screen climb; ten redesigned characters; topics own their colours; solo offers your past self, Valor or Loki; Same Prompt, room rules, bot levels, predictions and votes have screens. The demo now runs the app's own components. The owner has not scored this version yet.
+
+A critic then scored this version using the owner's list as the criteria.
+
+| Round | Critic | Main reasons |
+|---|---|---|
+| 5 | 7.3 | First score against the owner's list. Crowded landscape results, small clovers, a rank list over the rival on desktop. |
+| 6 | 8.1 | Those were mostly fixed. Left: missing gaps to the winner and a weak landscape headline on results. |
+| 7 (last) | 8.3 | Passes: rivals, clock, typing above heads, results, characters, selected states. Partly: clovers in the small strips, the amount of plain sky on the lobby, daily and progress screens, a faint ladder, long answers and names cut short on small screens. |
+
+The target was above 8.2, so it is met by a small margin. The critic saw still pictures only, not motion, sound or touch.
+
+After round 7 only wording changed: "How to play" no longer calls the clock a sun.

@@ -118,7 +118,7 @@ export function PlayView(p: PlayProps) {
     <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 84 : split ? 3 : 56), left: 12 + insets.left, right: 12 + insets.right, alignItems: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.paper, borderRadius: 28, paddingVertical: split ? 2 : 9, paddingLeft: 14, paddingRight: 18, maxWidth: 520, borderWidth: 3, borderColor: C.ink }}>
         {out ? <Clover leaves={Number(/(\d) left$/.exec(out)?.[1] ?? p.lives)} size={split ? 30 : 44} /> : null}
-        <View style={{ flexShrink: 1 }}><T s={split ? 17 : 21} lh={split ? 20 : 25} f={F.reg} numberOfLines={1}>{out ? 'The sun set' : p.banner}</T>{out ? <T s={16} lh={19} f={F.bold} numberOfLines={2}>{out}</T> : null}</View>
+        <View style={{ flexShrink: 1 }}><T s={split ? 17 : 21} lh={split ? 20 : 25} f={F.reg} numberOfLines={1}>{out ? 'Time’s up' : p.banner}</T>{out ? <T s={16} lh={19} f={F.bold} numberOfLines={2}>{out}</T> : null}</View>
       </View>
     </View>
   ) : null;
@@ -148,8 +148,8 @@ export function ScoreSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Rarer answers fly further" onClose={onClose} foot={<Btn label="Got it" fs={fs} onPress={onClose} />}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
-      <T s={16 * fs}>The sun is your clock. The most points wins. If the sun sets before you answer, you lose a clover leaf; lose them all and you’re out. The last one standing earns an award.</T>
-      <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Leaders get 3 extra seconds. On your last leaf the sun waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>
+      <T s={16 * fs}>The most points wins. If the clock runs out before you answer, you lose a clover leaf; lose them all and you’re out. The last one standing earns an award.</T>
+      <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Leaders get 3 extra seconds. On your last leaf the clock waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>
     </Sheet>
   );
 }
