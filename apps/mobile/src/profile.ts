@@ -1,4 +1,4 @@
-import { DEFAULT_STARTING_VP, MASCOTS, VP_FLOOR, type MascotId } from '@deepcut/shared';
+import { DEFAULT_STARTING_VP, PLAYER_MASCOTS, VP_FLOOR, type MascotId } from '@deepcut/shared';
 
 export { DEFAULT_STARTING_VP };
 
@@ -32,7 +32,7 @@ export function createDefaultProfile(seed = Date.now()): GuestProfile {
   return {
     playerId: `guest_${seed.toString(36)}_${suffix}`,
     username: `Desk_${suffix}`,
-    mascot: MASCOTS[Math.abs(seed) % MASCOTS.length]!,
+    mascot: PLAYER_MASCOTS[Math.abs(seed) % PLAYER_MASCOTS.length]!,
     ola: DEFAULT_STARTING_VP,
     writeKey: createWriteKey(),
   };
@@ -50,7 +50,7 @@ function parseGuestProfileJson(raw: string): GuestProfile | null {
       return {
         playerId: parsed.playerId,
         username: sanitizeUsername(parsed.username),
-        mascot: MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
+        mascot: PLAYER_MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
         ola:
           typeof parsed.ola === 'number' && parsed.ola >= VP_FLOOR
             ? parsed.ola

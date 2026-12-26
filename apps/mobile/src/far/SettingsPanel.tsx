@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { MASCOTS } from '@deepcut/shared';
+import { BOT_MASCOTS, MASCOTS } from '@deepcut/shared';
 import { setHapticsEnabled } from '../haptics';
 import { setReduceMotion } from '../motion';
 import { INITIAL_OTA_STATE, applyDownloadedUpdate, checkAndFetchOtaUpdate, getOtaMetadata, type OtaUpdateState } from '../ota-updates';
@@ -16,12 +16,12 @@ import { H } from './Page';
 import { C, F } from './tokens';
 import { Btn, Row, Sheet, T, Tap, Toggle, useScreen } from './ui';
 
-/** Pick a character. Ten of them, two rows of five. */
+/** Pick a character. Eight, in two rows; the owl and the cardinal belong to the bots. */
 export function BirdPicker({ value, onPick }: { value: number; onPick: (i: number) => void }) {
-  const [w, setW] = useState(0), size = Math.min(92, Math.floor((w - 32) / 5));
+  const [w, setW] = useState(0), size = Math.min(96, Math.floor((w - 24) / 4));
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Your character" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 2 * 48 + 8 }}>
-      {w ? BIRDS.map((b, i) => <Tap key={b.id} accessibilityRole="radio" accessibilityLabel={b.name} accessibilityState={{ checked: i === value }} onPress={() => onPick(i)} style={{ width: size }}><Portrait i={i} size={size} on={i === value} /></Tap>) : null}
+      {w ? BIRDS.map((b, i) => BOT_MASCOTS.includes(b.id) ? null : <Tap key={b.id} accessibilityRole="radio" accessibilityLabel={b.name} accessibilityState={{ checked: i === value }} onPress={() => onPick(i)} style={{ width: size }}><Portrait i={i} size={size} on={i === value} /></Tap>) : null}
     </View>
   );
 }

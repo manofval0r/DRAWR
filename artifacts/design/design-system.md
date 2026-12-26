@@ -115,7 +115,7 @@ The layout is computed from the bottom up: dock height sets the horizon, fitted 
 
 Ten birds, drawn once in `src/far/birds.ts` as plain shapes. Rules for a new one: a different outline at 28 px (beak plus crest), one body colour from `PLAYER_COLORS`, one darker shade, a 4 unit ink outline, cut flat by the ground. No smiles and no wide round stares: these are rivals, not nursery animals. Four moods: calm (each bird has its own heavy eyelid, from bored to fierce), pleased (narrowed eyes), worried (small pupil, raised brow), out (grey, crossed eyes). The other two directions tried are in `characters/directions.html`.
 
-You choose your bird in settings or on your profile. Nobody shares one in a room: whoever joined first keeps their pick, the next player gets the next free bird, and every phone works out the same answer.
+You choose your bird in settings or on your profile. The owl and the cardinal belong to the bots Valor and Loki, so you choose from eight. Nobody shares one in a room: whoever joined first keeps their pick, the next player gets the next free bird, and every phone works out the same answer.
 
 ## Drawers and lists
 
