@@ -39,7 +39,7 @@ export function Field(p: React.ComponentProps<typeof TextInput>) {
 
 export function HomeView(p: HomeViewProps) {
   const router = useRouter(), panel = usePanel(), { fs, kind } = panel;
-  const [view, setView] = useState<'home' | 'room' | 'solo'>(p.start ?? 'home'), [sheet, setSheet] = useState<'menu' | 'join' | 'scan' | 'score' | 'opts' | 'rooms' | null>(null);
+  const [view, setView] = useState<'home' | 'room' | 'solo'>(p.start ?? 'home'), [sheet, setSheet] = useState<'menu' | 'join' | 'score' | 'opts' | 'rooms' | null>(null);
   const go = (href: string) => { setSheet(null); router.push(href as Href); }, shut = () => setSheet(null);
   const all = () => p.onSetSelectedCats(p.selectedCats.length === CAT_ORDER.length ? p.selectedCats.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   const sheets = (
@@ -49,11 +49,10 @@ export function HomeView(p: HomeViewProps) {
         <View>{MENU.map(([l, d, h, art]) => <Item key={h} art={art(p.avatar ?? 0)} title={l} meta={d} onPress={() => go(h)} />)}
           <Item art={<Icon name="help" size={34} />} title="How to play" onPress={() => setSheet('score')} /><Item art={<Icon name="tune" size={34} />} title="Settings" onPress={() => { shut(); p.onOpenSettings(); }} /></View></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={shut} /> : null}
-      {sheet === 'join' ? <Sheet title="Join a room" onClose={shut}>{canScan ? <Item art={<Icon name="scan" size={38} />} title="Scan a QR code" meta="Point your camera at a friend’s lobby" onPress={() => setSheet('scan')} /> : null}
+      {sheet === 'join' ? <Sheet title="Join a room" onClose={shut}>{canScan ? <Scan onCode={(code) => { shut(); p.onScanCode(code); }} /> : null}
         <T s={16 * fs}>{canScan ? 'Or type the code on their screen.' : 'Type the code on your friend’s screen, or scan their QR code with your phone’s camera.'}</T>
         <Field value={p.joinCode} onChangeText={(t) => p.onChangeJoinCode(t.toUpperCase())} autoFocus={!canScan} autoCapitalize="characters" maxLength={8} placeholder="Room code" accessibilityLabel="Room code" returnKeyType="go" onSubmitEditing={() => { if (p.joinCode.trim().length >= 4) { shut(); p.onJoinCode(); } }} />
         <Btn fs={fs} label="Join" disabled={p.joinCode.trim().length < 4} onPress={() => { shut(); p.onJoinCode(); }} /></Sheet> : null}
-      {sheet === 'scan' ? <Scan onClose={shut} onType={() => setSheet('join')} onCode={(code) => { shut(); p.onScanCode(code); }} /> : null}
       {sheet === 'rooms' ? <Sheet title="Open rooms" onClose={shut}><View>{p.publicCircles.map((c) => <Item key={c.code} title={c.title || c.code} meta={`${c.playerCount} of ${c.maxPlayers} players`} onPress={() => go(`/c/${c.code}`)} />)}</View></Sheet> : null}
       {sheet === 'opts' ? <Sheet title="Room options" onClose={shut}>
         <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ['same_prompt', 'Everyone at once']]} onPick={p.onSetMode} />

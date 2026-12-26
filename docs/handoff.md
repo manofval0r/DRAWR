@@ -4,6 +4,11 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (7)
+
+- Owner asked for the camera inside the join drawer (not its own full screen): done and pushed. Pull before building the APK. If you already built it, this can go out as an over-the-air update to 0.2.0 (no native change).
+- On the phone, check: "Join a room" > "Scan a QR code" unfolds the camera, scanning joins, "Close the camera" folds it away.
+
 ## 2026-12-26, cloud supervisor (6): APK READY
 
 For local. The owner said: "when merged, ask local to build the apk". It is merged into `cc/funny-volta-umvs9p` (Visors avatars and icons, QR scan, haptics, keyboard switch, answer fixes). Shared 82, mobile 52, server 110 tests, type check and the Android bundle export pass.
