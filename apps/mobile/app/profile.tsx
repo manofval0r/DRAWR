@@ -12,7 +12,7 @@ import {
 import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ALL_QUESTION_PACKS, DEFAULT_STARTING_VP, getOlaRankProgress, resolveRarityTier } from '@deepcut/shared';
-import { hapticSelect } from '../src/haptics';
+
 import {
   loadMatchHistory,
   summarizeMatchHistory,
@@ -60,7 +60,6 @@ export default function StudentDossierScreen() {
   }, [navigateBack]);
 
   const shareCard = async () => {
-    hapticSelect();
     await Share.share({
       message: [
         `Waywarrd | ${profile?.username ?? 'Player'}`,

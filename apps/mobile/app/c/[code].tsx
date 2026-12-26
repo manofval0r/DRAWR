@@ -10,8 +10,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
-import { hapticImpact, hapticSelect } from '../../src/haptics';
+
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../../src/profile';
 
 export default function InstantWebJoinGateScreen() {
@@ -42,7 +41,6 @@ export default function InstantWebJoinGateScreen() {
   };
 
   const handleSitDown = async () => {
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     await persistNameIfNeeded();
     router.replace({
       pathname: '/circle/[code]',
@@ -51,7 +49,6 @@ export default function InstantWebJoinGateScreen() {
   };
 
   const handleSpectate = async () => {
-    hapticSelect();
     await persistNameIfNeeded();
     router.replace({
       pathname: '/circle/[code]',
@@ -60,7 +57,6 @@ export default function InstantWebJoinGateScreen() {
   };
 
   const handleOpenProjector = () => {
-    hapticSelect();
     router.replace({
       pathname: '/circle/[code]',
       params: { code: roomCode, projector: '1', spectate: '1' },

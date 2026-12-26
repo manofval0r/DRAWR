@@ -12,7 +12,7 @@ import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DailyLeaderboardEntry, DailyStreakState, GlobalOlaEntry } from '@deepcut/shared';
 import { EMPTY_DAILY_STREAK, getEffectiveDailyStreak, getOlaRank } from '@deepcut/shared';
-import { hapticSelect } from '../src/haptics';
+
 import { loadGuestProfile, type GuestProfile } from '../src/profile';
 import { loadDailyStreak } from '../src/progress-store';
 import { fetchDailyLeaderboard, fetchGlobalOlaLeaderboard } from '../src/server-client';
@@ -82,7 +82,6 @@ export default function DailyLeaderboardScreen() {
   const challengeEntry = myDailyEntry ?? entries[0] ?? null;
 
   const handleShareChallenge = async (entry: DailyLeaderboardEntry) => {
-    hapticSelect();
     const challengeUrl = buildGhostChallengeUrl({
       dateKey: selectedDateKey,
       targetScore: Math.max(1, entry.score),
@@ -103,7 +102,6 @@ export default function DailyLeaderboardScreen() {
   };
 
   const handlePlaySelectedDaily = () => {
-    hapticSelect();
     router.push({
       pathname: '/solo',
       params: { mode: 'daily', date: selectedDateKey },

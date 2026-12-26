@@ -7,11 +7,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import {
   type CategoryId,
 } from '@deepcut/shared';
-import { hapticImpact, hapticSelect } from '../src/haptics';
+
 import { CATEGORY_META } from '../src/theme';
 
 
@@ -67,7 +66,6 @@ export default function CategoryGalleryScreen() {
 
 
   const handleToggle = (cat: CategoryId) => {
-    hapticSelect();
     setFocused(cat);
     setSelected((prev) => {
       if (prev.includes(cat)) {
@@ -78,7 +76,6 @@ export default function CategoryGalleryScreen() {
   };
 
   const handleLaunch = () => {
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     const catsParam = selected.join(',');
     if (target === 'solo') {
       router.replace({ pathname: '/solo', params: { cats: catsParam } });
