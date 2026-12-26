@@ -59,7 +59,7 @@ const Bands = React.memo(function Bands({ s, dark, cap }: { s: Sky; dark?: boole
 
 const Labels = React.memo(function Labels({ items, dark, only, chip }: { items: Placed[]; dark?: boolean; /** Over the clock, answers sit on a light patch. */ chip?: boolean; only?: RarityTier | null }) {
   return <>{items.map((m) => (
-    <View key={m.id} style={{ position: 'absolute', left: m.x - 5, top: m.y, width: m.w + 14, height: m.h, paddingLeft: 5, borderRadius: 14, backgroundColor: chip && !dark ? 'rgba(255,255,255,0.84)' : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: only && only !== m.tier ? 0.6 : 1 }}>
+    <View key={m.id} style={{ position: 'absolute', left: m.x - 5, top: m.y, width: m.w + 14, height: m.h, paddingLeft: 5, borderRadius: 14, backgroundColor: chip && !dark ? 'rgba(255,255,255,0.84)' : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: only && only !== m.tier ? 0.8 : 1 }}>
       {m.i != null ? <Head i={m.i} size={m.mark} /> : null}<Mark tier={m.tier} size={m.mark} inverse={dark} /><T s={m.px} f={F.bold} c={dark ? C.paper : C.ink} numberOfLines={1} style={{ flexShrink: 0 }}>{m.label}</T>
     </View>
   ))}</>;
@@ -107,8 +107,8 @@ export function Stage(p: StageProps) {
   const heat = clock ? Math.min(1, Math.max(0, (clock.f - 0.4) / 0.6)) : 0;
   let sweep = '';
   if (clock && !p.flash) { const an = Math.PI * (1 - Math.min(1, Math.max(0, clock.f))), R = s.W + s.H, hx = s.ox + R * Math.cos(an), hy = s.oy - R * Math.sin(an); sweep = `M${s.ox} ${s.oy}L${-R} ${s.oy}L${-R} ${-R}L${Math.max(hx, -R)} ${-R}L${hx} ${hy}z`; }
-  /* the last five seconds are for you and the clock; the taken list is still one tap away */
-  const alarm = Boolean(hot && clock?.last && !p.flash);
+  /* the last five seconds are for you and the clock, and a sideways phone has no room for both; the taken list is one tap away */
+  const alarm = Boolean(hot && clock && !p.flash && (clock.last || s.kind === 'short'));
   const seats = p.hideCrowd ? [] : p.seats ?? [], per = p.ghosts && s.kind !== 'wide' ? 5 : 10, slots = p.ghosts ? per : seats.length, up = (i: number) => Math.floor(i / per) * (s.head + 24), x0 = s.ox - (s.slot * slots) / 2, act = seats.findIndex((q) => q.active);
   return (
     <View style={{ flex: 1, backgroundColor: old.current, overflow: 'hidden' }}>

@@ -31,3 +31,14 @@ A critic then scored this version using the owner's list as the criteria.
 The target was above 8.2, so it is met by a small margin. The critic saw still pictures only, not motion, sound or touch.
 
 After round 7 only wording changed: "How to play" no longer calls the clock a sun.
+
+## Second owner review, on the live app
+
+New requests: no popup cards, drawers instead; characters redone (cooler, older, not smiley); the countdown back in the background with a much stronger pulse; a better turn change; a settings page with character, name and reduced motion; new music.
+
+| Round | Critic | Main reasons |
+|---|---|---|
+| 8, characters only | direction A picked | Flock 7, Cut Shapes 5, Expedition 5 (rounded averages). Ten drawing fixes listed and made. |
+| 9, drawers and first Flock | 7.6 | Drawers and settings pass. Lone Rules button, clipped focus ring, a wrapped option, wrapping titles. Fixed. |
+| 10, background countdown, turn change, heavier-lidded birds | 6.8 | A new critic marked every request "partly". Number ran into the scores, was buried when sideways, bird edges showed under the turn change, podium text cramped, guide too faint. Fixed after the score, not scored again. Still open: it finds outlined birds a little family-friendly, other players small on phones with 10 players, and the top of the lobby empty. |
+
