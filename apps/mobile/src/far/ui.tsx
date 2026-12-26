@@ -39,7 +39,7 @@ export function Tap({ children, style, onPress, quiet, ...p }: { children: React
   const flat = StyleSheet.flatten(style) ?? {};
   const { flex, flexGrow, flexShrink, flexBasis, width, position, left, right, top, bottom, alignSelf, ...inner } = flat;
   return (
-    <Pressable accessibilityRole="button" {...p} style={{ flex, flexGrow, flexShrink, flexBasis, width, position, left, right, top, bottom, alignSelf } as ViewStyle} onPressIn={() => to(0.94)} onPressOut={() => to(1)}
+    <Pressable accessibilityRole="button" {...p} aria-checked={p.accessibilityState?.checked} aria-selected={p.accessibilityState?.selected} style={{ flex, flexGrow, flexShrink, flexBasis, width, position, left, right, top, bottom, alignSelf } as ViewStyle} onPressIn={() => to(0.94)} onPressOut={() => to(1)}
       onPress={() => { if (!quiet) { hapticSelect(); playSound('key'); } onPress?.(); }}>
       <Animated.View style={[inner as ViewStyle, { transform: [{ scale: v }], width: '100%' }, flex != null && { flexGrow: 1 }]}>{children}</Animated.View>
     </Pressable>
@@ -105,7 +105,7 @@ export function Sheet({ title, onClose, children, foot, locked }: { title: strin
       <Animated.View accessibilityViewIsModal style={[{ position: 'absolute', right: 0, bottom: side ? 0 : lift, backgroundColor: C.paper, borderColor: C.ink, borderTopLeftRadius: 30, transform: [side ? { translateX: move } : { translateY: move }] },
         side ? { top: 0, width: far, borderLeftWidth: 3, borderBottomLeftRadius: 30, paddingTop: insets.top + (kind === 'wide' ? 22 : 8), paddingBottom: Math.max(insets.bottom, kind === 'wide' ? 24 : 10) + lift, paddingLeft: kind === 'wide' ? 28 : 18, paddingRight: insets.right + (kind === 'wide' ? 28 : 18) }
           : { left: 0, maxHeight: Math.min(H * 0.92, H - lift - insets.top - 8), borderTopWidth: 3, borderTopRightRadius: 30, paddingHorizontal: 18, paddingBottom: lift ? 12 : Math.max(insets.bottom, 18) }]}>
-        <View {...drag.panHandlers}>
+        <View {...drag.panHandlers} style={native ? undefined : ({ userSelect: 'none', touchAction: 'none' } as ViewStyle)}>
           {side ? null : <View style={{ alignSelf: 'center', width: 46, height: 5, borderRadius: 3, backgroundColor: '#C3C9D9', marginTop: 9 }} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54 }}><T s={(kind === 'wide' ? 26 : 24) * Math.min(fs, 1.2)} f={F.reg} accessibilityRole="header" style={{ flex: 1 }}>{title}</T>{locked ? null : <IconBtn name="close" label="Close" onPress={shut} on={false} />}</View>
         </View>
