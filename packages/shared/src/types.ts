@@ -48,13 +48,9 @@ export type RarityTier =
   | 'phantom'
   | 'drawn_once';
 
-export type MascotId =
-  | 'plane'
-  | 'owl'
-  | 'eraser'
-  | 'mug'
-  | 'cassette'
-  | 'mask';
+/** Which character a player picked. Some ids are older than the characters they now stand for. */
+export const MASCOTS = ['plane', 'mask', 'cassette', 'kingfisher', 'eraser', 'owl', 'toucan', 'peacock', 'mug', 'kiwi'] as const;
+export type MascotId = (typeof MASCOTS)[number];
 
 export type ReactionId = 'clap' | 'spark' | 'respect';
 

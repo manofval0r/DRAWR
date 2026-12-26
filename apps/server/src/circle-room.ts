@@ -21,6 +21,7 @@ import {
   type CategoryId,
   type CircleConfig,
   type LeaderboardEntry,
+  MASCOTS,
   type MascotId,
   type MatchWinners,
   type PlayerSeat,
@@ -181,13 +182,15 @@ export class CircleRoomEngine {
     now = Date.now(),
   ): { ok: boolean; role?: 'player' | 'spectator'; reason?: string } {
     const incomingVp = player.vp ?? player.ola;
+    // Comes straight off the socket and is sent to everyone in the room.
+    const mascot = MASCOTS.includes(player.mascot) ? player.mascot : MASCOTS[0];
     const existing = this.seats.find((s) => s.playerId === player.playerId);
     if (existing) {
       existing.connected = true;
       // A lone host who dropped had nobody to hand the room to.
       if (!this.hostId && !isBotId(existing.playerId)) this.hostId = existing.playerId;
       existing.username = player.username;
-      existing.mascot = player.mascot;
+      existing.mascot = mascot;
       if (incomingVp) {
         existing.vp = incomingVp;
         existing.ola = incomingVp;
@@ -218,7 +221,7 @@ export class CircleRoomEngine {
     const seat: PlayerSeat = {
       playerId: player.playerId,
       username: player.username,
-      mascot: player.mascot,
+      mascot,
       vp: rating,
       ola: rating,
       joinedAt: now,
@@ -404,7 +407,7 @@ export class CircleRoomEngine {
     const id = () => (n === 1 ? `bot_${level}` : `bot_${level}_${n}`);
     while (this.seats.some((s) => s.playerId === id())) n += 1;
     const name = n === 1 ? BOT_LEVELS[level].name : `${BOT_LEVELS[level].name} ${n}`;
-    const res = this.join({ playerId: id(), username: name, mascot: level === 'loki' ? 'mask' : 'owl' }, now);
+    const res = this.join({ playerId: id(), username: name, mascot: level === 'loki' ? 'mask' : level === 'rookie' ? 'kiwi' : 'owl' }, now);
     return { ok: res.ok, reason: res.reason };
   }
 

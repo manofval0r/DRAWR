@@ -1,4 +1,4 @@
-import { DEFAULT_STARTING_VP, VP_FLOOR, type MascotId } from '@deepcut/shared';
+import { DEFAULT_STARTING_VP, MASCOTS, VP_FLOOR, type MascotId } from '@deepcut/shared';
 
 export { DEFAULT_STARTING_VP };
 
@@ -22,15 +22,6 @@ function createWriteKey(): string {
 
 export const PROFILE_STORAGE_KEY = 'deepcut.guest_profile.v1';
 
-export const AVAILABLE_MASCOTS: readonly MascotId[] = [
-  'plane',
-  'owl',
-  'eraser',
-  'mug',
-  'cassette',
-  'mask',
-] as const;
-
 export function sanitizeUsername(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 16);
   return cleaned || 'DeskPlayer';
@@ -41,7 +32,7 @@ export function createDefaultProfile(seed = Date.now()): GuestProfile {
   return {
     playerId: `guest_${seed.toString(36)}_${suffix}`,
     username: `Desk_${suffix}`,
-    mascot: 'plane',
+    mascot: MASCOTS[Math.abs(seed) % MASCOTS.length]!,
     ola: DEFAULT_STARTING_VP,
     writeKey: createWriteKey(),
   };
@@ -59,7 +50,7 @@ function parseGuestProfileJson(raw: string): GuestProfile | null {
       return {
         playerId: parsed.playerId,
         username: sanitizeUsername(parsed.username),
-        mascot: AVAILABLE_MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
+        mascot: MASCOTS.includes(parsed.mascot) ? parsed.mascot : 'plane',
         ola:
           typeof parsed.ola === 'number' && parsed.ola >= VP_FLOOR
             ? parsed.ola

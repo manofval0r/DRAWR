@@ -94,3 +94,12 @@ describe('game rules', () => {
     expect([...second].filter((id) => first.has(id))).toEqual([]);
   });
 });
+
+describe('avatar', () => {
+  it('replaces a value that is not a known character before anyone sees it', () => {
+    const engine = room(0);
+    engine.join({ playerId: 'x', username: 'X', mascot: '<script>' as never });
+    engine.join({ playerId: 'y', username: 'Y', mascot: 'kiwi' });
+    expect(engine.getSnapshot().seats.map((s) => s.mascot)).toEqual(['plane', 'kiwi']);
+  });
+});
