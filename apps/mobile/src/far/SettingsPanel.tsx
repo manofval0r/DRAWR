@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BOT_MASCOTS, MASCOTS } from '@deepcut/shared';
-import { setHapticsEnabled } from '../haptics';
+import { haptic, setHapticsEnabled } from '../haptics';
 import { setReduceMotion } from '../motion';
 import { INITIAL_OTA_STATE, applyDownloadedUpdate, checkAndFetchOtaUpdate, getOtaMetadata, type OtaUpdateState } from '../ota-updates';
 import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../profile';
@@ -61,6 +61,7 @@ export function SettingsPanel({ onSaved }: { onSaved?: (p: GuestProfile) => void
     const x = await saveSettings(AsyncStorage, patch); setS(x);
     setHapticsEnabled(x.hapticsEnabled); setSoundEnabled(x.soundEnabled); setBgmEnabled(x.bgmEnabled); setBgmTrack(x.bgmTrack); setReduceMotion(x.reduceMotion);
     if (patch.soundEnabled) playSound('accept');
+    if (patch.hapticsEnabled) haptic('turn');
     if (patch.soundEnabled === false || patch.bgmEnabled === false) stopBgm(); else if ((patch.bgmEnabled || patch.bgmTrack || patch.soundEnabled) && x.bgmEnabled && x.soundEnabled) startBgm(x.bgmTrack);
     if (patch.serverHost) { setHost(x.serverHost); probe(x.serverHost); }
   };
@@ -78,7 +79,7 @@ export function SettingsPanel({ onSaved }: { onSaved?: (p: GuestProfile) => void
       </View>
       {s.bgmEnabled && s.soundEnabled ? <Choice<BgmTrackId> label="Track" value={s.bgmTrack} options={[['study_desk', 'Calm'], ['chalkboard_groove', 'Groove'], ['clock_sprint', 'Fast']]} onPick={(bgmTrack) => void set({ bgmTrack })} /> : null}
       <H>Playing</H>
-      {kind === 'wide' ? null : <Choice label="Keyboard when the phone is upright" value={s.defaultSystemKeyboard} options={[[false, 'Waywarrd keys'], [true, 'My keyboard']]} onPick={(defaultSystemKeyboard) => void set({ defaultSystemKeyboard })} />}
+      {web && kind === 'wide' ? null : <Choice label="Keyboard" value={s.defaultSystemKeyboard} options={[[false, 'Waywarrd keys'], [true, 'My phone’s keyboard']]} onPick={(defaultSystemKeyboard) => void set({ defaultSystemKeyboard })} />}
       <Choice label="Practice hints" value={s.typingAssist} options={[['rescue_only', 'Only fix typos'], ['casual_hints', 'Suggest easy ones']]} onPick={(typingAssist) => void set({ typingAssist })} />
       <T s={16 * fs} f={F.bold}>Goodbye message when you forfeit</T>
       <Field value={bye} onChangeText={setBye} onBlur={() => void set({ customSayonaraMessage: bye })} onSubmitEditing={() => void set({ customSayonaraMessage: bye })} maxLength={80} accessibilityLabel="Goodbye message" />

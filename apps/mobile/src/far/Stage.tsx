@@ -21,6 +21,8 @@ export interface StageProps {
   duel?: { me?: Rival; foe?: Rival; others: Rival[] };
   /** An answer just scored: the whole sky takes its colour and the ladder shows where it landed. */
   flash?: RarityTier | null;
+  /** Stands in for everything but the ground and the dock, when there is no height for more. The dock stays mounted, so the keyboard stays open. */
+  strip?: React.ReactNode;
   /** A message is on screen, so the overflow count steps aside. */
   busy?: boolean;
   /** Hides the rarity guide where nothing is scored. */
@@ -108,10 +110,11 @@ export function Stage(p: StageProps) {
   let sweep = '';
   if (clock && !p.flash) { const an = Math.PI * (1 - Math.min(1, Math.max(0, clock.f))), R = s.W + s.H, hx = s.ox + R * Math.cos(an), hy = s.oy - R * Math.sin(an); sweep = `M${s.ox} ${s.oy}L${-R} ${s.oy}L${-R} ${-R}L${Math.max(hx, -R)} ${-R}L${hx} ${hy}z`; }
   /* the last five seconds are for you and the clock, and a sideways phone has no room for both; the taken list is one tap away */
-  const alarm = Boolean(hot && clock && !p.flash && (clock.last || s.kind === 'short'));
+  const alarm = Boolean(p.strip) || Boolean(hot && clock && !p.flash && (clock.last || s.kind === 'short'));
   const seats = p.hideCrowd ? [] : p.seats ?? [], per = p.ghosts && s.kind !== 'wide' ? 5 : 10, slots = p.ghosts ? per : seats.length, up = (i: number) => Math.floor(i / per) * (s.head + 24), x0 = s.ox - (s.slot * slots) / 2, act = seats.findIndex((q) => q.active);
   return (
-    <View style={{ flex: 1, backgroundColor: old.current, overflow: 'hidden' }}>
+    /* some Android phones shrink the window for the keyboard; keep the full height so the dock is lifted once, not twice */
+    <View style={{ flex: 1, minHeight: s.H, backgroundColor: old.current, overflow: 'hidden' }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', width: D, height: D, borderRadius: D / 2, left: s.ox - D / 2, top: s.oy - D / 2, backgroundColor: ground, transform: [{ scale: flood }] }} />
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: s.W, height: s.H }, scale(1 + heat * 0.05)]}>
         <Svg width={s.W} height={s.H} viewBox={`0 0 ${s.W} ${s.H}`}>
@@ -120,17 +123,17 @@ export function Stage(p: StageProps) {
           <Bands s={s} dark={dark} cap={Boolean(p.slices)} />
         </Svg>
       </Animated.View>
-      {clock ? <><Shock s={s} beat={beat} heat={heat} mine={Boolean(hot)} />{p.flash ? null : <Count s={s} secs={clock.secs} beat={beat} mine={Boolean(hot)} dark={dark} />}</> : null}
+      {clock ? <><Shock s={s} beat={beat} heat={heat} mine={Boolean(hot)} />{p.flash || p.strip ? null : <Count s={s} secs={clock.secs} beat={beat} mine={Boolean(hot)} dark={dark} />}</> : null}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s.FW, height: s.oy }}>
         <Labels items={placed.guides} dark={dark} only={p.flash} />{alarm ? null : <Labels items={placed.marks} dark={dark} chip={Boolean(clock)} />}
         {placed.more && !p.busy && !alarm ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
       </View>
-      {clock ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: s.W, height: s.oy }, scale(1 + heat * 0.05)]}><Svg width={s.W} height={s.oy} viewBox={`0 0 ${s.W} ${s.oy}`}><Ellipse cx={s.ox} cy={s.oy} rx={s.rx0} ry={s.ry0} fill={dark ? C.ink : '#FFFFFF'} fillOpacity={dark ? 0.6 : 0.72} /></Svg></Animated.View> : null}
-      <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: s.ox - s.hw / 2, width: s.hw, top: s.oy - s.hh, alignItems: 'center' }, clock && scale(1 + heat * 0.06)]}>
+      {clock && !p.strip ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: s.W, height: s.oy }, scale(1 + heat * 0.05)]}><Svg width={s.W} height={s.oy} viewBox={`0 0 ${s.W} ${s.oy}`}><Ellipse cx={s.ox} cy={s.oy} rx={s.rx0} ry={s.ry0} fill={dark ? C.ink : '#FFFFFF'} fillOpacity={dark ? 0.6 : 0.72} /></Svg></Animated.View> : null}
+      {p.strip ?? <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: s.ox - s.hw / 2, width: s.hw, top: s.oy - s.hh, alignItems: 'center' }, clock && scale(1 + heat * 0.06)]}>
         {p.before}
         <View accessible accessibilityRole="header" accessibilityLabel={p.title}>{s.fit.lines.map((l, i) => <T key={i} s={s.fit.size} lh={s.fit.lineHeight} f={s.fit.font} c={fg} style={{ textAlign: 'center' }} numberOfLines={1}>{l}</T>)}</View>
         {p.after}
-      </Animated.View>
+      </Animated.View>}
       {/* under the controls, so it never covers them */}
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: s.oy, borderWidth: 4 + heat * 10, borderColor: C.alarm, opacity: hot && clock ? pulse : 0 }} />
       {hot && clock?.last ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: s.oy, borderWidth: 5, borderBottomWidth: 0, borderColor: C.alarm }} /> : null}
@@ -139,10 +142,10 @@ export function Stage(p: StageProps) {
         {p.ghosts ? Array.from({ length: 10 - seats.length }, (_, k) => <View key={k} style={{ position: 'absolute', left: x0 + s.slot * (((seats.length + k) % per) + 0.5) - s.head / 2, top: s.oy - up(seats.length + k) - s.head * 0.95 }}><Head i={seats.length + k} size={s.head} ghost /></View>) : null}
         {seats.map((q, i) => <Player key={q.id} p={q} s={s} up={p.ghosts ? up(i) : 0} x={x0 + s.slot * ((p.ghosts ? i % per : i) + 0.5)} act={i === act && q.lives > 0} look={act < 0 ? 0 : Math.sign(act - i)} />)}
       </View>
-      {p.duel?.me ? <RivalSide r={p.duel.me} s={s} dark={dark} worried={clock?.last && hot} /> : null}
-      {p.duel?.foe ? <RivalSide r={p.duel.foe} s={s} dark={dark} worried={!hot && clock != null && clock.secs <= 5} /> : null}
+      {p.duel?.me && !p.strip ? <RivalSide r={p.duel.me} s={s} dark={dark} worried={clock?.last && hot} /> : null}
+      {p.duel?.foe && !p.strip ? <RivalSide r={p.duel.foe} s={s} dark={dark} worried={!hot && clock != null && clock.secs <= 5} /> : null}
       {p.duel && s.kind === 'wide' && p.duel.others.length ? <View pointerEvents="none" style={{ position: 'absolute', right: s.ir + 30, top: s.topB + 14 }}><Others column list={p.duel.others} w={s.wing + 24} room={s.oy - s.topB - 14 - s.hero - 190} fg={fg} /></View> : null}
-      {p.top}{p.over}
+      {p.strip ? null : p.top}{p.over}
     </View>
   );
 }

@@ -133,6 +133,19 @@ One question, everyone answers together. Everyone uses the hot ground. When the 
 
 Not used. The field already does the job a 3D hero would, costs no battery, and is the same code on native and web.
 
+## Vibration
+
+One table, `apps/mobile/src/haptics.ts`: every event, with its Android, iPhone and web pattern. Nothing else may vibrate the phone. (The Haptic column in the motion table above gives the intent; the code is the truth.)
+
+- Android uses the system's own effects (key tap, confirm, reject). The library's impact calls there are 40 to 60 ms motor buzzes, too long for a key.
+- Rarer answers feel longer and stronger, one step every 85 ms, in time with the answer flying up. Other players' answers are a single faint tick.
+- The heartbeat is felt only on your turn, from ten seconds, and is strongest in the last three. Its timing is our judgement.
+- A more important event interrupts a weaker one: a key press never blurs a lost leaf.
+
+## Keyboards
+
+The game's own keys are the default. The keyboard key on them hands over to the phone's keyboard; a yellow "Game keys" button beside the field brings them back. The choice is saved and is the same setting as in the settings page. Sideways with the phone's keyboard open, the screen becomes one strip: clock, question, scores, then the field.
+
 ## Brand images
 
 App icon, splash, favicon and link preview are drawn by `brand/make.mjs` from the same bird paths the app uses. The mark is the kingfisher on yellow: the clearest outline at 48 px, and not a bot character. Run it again after changing a bird. The visible name is Waywarrd, with two r's.

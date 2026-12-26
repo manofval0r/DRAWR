@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { CategoryId } from '@deepcut/shared';
+import { haptic } from '../haptics';
 import type { SoloViewProps } from './props';
 import { Clover, Head, Icon, Mark } from './art';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
@@ -12,11 +13,13 @@ import type { DrawnWordEntry } from './props';
 
 export function SoloView(p: SoloViewProps & { history: DrawnWordEntry[] }) {
   const panel = usePanel(true), { fs } = panel, daily = p.soloMode === 'daily', me = p.avatar ?? 0;
+  const best = p.phaseState === 'ended' && p.totalPoints > 0 && p.bestScore != null && p.totalPoints >= p.bestScore;
+  useEffect(() => { if (best) haptic('win'); }, [best]);
   const [pickTopics, setPick] = useState(true);
   const marks = useMemo(() => p.history.map((d) => ({ id: d.id, tier: d.tier, word: d.word, fixed: d.fixed, by: 'You', points: d.points, i: me })), [p.history, me]);
   if (p.phaseState === 'playing') {
     const goal = daily ? `Question ${p.wave} of 5` : `${p.wavePoints}/${p.waveQuotaPoints} pts${panel.W < 430 ? '\n' : ', '}${p.waveAnswers}/${p.effectiveMinAnswers} words`;
-    return <><PlayView mine title={daily ? 'Today’s five' : `Wave ${p.wave}${p.isBossWave ? ', boss' : ''}`} sub={goal} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={[{ id: 'me', name: p.username, i: me, place: p.bestScore != null && p.totalPoints < p.bestScore ? 2 : 1, lives: p.leaves, points: p.totalPoints, active: true, me: true }]} ghost={!daily && p.bestScore != null ? { id: 'ghost', name: 'Your best run', i: me, lives: 3, points: p.bestScore, place: p.totalPoints < p.bestScore ? 1 : 2 } : undefined} marks={marks}
+    return <><PlayView mine title={daily ? 'Today’s five' : `Wave ${p.wave}${p.isBossWave ? ', boss' : ''}`} sub={goal} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} onSystemKeyboard={p.onSystemKeyboard} keyboardInset={p.keyboardInset} seats={[{ id: 'me', name: p.username, i: me, place: p.bestScore != null && p.totalPoints < p.bestScore ? 2 : 1, lives: p.leaves, points: p.totalPoints, active: true, me: true }]} ghost={!daily && p.bestScore != null ? { id: 'ghost', name: 'Your best run', i: me, lives: 3, points: p.bestScore, place: p.totalPoints < p.bestScore ? 1 : 2 } : undefined} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={p.leaves} points={p.totalPoints} draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating}
       notice={p.notice} suggestions={p.suggestions} shake={p.missShakeTrigger} banner={p.sayonaraBanner} onLeave={p.onBack} onSkip={p.onSkipQuestion} onFarewell={p.onSayonara} />
       {p.relics ? <Sheet locked title="Boss beaten. Pick a reward" onClose={() => {}}><View>{p.relics.map((r) => <Item key={r.id} title={r.name} meta={r.description} onPress={() => p.onPickRelic(r)} />)}</View></Sheet> : null}</>;

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Easing, Keyboard, Modal, PanResponder, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, PanResponder, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { hapticSelect } from '../haptics';
+import { haptic } from '../haptics';
 import { isReduceMotion, subscribeReduceMotion } from '../motion';
 import { loadSettings, saveSettings } from '../settings';
+import { useKeyboardInset } from '../useKeyboardInset';
 import { isSoundEnabled, playSound, setSoundEnabled, subscribeSound } from '../sound';
 import { Icon, type IconName } from './art';
 import { kindOf } from './layout';
@@ -13,7 +14,9 @@ import { C, F, type Font } from './tokens';
 
 export const useScale = () => Math.max(1, Math.min(1.3, PixelRatio.getFontScale()));
 export function useScreen() {
-  const { width: W, height: H } = useWindowDimensions(), i = useSafeAreaInsets();
+  const { width: W, height } = useWindowDimensions(), i = useSafeAreaInsets();
+  /* On the web a phone keyboard shrinks the reported height. The page itself keeps its size, so use that; the keyboard is measured separately. */
+  const H = Platform.OS === 'web' && typeof window !== 'undefined' ? Math.max(height, window.innerHeight) : height;
   return { W, H, insets: { top: i.top, right: i.right, bottom: i.bottom, left: i.left }, kind: kindOf(W, H), fs: useScale() * (kindOf(W, H) === 'wide' ? 1.25 : 1) };
 }
 export function useReducedMotion() {
@@ -40,7 +43,7 @@ export function Tap({ children, style, onPress, quiet, ...p }: { children: React
   const { flex, flexGrow, flexShrink, flexBasis, width, position, left, right, top, bottom, alignSelf, ...inner } = flat;
   return (
     <Pressable accessibilityRole="button" {...p} aria-checked={p.accessibilityState?.checked} aria-selected={p.accessibilityState?.selected} style={{ flex, flexGrow, flexShrink, flexBasis, width, position, left, right, top, bottom, alignSelf } as ViewStyle} onPressIn={() => to(0.94)} onPressOut={() => to(1)}
-      onPress={() => { if (!quiet) { hapticSelect(); playSound('key'); } onPress?.(); }}>
+      onPress={() => { onPress?.(); if (!quiet) { haptic('tap'); playSound('key'); } /* last, so a stronger event from the action wins */ }}>
       <Animated.View style={[inner as ViewStyle, { transform: [{ scale: v }], width: '100%' }, flex != null && { flexGrow: 1 }]}>{children}</Animated.View>
     </Pressable>
   );
@@ -70,24 +73,9 @@ export function MuteBtn({ color }: { color?: string }) {
   }} />;
 }
 
-/** How much of the window the phone's keyboard covers. */
-function useLift() {
-  const [lift, set] = useState(0);
-  useEffect(() => {
-    if (!native) {
-      const vv = typeof window === 'undefined' ? null : window.visualViewport; if (!vv) return;
-      const read = () => set(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-      vv.addEventListener('resize', read); return () => vv.removeEventListener('resize', read);
-    }
-    const ios = Platform.OS === 'ios', a = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => set(Math.round(e.endCoordinates.height))), b = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => set(0));
-    return () => { a.remove(); b.remove(); };
-  }, []);
-  return lift;
-}
-
 /** The one way anything opens over a screen: a drawer from the bottom on a phone, from the right when the screen is wide. Drag it, tap outside or press the cross to close. */
 export function Sheet({ title, onClose, children, foot, locked }: { title: string; onClose: () => void; children?: React.ReactNode; foot?: React.ReactNode; /** The player has to choose; there is no way out. */ locked?: boolean }) {
-  const { W, H, insets, kind, fs } = useScreen(), v = useRef(new Animated.Value(1)).current, still = useReducedMotion(), lift = useLift();
+  const { W, H, insets, kind, fs } = useScreen(), v = useRef(new Animated.Value(1)).current, still = useReducedMotion(), lift = useKeyboardInset({ includeAndroid: true });
   const side = kind !== 'tall', far = side ? Math.min(W - 40, kind === 'wide' ? 540 : 460 + insets.right) : H * 0.92, pull = useRef({ far, side, shut: onClose }); pull.current = { far, side, shut: onClose };
   const to = (x: number, then?: () => void) => Animated.timing(v, { toValue: x, duration: still ? 0 : x ? 190 : 300, easing: x ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic), useNativeDriver: native }).start(then);
   useEffect(() => { to(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
