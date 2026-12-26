@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { ReactionId, RarityTier, VisualClue } from '@deepcut/shared';
@@ -6,6 +6,7 @@ import { Clue, clueH } from './Clue';
 import { hapticImpact } from '../haptics';
 import { playSound } from '../sound';
 import { Clover, Head, Mark } from './art';
+import { Handover } from './Handover';
 import { Keys } from './Keys';
 import { Others, type Rival } from './Rival';
 import { Burst, Stage, type Seat } from './Stage';
@@ -51,6 +52,12 @@ export function PlayView(p: PlayProps) {
   const [sheet, setSheet] = useState<'taken' | 'leave' | 'score' | 'board' | null>(null), [out, setOut] = useState<string | null>(null), lossSeen = useRef(p.loss);
   const last = p.marks[p.marks.length - 1], fly = useFlight(last, still), dark = Boolean(fly?.done && fly.m.tier === 'drawn_once');
   useEffect(() => { if (p.loss === lossSeen.current) return; lossSeen.current = p.loss; setOut('Time’s up for this one'); const t = setTimeout(() => setOut(null), 1700); return () => clearTimeout(t); }, [p.loss]);
+  /* Once the last answer has had its moment, the turn changes hands. */
+  const upNow = p.seats.find((x) => x.active)?.id, upSeen = useRef(upNow), [hand, setHand] = useState<Rival | null>(null), solo = p.seats.length < 2;
+  useLayoutEffect(() => {
+    if (fly || out || !upNow || upNow === upSeen.current) return;
+    upSeen.current = upNow; if (!still && !solo) setHand(p.seats.find((x) => x.id === upNow) ?? null);
+  }, [upNow, fly, out, still, solo]); // eslint-disable-line react-hooks/exhaustive-deps
   const livesSeen = useRef(p.seats);
   useEffect(() => {
     const hurt = p.seats.find((s) => (livesSeen.current.find((o) => o.id === s.id)?.lives ?? 0) > s.lives); livesSeen.current = p.seats;
@@ -130,7 +137,7 @@ export function PlayView(p: PlayProps) {
         title={fly ? `${TIERS[tier].label} +${pts}` : p.prompt} before={fly ? <View style={{ height: 52, justifyContent: 'center' }}><Mark tier={tier} size={48} inverse={dark} /></View> : p.clue ? <Clue clue={p.clue} slim={kind === 'short' || tiny} /> : undefined} beforeH={fly ? 52 : p.clue ? clueH(kind === 'short' || tiny) : 0}
         after={fly ? <T s={kind === 'wide' ? 28 : 19} lh={kind === 'wide' ? 34 : 24} f={F.bold} c={fg} numberOfLines={1}>{`${fly.m.by}: ${fly.m.word}`}</T> : undefined} afterH={fly ? (kind === 'wide' ? 36 : 26) : 0}
         marks={p.marks} clock={fly && kind === 'short' ? null : clock} headroom={kind === 'tall' && others.length ? 56 : 0}
-        over={<>{kind === 'tall' && others.length ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 54, left: 8, right: 8 }}><Others list={others} w={W - 16} fg={fg} /></View> : null}{split && say ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 110 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={17} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
+        over={<>{kind === 'tall' && others.length ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 54, left: 8, right: 8 }}><Others list={others} w={W - 16} fg={fg} /></View> : null}{split && say ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{hand ? <Handover key={hand.id} who={hand} W={W} H={H - dockH} onDone={() => setHand(null)} /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 110 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={17} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
       {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}
       {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)}><Table rows={ranked} /></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={() => setSheet(null)} /> : null}
@@ -146,7 +153,7 @@ export function PlayView(p: PlayProps) {
 export function ScoreSheet({ onClose }: { onClose: () => void }) {
   const { fs } = useScreen();
   return (
-    <Sheet title="Rarer answers fly further" onClose={onClose}>
+    <Sheet title="How to play" onClose={onClose}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
       <T s={16 * fs}>The most points wins. If the clock runs out before you answer, you lose a clover leaf; lose them all and you’re out. The last one standing earns an award.</T>
       <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Leaders get 3 extra seconds. On your last leaf the clock waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>

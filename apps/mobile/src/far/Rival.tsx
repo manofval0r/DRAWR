@@ -47,7 +47,7 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
       {short || (!wide && s.row < 60) ? null : <View style={{ flexDirection: 'row', gap: 5 }}><Tag on={r.place === 1}>{PLACE[r.place - 1] ?? `${r.place}th`}</Tag>{r.bonus ? <Tag>+3 s</Tag> : null}</View>}
     </View>
   );
-  const head = <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -s.hero * 0.1] }) }] }}><Head i={r.i} size={s.hero} look={mine ? 0.9 : -0.9} up={r.active} out={r.lives < 1} mood={happy ? 'happy' : worried ? 'worried' : 'calm'} /></Animated.View>;
+  const head = <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -s.hero * 0.1] }) }] }}><Head i={r.i} size={s.hero} look={mine ? 0.9 : -0.9} out={r.lives < 1} mood={happy ? 'happy' : worried ? 'worried' : 'calm'} /></Animated.View>;
   const bubble = r.typing && !(mine && !wide && !short && s.row < 60) ? <Bubble text={r.typing} max={wide ? s.wing + 60 : short ? 200 : (s.FW - s.il - s.ir) / 2 - 14} right={!mine} big={wide} /> : null;
   const label = `${mine ? 'You' : r.name}: ${PLACE[r.place - 1]}, ${r.points} points, ${r.lives} leaves${r.active ? ', up now' : ''}`;
   if (wide) return <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, bottom: s.H - s.oy - s.hero * 0.06, alignItems: mine ? 'flex-start' : 'flex-end', gap: 6 }}>{facts}{bubble}{head}</View>;
