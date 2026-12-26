@@ -321,6 +321,23 @@ export function damerauLevenshtein(a: string, b: string): number {
   return d[m]![n]!;
 }
 
+/** `typed` is `key` with one letter dropped or one adjacent pair swapped. */
+function isHurriedSlip(typed: string, key: string): boolean {
+  if (key.includes(' ') || key[0] !== typed[0]) return false;
+  if (key.length === typed.length + 1) {
+    for (let i = 1; i < key.length; i++) if (key.slice(0, i) + key.slice(i + 1) === typed) return true;
+    return false;
+  }
+  return key.length === typed.length && key !== typed && damerauLevenshtein(typed, key) === 1
+    && [...key].sort().join('') === [...typed].sort().join('');
+}
+
+/** Accepted text differs from what was typed by a typo, not by being another name for it. */
+export function isSpellingFix(typed: string, accepted: string): boolean {
+  const a = normalizeGuess(typed), b = normalizeGuess(accepted);
+  return a !== '' && a !== b && damerauLevenshtein(a, b) <= 2;
+}
+
 export function getMaxTypoDistance(length: number): number {
   if (length <= 3) return 0;
   if (length <= 9) return 1;
@@ -813,6 +830,24 @@ export function findCuratedMatch(
           bestUsed.item.canonicalKey.split(' ').filter(Boolean).length)
     ) {
       deferredUsedTypo = bestUsed.item;
+    }
+  }
+
+  // 4b. Short words get no edit-distance leeway above, so allow only the two slips of hurried
+  // typing (a dropped letter, two letters swapped), same first letter, one possible answer.
+  // Substitutions stay out: "chad"/"chat" are different words.
+  if (maxDist === 0 && norm.length >= 3 && !norm.includes(' ') && question.category !== 'random') {
+    // Names only, not aliases: "kore" is a letter off an alias of South Korea but could mean either Korea.
+    const slips = index.items.filter((it) => isHurriedSlip(norm, it.canonicalKey));
+    if (slips.length === 1) {
+      const only = slips[0]!;
+      return {
+        answer: only.answer,
+        canonicalKey: only.canonicalKey,
+        exact: false,
+        rescued: true,
+        matchMethod: 'typo',
+      };
     }
   }
 

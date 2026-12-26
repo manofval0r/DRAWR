@@ -156,6 +156,7 @@ export interface ActiveReactionBurst {
 }
 
 export interface DrawnWordEntry {
+  fixed?: boolean;
   id: string;
   word: string;
   tier: RarityTier;

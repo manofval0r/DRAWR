@@ -13,7 +13,7 @@ import type { DrawnWordEntry } from './props';
 export function SoloView(p: SoloViewProps & { history: DrawnWordEntry[] }) {
   const panel = usePanel(true), { fs } = panel, daily = p.soloMode === 'daily', me = p.avatar ?? 0;
   const [pickTopics, setPick] = useState(true);
-  const marks = useMemo(() => p.history.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: 'You', points: d.points, i: me })), [p.history, me]);
+  const marks = useMemo(() => p.history.map((d) => ({ id: d.id, tier: d.tier, word: d.word, fixed: d.fixed, by: 'You', points: d.points, i: me })), [p.history, me]);
   if (p.phaseState === 'playing') {
     const goal = daily ? `Question ${p.wave} of 5` : `${p.wavePoints}/${p.waveQuotaPoints} pts${panel.W < 430 ? '\n' : ', '}${p.waveAnswers}/${p.effectiveMinAnswers} words`;
     return <><PlayView mine title={daily ? 'Today’s five' : `Wave ${p.wave}${p.isBossWave ? ', boss' : ''}`} sub={goal} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={[{ id: 'me', name: p.username, i: me, place: p.bestScore != null && p.totalPoints < p.bestScore ? 2 : 1, lives: p.leaves, points: p.totalPoints, active: true, me: true }]} ghost={!daily && p.bestScore != null ? { id: 'ghost', name: 'Your best run', i: me, lives: 3, points: p.bestScore, place: p.totalPoints < p.bestScore ? 1 : 2 } : undefined} marks={marks}
