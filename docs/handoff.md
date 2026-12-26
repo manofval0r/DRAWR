@@ -4,6 +4,11 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (4)
+
+- Merged and pushed: forgiving spelling for short names, "spelling fixed" notice, one-tap "did you mean", and description answers offered back by name. Shared 82, mobile 46, server 110 tests and type check pass. The description search has only been tested with a mocked Wikipedia (rate limited here): try it on the local server.
+- Owner wants a new **APK** (not only an over-the-air update), because of the new icons. Wait for the next cloud entry: haptics, the native-keyboard key and possibly new avatars are still with the redesign session. Then: deploy server and web, build the APK, later updates go over the air to it.
+
 ## 2026-12-26, cloud supervisor (3)
 
 - Merged the handoff items (`d5fcf4c`): "Waywarrd" name, preview image, favicon, search files, kingfisher app icons. Shared 79, mobile 46, server 109 tests and type check pass.
