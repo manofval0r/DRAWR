@@ -4,6 +4,12 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (8): main updated, history re-authored
+
+- The owner asked to merge and to count the commits as theirs: the 134 "Claude" commits were re-authored (Claude kept as co-author) and `main` fast-forwarded. Same files, **new commit IDs**.
+- **Local, before your next commit:** `git fetch origin && git checkout cc/funny-volta-umvs9p && git reset --hard origin/cc/funny-volta-umvs9p`. Do not merge or push the old history. Keep any uncommitted or unpushed work first (`git stash`, or cherry-pick).
+- The APK being built comes from old commit `3751c5a` (same code, without the in-drawer camera). After it is installed, send the camera over the air from `apps/mobile`: `npx eas-cli update --channel preview --message "QR camera inside the join drawer"`.
+
 ## 2026-12-26, cloud supervisor (7)
 
 - Owner asked for the camera inside the join drawer (not its own full screen): done and pushed. Pull before building the APK. If you already built it, this can go out as an over-the-air update to 0.2.0 (no native change).
