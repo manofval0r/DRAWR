@@ -12,6 +12,7 @@ export interface SettingsSheetProps {
 }
 export function SettingsSheet({ settings: s, onChange, onClose, ota, onCheckOta, server, serverLabel, servers, onServer }: SettingsSheetProps) {
   const { fs, kind } = useScreen(), [farewell, setFarewell] = useState(s.customSayonaraMessage), [host, setHost] = useState(s.serverHost);
+  const busy = ota.status === 'checking' || ota.status === 'downloading';
   const on: Array<[boolean, string]> = [[true, 'On'], [false, 'Off']];
   return (
     <Sheet input title="Settings" onClose={onClose} foot={<Btn fs={fs} label="Done" onPress={() => { if (farewell !== s.customSayonaraMessage) onChange({ customSayonaraMessage: farewell }); onClose(); }} />}>
@@ -27,7 +28,7 @@ export function SettingsSheet({ settings: s, onChange, onClose, ota, onCheckOta,
       <T s={15 * fs}>Server: {server === 'live' ? 'connected' : server}{serverLabel ? `, ${serverLabel}` : ''}</T>
       <Row>{servers.map(([l, h]) => <Btn key={l} grow tone="soft" fs={fs * 0.92} label={l} onPress={() => { setHost(h); onServer(h); }} />)}</Row>
       <Field value={host} onChangeText={setHost} onEndEditing={() => host !== s.serverHost && onServer(host)} autoCapitalize="none" accessibilityLabel="Server address" />
-      <View style={{ gap: 6 }}><Btn tone="soft" fs={fs} label="Check for updates" onPress={onCheckOta} />{ota.message ? <T s={14 * fs} c={C.inkSoft}>{ota.message}</T> : null}</View>
+      <View style={{ gap: 6 }}><Btn tone={ota.status === 'ready' ? 'sun' : 'soft'} fs={fs} disabled={busy} label={ota.status === 'ready' ? 'Restart and update' : ota.status === 'checking' ? 'Checking…' : ota.status === 'downloading' ? `Downloading, ${Math.round(ota.progress * 100)}%` : 'Check for updates'} onPress={onCheckOta} /><T s={14 * fs} c={C.inkSoft}>Version {ota.runtimeVersion}, {ota.channel}</T>{ota.message ? <T s={14 * fs} c={C.inkSoft}>{ota.message}</T> : null}</View>
     </Sheet>
   );
 }
