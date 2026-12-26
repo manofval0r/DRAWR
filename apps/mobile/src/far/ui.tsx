@@ -13,7 +13,7 @@ import { C, F, type Font } from './tokens';
 export const useScale = () => Math.max(1, Math.min(1.3, PixelRatio.getFontScale()));
 export function useScreen() {
   const { width: W, height: H } = useWindowDimensions(), i = useSafeAreaInsets();
-  return { W, H, insets: { top: i.top, right: i.right, bottom: i.bottom, left: i.left }, kind: kindOf(W, H), fs: useScale() };
+  return { W, H, insets: { top: i.top, right: i.right, bottom: i.bottom, left: i.left }, kind: kindOf(W, H), fs: useScale() * (kindOf(W, H) === 'wide' ? 1.25 : 1) };
 }
 export function useReducedMotion() {
   const [v, set] = useState(false);
@@ -45,11 +45,12 @@ export function Tap({ children, style, onPress, quiet, ...p }: { children: React
   );
 }
 
-export function Btn({ label, onPress, tone = 'ink', disabled, grow, tall, art, fs = 1, hint, h = 52 }: { label: string; onPress: () => void; tone?: 'ink' | 'soft' | 'sun'; disabled?: boolean; grow?: boolean; tall?: boolean; art?: React.ReactNode; fs?: number; hint?: string; h?: number }) {
-  const bg = disabled ? C.key : tone === 'ink' ? C.ink : tone === 'sun' ? C.sun : C.key, fg = disabled ? C.inkSoft : tone === 'ink' ? C.paper : C.ink;
+export function Btn({ label, onPress, tone = 'ink', disabled, grow, tall, art, fs = 1, hint, h = 52, on }: { label: string; onPress: () => void; tone?: 'ink' | 'soft' | 'sun'; disabled?: boolean; grow?: boolean; tall?: boolean; art?: React.ReactNode; fs?: number; hint?: string; h?: number; /** Selected, in a set of choices: filled, ticked and raised. */ on?: boolean }) {
+  const bg = disabled ? 'transparent' : on === false ? C.paper : tone === 'ink' ? C.ink : tone === 'sun' ? C.sun : C.key, fg = disabled ? C.inkSoft : tone === 'ink' ? C.paper : C.ink;
   return (
-    <Tap onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: Boolean(disabled) }}
-      style={[{ minHeight: h, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 26, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, grow && { flex: 1 }, tall && { alignItems: 'flex-start', justifyContent: 'space-between', padding: 14, paddingBottom: 0, overflow: 'hidden' }]}>
+    <Tap onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: Boolean(disabled), selected: on }}
+      style={[{ minHeight: h * Math.min(1.25, Math.max(1, fs)), paddingHorizontal: 14, paddingVertical: 4, borderRadius: 26, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, on === false && { borderWidth: 2.5, borderColor: '#C3C9D9' }, disabled && { borderWidth: 2.5, borderStyle: 'dashed', borderColor: '#8D89A3' }, grow && { flex: 1 }, tall && { alignItems: 'flex-start', justifyContent: 'space-between', padding: 14, paddingBottom: 0, overflow: 'hidden' }]}>
+      {on ? <View style={{ position: 'absolute', top: -7, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.sun, borderWidth: 2, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><Icon name="tick" size={13} /></View> : null}
       <T s={(tall ? 18 : 17) * fs} f={F.bold} c={fg} lh={(tall ? 21 : 20) * fs} numberOfLines={2} style={{ textAlign: tall ? 'left' : 'center' }}>{label}</T>
       {tall ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginBottom: -1 }}>{art}</View> : null}
     </Tap>

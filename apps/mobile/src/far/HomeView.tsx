@@ -20,7 +20,7 @@ export function Field(p: React.ComponentProps<typeof TextInput>) {
 
 export function HomeView(p: HomeViewProps) {
   const router = useRouter(), panel = usePanel(), { fs, kind } = panel;
-  const [view, setView] = useState<'home' | 'room' | 'solo'>('home'), [sheet, setSheet] = useState<'menu' | 'join' | 'score' | 'opts' | 'rooms' | null>(null), [bot, setBot] = useState<BotPersonaId>('valor');
+  const [view, setView] = useState<'home' | 'room' | 'solo'>(p.start ?? 'home'), [sheet, setSheet] = useState<'menu' | 'join' | 'score' | 'opts' | 'rooms' | null>(null), [bot, setBot] = useState<BotPersonaId>('valor');
   const go = (href: string) => { setSheet(null); router.push(href as Href); }, shut = () => setSheet(null);
   const all = () => p.onSetSelectedCats(p.selectedCats.length === CAT_ORDER.length ? p.selectedCats.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   const sheets = (
@@ -61,5 +61,5 @@ export function HomeView(p: HomeViewProps) {
 
 export function Choice<V extends string | number | boolean>({ label, value, options, onPick }: { label: string; value: V; options: Array<[V, string]>; onPick: (v: V) => void }) {
   const { fs, W } = usePanel();
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}><T s={15 * fs} f={F.bold}>{label}</T>{(options.length === 4 && W < 380 ? [options.slice(0, 2), options.slice(2)] : [options]).map((part, i) => <Row key={i}>{part.map(([v, l]) => <Btn key={String(v)} grow fs={fs * 0.92} tone={v === value ? 'ink' : 'soft'} label={l} onPress={() => onPick(v)} />)}</Row>)}</View>;
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}><T s={15 * fs} f={F.bold}>{label}</T>{(options.length === 4 && W < 380 ? [options.slice(0, 2), options.slice(2)] : [options]).map((part, i) => <Row key={i}>{part.map(([v, l]) => <Btn key={String(v)} grow fs={fs * 0.92} on={v === value} label={l} onPress={() => onPick(v)} />)}</Row>)}</View>;
 }

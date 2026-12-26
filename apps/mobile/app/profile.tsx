@@ -127,7 +127,7 @@ export default function StudentDossierScreen() {
       foot={<><Btn grow tone="soft" label="Leaderboard" onPress={() => router.push('/daily-leaderboard' as Href)} /><Btn grow label="Share" onPress={() => void shareCard()} /></>}>
       <H>{nameSavedBadge ? 'Name saved' : 'Name'}</H>
       <Field value={nameInput} onChangeText={handleNameChange} onBlur={() => void commitName()} onSubmitEditing={() => void commitName()} disableFullscreenUI placeholder="Your name" accessibilityLabel="Your name" />
-      <Bar value={vpProg.ratio} />
+      <Bar value={vpProg.ratio} label={`${vpProg.currentRank.label}, ${vp}`} end={vpProg.nextRank ? `${vpProg.nextRank.label}, ${vpProg.nextRank.minVp}` : 'Top rank'} />
       <Stats items={[['Games', summary.totalMatches], ['Won', `${summary.winRatePct}%`], ['Double wins', summary.doubleCrowns], ['Best score', summary.bestScore]]} />
       {summary.favoriteCategory ? <CatLine cat={summary.favoriteCategory} /> : null}
       <H>Recent games</H>

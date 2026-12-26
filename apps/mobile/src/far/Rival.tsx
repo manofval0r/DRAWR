@@ -1,0 +1,77 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, View } from 'react-native';
+import { Clover, Head } from './art';
+import { clip, heroAt, type Sky } from './layout';
+import type { Seat } from './Stage';
+import { C, F } from './tokens';
+import { T, useReducedMotion } from './ui';
+
+export interface Rival extends Seat { points: number; place: number; typing?: string; bonus?: boolean }
+const native = Platform.OS !== 'web';
+const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+
+/** What a player is typing, live, above their head. */
+function Bubble({ text, max, right }: { text: string; max: number; right?: boolean }) {
+  const shown = clip([...text].reverse().join(''), F.bold, 17, max - 24); // keep the newest letters
+  return (
+    <View style={{ alignSelf: right ? 'flex-end' : 'flex-start', backgroundColor: C.paper, borderRadius: 14, borderBottomLeftRadius: right ? 14 : 3, borderBottomRightRadius: right ? 3 : 14, borderWidth: 2.5, borderColor: C.ink, paddingHorizontal: 9, paddingVertical: 2, maxWidth: max }}>
+      <T s={17} lh={22} f={F.bold} numberOfLines={1}>{[...shown].reverse().join('')}</T>
+    </View>
+  );
+}
+
+/** One side of the match: character, place, score and clover, always together. */
+export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: boolean; worried?: boolean }) {
+  const mine = Boolean(r.me), [hx, hy] = heroAt(s, mine), wide = s.kind === 'wide', short = s.kind === 'short', still = useReducedMotion(), fg = dark ? C.paper : C.ink;
+  const hop = useRef(new Animated.Value(0)).current, hurt = useRef(new Animated.Value(0)).current, lives = useRef(r.lives), who = useRef(r.id), pts = useRef(r.points), [happy, setHappy] = useState(false);
+  useEffect(() => {
+    if (!r.active || still) { hop.setValue(0); return; }
+    const a = Animated.loop(Animated.sequence([Animated.timing(hop, { toValue: 1, duration: 210, easing: Easing.out(Easing.quad), useNativeDriver: native }), Animated.timing(hop, { toValue: 0, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: native }), Animated.delay(480)]));
+    a.start(); return () => a.stop();
+  }, [r.active, still, hop]);
+  useEffect(() => {
+    const same = who.current === r.id, lost = same && r.lives < lives.current, won = same && r.points > pts.current;
+    who.current = r.id; lives.current = r.lives; pts.current = r.points;
+    if (lost && !still) { hurt.setValue(1); Animated.timing(hurt, { toValue: 0, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(); }
+    if (!won) return;
+    setHappy(true); const t = setTimeout(() => setHappy(false), 1300); return () => clearTimeout(t);
+  }, [r.id, r.lives, r.points, still, hurt]);
+  const nameW = wide ? s.wing - 20 : short ? s.wing - s.hero - 10 : (s.FW - s.il - s.ir) / 2 - s.hero - 30, clover = wide ? 54 : short ? 24 : s.row < 60 ? 26 : 34;
+  const facts = (
+    <View style={{ alignItems: mine ? 'flex-start' : 'flex-end' }}>
+      <T s={wide ? 21 : 14} lh={wide ? 26 : 17} f={F.bold} c={fg} numberOfLines={1}>{clip(mine ? 'You' : r.name, F.bold, wide ? 21 : 14, nameW)}</T>
+      <View style={{ flexDirection: mine ? 'row' : 'row-reverse', alignItems: 'center', gap: wide ? 10 : 5 }}>
+        <T s={wide ? 58 : short ? 24 : 32} lh={wide ? 60 : short ? 25 : 33} f={F.reg} c={fg}>{r.points}</T>
+        <Animated.View style={{ transform: [{ scale: hurt.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }, { rotate: hurt.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ['0deg', '-18deg', '18deg', '-18deg', '0deg'] }) }] }}><Clover leaves={r.lives} size={clover} /></Animated.View>
+      </View>
+      {short || (!wide && s.row < 60) ? null : <View style={{ flexDirection: 'row', gap: 5 }}><Tag on={r.place === 1}>{PLACE[r.place - 1] ?? `${r.place}th`}</Tag>{r.bonus ? <Tag>+3 s</Tag> : null}</View>}
+    </View>
+  );
+  const head = <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -s.hero * 0.1] }) }] }}><Head i={r.i} size={s.hero} look={mine ? 0.9 : -0.9} up={r.active} out={r.lives < 1} mood={happy ? 'happy' : worried ? 'worried' : 'calm'} /></Animated.View>;
+  const bubble = r.typing ? <Bubble text={r.typing} max={wide ? s.wing + 60 : short ? 200 : (s.FW - s.il - s.ir) / 2 - 14} right={!mine} /> : null;
+  const label = `${mine ? 'You' : r.name}: ${PLACE[r.place - 1]}, ${r.points} points, ${r.lives} leaves${r.active ? ', up now' : ''}`;
+  if (wide) return <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, bottom: s.H - s.oy - s.hero * 0.06, alignItems: mine ? 'flex-start' : 'flex-end', gap: 6 }}>{facts}{bubble}{head}</View>;
+  return (
+    <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', top: hy, [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, flexDirection: mine ? 'row' : 'row-reverse', alignItems: 'center', gap: 6 }}>
+      {head}{facts}
+      {bubble ? <View style={{ position: 'absolute', bottom: s.hero + 1, [mine ? 'left' : 'right']: 0 }}>{bubble}</View> : null}
+    </View>
+  );
+}
+export const Tag = ({ children, on }: { children: React.ReactNode; on?: boolean }) => <View style={{ backgroundColor: on ? C.sun : C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 7, marginTop: 2 }}><T s={13} lh={17} f={F.bold}>{children}</T></View>;
+
+/** Everyone else in the match, ranked, with score and leaves. */
+export function Others({ list, w, column, fg }: { list: Rival[]; w: number; column?: boolean; fg: string }) {
+  const each = column ? w : Math.max(36, Math.min(48, w / Math.max(1, list.length))), fit = column ? 8 : Math.max(1, Math.floor(w / each)), shown = list.length > fit ? list.slice(0, fit - 1) : list;
+  return (
+    <View style={{ width: w, flexDirection: column ? 'column' : 'row', justifyContent: 'center', gap: column ? 6 : 0 }}>
+      {shown.map((r) => column ? (
+        <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4 }}>
+          <T s={16} f={F.reg} style={{ width: 20 }}>{r.place}</T><Head i={r.i} size={38} look={-0.6} out={r.lives < 1} /><T s={16} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.name}</T><Clover leaves={r.lives} size={24} /><T s={20} f={F.reg}>{r.points}</T></View>
+      ) : (
+        <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ width: each, alignItems: 'center' }}><Head i={r.i} size={26} out={r.lives < 1} /><View style={{ flexDirection: 'row', alignItems: 'center' }}><Clover leaves={r.lives} size={16} /><T s={13} lh={16} f={F.bold} c={fg}>{r.points}</T></View></View>
+      ))}
+      {shown.length < list.length ? <View style={{ width: each, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}><T s={16} f={F.bold} c={fg}>+{list.length - shown.length}</T></View> : null}
+    </View>
+  );
+}

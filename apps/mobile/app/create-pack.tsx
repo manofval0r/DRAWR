@@ -202,7 +202,7 @@ export default function CreatePackScreen() {
       <H>{`Answers, ${parsedAnswers.length} so far`}</H><Note>Put the obvious ones first. Later answers score higher; watch them land in the sky. Separate with commas or new lines.</Note>
       <Field value={rawAnswers} onChangeText={setRawAnswers} placeholder="Jollof rice, Suya, Egusi, Akara, Moi moi" accessibilityLabel="Answers" multiline textAlignVertical="top" style={{ height: 130, paddingTop: 12, fontSize: 17 }} />
       <H>Topic</H>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{CAT_ORDER.map((c) => <Btn key={c} tone={c === category ? 'ink' : 'soft'} label={CAT_LABEL[c]} onPress={() => setCategory(c)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{CAT_ORDER.map((c) => <Btn key={c} on={c === category} label={CAT_LABEL[c]} onPress={() => setCategory(c)} />)}</View>
       <H>Add a friend’s pack</H>
       <Field value={importCode} onChangeText={setImportCode} placeholder="Paste a pack code" accessibilityLabel="Pack code" autoCapitalize="none" /><Btn tone="soft" label="Add pack" onPress={() => void handleImportCode()} />
       {importNotice ? <T f={F.bold}>{importNotice}</T> : null}

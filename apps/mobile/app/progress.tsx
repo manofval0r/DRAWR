@@ -62,11 +62,11 @@ export default function ProgressAndAchievementsScreen() {
 
   return (
     <Page art={<Mark tier="phantom" size={52} />} title={vpProgress.currentRank.label} sub={vpProgress.nextRank ? `Rating ${vpProgress.currentOla}. ${vpProgress.pointsToNext} to ${vpProgress.nextRank.label}` : `Rating ${vpProgress.currentOla}. Top rank`} onBack={navigateBack}>
-      <Bar value={vpProgress.ratio} />
+      <Bar value={vpProgress.ratio} label={`${vpProgress.currentRank.label}, ${vpProgress.currentOla}`} end={vpProgress.nextRank ? `${vpProgress.nextRank.label}, ${vpProgress.nextRank.minVp}` : 'Top rank'} />
       <Note>Solo can take you to 1500. Rooms take you all the way.</Note>
       {VP_RANKS.map((r) => <Line key={r.id} art={<Mark tier={vp >= r.minVp ? 'phantom' : 'common'} size={28} />} title={r.label} meta={vp >= r.minVp ? 'Reached' : undefined} value={r.minVp} />)}
       <H>{`Milestones, ${unlockedCount} of ${achievements.length}`}</H>
-      {achievements.map((a) => <View key={a.id} style={{ gap: 6 }}><Line art={<Mark tier={a.unlocked ? 'drawn_once' : 'common'} size={28} />} title={a.title} meta={a.description} value={`${a.current}/${a.target}`} />{a.unlocked ? null : <Bar value={a.ratio} />}</View>)}
+      {achievements.map((a) => <View key={a.id} style={{ gap: 6 }}><Line art={<Mark tier={a.unlocked ? 'drawn_once' : 'common'} size={28} />} title={a.title} meta={a.description} value={`${a.current}/${a.target}`} />{a.unlocked ? null : <Bar value={a.ratio} label={`${a.current} of ${a.target}`} />}</View>)}
     </Page>
   );
 }
