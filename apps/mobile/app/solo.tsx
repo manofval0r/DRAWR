@@ -63,6 +63,7 @@ import {
   type TypingAssistMode,
 } from '../src/settings';
 import { useClockIntensity } from '../src/clock-intensity';
+import { birdOf } from '../src/far/art';
 import { playAcceptChime, playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../src/sound';
 import { CATEGORY_META } from '../src/theme';
 import { useKeyboardInset } from '../src/useKeyboardInset';
@@ -1016,6 +1017,7 @@ export default function SoloAfterHoursScreen() {
         keyboardInset={keyboardInset}
         history={drawnHistory}
         username={profile?.username ?? 'You'}
+        avatar={birdOf(profile?.mascot)}
         soloMode={soloMode}
         phaseState={phaseState}
         wave={wave}

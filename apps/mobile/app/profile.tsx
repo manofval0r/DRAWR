@@ -1,9 +1,9 @@
 import { Page, H, Note, Line, Stats, Bar, CatLine } from '../src/far/Page';
-import { Field } from '../src/far/HomeView';
 import { Btn } from '../src/far/ui';
 import { CAT_LABEL } from '../src/far/tokens';
-import { Head } from '../src/far/art';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Head, birdOf } from '../src/far/art';
+import { Who } from '../src/far/SettingsPanel';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Share,
@@ -19,7 +19,7 @@ import {
   type MatchHistoryRecord,
   type MatchOutcomeBadge,
 } from '../src/match-history';
-import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../src/profile';
+import { loadGuestProfile, type GuestProfile } from '../src/profile';
 
 const OUTCOME_LABELS: Record<MatchOutcomeBadge, string> = { double_crown: 'last standing and most points', rarity_crown: 'most points', last_clover: 'last standing', completed: 'finished' };
 
@@ -27,54 +27,20 @@ export default function StudentDossierScreen() {
   const router = useRouter();
   useWindowDimensions();
   const [profile, setProfile] = useState<GuestProfile | null>(null);
-  const [nameInput, setNameInput] = useState('');
-  const [nameSavedBadge, setNameSavedBadge] = useState(false);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const profileRef = useRef<GuestProfile | null>(null);
-  const nameInputRef = useRef('');
-  profileRef.current = profile;
-  nameInputRef.current = nameInput;
   const [history, setHistory] = useState<MatchHistoryRecord[]>([]);
 
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
-      setNameInput(p.username);
     });
     void loadMatchHistory(AsyncStorage).then(setHistory);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
   }, []);
 
   const vp = profile?.ola ?? DEFAULT_STARTING_VP;
   const vpProg = getOlaRankProgress(vp);
   const summary = summarizeMatchHistory(history);
 
-  const commitName = useCallback(async (overrideName?: string) => {
-    const current = profileRef.current;
-    if (!current) return;
-    const raw = overrideName ?? nameInputRef.current;
-    const saved = await saveGuestProfile(AsyncStorage, { ...current, username: raw });
-    profileRef.current = saved;
-    setProfile(saved);
-    if (overrideName === undefined) {
-      setNameInput(saved.username);
-    }
-    setNameSavedBadge(true);
-    setTimeout(() => setNameSavedBadge(false), 1600);
-  }, []);
-
-  const navigateBack = useCallback(() => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    void commitName().finally(() => {
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/');
-      }
-    });
-  }, [commitName, router]);
+  const navigateBack = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -92,17 +58,6 @@ export default function StudentDossierScreen() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [navigateBack]);
-
-  const handleNameChange = (text: string) => {
-    setNameInput(text);
-    nameInputRef.current = text;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      if (text.trim().length > 0) {
-        void commitName(text);
-      }
-    }, 260);
-  };
 
   const shareCard = async () => {
     hapticSelect();
@@ -123,10 +78,9 @@ export default function StudentDossierScreen() {
   }), [history]);
   const nm = profile?.username ?? '';
   return (
-    <Page marks={best} art={<Head i={0} size={60} up />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
+    <Page marks={best} art={<Head i={birdOf(profile?.mascot)} size={60} up />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
       foot={<><Btn grow tone="soft" label="Leaderboard" onPress={() => router.push('/daily-leaderboard' as Href)} /><Btn grow label="Share" onPress={() => void shareCard()} /></>}>
-      <H>{nameSavedBadge ? 'Name saved' : 'Name'}</H>
-      <Field value={nameInput} onChangeText={handleNameChange} onBlur={() => void commitName()} onSubmitEditing={() => void commitName()} disableFullscreenUI placeholder="Your name" accessibilityLabel="Your name" />
+      <Who onSaved={setProfile} />
       <Bar value={vpProg.ratio} label={`${vpProg.currentRank.label}, ${vp}`} end={vpProg.nextRank ? `${vpProg.nextRank.label}, ${vpProg.nextRank.minVp}` : 'Top rank'} />
       <Stats items={[['Games', summary.totalMatches], ['Won', `${summary.winRatePct}%`], ['Double wins', summary.doubleCrowns], ['Best score', summary.bestScore]]} />
       {summary.favoriteCategory ? <CatLine cat={summary.favoriteCategory} /> : null}
