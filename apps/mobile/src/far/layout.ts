@@ -128,7 +128,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
   const who = (m: SkyMark) => (m.i == null ? 0 : mk + 4), rows = s.step > bh * 4 ? [-0.22, 0.22, 0] : [0], strip = s.kind === 'short' && s.dial > 0;
   let sx = lo + 8;
   [...marks].reverse().forEach((m, n) => {
-    const label = `${clip(m.word, F.bold, px, wide ? 300 : 165)} +${TIERS[m.tier].pts}`, w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
+    const label = `${clip(m.word, F.bold, px, wide ? 300 : 190)} +${TIERS[m.tier].pts}`, w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
     const put = (x: number, y: number) => out.push({ i: m.i, id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
     if (strip && s.dial) { const [dx] = dialAt(s), half = s.dial * 0.75; if (sx + w > dx - half && sx < dx + half) sx = dx + half; } // step over the clock
     if (strip) { if (more || sx + w > hi - 76) more++; else { put(sx, s.topB + 9); sx += w + 14; } return; }

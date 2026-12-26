@@ -69,7 +69,7 @@ export function Others({ list, w, column, fg, room = 400 }: { list: Rival[]; w: 
         <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 16, paddingHorizontal: 10, height: row }}>
           <T s={20} f={F.reg} style={{ width: 32 }}>{r.place}</T><Head i={r.i} size={row * 0.86} look={-0.6} out={r.lives < 1} /><T s={20} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.name}</T><Clover leaves={r.lives} size={28} /><T s={Math.min(24, row * 0.52)} f={F.reg}>{r.points}</T></View>
       ) : (
-        <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ width: each, alignItems: 'center' }}><Head i={r.i} size={28} out={r.lives < 1} /><View style={{ flexDirection: 'row', alignItems: 'center' }}><Clover leaves={r.lives} size={21} /><T s={15} lh={18} f={F.bold} c={fg}>{r.points}</T></View></View>
+        <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ width: each, alignItems: 'center' }}><Head i={r.i} size={28} out={r.lives < 1} /><View style={{ flexDirection: 'row', alignItems: 'center' }}><Clover leaves={r.lives} size={26} /><T s={15} lh={18} f={F.bold} c={fg}>{r.points}</T></View></View>
       ))}
       {shown.length < list.length ? <View style={{ width: each, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}><T s={16} f={F.bold} c={fg}>+{list.length - shown.length}</T></View> : null}
     </View>

@@ -59,7 +59,7 @@ const Bands = React.memo(function Bands({ s, dark, cap }: { s: Sky; dark?: boole
 
 const Labels = React.memo(function Labels({ items, dark, only }: { items: Placed[]; dark?: boolean; only?: RarityTier | null }) {
   return <>{items.map((m) => (
-    <View key={m.id} style={{ position: 'absolute', left: m.x, top: m.y, width: m.w + 4, height: m.h, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: only && only !== m.tier ? 0.4 : 1 }}>
+    <View key={m.id} style={{ position: 'absolute', left: m.x, top: m.y, width: m.w + 4, height: m.h, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: only && only !== m.tier ? 0.6 : 1 }}>
       {m.i != null ? <Head i={m.i} size={m.mark} /> : null}<Mark tier={m.tier} size={m.mark} inverse={dark} /><T s={m.px} f={F.bold} c={dark ? C.paper : C.ink} numberOfLines={1} style={{ flexShrink: 0 }}>{m.label}</T>
     </View>
   ))}</>;
