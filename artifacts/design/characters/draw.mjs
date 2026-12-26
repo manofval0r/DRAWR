@@ -1,16 +1,12 @@
 // node draw.mjs: writes directions.html, three ways to draw the players. A layer is [path, fill, stroke width (0 = no line)].
 import { writeFileSync } from 'node:fs';
-import { BIRDS } from '../../../apps/mobile/src/far/birds.ts';
+import { BIRDS, eyeLayers } from '../../../apps/mobile/src/far/birds.ts';
 const INK = '#1B1730', W = '#FFFFFF';
 export const o = (x, y, r, ry = r) => `M${x - r} ${y}a${r} ${ry} 0 1 0 ${2 * r} 0a${r} ${ry} 0 1 0 ${-2 * r} 0z`;
 const eye = (x, y, r, dx = 0.22) => [[o(x, y, r), W, 3], [o(x + r * dx, y, r * 0.56), INK, 0], [o(x + r * (dx + 0.2), y - r * 0.24, r * 0.18), W, 0]];
 
 /* A. The Flock lives in the app: apps/mobile/src/far/birds.ts. Moods here match Head in art.tsx. */
-const mood = (b, m) => b.eyes.flatMap(([x, y, r], n) => m === 'out' ? [[`M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`, 'none', 4]]
-  : m === 'happy' ? [[o(x, y, r), W, 3], [`M${x - r * 0.6} ${y + 2}q${r * 0.6} ${-r} ${r * 1.2} 0`, 'none', 4]]
-  : [[o(x, y, r), W, 3], [o(x + r * 0.22, y, r * (m === 'worried' ? 0.36 : 0.56)), INK, 0], [o(x + r * 0.42, y - r * 0.24, r * 0.17), W, 0],
-    ...(m === 'worried' ? (n ? [] : [[`M${x - r - 1} ${y - r * 1.05}l${r * 1.7} ${-r * 0.55}`, 'none', 4]]) : b.look === 'fierce' ? [[`M${x - r - 1} ${y - r * 1.15}L${x + r + 1} ${y - r * 0.35}`, 'none', 5]] : b.look === 'sleepy' ? [[`M${x - r} ${y - 1}A${r} ${r} 0 0 1 ${x + r} ${y - 1}z`, b.skin, 3]] : [])]);
-const bird = (b, m = 'calm') => [...(b.under ?? []), [b.body, b.skin, 4], ...b.paint, ...mood(b, m)].map(([d, f, w]) => [d, m === 'out' && f !== 'none' && f !== INK && f !== W ? '#D5DAE6' : f, w]);
+const bird = (b, m = 'calm') => [...(b.under ?? []), [b.body, b.skin, 4], ...b.paint, ...eyeLayers(b, m)].map(([d, f, w]) => [d, m === 'out' && f !== 'none' && f !== INK && f !== W ? '#D5DAE6' : f, w]);
 const birds = Object.fromEntries(BIRDS.map((b) => [b.name, bird(b)]));
 
 /* B. Cut Shapes: faces built from half circles and squares, no outlines. */
