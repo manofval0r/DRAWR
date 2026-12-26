@@ -2,7 +2,7 @@
 
 Wayward has one idea: **the obvious answer is close, the rare answer is far away.** The whole screen is a picture of that. The question is a hill. Bands of sky rise from it, one per rarity. A sun crosses the sky and is the turn clock. Your friends stand on the horizon and watch whoever is up.
 
-Demo: `demo.html` (source in `src/`, rebuild with `src/build.py`).
+Demo: `app-demo/` runs the app’s own components with sample data. Build it with `node app-demo/build.mjs`.
 App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web, iOS and Android run the same code. `src/shoot-app.js` and `src/play-app.js` photograph and play the real build.
 
 ## Principles, each tied to a mechanic

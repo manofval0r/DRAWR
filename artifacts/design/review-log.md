@@ -13,3 +13,9 @@ Scores come from a separate Sonnet critic given only the screens, the page and t
 | 2 app | 4 (last allowed) | 9.1 | No blocking defects. Two phone defects: pack answers and profile answers crowded out of a small sky. Taste: landscape home and lobby cards still roomy, desktop turn has a wide middle. | |
 
 After round 4 the two phone defects were fixed (the title shrinks so the answers fit, and "+N more" shows whenever some do not). That fix has not been re-scored. The 9.5 target was not reached.
+
+## Owner review of the first demo
+
+Relayed by the supervisor session: aesthetics 7/10, usability 4/10. The owner's own comments on the demo said it was too small, the rankings made no sense, the players looked like a team, the clovers and leaderboard were weak, space was wasted, the clock lacked urgency, and opponents should stand on opposing sides.
+
+What changed: you and your rival stand on opposite sides with large scores and clovers; live typing shows above each head; the clock has three stages; the rarity ladder shows only when an answer scores; results are a full-screen climb; ten redesigned characters; topics own their colours; solo offers your past self, Valor or Loki; Same Prompt, room rules, bot levels, predictions and votes have screens. The demo now runs the app's own components. No critic has scored this version yet.
