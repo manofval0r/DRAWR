@@ -6,7 +6,6 @@ import { QrCodeSvg } from '../components/QrCodeSvg';
 import type { CircleViewProps } from './props';
 import { castBirds } from './birds';
 import { Clover, Glyph, Head, Mark, Portrait } from './art';
-import { Dial } from './Dial';
 import { Choice } from './HomeView';
 import { Climb } from './Climb';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
@@ -46,7 +45,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
   const n = seats.length, can = p.isHost && n >= 2, h = 26 + 10 + 3 + panel.base + 104 * Math.min(1.25, fs) + 8;
   const all = () => p.onSetCategories(p.categories.length === CAT_ORDER.length ? p.categories.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   if (topics) return <Pick picked={p.categories} onToggle={p.onToggleCategory} onAll={all} onBack={() => setTopics(false)}><Btn grow fs={fs} label="Back to the room" onPress={() => setTopics(false)} /></Pick>;
-  const head = (i: number) => <Head i={i} size={84} look={0.7} up />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
+  const head = (i: number) => <Head i={i} size={84} look={0.7} />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
   const invite = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label={p.copiedLink ? 'Invite copied' : 'Send invite'} art={head(5)} onPress={p.onShareInvite} />, qr = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label="Show QR code" art={head(6)} onPress={() => setSheet('qr')} />;
   const bot = <Btn grow tall={t} fs={fs} tone="soft" label={n >= 10 ? 'Room is full' : 'Add a bot'} disabled={n >= 10 || !p.isHost} art={head(7)} onPress={() => (practice || !p.wsConnected ? p.onAddSeat() : setSheet('bot'))} />;
   const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={<View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>{seats.slice(0, 3).map((s) => <Portrait key={s.id} i={s.i} size={42} />)}</View>} onPress={p.onHostStart} />;
@@ -54,13 +53,13 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
     <>
       <Stage plain side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}
         before={<T s={17 * fs} lh={24 * fs} f={F.bold}>{practice ? `You and ${n - 1} ${n === 2 ? 'bot' : 'bots'}` : 'Room code'}</T>} beforeH={24 * fs} after={<T s={16 * fs} lh={24 * fs}>{p.wsReconnecting ? 'Reconnecting…' : practice ? 'Same rules, no pressure' : `${n} of 10 here. ${p.mode === 'same_prompt' ? 'Everyone at once' : p.mode === 'random' ? 'Random turns' : 'Taking turns'}, ${p.difficulty} clock`}</T>} afterH={24 * fs}
-        top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} mid={<Row gap={2}>{shown.slice(0, kind === 'wide' ? 8 : 3).map((c) => <Glyph key={c} cat={c} size={34} />)}{shown.length > (kind === 'wide' ? 8 : 3) ? <T s={15} f={F.bold} style={{ alignSelf: 'center' }}>+{shown.length - (kind === 'wide' ? 8 : 3)}</T> : null}</Row>} right={p.isHost ? <Btn tone="soft" label="Topics" onPress={() => setTopics(true)} /> : null} />}
+        top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} mid={<Row gap={2}>{shown.slice(0, kind === 'wide' ? 8 : 3).map((c) => <Glyph key={c} cat={c} size={34} />)}{shown.length > (kind === 'wide' ? 8 : 3) ? <T s={15} f={F.bold} style={{ alignSelf: 'center' }}>+{shown.length - (kind === 'wide' ? 8 : 3)}</T> : null}</Row>} right={practice ? <Btn tone="soft" label="Topics" onPress={() => setTopics(true)} /> : <Btn tone="soft" label="Rules" onPress={() => setSheet('rules')} />} />}
         dock={<Dock p={panel} h={h} names><View style={[{ gap: 8, width: '100%', alignSelf: 'center' }, t ? { flex: 1 } : { maxWidth: 760 }]}>{practice ? <><Row grow={t}><Btn grow tall={t} fs={fs} tone="soft" label="Players" art={head(5)} onPress={() => setSheet('who')} />{bot}</Row><Row grow={t}>{start}</Row></> : <><Row grow={t}>{invite}{qr}</Row><Row grow={t}>{bot}{start}</Row></>}
-</View></Dock>}
-        over={!practice ? <View style={{ position: 'absolute', top: panel.insets.top + (kind === 'wide' ? 72 : 56), right: panel.panel + (t ? 0 : panel.insets.right) + 10 }}><Btn tone="soft" label="Rules" onPress={() => setSheet('rules')} /></View> : null} />
+</View></Dock>} />
       {sheet === 'qr' ? <Sheet title={`Scan to join ${p.code}`} onClose={() => setSheet(null)} foot={<Btn tone="soft" fs={fs} label={p.isProjectorMode ? 'Play on this screen' : 'Big screen mode'} onPress={() => { setSheet(null); p.onToggleProjector(!p.isProjectorMode); }} />}>
         <View style={{ alignItems: 'center', gap: 8 }}><QrCodeSvg value={p.inviteUrl} size={kind === 'short' ? 170 : 220} color={C.ink} backgroundColor={C.paper} /><T s={15} c={C.inkSoft} style={{ textAlign: 'center' }}>{p.shortJoinPath}</T></View></Sheet> : null}
       {sheet === 'rules' ? <Sheet title={p.isHost ? 'Room rules' : 'Room rules, set by the host'} onClose={() => setSheet(null)} foot={n > 1 && p.onKick && p.isHost ? <Btn tone="soft" fs={fs} label="Remove a player" onPress={() => setSheet('who')} /> : undefined}>
+        {p.isHost ? <Item title="Topics" meta={shown.map((c) => CAT_LABEL[c]).join(', ')} art={<Glyph cat={shown[0] ?? 'random'} size={46} />} onPress={() => { setSheet(null); setTopics(true); }} /> : null}
         <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ...(p.wsConnected ? [['same_prompt', 'Everyone at once'] as ['same_prompt', string]] : [])]} onPick={(mode) => p.onRules({ mode })} />
         <T s={15 * fs} c={C.inkSoft}>{p.mode === 'same_prompt' ? 'One question, everyone answers together. Fast and rare scores most, a shared answer pays half, and nobody is knocked out.' : 'One player at a time. Miss your turn and you lose a leaf.'}</T>
         <Choice label="Clock" value={p.difficulty} options={[['relaxed', 'Relaxed'], ['standard', 'Standard'], ['sharp', 'Sharp']]} onPick={(difficulty) => p.onRules({ difficulty })} />
@@ -115,7 +114,7 @@ function Together({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
       <Climb crown={false} W={W - insets.left - insets.right} H={H - insets.top - (kind === 'short' ? 4 : bar) - foot} seats={seats} title={open ? `Round ${round.number} of ${round.of}` : p.currentPrompt.text} sub={open ? 'Here’s what everyone said' : wait ? `${wait} still thinking` : 'All in'} done={open ? undefined : round.locked} />
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: Math.max(12, insets.left) }}>
         {open ? <Scroll><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{rows.length ? rows.map((r) => { const s = seats.find((x) => x.id === r.playerId); return <View key={r.playerId} style={{ width: W > 700 ? '50%' : '100%', height: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingRight: 14 }}>{s ? <Head i={s.i} size={36} /> : null}<Mark tier={r.tier} size={26} /><T s={18 * Math.min(fs, 1.15)} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.word}{r.shared ? ' (shared, half points)' : ''}</T><T s={20} f={F.reg}>+{r.points}</T></View>; }) : <T s={18} f={F.bold}>Nobody found one</T>}</View></Scroll>
-          : <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}><View style={{ width: 54, height: 54 }}><Dial size={54} f={1 - p.remainingMs / Math.max(1, p.totalTurnMs)} secs={secs} beat={0} mine={false} /></View><T s={19 * Math.min(fs, 1.2)} f={F.reg}>Locked in</T></View>}
+          : <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}><T s={40} lh={48} f={F.reg}>{secs}</T><T s={19 * Math.min(fs, 1.2)} f={F.reg}>Locked in</T></View>}
       </View>
       <TopBar p={panel} left={<IconBtn name="back" label="Leave the game" onPress={p.onBack} />} />
     </View>

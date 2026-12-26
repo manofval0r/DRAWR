@@ -7,7 +7,7 @@ import type { Rival } from './Rival';
 import { C, F, PLAYER_COLORS } from './tokens';
 import { T, useReducedMotion } from './ui';
 
-const RAYS = Array.from({ length: 36 }, (_, i) => { const a = (Math.PI * i) / 18, r = i % 2 ? 26 : 50; return `${50 + r * Math.cos(a)},${50 + r * Math.sin(a)}`; }).join(' ');
+export const RAYS = Array.from({ length: 36 }, (_, i) => { const a = (Math.PI * i) / 18, r = i % 2 ? 26 : 50; return `${50 + r * Math.cos(a)},${50 + r * Math.sin(a)}`; }).join(' ');
 
 function Column({ r, w, h, head, gap, delay, crown, badge, done, tight }: { r: Rival; w: number; h: number; head: number; gap: number; delay: number; crown?: boolean; badge?: string; done?: boolean; tight?: boolean }) {
   const v = useRef(new Animated.Value(0)).current, still = useReducedMotion(), roomy = w >= 74;
@@ -18,7 +18,7 @@ function Column({ r, w, h, head, gap, delay, crown, badge, done, tight }: { r: R
       <View style={{ position: 'absolute', bottom: '100%', alignItems: 'center', width: w }}>
         {crown ? <Svg width={head * 0.62} height={head * 0.36} viewBox="0 0 50 28" style={{ marginBottom: -head * 0.05 }}><Path d="M4 25V5l11 9 10-12 10 12 11-9v20z" fill={C.sun} stroke={C.ink} strokeWidth={3} strokeLinejoin="round" /></Svg> : null}
         {done ? <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.leaf, borderWidth: 2.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}><Icon name="tick" size={17} color={C.paper} /></View> : null}
-        <Head i={r.i} size={head} up={crown} mood={crown ? 'happy' : 'calm'} out={!crown && r.lives < 1} look={crown ? 0 : -0.8} />
+        <Head i={r.i} size={head} mood={crown ? 'happy' : 'calm'} out={!crown && r.lives < 1} look={crown ? 0 : -0.8} />
       </View>
       <View style={{ width: w - 6, height: 2000, backgroundColor: PLAYER_COLORS[r.i % 10], borderWidth: 3, borderColor: C.ink, borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', paddingTop: 6 }}>
         <T s={tight ? 26 : Math.min(w * 0.42, crown ? 60 : 48)} f={F.reg}>{r.points}</T>
