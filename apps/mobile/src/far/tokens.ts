@@ -7,7 +7,6 @@ export const C = {
   say: '#FFE3DB', hotDock: '#FFD0C4', alarm: '#C8321A', leaf: '#2FA866', out: '#D5DAE6',
 } as const;
 
-export const PLAYER_COLORS = ['#FFFFFF', '#FF8163', '#7BE0B0', '#5B8CFF', '#FF8FD0', '#C9A6FF', '#FFB13A', '#4FD1D9', '#FFDDB5', '#C48F6A'];
 export const F = { body: 'Instrument500', bold: 'Instrument700', wide: 'Anybody130', reg: 'Anybody100', slim: 'Anybody75', thin: 'Anybody55' } as const;
 export type Font = (typeof F)[keyof typeof F];
 

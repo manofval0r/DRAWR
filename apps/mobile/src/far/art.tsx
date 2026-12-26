@@ -2,7 +2,7 @@ import React from 'react';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import { View } from 'react-native';
 import type { CategoryId, RarityTier } from '@deepcut/shared';
-import { BIRDS, INK, eyeLayers, type Layer, type Mood } from './birds';
+import { VISORS, type Layer, type Mood } from './visors';
 import { C, CAT_COLOR } from './tokens';
 
 const star = (n: number, r: number, cy = 16) => Array.from({ length: n * 2 }, (_, i) => {
@@ -41,18 +41,29 @@ export function Clover({ leaves, size = 34 }: { leaves: number; size?: number })
 }
 
 export type { Mood };
-export { birdOf } from './birds';
-/** A player. Faces right, or left when `look` is negative, so rivals can face each other. */
-export const Head = React.memo(function Head({ i, size, look = 0, out, ghost, mood = 'calm' }: { i: number; size: number; look?: number; up?: boolean; out?: boolean; ghost?: boolean; mood?: Mood }) {
-  const b = BIRDS[i % BIRDS.length]!, flip = look < 0 ? { transform: [{ scaleX: -1 }] } : undefined, pen = { stroke: C.ink, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
-  if (ghost) return <Svg width={size} height={size} viewBox="-1 -6 102 102"><Path d={b.body} fill="#FFFFFF" fillOpacity={0.45} {...pen} strokeOpacity={0.5} strokeWidth={4} strokeDasharray="7 8" /></Svg>;
-  const layer = ([d, f, w]: Layer, k: number) => <Path key={k} d={d} fill={out && f !== 'none' && f !== INK && f !== '#FFFFFF' ? C.out : f} {...(w ? { ...pen, strokeWidth: w } : null)} />;
+export { visorOf } from './visors';
+/** Out of the game: every colour turns to pale grey. */
+const grey = (hex: string) => { const n = parseInt(hex.slice(1), 16), l = Math.round(150 + (((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255) * 80); return `rgb(${l},${l + 2},${l + 8})`; };
+const BOX = '-1 -6 102 102', face = (look: number) => (look < 0 ? { transform: [{ scaleX: -1 }] } : undefined);
+/** A player: a mask with one lit slit. Lit from the left, or from the right when `look` is negative, so rivals mirror each other. */
+export const Head = React.memo(function Head({ i, size, look = 0, out, ghost, mood = 'calm' }: { i: number; size: number; look?: number; out?: boolean; ghost?: boolean; mood?: Mood }) {
+  const v = VISORS[i % VISORS.length]!;
+  if (ghost) return <Svg width={size} height={size} viewBox={BOX}><Path d={v.shape} fill={C.ink} fillOpacity={0.1} /></Svg>;
+  const layer = ([d, f]: Layer, k: number) => <Path key={k} d={d} fill={out ? grey(f) : f} />;
   return (
-    <Svg width={size} height={size} viewBox="-1 -6 102 102" style={flip}>
-      {b.under?.map(layer)}<Path d={b.body} fill={out && b.skin !== INK ? C.out : b.skin} {...pen} strokeWidth={4} />{b.paint.map(layer)}
-      {eyeLayers(b, out ? 'out' : mood).map(([d, f, w], k) => <Path key={k} d={d} fill={f} {...(w ? { ...pen, strokeWidth: w } : null)} />)}
+    <Svg width={size} height={size} viewBox={BOX} style={face(look)}>
+      {v.body.map(layer)}
+      {!out && mood === 'happy' ? <Path d={v.slit} fill={v.light} stroke={v.light} strokeWidth={5} strokeOpacity={0.35} strokeLinejoin="round" /> : null}
+      <Path d={v.slit} fill={out ? '#5E6272' : v.light} fillOpacity={mood === 'worried' && !out ? 0.55 : 1} />
+      {!out && mood === 'happy' ? <Path d={v.slit} fill="#FFFFFF" fillOpacity={0.6} /> : null}
+      {v.over?.map(layer)}
     </Svg>
   );
+});
+/** Only the glow of the slit, to lay over a Head and animate. */
+export const Glow = React.memo(function Glow({ i, size, look = 0 }: { i: number; size: number; look?: number }) {
+  const v = VISORS[i % VISORS.length]!;
+  return <Svg width={size} height={size} viewBox={BOX} style={face(look)}><Path d={v.slit} fill={v.light} stroke={v.light} strokeWidth={13} strokeOpacity={0.22} strokeLinejoin="round" /><Path d={v.slit} fill="#FFFFFF" stroke={v.light} strokeWidth={6} strokeOpacity={0.6} strokeLinejoin="round" /></Svg>;
 });
 /** A character on a patch of sky, for lists and choices. */
 export const Portrait = ({ i, size, on, mood }: { i: number; size: number; on?: boolean; mood?: Mood }) => (

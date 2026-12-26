@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
-import { Clover, Head } from './art';
+import { Clover, Glow, Head } from './art';
 import { clip, heroAt, type Sky } from './layout';
 import type { Seat } from './Stage';
 import { C, F } from './tokens';
@@ -29,13 +29,24 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
     const a = Animated.loop(Animated.sequence([Animated.timing(hop, { toValue: 1, duration: 210, easing: Easing.out(Easing.quad), useNativeDriver: native }), Animated.timing(hop, { toValue: 0, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: native }), Animated.delay(480)]));
     a.start(); return () => a.stop();
   }, [r.active, still, hop]);
+  /* The slit is alive: it breathes while they are up, flashes with every letter, and stutters when a leaf goes. */
+  const glow = useRef(new Animated.Value(0)).current, letters = r.typing?.length ?? 0, stutter = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (still) { glow.setValue(r.active ? 0.7 : 0); return; }
+    if (!r.active) { Animated.timing(glow, { toValue: 0, duration: 200, useNativeDriver: native }).start(); return; }
+    const run = (toValue: number, duration: number) => Animated.timing(glow, { toValue, duration, easing: Easing.inOut(Easing.quad), useNativeDriver: native });
+    if (letters) glow.setValue(1);
+    const a = Animated.sequence([run(1, letters ? 1 : 160), Animated.loop(Animated.sequence([run(0.35, 620), run(0.85, 620)]))]);
+    a.start(); return () => a.stop();
+  }, [r.active, letters, still, glow]);
   useEffect(() => {
     const same = who.current === r.id, lost = same && r.lives < lives.current, won = same && r.points > pts.current;
     who.current = r.id; lives.current = r.lives; pts.current = r.points;
     if (lost && !still) { hurt.setValue(1); Animated.timing(hurt, { toValue: 0, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(); }
+    if (lost && !still) Animated.sequence([0.15, 1, 0.1, 0.8, 0.2, 1].map((toValue) => Animated.timing(stutter, { toValue, duration: 75, useNativeDriver: native }))).start();
     if (!won) return;
     setHappy(true); const t = setTimeout(() => setHappy(false), 1300); return () => clearTimeout(t);
-  }, [r.id, r.lives, r.points, still, hurt]);
+  }, [r.id, r.lives, r.points, still, hurt, stutter]);
   const nameW = wide ? s.wing - 20 : short ? s.wing - s.hero - 10 : (s.FW - s.il - s.ir) / 2 - s.hero - 30, clover = wide ? 54 : short ? 24 : s.row < 60 ? 26 : 34;
   const facts = (
     <View style={{ alignItems: mine ? 'flex-start' : 'flex-end' }}>
@@ -47,7 +58,7 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
       {short || (!wide && s.row < 60) ? null : <View style={{ flexDirection: 'row', gap: 5 }}><Tag on={r.place === 1}>{PLACE[r.place - 1] ?? `${r.place}th`}</Tag>{r.bonus ? <Tag>+3 s</Tag> : null}</View>}
     </View>
   );
-  const head = <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -s.hero * 0.1] }) }] }}><Head i={r.i} size={s.hero} look={mine ? 0.9 : -0.9} out={r.lives < 1} mood={happy ? 'happy' : worried ? 'worried' : 'calm'} /></Animated.View>;
+  const head = <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -s.hero * 0.1] }) }] }}><Animated.View style={{ opacity: stutter }}><Head i={r.i} size={s.hero} look={mine ? 1 : -1} out={r.lives < 1} mood={happy ? 'happy' : worried ? 'worried' : 'calm'} /></Animated.View>{r.lives > 0 ? <Animated.View style={{ position: 'absolute', left: 0, top: 0, opacity: glow }}><Glow i={r.i} size={s.hero} look={mine ? 1 : -1} /></Animated.View> : null}</Animated.View>;
   const bubble = r.typing && !(mine && !wide && !short && s.row < 60) ? <Bubble text={r.typing} max={wide ? s.wing + 60 : short ? 200 : (s.FW - s.il - s.ir) / 2 - 14} right={!mine} big={wide} /> : null;
   const label = `${mine ? 'You' : r.name}: ${PLACE[r.place - 1]}, ${r.points} points, ${r.lives} leaves${r.active ? ', up now' : ''}`;
   if (wide) return <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, bottom: s.H - s.oy - s.hero * 0.06, alignItems: mine ? 'flex-start' : 'flex-end', gap: 6 }}>{facts}{bubble}{head}</View>;
