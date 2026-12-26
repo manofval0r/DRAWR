@@ -19,7 +19,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#c39059"
+      "backgroundColor": "#A5DAF7"
     },
     "ios": {
       "supportsTablet": true,
@@ -33,7 +33,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#c39059"
+        "backgroundColor": "#A5DAF7"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",

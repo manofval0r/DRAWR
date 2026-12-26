@@ -1,0 +1,122 @@
+import React, { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import type { CategoryId, PlayerSeat } from '@deepcut/shared';
+import { QrCodeSvg } from '../components/QrCodeSvg';
+import type { CircleViewProps } from './props';
+import { Clover, Glyph, Head, Mark } from './art';
+import { Dial } from './Dial';
+import { Choice } from './HomeView';
+import { Climb } from './Climb';
+import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
+import { PlayView, Table } from './PlayView';
+import type { Rival } from './Rival';
+import { Stage } from './Stage';
+import { C, CAT_LABEL, CAT_ORDER, F } from './tokens';
+import { Btn, IconBtn, Row, Scroll, Sheet, T, Tap } from './ui';
+
+/** Same character for the same player on every phone: order of joining, not order on this screen. */
+export function seatsFor(display: PlayerSeat[], active: string, me?: string, bonus: string[] = []): Rival[] {
+  const order = [...display].sort((a, b) => a.joinedAt - b.joinedAt || a.playerId.localeCompare(b.playerId)).map((s) => s.playerId);
+  const rank = [...display].sort((a, b) => b.points - a.points || a.joinedAt - b.joinedAt).map((s) => s.playerId);
+  return display.map((s) => ({ place: rank.indexOf(s.playerId) + 1, typing: s.liveTyping || undefined, bonus: bonus.includes(s.playerId), id: s.playerId, name: s.username, i: order.indexOf(s.playerId), lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
+}
+
+export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {
+  const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId, p.bonusPlayerIds), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId, p.bonusPlayerIds]);
+  const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: d.playerName, points: d.points, i: seats.find((s) => s.name === d.playerName)?.i })), [p.drawnHistory, seats]);
+  if (p.matchStatus === 'waiting') return <Lobby p={p} seats={seats} />;
+  if (p.matchStatus === 'finished') return <Over p={p} seats={seats} />;
+  if (p.round && (p.remainingMs > p.totalTurnMs || !p.isYourTurn)) return <Together p={p} seats={seats} />;
+  const mine = seats.find((s) => s.me), active = seats.find((s) => s.active);
+  const alive = seats.filter((s) => s.lives > 0), at = alive.findIndex((s) => s.active), next = p.mode === 'sequence' ? alive[(at + 1) % Math.max(1, alive.length)] : undefined;
+  const status = p.wsReconnecting ? 'Reconnecting…' : next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`;
+  return (
+    <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.round ? `Round ${p.round.number} of ${p.round.of}` : p.isYourTurn ? 'Your turn' : active ? `${active.name} is up` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
+      remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
+      draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating} notice={p.retryNotice} suggestions={p.suggestions} shake={p.missShakeTrigger}
+      bench={mine && mine.lives < 1 && !p.round ? <Bench p={p} seats={seats} /> : undefined}
+      banner={p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={p.wsConnected ? undefined : p.onSkipTurn} onFarewell={p.wsConnected ? undefined : p.onSayonara} />
+  );
+}
+
+function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => void }; seats: Rival[] }) {
+  const panel = usePanel(), { fs, kind } = panel, t = panel.side, practice = p.code === 'DESK', [sheet, setSheet] = useState<'qr' | 'who' | 'rules' | 'bot' | null>(null), [topics, setTopics] = useState(false);
+  const n = seats.length, can = p.isHost && n >= 2, h = 26 + 10 + 3 + panel.base + 104 * Math.min(1.25, fs) + 8;
+  const all = () => p.onSetCategories(p.categories.length === CAT_ORDER.length ? p.categories.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
+  if (topics) return <Pick picked={p.categories} onToggle={p.onToggleCategory} onAll={all} onBack={() => setTopics(false)}><Btn grow fs={fs} label="Back to the room" onPress={() => setTopics(false)} /></Pick>;
+  const head = (i: number) => <Head i={i} size={84} look={0.7} up />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
+  const invite = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label={p.copiedLink ? 'Invite copied' : 'Send invite'} art={head(5)} onPress={p.onShareInvite} />, qr = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label="Show QR code" art={head(6)} onPress={() => setSheet('qr')} />;
+  const bot = <Btn grow tall={t} fs={fs} tone="soft" label={n >= 10 ? 'Room is full' : 'Add a bot'} disabled={n >= 10 || !p.isHost} art={head(7)} onPress={() => (practice || !p.wsConnected ? p.onAddSeat() : setSheet('bot'))} />;
+  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 3).map((s) => <Head key={s.id} i={s.i} size={42} up />)} onPress={p.onHostStart} />;
+  return (
+    <>
+      <Stage plain side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}
+        before={<T s={17 * fs} lh={24 * fs} f={F.bold}>{practice ? `You and ${n - 1} ${n === 2 ? 'bot' : 'bots'}` : 'Room code'}</T>} beforeH={24 * fs} after={<T s={16 * fs} lh={24 * fs}>{p.wsReconnecting ? 'Reconnecting…' : practice ? 'Same rules, no pressure' : `${n} of 10 here. ${p.mode === 'same_prompt' ? 'Everyone at once' : p.mode === 'random' ? 'Random turns' : 'Taking turns'}, ${p.difficulty} clock`}</T>} afterH={24 * fs}
+        top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} mid={<Row gap={2}>{shown.slice(0, kind === 'wide' ? 8 : 3).map((c) => <Glyph key={c} cat={c} size={34} />)}{shown.length > (kind === 'wide' ? 8 : 3) ? <T s={15} f={F.bold} style={{ alignSelf: 'center' }}>+{shown.length - (kind === 'wide' ? 8 : 3)}</T> : null}</Row>} right={p.isHost ? <Btn tone="soft" label="Topics" onPress={() => setTopics(true)} /> : null} />}
+        dock={<Dock p={panel} h={h} names><View style={[{ gap: 8, width: '100%', alignSelf: 'center' }, t ? { flex: 1 } : { maxWidth: 760 }]}>{practice ? <><Row grow={t}><Btn grow tall={t} fs={fs} tone="soft" label="Players" art={head(5)} onPress={() => setSheet('who')} />{bot}</Row><Row grow={t}>{start}</Row></> : <><Row grow={t}>{invite}{qr}</Row><Row grow={t}>{bot}{start}</Row></>}
+</View></Dock>}
+        over={!practice ? <View style={{ position: 'absolute', top: panel.insets.top + (kind === 'wide' ? 72 : 56), right: panel.panel + (t ? 0 : panel.insets.right) + 10 }}><Btn tone="soft" label="Rules" onPress={() => setSheet('rules')} /></View> : null} />
+      {sheet === 'qr' ? <Sheet title={`Scan to join ${p.code}`} onClose={() => setSheet(null)} foot={<Row><Btn grow tone="soft" fs={fs} label={p.isProjectorMode ? 'Play on this screen' : 'Big screen mode'} onPress={() => { setSheet(null); p.onToggleProjector(!p.isProjectorMode); }} /><Btn grow fs={fs} label="Done" onPress={() => setSheet(null)} /></Row>}>
+        <View style={{ alignItems: 'center', gap: 8 }}><QrCodeSvg value={p.inviteUrl} size={kind === 'short' ? 170 : 220} color={C.ink} backgroundColor={C.paper} /><T s={15} c={C.inkSoft} style={{ textAlign: 'center' }}>{p.shortJoinPath}</T></View></Sheet> : null}
+      {sheet === 'rules' ? <Sheet title={p.isHost ? 'Room rules' : 'Room rules, set by the host'} onClose={() => setSheet(null)} foot={<Row>{n > 1 && p.onKick && p.isHost ? <Btn grow tone="soft" fs={fs} label="Players" onPress={() => setSheet('who')} /> : null}<Btn grow fs={fs} label="Done" onPress={() => setSheet(null)} /></Row>}>
+        <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ...(p.wsConnected ? [['same_prompt', 'Everyone at once'] as ['same_prompt', string]] : [])]} onPick={(mode) => p.onRules({ mode })} />
+        <T s={15 * fs} c={C.inkSoft}>{p.mode === 'same_prompt' ? 'One question, everyone answers together. Fast and rare scores most, a shared answer pays half, and nobody is knocked out.' : 'One player at a time. Miss your turn and you lose a leaf.'}</T>
+        <Choice label="Clock" value={p.difficulty} options={[['relaxed', 'Relaxed'], ['standard', 'Standard'], ['sharp', 'Sharp']]} onPick={(difficulty) => p.onRules({ difficulty })} />
+        {p.mode === 'same_prompt' ? <Choice label="Rounds" value={p.rounds} options={[[3, '3'], [5, '5'], [7, '7'], [10, '10']]} onPick={(rounds) => p.onRules({ rounds })} /> : null}</Sheet> : null}
+      {sheet === 'bot' ? <Sheet title="Pick a bot" onClose={() => setSheet(null)}>{([[2, 'Rookie', 'Forgets a lot, plays it safe', 'rookie'], [6, 'Valor', 'Steady, rarely slips', 'valor'], [5, 'Loki', 'Sly, goes for rare answers', 'loki']] as const).map(([i, l, d, level]) => <Tap key={level} accessibilityLabel={`${l}. ${d}`} onPress={() => { p.onAddSeat(level); setSheet(null); }} style={{ backgroundColor: C.key, borderRadius: 22, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Head i={i} size={64} /><View style={{ flex: 1 }}><T s={20 * fs} f={F.reg}>{l}</T><T s={16 * fs}>{d}</T></View></Tap>)}</Sheet> : null}
+      {sheet === 'who' ? <Sheet title="Players" onClose={() => setSheet(null)} foot={<Btn fs={fs} label="Done" onPress={() => setSheet(null)} />}><Table rows={seats} onKick={p.onKick} /></Sheet> : null}
+    </>
+  );
+}
+
+function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
+  const panel = usePanel(), { W, H, insets, kind, fs } = panel, router = useRouter(), last = p.winners?.survivorWinnerId, best = p.winners?.winnerId ?? p.winners?.rarityWinnerId;
+  const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
+  const rank = [...seats].sort((a, b) => Number(b === top) - Number(a === top) || a.place - b.place).map((s, i) => ({ ...s, place: i + 1 })), second = rank[1], mine = rank.find((s) => s.me);
+  const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : mine && !(mine.id === top?.id) ? `You came ${mine.place} of ${rank.length}` : second && top ? `${top.points - second.points} clear of ${second.name}` : '';
+  const many = rank.length > 5 && kind !== 'wide', areaW = W - insets.left - insets.right, areaH = H - insets.top - (kind === 'short' ? 4 : bar) - foot, title = top ? (top.me ? 'You win' : `${top.name} wins`) : 'Match over';
+  return (
+    <View style={{ flex: 1, backgroundColor: C.sun, paddingTop: insets.top + (kind === 'short' ? 4 : bar), paddingLeft: insets.left, paddingRight: insets.right }}>
+      {many ? (
+        <View style={{ height: areaH, flexDirection: kind === 'short' ? 'row-reverse' : 'column' }}>
+          <Climb W={kind === 'short' ? areaW * 0.5 : areaW} H={kind === 'short' ? areaH : areaH * 0.54} seats={rank.slice(0, 3)} title={kind === 'short' ? undefined : title} sub={sub} />
+          <View style={{ flex: 1, backgroundColor: C.paper, borderTopWidth: 3, borderRightWidth: kind === 'short' ? 3 : 0, borderColor: C.ink, paddingHorizontal: 12, paddingTop: 6 }}>
+            {kind === 'short' ? <T s={title.length > 10 ? 25 : 36} lh={44} f={title.length > 14 ? F.slim : F.reg} numberOfLines={1} style={{ marginLeft: 48, marginRight: 46 }}>{title}</T> : null}
+            <Scroll>{rank.slice(3).map((r) => <View key={r.id} accessible accessibilityLabel={`${r.place}: ${r.me ? 'You' : r.name}, ${r.points} points, ${r.lives} leaves`} style={{ height: kind === 'short' ? 44 : 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, borderColor: C.key }}><T s={18} f={F.reg} style={{ width: 28 }}>{r.place}</T><Head i={r.i} size={kind === 'short' ? 36 : 42} out={r.lives < 1} /><View style={{ flex: 1 }}><T s={17} lh={20} f={F.bold} numberOfLines={1}>{r.me ? 'You' : r.name}</T><T s={14} lh={17} c={C.inkSoft}>{r.id === last ? 'Last standing' : `${(top?.points ?? 0) - r.points} behind`}</T></View><Clover leaves={r.lives} size={32} /><T s={22} f={F.reg} style={{ minWidth: 34, textAlign: 'right' }}>{r.points}</T></View>)}</Scroll>
+          </View>
+        </View>
+      ) : <Climb W={areaW} H={areaH} seats={rank} title={title} sub={sub} badges={last ? { [last]: 'Last standing' } : undefined} />}
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center' }}><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
+      <TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />
+    </View>
+  );
+}
+
+/** Out of leaves, not out of the game: call who falls next, and vote for the next topic. */
+function Bench({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
+  const { fs, kind } = usePanel(), [sheet, setSheet] = useState<'who' | 'vote' | null>(null), [pick, setPick] = useState<string | null>(null), voted = Boolean(p.myPlayerId && p.voted.includes(p.myPlayerId)), right = p.predictionScores[p.myPlayerId ?? ''] ?? 0;
+  return (
+    <>
+      <Row><Btn grow tone="sun" fs={fs} label={pick ? `Your call: ${seats.find((s) => s.id === pick)?.name ?? ''}` : 'Who falls next?'} onPress={() => setSheet('who')} /><Btn grow tone="soft" fs={fs} label={voted ? 'Voted' : 'Vote next topic'} onPress={() => setSheet('vote')} /></Row>
+      {sheet === 'who' ? <Sheet title="Who runs out next?" onClose={() => setSheet(null)} foot={<T s={15 * fs} c={C.inkSoft}>{right} right so far</T>}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{seats.filter((s) => s.lives > 0).map((s) => <Tap key={s.id} accessibilityLabel={`${s.name}, ${s.lives} leaves`} onPress={() => { setPick(s.id); p.onPredict(s.id); setSheet(null); }} style={{ backgroundColor: C.key, borderRadius: 20, padding: 10, alignItems: 'center', width: kind === 'tall' ? 104 : 116 }}><Head i={s.i} size={64} /><T s={15} f={F.bold} numberOfLines={1}>{s.name}</T><Clover leaves={s.lives} size={28} /></Tap>)}</View></Sheet> : null}
+      {sheet === 'vote' ? <Sheet title="Next topic" onClose={() => setSheet(null)}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{p.categories.map((c) => <Btn key={c} fs={fs} tone="soft" label={CAT_LABEL[c]} onPress={() => { p.onVote(c); setSheet(null); }} />)}</View></Sheet> : null}
+    </>
+  );
+}
+
+/** Same Prompt, once you have answered: watch everyone climb. Words stay hidden until the round closes. */
+function Together({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
+  const panel = usePanel(), { W, H, insets, kind, fs } = panel, round = p.round!, open = p.remainingMs > p.totalTurnMs && Boolean(round.reveal), wait = seats.filter((s) => !round.locked.includes(s.id)).length;
+  const rows = open ? [...round.reveal!].sort((a, b) => b.points - a.points) : [], foot = (open ? Math.min(H * 0.34, 20 + Math.max(1, Math.ceil(rows.length / (W > 700 ? 2 : 1))) * 46) : 74) + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50, secs = Math.max(0, Math.ceil(p.remainingMs / 1000));
+  return (
+    <View style={{ flex: 1, backgroundColor: open ? C.sun : C.sky, paddingTop: insets.top + (kind === 'short' ? 4 : bar), paddingLeft: insets.left, paddingRight: insets.right }}>
+      <Climb crown={false} W={W - insets.left - insets.right} H={H - insets.top - (kind === 'short' ? 4 : bar) - foot} seats={seats} title={open ? `Round ${round.number} of ${round.of}` : p.currentPrompt.text} sub={open ? 'Here’s what everyone said' : wait ? `${wait} still thinking` : 'All in'} done={open ? undefined : round.locked} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: Math.max(12, insets.left) }}>
+        {open ? <Scroll><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{rows.length ? rows.map((r) => { const s = seats.find((x) => x.id === r.playerId); return <View key={r.playerId} style={{ width: W > 700 ? '50%' : '100%', height: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingRight: 14 }}>{s ? <Head i={s.i} size={36} /> : null}<Mark tier={r.tier} size={26} /><T s={18 * Math.min(fs, 1.15)} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.word}{r.shared ? ' (shared, half points)' : ''}</T><T s={20} f={F.reg}>+{r.points}</T></View>; }) : <T s={18} f={F.bold}>Nobody found one</T>}</View></Scroll>
+          : <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}><View style={{ width: 54, height: 54 }}><Dial size={54} f={1 - p.remainingMs / Math.max(1, p.totalTurnMs)} secs={secs} beat={0} mine={false} /></View><T s={19 * Math.min(fs, 1.2)} f={F.reg}>Locked in</T></View>}
+      </View>
+      <TopBar p={panel} left={<IconBtn name="back" label="Leave the game" onPress={p.onBack} />} />
+    </View>
+  );
+}
