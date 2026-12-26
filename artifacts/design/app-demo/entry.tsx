@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { ALL_QUESTION_PACKS, computeClockIntensityProfile, resolveRarityTier, getRarityMeta, type CategoryId, type PlayerSeat, type RarityTier } from '@deepcut/shared';
+import { ALL_QUESTION_PACKS, MASCOTS, computeClockIntensityProfile, resolveRarityTier, getRarityMeta, type CategoryId, type PlayerSeat, type RarityTier } from '@deepcut/shared';
 import { CircleView } from '../../../apps/mobile/src/far/CircleView';
 import { HomeView } from '../../../apps/mobile/src/far/HomeView';
+import { SettingsDrawer } from '../../../apps/mobile/src/far/SettingsPanel';
 import { SoloView } from '../../../apps/mobile/src/far/SoloView';
 import { useClockIntensity } from '../../../apps/mobile/src/clock-intensity';
 
@@ -13,7 +14,7 @@ const inset = has('notchp') ? { top: 47, bottom: 34, left: 0, right: 0 } : has('
 const NAMES = has('long') ? ['You', 'Oluwaseun-Alexandria', 'WWWWWWWWWWWWWWWWWWWW', 'Maximiliana the 4th', 'Jules', 'Kwame Nkrumah Jr III', 'Priyadarshini R. Rao', 'Sam', 'Noor al-Din Hassan', 'Leo'] : ['You', 'Ada', 'Tobi', 'Mina', 'Jules', 'Kofi', 'Priya', 'Sam', 'Noor', 'Leo'];
 const LIVES = [has('out') || screen === 'bench' ? 0 : 3, 2, 3, 1, 3, 0, 2, 4, 1, 3], PTS = [12, 19, 9, 4, 11, 1, 8, 3, 6, 2];
 const deck = (cats: CategoryId[]) => ALL_QUESTION_PACKS.filter((q) => cats.includes(q.category) && q.answers.length > 14);
-const seat = (i: number, start = false): PlayerSeat => ({ playerId: `p${i}`, username: NAMES[i]!, mascot: 'owl', joinedAt: i, connected: true, readyForNext: true, leaves: start ? 3 : LIVES[i]!, points: start ? 0 : PTS[i]!, lastWord: null, lastTier: null, liveTyping: '' });
+const seat = (i: number, start = false): PlayerSeat => ({ playerId: `p${i}`, username: NAMES[i]!, mascot: MASCOTS[(i * 3 + 5) % 10]!, joinedAt: i, connected: true, readyForNext: true, leaves: start ? 3 : LIVES[i]!, points: start ? 0 : PTS[i]!, lastWord: null, lastTier: null, liveTyping: '' });
 const nothing = () => {};
 
 function Match({ start, onHome }: { start: 'waiting' | 'playing' | 'finished'; onHome: () => void }) {
@@ -42,7 +43,7 @@ function App() {
   const [at, setAt] = useState(screen), [cats, setCats] = useState<CategoryId[]>(['countries', 'movies', 'animals']), [code, setCode] = useState('');
   (globalThis as any).demoGo = (h: any) => setAt(typeof h === 'string' ? 'home' : h?.pathname === '/solo' ? 'soloplay' : 'lobby');
   if (['lobby', 'same', 'locked', 'together', 'bench', 'turn', 'typing', 'warn', 'late', 'wait', 'reveal', 'over'].includes(at)) return <Match key={at} start={at === 'lobby' ? 'waiting' : at === 'over' ? 'finished' : 'playing'} onHome={() => setAt('home')} />;
-  return <HomeView key={at} {...({ start: at === 'pick' ? 'room' : at === 'solo' ? 'solo' : 'home', username: 'You', vp: 1200, rankLabel: 'Front Row', streakDays: 3, freezeCount: 1, serverStatus: 'live', publicCircles: [], joinCode: code, onChangeJoinCode: setCode, onJoinCode: () => setAt('lobby'), selectedCats: cats, onToggleCategory: (c: CategoryId) => setCats((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c])), onSetSelectedCats: setCats, mode: 'sequence', onSetMode: nothing, maxPlayers: 6, onSetMaxPlayers: nothing, isPublic: false, onSetIsPublic: nothing, creatingCircle: false, onHostCircle: () => setAt('lobby'), onOpenSettings: nothing, onStartSoloBot: () => setAt('turn') } as any)} />;
+  return <><HomeView key={at} avatar={5} {...({ start: at === 'pick' ? 'room' : at === 'solo' ? 'solo' : 'home', username: 'You', vp: 1200, rankLabel: 'Front Row', streakDays: 3, freezeCount: 1, serverStatus: 'live', publicCircles: [], joinCode: code, onChangeJoinCode: setCode, onJoinCode: () => setAt('lobby'), selectedCats: cats, onToggleCategory: (c: CategoryId) => setCats((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c])), onSetSelectedCats: setCats, mode: 'sequence', onSetMode: nothing, maxPlayers: 6, onSetMaxPlayers: nothing, isPublic: false, onSetIsPublic: nothing, creatingCircle: false, onHostCircle: () => setAt('lobby'), onOpenSettings: () => setAt('settings'), onStartSoloBot: () => setAt('turn') } as any)} />{at === 'settings' ? <SettingsDrawer onClose={() => setAt('home')} /> : null}</>;
 }
 void SoloView; void computeClockIntensityProfile; void (0 as unknown as RarityTier);
 createRoot(document.getElementById('root')!).render(<SafeAreaProvider initialMetrics={{ insets: inset, frame: { x: 0, y: 0, width: innerWidth, height: innerHeight } }}><App /></SafeAreaProvider>);

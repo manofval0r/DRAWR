@@ -16,7 +16,7 @@ App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web,
 | Rivalry | You and your rival stand on opposite sides, each with score, place and clover. Live typing shows above each head. Everyone else is in a ranked list (wide) or a strip (phones). |
 | Winning | Most points wins. Results are a climb: everyone stands as high as their score, with the gap to the winner. Last standing is an award. |
 | Lives | Three clover leaves to start, up to five earned. A lost leaf stays as a dashed outline, so the loss is visible. |
-| Friends | Players are characters with eyes, and the eyes follow the active player. |
+| Friends | Players are the Flock: ten birds in profile, so two rivals face each other beak to beak. |
 | Category mix | The sky splits into one slice per picked topic, in that topic's own colour (`CAT_COLOR`). |
 
 If an element does not explain a mechanic or let the player act, it goes.
@@ -76,7 +76,7 @@ The pointier the rarer. Marks always have an ink outline (white on dark), so the
 | Time out | Leaf becomes an outline | Falling tone | Long |
 | Screen change | The field's geometry eases to the next screen; panels rise 24 to 40 px | None | None |
 
-**Reduced motion:** no scaling, shaking, hopping or easing. The answer appears in its band; urgency stays in the number, the coral wipe and the dial's change of shape and colour. The mute button sits in the top bar on every screen. Screen readers hear the turn, the question, 10 and 5 seconds left, and each result.
+**Reduced motion** (the device setting, or the switch in settings): no scaling, shaking, hopping or easing. The answer appears in its band; urgency stays in the number, the coral wipe and the dial's change of shape and colour. The mute button sits in the top bar on every screen. Screen readers hear the turn, the question, 10 and 5 seconds left, and each result.
 
 ## Layouts: height first, then width
 
@@ -88,7 +88,8 @@ The pointier the rarer. Marks always have an ink outline (white on dark), so the
 | Friend's turn | Keyboard leaves, field grows | Same, with players | Same |
 | Results | Full-screen climb, pinned Rematch | Headline left, climb right | Full-screen climb |
 | Results, 5 to 10 players | Winner, then a ranked list | Ranked list | Full-screen climb |
-| Sheets | Bottom | Centred, scrolls | Centred, 440 wide |
+| Drawers | From the bottom, up to 92% high | From the right, 460 wide, full height | From the right, 540 wide, full height |
+| Settings | Drawer in the app, page on the web | Same | Same |
 
 The layout is computed from the bottom up: dock height sets the horizon, fitted text sets the hill, and the bands share what is left. That is why nothing needs a fixed height.
 
@@ -108,6 +109,20 @@ The layout is computed from the bottom up: dock height sets the horizon, fitted 
 | Large text | Text scales; buttons and tiles use minimum heights and wrap |
 | Rejected answer | The reason shows above the input (in the header when short), and Send never moves. "Count it?" is in the demo only; the app needs a server endpoint for it |
 | Colour-blind play | Shape, word, points and distance all carry the tier |
+
+## The Flock
+
+Ten birds, drawn once in `src/far/birds.ts` as plain shapes. Rules for a new one: a different outline at 28 px (beak plus crest), one body colour from `PLAYER_COLORS`, one darker shade, a 4 unit ink outline, cut flat by the ground. Four moods: calm (some are fierce or sleepy by nature), happy (closed eyes), worried (small pupil, raised brow), out (grey, crossed eyes). The other two directions tried are in `characters/directions.html`.
+
+You choose your bird in settings or on your profile. Nobody shares one in a room: whoever joined first keeps their pick, the next player gets the next free bird, and every phone works out the same answer.
+
+## Drawers and lists
+
+Nothing opens as a centred card. Everything that covers a screen is one component, `Sheet`: drag the top, press outside, press the cross or Escape to close. Inside it, choices are full-width `Item` rows (picture, name, one line about it, arrow) and on/off settings are `Toggle` switches with a tick, never a pair of buttons. Three options with long labels stack; they never wrap inside a narrow button.
+
+## Music
+
+Three loops, Calm, Groove and Fast, made by `music/make.py` from CC0 recordings. Sources are in `apps/mobile/assets/music/LICENSE.md`.
 
 ## Same Prompt
 
