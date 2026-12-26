@@ -353,6 +353,7 @@ export default function SoloAfterHoursScreen() {
     }
     usedKeysRef.current.clear();
     runEventsRef.current = [];
+    clearedWavesRef.current = 0;
     uncheckedWaveRef.current = 0;
     offlineSpareUsedRef.current = false;
     expiredGuardRef.current = false;
@@ -429,7 +430,11 @@ export default function SoloAfterHoursScreen() {
     isPaused: isValidating || pendingRelicDraft !== null,
   });
 
-  const finishSoloRun = async (finalScore: number, clearedWaves: number, dOnce: number) => {
+  /** Waves whose quota was met. Losing a leaf also moves to the next wave, so the wave number isn't this. */
+  const clearedWavesRef = useRef(0);
+
+  const finishSoloRun = async (finalScore: number, dOnce: number) => {
+    const clearedWaves = clearedWavesRef.current;
     setPhaseState('ended');
     sayAsValor(clearedWaves >= 3 || (soloMode === 'daily' && leaves > 0) ? 'player_win' : 'bot_win');
     if (profile) {
@@ -521,7 +526,7 @@ export default function SoloAfterHoursScreen() {
 
     if (nextLeaves <= 0) {
       setTimeout(() => {
-        void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
+        void finishSoloRun(totalPoints, drawnOnceCount);
       }, 950);
     } else {
       showTimedNotice(spared ? 'Bell rang. No leaf lost: we couldn’t check your answer.' : 'Bell rang. Lost a clover leaf, fresh wave.', 2200);
@@ -545,7 +550,7 @@ export default function SoloAfterHoursScreen() {
     if (nextLeaves <= 0) {
       showTimedNotice('Skipped last leaf. Bell rang.', 2200);
       setTimeout(() => {
-        void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
+        void finishSoloRun(totalPoints, drawnOnceCount);
       }, 850);
     } else {
       showTimedNotice('Question skipped. -1 clover leaf.', 2200);
@@ -565,7 +570,7 @@ export default function SoloAfterHoursScreen() {
 
     setTimeout(() => {
       setSayonaraBanner(null);
-      void finishSoloRun(totalPoints, Math.max(0, wave - 1), drawnOnceCount);
+      void finishSoloRun(totalPoints, drawnOnceCount);
     }, 1350);
   };
 
@@ -575,7 +580,7 @@ export default function SoloAfterHoursScreen() {
     relicsOverride?: SoloDeskRelicId[],
   ) => {
     if (soloMode === 'daily' && wave >= 5) {
-      void finishSoloRun(totalPoints, 5, drawnOnceCount);
+      void finishSoloRun(totalPoints, drawnOnceCount);
       return;
     }
 
@@ -846,6 +851,7 @@ export default function SoloAfterHoursScreen() {
     setTotalPoints(nextTotal);
 
     if (nextWavePts >= waveSpec.quotaPoints && nextWaveAns >= effectiveMinAnswers) {
+      clearedWavesRef.current += 1;
       hapticNotify(Haptics.NotificationFeedbackType.Success);
       playSound('bell');
       const banked = computeBankedMs(liveRemainingMs);
