@@ -1,0 +1,48 @@
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, View } from 'react-native';
+import Svg, { Path, Polygon } from 'react-native-svg';
+import { Clover, Head } from './art';
+import { clip, fitText } from './layout';
+import type { Rival } from './Rival';
+import { C, F, PLAYER_COLORS } from './tokens';
+import { T, useReducedMotion } from './ui';
+
+const RAYS = Array.from({ length: 36 }, (_, i) => { const a = (Math.PI * i) / 18, r = i % 2 ? 26 : 50; return `${50 + r * Math.cos(a)},${50 + r * Math.sin(a)}`; }).join(' ');
+
+function Column({ r, w, h, head, gap, delay, crown, badge }: { r: Rival; w: number; h: number; head: number; gap: number; delay: number; crown?: boolean; badge?: string }) {
+  const v = useRef(new Animated.Value(0)).current, still = useReducedMotion(), roomy = w >= 74;
+  useEffect(() => { Animated.timing(v, { toValue: h, duration: still ? 0 : 750, delay: still ? 0 : delay, easing: Easing.out(Easing.back(1.1)), useNativeDriver: Platform.OS !== 'web' }).start(); }, [h, delay, still, v]);
+  const line = roomy ? 17 : 14;
+  return (
+    <Animated.View accessible accessibilityLabel={`${r.place}: ${r.me ? 'You' : r.name}, ${r.points} points, ${r.lives} leaves${gap ? `, ${gap} behind` : ''}${badge ? `, ${badge}` : ''}`} style={{ position: 'absolute', left: 0, top: 0, width: w, alignItems: 'center', transform: [{ translateY: Animated.multiply(v, -1) }] }}>
+      <View style={{ position: 'absolute', bottom: '100%', alignItems: 'center', width: w }}>
+        {crown ? <Svg width={head * 0.62} height={head * 0.36} viewBox="0 0 50 28" style={{ marginBottom: -head * 0.05 }}><Path d="M4 25V5l11 9 10-12 10 12 11-9v20z" fill={C.sun} stroke={C.ink} strokeWidth={3} strokeLinejoin="round" /></Svg> : null}
+        <Head i={r.i} size={head} up={crown} mood={crown ? 'happy' : 'calm'} out={!crown && r.lives < 1} look={crown ? 0 : -0.8} />
+      </View>
+      <View style={{ width: w - 6, height: 2000, backgroundColor: PLAYER_COLORS[r.i % 10], borderWidth: 3, borderColor: C.ink, borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', paddingTop: 6 }}>
+        <T s={Math.min(w * 0.42, crown ? 60 : 48)} f={F.reg}>{r.points}</T>
+        <T s={line} lh={line + 4} f={F.bold} numberOfLines={1}>{clip(r.me ? 'You' : roomy ? r.name : r.name.split(/[ _-]/)[0]!, F.bold, line, w - 12)}</T>
+        <Clover leaves={r.lives} size={Math.min(44, w * 0.6)} />
+        {roomy && gap > 0 ? <T s={15} lh={19} f={F.bold}>{gap} behind</T> : null}
+        {roomy && badge ? <View style={{ backgroundColor: C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 6, marginTop: 4 }}><T s={14} lh={18} f={F.bold} style={{ textAlign: 'center' }}>{badge}</T></View> : null}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Everyone on the board, as high as their score. Results use it to end a match; Same Prompt uses it live. */
+export function Climb({ W, H, seats, title, sub, badges, crown = true }: { W: number; H: number; seats: Rival[]; title?: string; sub?: string; badges?: Record<string, string>; crown?: boolean }) {
+  const ranked = [...seats].sort((a, b) => a.place - b.place), n = Math.max(1, ranked.length), top = ranked[0];
+  /* first in the middle, then alternating outwards, like a podium */
+  const order: Rival[] = []; ranked.forEach((r, i) => (i % 2 ? order.unshift(r) : order.push(r)));
+  const w = Math.min(W > 900 ? 190 : 124, (W - 12) / n), head = Math.min(w * 0.92, H * 0.24, 150), side = title && W > H * 1.6 && H < 430;
+  const fit = title ? fitText(title, side ? W * 0.42 : W - 40, H * (side ? 0.34 : 0.17), side ? 48 : Math.min(130, W * 0.17), 2) : null, area = side ? W * 0.55 : W, cw = Math.min(w, (area - 12) / n), hd = Math.min(head, cw * 0.95), headH = side ? 6 : (fit?.height ?? 0) + (sub ? 34 : 0) + 6;
+  const base = Math.min(126, H * 0.3), room = Math.max(10, H - headH - hd * (crown ? 1.4 : 1.05) - base), max = Math.max(1, top?.points ?? 1), x0 = (side ? W - area : 0) + (area - cw * n) / 2;
+  return (
+    <View style={{ width: W, height: H, overflow: 'hidden' }}>
+      {crown && top ? <Svg width={H * 1.6} height={H * 1.6} viewBox="0 0 100 100" style={{ position: 'absolute', left: x0 + cw * (order.indexOf(top) + 0.5) - H * 0.8, top: headH + hd * 0.7 - H * 0.8 }}><Polygon points={RAYS} fill="#FFFFFF" fillOpacity={0.35} /></Svg> : null}
+      {fit ? <View style={side ? { position: 'absolute', left: 16, width: W * 0.43, top: H * 0.22 } : { alignItems: 'center' }}><View accessible accessibilityRole="header" accessibilityLabel={title}>{fit.lines.map((l, i) => <T key={i} s={fit.size} lh={fit.lineHeight} f={fit.font} style={{ textAlign: side ? 'left' : 'center' }}>{l}</T>)}</View>{sub ? <T s={18} lh={28} f={F.bold} style={{ textAlign: side ? 'left' : 'center' }}>{sub}</T> : null}</View> : null}
+      {order.map((r, i) => <View key={r.id} style={{ position: 'absolute', left: x0 + cw * i, top: H, width: cw }}><Column r={r} w={cw} head={hd} h={base + room * (Math.max(0, r.points) / max)} gap={(top?.points ?? 0) - r.points} delay={(n - r.place) * 110} crown={crown && r === top} badge={badges?.[r.id]} /></View>)}
+    </View>
+  );
+}
