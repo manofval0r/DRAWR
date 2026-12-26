@@ -92,6 +92,16 @@ export function canAcceptSoloTier(spec: SoloWaveSpec, tier: RarityTier): boolean
   return true;
 }
 
+/** A wave counts only when both quotas are met; losing a leaf moves on without counting. */
+export function isSoloWaveCleared(input: {
+  points: number;
+  answers: number;
+  quotaPoints: number;
+  minAnswers: number;
+}): boolean {
+  return input.points >= input.quotaPoints && input.answers >= input.minAnswers;
+}
+
 export function computeBankedMs(remainingMs: number): number {
   return Math.min(8_000, Math.max(0, Math.round(remainingMs * 0.5)));
 }

@@ -25,6 +25,7 @@ import {
   getOlaRankProgress,
   getQuestionsForCategories,
   getSoloWaveSpec,
+  isSoloWaveCleared,
   normalizeGuess,
   pickBossRelicChoices,
   pickBotQuip,
@@ -850,7 +851,7 @@ export default function SoloAfterHoursScreen() {
     setWaveAnswers(nextWaveAns);
     setTotalPoints(nextTotal);
 
-    if (nextWavePts >= waveSpec.quotaPoints && nextWaveAns >= effectiveMinAnswers) {
+    if (isSoloWaveCleared({ points: nextWavePts, answers: nextWaveAns, quotaPoints: waveSpec.quotaPoints, minAnswers: effectiveMinAnswers })) {
       clearedWavesRef.current += 1;
       hapticNotify(Haptics.NotificationFeedbackType.Success);
       playSound('bell');
