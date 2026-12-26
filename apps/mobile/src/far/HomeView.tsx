@@ -6,6 +6,7 @@ import type { HomeViewProps } from './props';
 import { Head, Icon, Mark, Portrait } from './art';
 import { Dock, Pick, TopBar, usePanel } from './Pick';
 import { ScoreSheet } from './PlayView';
+import { Scan, canScan } from './Scan';
 import { fitText } from './layout';
 import { C, CAT_ORDER, F, TIERS, TIER_ORDER } from './tokens';
 import { Btn, IconBtn, Item, Row, Sheet, T } from './ui';
@@ -38,7 +39,7 @@ export function Field(p: React.ComponentProps<typeof TextInput>) {
 
 export function HomeView(p: HomeViewProps) {
   const router = useRouter(), panel = usePanel(), { fs, kind } = panel;
-  const [view, setView] = useState<'home' | 'room' | 'solo'>(p.start ?? 'home'), [sheet, setSheet] = useState<'menu' | 'join' | 'score' | 'opts' | 'rooms' | null>(null);
+  const [view, setView] = useState<'home' | 'room' | 'solo'>(p.start ?? 'home'), [sheet, setSheet] = useState<'menu' | 'join' | 'scan' | 'score' | 'opts' | 'rooms' | null>(null);
   const go = (href: string) => { setSheet(null); router.push(href as Href); }, shut = () => setSheet(null);
   const all = () => p.onSetSelectedCats(p.selectedCats.length === CAT_ORDER.length ? p.selectedCats.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   const sheets = (
@@ -48,10 +49,11 @@ export function HomeView(p: HomeViewProps) {
         <View>{MENU.map(([l, d, h, art]) => <Item key={h} art={art(p.avatar ?? 0)} title={l} meta={d} onPress={() => go(h)} />)}
           <Item art={<Icon name="help" size={34} />} title="How to play" onPress={() => setSheet('score')} /><Item art={<Icon name="tune" size={34} />} title="Settings" onPress={() => { shut(); p.onOpenSettings(); }} /></View></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={shut} /> : null}
-      {sheet === 'join' ? <Sheet title="Join a room" onClose={shut}>
-        <T s={16 * fs}>Ask your friend for the code on their screen.</T>
-        <Field value={p.joinCode} onChangeText={(t) => p.onChangeJoinCode(t.toUpperCase())} autoFocus autoCapitalize="characters" maxLength={8} placeholder="Room code" accessibilityLabel="Room code" returnKeyType="go" onSubmitEditing={() => { if (p.joinCode.trim().length >= 4) { shut(); p.onJoinCode(); } }} />
+      {sheet === 'join' ? <Sheet title="Join a room" onClose={shut}>{canScan ? <Item art={<Icon name="scan" size={38} />} title="Scan a QR code" meta="Point your camera at a friend’s lobby" onPress={() => setSheet('scan')} /> : null}
+        <T s={16 * fs}>{canScan ? 'Or type the code on their screen.' : 'Type the code on your friend’s screen, or scan their QR code with your phone’s camera.'}</T>
+        <Field value={p.joinCode} onChangeText={(t) => p.onChangeJoinCode(t.toUpperCase())} autoFocus={!canScan} autoCapitalize="characters" maxLength={8} placeholder="Room code" accessibilityLabel="Room code" returnKeyType="go" onSubmitEditing={() => { if (p.joinCode.trim().length >= 4) { shut(); p.onJoinCode(); } }} />
         <Btn fs={fs} label="Join" disabled={p.joinCode.trim().length < 4} onPress={() => { shut(); p.onJoinCode(); }} /></Sheet> : null}
+      {sheet === 'scan' ? <Scan onClose={shut} onType={() => setSheet('join')} onCode={(code) => { shut(); p.onScanCode(code); }} /> : null}
       {sheet === 'rooms' ? <Sheet title="Open rooms" onClose={shut}><View>{p.publicCircles.map((c) => <Item key={c.code} title={c.title || c.code} meta={`${c.playerCount} of ${c.maxPlayers} players`} onPress={() => go(`/c/${c.code}`)} />)}</View></Sheet> : null}
       {sheet === 'opts' ? <Sheet title="Room options" onClose={shut}>
         <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ['same_prompt', 'Everyone at once']]} onPick={p.onSetMode} />
@@ -69,7 +71,7 @@ export function HomeView(p: HomeViewProps) {
   const bh = 52 * Math.min(1.25, fs), h = 10 + panel.base + 3 + (kind === 'wide' ? bh : bh * 2 + 8), t = panel.side;
   const sky = { w: panel.W - panel.panel - panel.insets.left - (t ? 0 : panel.insets.right), h: panel.H - panel.insets.top - (kind === 'wide' ? 60 : 50) - (t ? 0 : h) };
   const name = fitText('Waywarrd', kind === 'wide' ? sky.w * 0.42 : sky.w - 40, kind === 'short' ? 46 : 150, 150, 1), text = name.lineHeight + 62 * fs;
-  const room = <Btn grow tall={t} fs={fs} label="Start a room" art={heads(1, 2, 3)} onPress={() => setView('room')} />, join = <Btn grow tall={t} fs={fs} tone="soft" label="Join with a code" art={heads(4)} onPress={() => setSheet('join')} />;
+  const room = <Btn grow tall={t} fs={fs} label="Start a room" art={heads(1, 2, 3)} onPress={() => setView('room')} />, join = <Btn grow tall={t} fs={fs} tone="soft" label="Join a room" art={heads(4)} onPress={() => setSheet('join')} />;
   const solo = <Btn grow tall={t} fs={fs} tone="soft" label="Play solo" art={heads(p.avatar ?? 0)} onPress={() => setView('solo')} />, daily = <Btn grow tall={t} fs={fs} tone="sun" label="Today’s five" art={TIER_ORDER.map((x) => <View key={x} style={{ marginBottom: 14, flexShrink: 1 }}><Mark tier={x} size={22} /></View>)} onPress={() => router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)} />;
   return (
     <>

@@ -17,7 +17,7 @@ export function QrCodeSvg({
 }) {
   const matrix = useMemo(() => encodeQrMatrix(value), [value]);
   const count = matrix.length;
-  const quiet = 2;
+  const quiet = 4; // scanners need four clear modules round the edge
   const total = count + quiet * 2;
 
   return (

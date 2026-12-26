@@ -35,7 +35,7 @@ export const INITIAL_OTA_STATE: OtaUpdateState = {
   progress: 0,
   message: 'Pull the latest Waywarrd bundle over the air.',
   channel: 'preview',
-  runtimeVersion: '0.1.0',
+  runtimeVersion: '0.2.0',
 };
 
 function getDefaultAdapter(): OtaUpdatesAdapter | null {
@@ -67,7 +67,7 @@ export function getOtaMetadata(adapter?: OtaUpdatesAdapter | null): {
   return {
     enabled: Boolean(mod?.isEnabled),
     channel: mod?.channel || 'preview',
-    runtimeVersion: mod?.runtimeVersion || '0.1.0',
+    runtimeVersion: mod?.runtimeVersion || '0.2.0',
   };
 }
 
@@ -81,7 +81,7 @@ export async function checkAndFetchOtaUpdate(
 ): Promise<OtaUpdateState> {
   const mod = adapter === undefined ? getDefaultAdapter() : adapter;
   const channel = mod?.channel || 'preview';
-  const runtimeVersion = mod?.runtimeVersion || '0.1.0';
+  const runtimeVersion = mod?.runtimeVersion || '0.2.0';
 
   const emit = (status: OtaUpdateStatus, progress: number, message: string): OtaUpdateState => {
     const next: OtaUpdateState = {

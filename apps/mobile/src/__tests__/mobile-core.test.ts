@@ -14,6 +14,7 @@ import {
   getServerBaseUrls,
   getServerWsCandidates,
   parseCircleDeepLink,
+  roomCodeFromScan,
   sanitizeRoomCode,
 } from '../server-client';
 import { computeCrewPositions, rotateSeatsForViewer } from '../crew-layout';
@@ -741,5 +742,12 @@ describe('Mobile guest profile & deep-link helpers', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+});
+
+describe('scanned QR codes', () => {
+  it('accepts our links and bare codes, and nothing else', () => {
+    for (const ok of ['https://waywarrd.pages.dev/c/N8KH', 'https://waywarrd.pages.dev/c/n8kh/?x=1', 'deepcut://c/N8KH', 'n8kh ']) expect(roomCodeFromScan(ok), ok).toBe('N8KH');
+    for (const bad of ['https://evil.example/c/N8KH', 'https://waywarrd.pages.dev.evil.example/c/N8KH', 'https://waywarrd.pages.dev@evil.example/c/N8KH', 'http://waywarrd.pages.dev/c/N8KH', 'https://waywarrd.pages.dev/solo', 'WIFI:S:home;;', 'https://waywarrd.pages.dev/c/TOOLONGCODE', '']) expect(roomCodeFromScan(bad), bad).toBeNull();
   });
 });

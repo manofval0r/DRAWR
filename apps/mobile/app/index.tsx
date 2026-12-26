@@ -314,6 +314,7 @@ export default function HomeDeskScreen() {
           joinCode={joinCode}
           onChangeJoinCode={setJoinCode}
           onJoinCode={handleJoinCode}
+          onScanCode={(code) => router.push({ pathname: '/circle/[code]', params: { code } })}
           selectedCats={selectedCats}
           onToggleCategory={toggleCategory}
           onSetSelectedCats={setSelectedCats}

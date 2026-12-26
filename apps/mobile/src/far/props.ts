@@ -133,6 +133,7 @@ export interface HomeViewProps {
   joinCode: string;
   onChangeJoinCode: (v: string) => void;
   onJoinCode: () => void;
+  onScanCode: (code: string) => void;
   selectedCats: CategoryId[];
   onToggleCategory: (cat: CategoryId) => void;
   onSetSelectedCats: (cats: CategoryId[]) => void;
