@@ -16,7 +16,7 @@ main{flex:1;min-height:0;position:relative;overflow:hidden}#f{position:absolute;
 const $=i=>document.getElementById(i),D={desk:[1440,900,''],port:[390,844,'notchp'],land:[844,390,'notchl'],se:[667,375,'']};
 const size=()=>{const m=$('m'),w=m.clientWidth,h=m.clientHeight,d=D[$('dev').value],f=$('f'),i=$('i');if(!d){f.className='full';f.style.cssText='left:0;top:0';i.style.cssText=`width:${w}px;height:${h}px`;return}
 const k=Math.min(1,(w-24)/(d[0]+24),(h-24)/(d[1]+24));f.className=$('dev').value==='desk'||$('dev').value==='se'?'flat':'';i.style.cssText=`width:${d[0]}px;height:${d[1]}px`;f.style.cssText=`left:${(w-(d[0]+24)*k)/2}px;top:${(h-(d[1]+24)*k)/2}px;transform:scale(${k})`};
-const load=()=>{const [s,x]=$('scr').value.split(','),d=D[$('dev').value];size();$('i').src='app.html?'+Date.now()+'#'+[s,$('n').value,x,$('long').checked?'long':'',d?d[2]:''].filter(Boolean).join(',')};
+const load=()=>{const [s,x]=$('scr').value.split(','),d=D[$('dev').value];const old=$('i'),nu=old.cloneNode();nu.src='app.html#'+[s,$('n').value,x,$('long').checked?'long':'',d?d[2]:''].filter(Boolean).join(',');old.replaceWith(nu);size()};
 for(const e of ['dev','scr','n','long'])$(e).addEventListener('change',load);$('go').addEventListener('click',load);
 if(innerWidth<900)$('dev').value='full';const ro=new ResizeObserver(size);ro.observe($('m'));load();
 }</script></body></html>
