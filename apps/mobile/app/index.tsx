@@ -6,7 +6,6 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
 import {
   DEFAULT_STARTING_VP,
   EMPTY_DAILY_STREAK,
@@ -18,7 +17,7 @@ import {
   type DailyStreakState,
   type TurnMode,
 } from '@deepcut/shared';
-import { hapticImpact, hapticSelect, setHapticsEnabled } from '../src/haptics';
+import { setHapticsEnabled } from '../src/haptics';
 import {
   loadGuestProfile,
   type GuestProfile,
@@ -223,7 +222,6 @@ export default function HomeDeskScreen() {
 
 
   const toggleCategory = (cat: CategoryId) => {
-    hapticSelect();
     setSelectedCats((prev) =>
       prev.includes(cat)
         ? prev.length > 1
@@ -239,7 +237,6 @@ export default function HomeDeskScreen() {
 
   const handleHostCircle = async () => {
     if (creatingCircle) return;
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     setCreatingCircle(true);
     setHasHostedCircle(true);
     void AsyncStorage.setItem(HOST_COACH_KEY, '1');
@@ -294,7 +291,6 @@ export default function HomeDeskScreen() {
   const handleJoinCode = () => {
     const clean = sanitizeRoomCode(joinCode);
     if (clean.length < 4) return;
-    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     router.push({ pathname: '/circle/[code]', params: { code: clean } });
   };
 

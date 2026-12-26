@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import * as Haptics from 'expo-haptics';
 import { computeClockIntensityProfile } from '@deepcut/shared';
-import { hapticImpact } from './haptics';
+import { haptic } from './haptics';
 import { playSound } from './sound';
 
 /**
@@ -27,15 +26,18 @@ export function useClockIntensity(params: {
 
   const [beatNonce, setBeatNonce] = useState(0);
   const beatCountRef = useRef(0);
-  const dubTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMyTurnRef = useRef(isMyTurn);
   isMyTurnRef.current = isMyTurn;
+  const leftRef = useRef(remainingMs);
+  leftRef.current = remainingMs;
 
   useEffect(() => {
     if (profile.level === 'idle' || profile.tickIntervalMs <= 0) {
       return;
     }
 
+    /* Felt only in the last ten seconds, and harder in the last three. */
+    const beatHaptic = (n: 1 | 2 | 3) => { if (leftRef.current <= 10_000) haptic(leftRef.current <= 3_000 ? 'beat3' : `beat${n}`); };
     const fireBeat = () => {
       const n = beatCountRef.current++;
       const even = n % 2 === 0;
@@ -49,7 +51,7 @@ export function useClockIntensity(params: {
         playSound(even ? 'tick' : 'tock');
         if (even && isMyTurnRef.current) {
           playSound('heartbeat');
-          hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+          beatHaptic(1);
           setBeatNonce((b) => b + 1);
         }
         return;
@@ -59,12 +61,8 @@ export function useClockIntensity(params: {
         playSound(even ? 'urgentTick' : 'tock');
         if (even && isMyTurnRef.current) {
           playSound('heartbeat');
-          hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+          beatHaptic(2);
           setBeatNonce((b) => b + 1);
-          if (dubTimerRef.current) clearTimeout(dubTimerRef.current);
-          dubTimerRef.current = setTimeout(() => {
-            hapticImpact(Haptics.ImpactFeedbackStyle.Light);
-          }, 135);
         }
         return;
       }
@@ -73,7 +71,7 @@ export function useClockIntensity(params: {
       playSound('urgentTick');
       if (even && isMyTurnRef.current) {
         playSound('heartbeat');
-        hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
+        beatHaptic(3);
         setBeatNonce((b) => b + 1);
       }
     };
@@ -86,10 +84,6 @@ export function useClockIntensity(params: {
     const timer = setInterval(fireBeat, profile.tickIntervalMs);
     return () => {
       clearInterval(timer);
-      if (dubTimerRef.current) {
-        clearTimeout(dubTimerRef.current);
-        dubTimerRef.current = null;
-      }
     };
   }, [profile.level, profile.tickIntervalMs]);
 

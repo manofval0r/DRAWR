@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { resolveRarityTier, type CategoryId } from '@deepcut/shared';
 import {
   customPackToQuestion,
@@ -22,7 +21,7 @@ import {
   validateCustomPackInput,
   type CustomPromptPack,
 } from '../src/custom-packs';
-import { hapticImpact, hapticNotify, hapticSelect } from '../src/haptics';
+import { haptic } from '../src/haptics';
 import { buildCustomPackImportUrl, shareOrCopyText } from '../src/web-share';
 
 
@@ -63,7 +62,7 @@ export default function CreatePackScreen() {
 
       const decoded = decodeCustomPackCode(rawImport);
       if (!decoded) {
-        hapticNotify(Haptics.NotificationFeedbackType.Warning);
+        haptic('wrong');
         setImportNotice('Shared deck link is invalid or incomplete. Paste a full DCK1:... code.');
         return;
       }
@@ -87,7 +86,7 @@ export default function CreatePackScreen() {
       setPacks(updated);
       setImportCode('');
       setImportNotice(`Imported "${decoded.title}" (${decoded.answers.length} answers) from link.`);
-      hapticNotify(Haptics.NotificationFeedbackType.Success);
+      haptic('success');
     });
 
     return () => {
@@ -105,7 +104,7 @@ export default function CreatePackScreen() {
     if (err) {
       setErrorMsg(err);
       setSavedNotice(null);
-      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      haptic('wrong');
       return;
     }
     setErrorMsg(null);
@@ -120,17 +119,15 @@ export default function CreatePackScreen() {
     setPrompt('');
     setRawAnswers('');
     setSavedNotice('Custom deck saved to your desk.');
-    hapticNotify(Haptics.NotificationFeedbackType.Success);
+    haptic('success');
   };
 
   const handleDelete = async (id: string) => {
-    hapticSelect();
     const updated = await deleteCustomPack(id);
     setPacks(updated);
   };
 
   const handleSharePack = async (pack: CustomPromptPack) => {
-    hapticSelect();
     const code = encodeCustomPackCode(pack);
     const importUrl = buildCustomPackImportUrl(code);
     const res = await shareOrCopyText({
@@ -153,7 +150,7 @@ export default function CreatePackScreen() {
   const handleImportCode = async () => {
     const decoded = decodeCustomPackCode(importCode);
     if (!decoded) {
-      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      haptic('wrong');
       setImportNotice('Invalid deck code. Paste a full DCK1:... code.');
       return;
     }
@@ -174,11 +171,10 @@ export default function CreatePackScreen() {
     setPacks(updated);
     setImportCode('');
     setImportNotice(`Imported "${decoded.title}" (${decoded.answers.length} answers).`);
-    hapticNotify(Haptics.NotificationFeedbackType.Success);
+    haptic('success');
   };
 
   const handlePlaySolo = (pack: CustomPromptPack) => {
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: '/solo',
       params: { customPackId: pack.id, cats: pack.category },
@@ -186,7 +182,6 @@ export default function CreatePackScreen() {
   };
 
   const handlePlayPractice = (pack: CustomPromptPack) => {
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: '/circle/[code]',
       params: { code: 'DESK', practice: '1', customPackId: pack.id, cats: pack.category },

@@ -8,6 +8,7 @@ import { useFonts } from 'expo-font';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C } from '../src/far/tokens';
 import { applyGlobalFontScaleGuard } from '../src/font-guard';
+import { setHapticsEnabled } from '../src/haptics';
 import { setReduceMotion } from '../src/motion';
 import { loadSettings } from '../src/settings';
 import { installWebAudioUnlock } from '../src/sound';
@@ -47,7 +48,7 @@ export default function RootLayout() {
   const [fonts, fontError] = useFonts(FONTS);
 
   useEffect(() => {
-    void loadSettings(AsyncStorage).then((s) => setReduceMotion(s.reduceMotion));
+    void loadSettings(AsyncStorage).then((s) => { setReduceMotion(s.reduceMotion); setHapticsEnabled(s.hapticsEnabled); });
     if (Platform.OS === 'web') {
       installWebAudioUnlock();
       registerWebServiceWorker();
