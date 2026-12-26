@@ -46,7 +46,7 @@ export function Tap({ children, style, onPress, quiet, ...p }: { children: React
 }
 
 export function Btn({ label, onPress, tone = 'ink', disabled, grow, tall, art, fs = 1, hint, h = 52, on }: { label: string; onPress: () => void; tone?: 'ink' | 'soft' | 'sun'; disabled?: boolean; grow?: boolean; tall?: boolean; art?: React.ReactNode; fs?: number; hint?: string; h?: number; /** Selected, in a set of choices: filled, ticked and raised. */ on?: boolean }) {
-  const bg = disabled ? 'transparent' : on === false ? C.paper : tone === 'ink' ? C.ink : tone === 'sun' ? C.sun : C.key, fg = disabled ? C.inkSoft : tone === 'ink' ? C.paper : C.ink;
+  const bg = disabled ? 'transparent' : on === false ? C.paper : tone === 'ink' ? C.ink : tone === 'sun' ? C.sun : C.key, fg = disabled ? C.inkSoft : on === false ? C.ink : tone === 'ink' ? C.paper : C.ink;
   return (
     <Tap onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: Boolean(disabled), selected: on }}
       style={[{ minHeight: h * Math.min(1.25, Math.max(1, fs)), paddingHorizontal: 14, paddingVertical: 4, borderRadius: 26, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, on === false && { borderWidth: 2.5, borderColor: '#C3C9D9' }, disabled && { borderWidth: 2.5, borderStyle: 'dashed', borderColor: '#8D89A3' }, grow && { flex: 1 }, tall && { alignItems: 'flex-start', justifyContent: 'space-between', padding: 14, paddingBottom: 0, overflow: 'hidden' }]}>

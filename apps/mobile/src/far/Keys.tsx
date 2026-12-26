@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { hapticSelect } from '../haptics';
 import { playSound } from '../sound';
@@ -9,8 +9,10 @@ import { T } from './ui';
 const ABC = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], NUM = ['1234567890', "-'&.,:!?/", '()+éáñü'];
 const DEL = <Icon name="del" size={24} />;
 const Key = React.memo(function Key({ k, label, w, hot, onKey }: { k: string; label?: React.ReactNode; w?: number; hot?: boolean; onKey: (k: string) => void }) {
+  /* Types on touch-down. Quick web taps and screen readers can skip that step, so a press without it types too. */
+  const down = useRef(false), type = () => { hapticSelect(); playSound('key'); onKey(k); }, now = { delayPressIn: 0, unstable_pressDelay: 0 } as object;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={k === 'del' ? 'Delete' : k === ' ' ? 'Space' : k === 'alt' ? 'Switch between letters and numbers' : k} onPressIn={() => { hapticSelect(); playSound('key'); onKey(k); }}
+    <Pressable {...now} accessibilityRole="button" accessibilityLabel={k === 'del' ? 'Delete' : k === ' ' ? 'Space' : k === 'alt' ? 'Switch between letters and numbers' : k} onPressIn={() => { down.current = true; type(); }} onPress={() => { if (!down.current) type(); down.current = false; }}
       style={({ pressed }) => ({ flex: w ?? 1, height: 48, borderRadius: 10, backgroundColor: pressed ? C.sun : hot ? C.paper : C.key, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
       {typeof label === 'object' ? label : <T s={label ? 15 : 20} f={F.bold}>{(label as string) ?? k}</T>}
     </Pressable>
