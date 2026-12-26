@@ -30,7 +30,7 @@ function Hero({ w, h }: { w: number; h: number }) {
 const MENU: Array<[label: string, about: string, href: string, art: (me: number) => React.ReactNode]> = [
   ['Profile', 'Your name, character and best answers', '/profile', (i) => <Portrait i={i} size={46} />], ['Progress', 'Ranks and milestones', '/progress', () => <Mark tier="phantom" size={36} />], ['Daily leaderboard', 'Everyone who played today', '/daily-leaderboard', () => <Mark tier="obscure" size={36} />],
   ['Your ledger', 'Answers you were first to play', '/ledger', () => <Mark tier="drawn_once" size={36} />], ['Pack studio', 'Write your own questions', '/create-pack', () => <Mark tier="clever" size={36} />]];
-const heads = (...i: number[]) => i.length > 1 ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>{i.map((n) => <Portrait key={n} i={n} size={42} />)}</View> : <Head i={i[0]!} size={84} look={-0.8} />;
+const heads = (...i: number[]) => i.length > 1 ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>{i.map((n) => <Portrait key={n} i={n} size={36} />)}</View> : <Head i={i[0]!} size={84} look={-0.8} />;
 
 export function Field(p: React.ComponentProps<typeof TextInput>) {
   return <TextInput allowFontScaling={false} placeholderTextColor={C.inkSoft} autoCorrect={false} {...p} style={[{ height: 56, borderRadius: 18, borderWidth: 3, borderColor: C.ink, backgroundColor: C.paper, paddingHorizontal: 14, fontFamily: F.bold, fontSize: 20, color: C.ink }, p.style]} />;
@@ -83,7 +83,7 @@ export function HomeView(p: HomeViewProps) {
             <Hero w={kind === 'wide' ? sky.w * 0.54 : sky.w} h={kind === 'wide' ? sky.h : sky.h - text} />
           </View>
         </View>
-        <TopBar p={panel} left={<IconBtn name="menu" label="Menu" onPress={() => setSheet('menu')} />} right={<>{p.publicCircles.length ? <Btn tone="soft" label={`${p.publicCircles.length} open`} hint="Shows rooms anyone can join" onPress={() => setSheet('rooms')} /> : null}<IconBtn name="help" label="How to play" onPress={() => setSheet('score')} /></>} mid={p.serverStatus === 'offline' ? <T s={14} f={F.bold} numberOfLines={1}>Offline. Solo still works</T> : null} />
+        <TopBar p={panel} left={<IconBtn name="menu" label="Menu" onPress={() => setSheet('menu')} />} right={<>{p.publicCircles.length ? <Btn tone="soft" label={`${p.publicCircles.length} open`} hint="Shows rooms anyone can join" onPress={() => setSheet('rooms')} /> : null}<IconBtn name="help" label="How to play" onPress={() => setSheet('score')} /></>} mid={p.serverStatus === 'offline' ? <T s={14} f={F.bold} numberOfLines={1}>Offline, solo works</T> : null} />
         <Dock p={panel} h={h}>{kind === 'wide' ? <Row>{room}{join}{solo}{daily}</Row> : <><Row grow={t}>{room}{join}</Row><Row grow={t}>{solo}{daily}</Row></>}</Dock>
       </View>
       {sheets}
