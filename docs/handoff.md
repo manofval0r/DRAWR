@@ -51,3 +51,17 @@ Both: pull and read this before starting work, and add an entry when work finish
 3. Design: link preview image, favicon, new app icons (icon, adaptive, splash), search description, `sitemap.xml`, `robots.txt`.
 
 **Not released:** everything after `8b24455` needs a server deploy and a web deploy; the phone needs an update, and new icons need a new APK. The owner approves releases.
+
+## Cloud: near-miss matcher measured (26 Dec)
+
+`scripts/eval/eval-near-miss.mts` on the merged branch, curated matcher only:
+
+| Check | Result |
+|---|---|
+| One dropped or swapped letter in a real answer (7,727 tries) | 6,962 fixed (90.1%), 1 asks, 1 scored as the wrong answer |
+| Real answer from another question in the same category (7,998 tries) | 20 scored (0.25%), 5 ask |
+| Labelled set `eval-answers.mts` | 98.1%, 3/80 wrong accepts (was 2/80 before the near-miss change), p95 2.2 ms |
+
+Some of the 20 are fair ("Sloth" for Giant Ground Sloth). Clearly wrong ones come from phonetic and one-word shorthand matching: Gharial to Gayal, Vitest to Pytest, RedOne to Redbone, Erik Erikson to Leif Erikson. Not measured: description suggestions, the server's Wikipedia tier.
+
+Not done, stopped by the usage limit (weekly 97%): new questions (generator in `scripts/questions/`, no pack yet), the rare-answer eval (run with `NODE_USE_ENV_PROXY=1` behind a proxy), a QA pass on Same Prompt. Nothing deployed.
