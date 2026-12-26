@@ -162,6 +162,7 @@ export type ServerMessage =
   | {
       type: 'answer_result';
       playerId: string;
+      username?: string;
       word: string;
       valid: boolean;
       reason?: 'duplicate' | 'invalid' | 'timeout' | 'unavailable';

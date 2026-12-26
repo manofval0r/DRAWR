@@ -136,6 +136,7 @@ function scheduleTurnTimer(live: LiveRoom) {
     broadcast(live, {
       type: 'answer_result',
       playerId: move.playerId,
+      username: live.engine.getSnapshot().seats.find((s) => s.playerId === move.playerId)?.username,
       word: result.canonical,
       valid: true,
       tier: result.tier,
@@ -408,10 +409,11 @@ wss.on('connection', (ws, req) => {
         const snap = live.engine.getSnapshot();
         const elapsed = Date.now() - live.turnStartedAt;
         const remainingMs = Math.max(0, snap.turnDurationMs - elapsed);
+        const username = snap.seats.find((s) => s.playerId === currentPlayerId)?.username;
         const result = await live.engine.submitAnswer(currentPlayerId, msg.text, remainingMs);
         if (result.stale) return;
         if (live.engine.getSnapshot().config.mode === 'same_prompt') {
-          ws.send(JSON.stringify({ type: 'answer_result', playerId: currentPlayerId, ...result }));
+          ws.send(JSON.stringify({ type: 'answer_result', playerId: currentPlayerId, username, ...result, word: result.valid ? result.canonical : msg.text }));
           broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
           scheduleTurnTimer(live);
           return;
@@ -419,6 +421,7 @@ wss.on('connection', (ws, req) => {
         broadcast(live, {
           type: 'answer_result',
           playerId: currentPlayerId,
+          username,
           word: result.valid ? result.canonical : msg.text,
           valid: result.valid,
           retryAllowed: result.retryAllowed,

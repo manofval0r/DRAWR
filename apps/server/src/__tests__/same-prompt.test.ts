@@ -54,8 +54,26 @@ describe('Same Prompt', () => {
     expect((await say(e, 'p1', 'China', first + 1_100)).valid).toBe(false); // still showing the reveal
     await e.tick(e.getSnapshot().turnEndsAt! + 1_000);
     await e.tick(e.getSnapshot().turnEndsAt! + 1_000);
+    await e.tick(e.nextWakeAt()!);
     expect(e.getSnapshot().status).toBe('finished');
     expect(ROUND_REVEAL_MS).toBeGreaterThan(0);
+  });
+
+  it('shows the last round\u2019s answers before the match ends', async () => {
+    const e = room(2);
+    for (let round = 1; round <= 3; round++) {
+      const at = e.getSnapshot().turnStartedAt! + 500;
+      await say(e, 'p1', 'qqqq', at);
+      await e.tick(e.getSnapshot().turnEndsAt! + 1_000);
+    }
+    const held = e.getSnapshot(e.nextWakeAt()! - ROUND_REVEAL_MS);
+    expect(held.status).toBe('playing');
+    expect(held.round).toMatchObject({ number: 3, of: 3, locked: [], reveal: [] });
+    // The app shows the reveal while more time is left than a turn lasts.
+    expect(held.turnEndsAt! - held.serverNow).toBeGreaterThan(held.turnDurationMs);
+    expect((await say(e, 'p1', 'China', held.serverNow)).valid).toBe(false);
+    await e.tick(e.nextWakeAt()!);
+    expect(e.getSnapshot().status).toBe('finished');
   });
 
   it('does not wait for someone who disconnected, and bots answer by themselves', async () => {
