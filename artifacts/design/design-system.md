@@ -1,6 +1,6 @@
 # Far Field: the Wayward design system
 
-Wayward has one idea: **the obvious answer is close, the rare answer is far away.** The whole screen is a picture of that. The question is a hill. Bands of sky rise from it, one per rarity. A clock sits above the question and changes shape as time runs out. You stand on the left, your rival on the right.
+Wayward has one idea: **the obvious answer is close, the rare answer is far away.** The whole screen is a picture of that. The question is a hill. Bands of sky rise from it, one per rarity. The countdown is the background: a number as big as the sky, behind the question. You stand on the left, your rival on the right.
 
 Demo: `app-demo/` runs the app’s own components with sample data. Build it with `node app-demo/build.mjs`.
 App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web, iOS and Android run the same code. `src/shoot-app.js` and `src/play-app.js` photograph and play the real build.
@@ -10,7 +10,7 @@ App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web,
 | Mechanic | Rule |
 |---|---|
 | Rarity scores | Distance is value. An answer flies outward and stops in its band; the longer it flies, the better it was. |
-| The turn clock | The whole screen is the clock. The dial above the question carries the seconds in three stages; the colour behind it wipes the sky. |
+| The turn clock | The whole screen is the clock. A huge number behind the question carries the seconds; the colour behind it wipes the sky. No badge, no dial. |
 | Whose turn | The ground changes. Yours is hot (yellow, wiped by coral). Everyone else's is cool (two blues). You can tell from across a table. |
 | Drawn Once | The only dark moment in the game. Nothing else may use a dark ground. |
 | Rivalry | You and your rival stand on opposite sides, each with score, place and clover. Live typing shows above each head. Everyone else is in a ranked list (wide) or a strip (phones). |
@@ -52,7 +52,7 @@ The pointier the rarer. Marks always have an ink outline (white on dark), so the
 
 ## Type
 
-- **Anybody** 800, a width-variable face, for questions, the code, scores and the clock. The text picks the widest cut that fits: short questions go wide, long ones go narrow. Native ships four static cuts: 130, 100, 75 and 55.
+- **Anybody** 800, a width-variable face, for questions, the code, scores and the countdown. The text picks the widest cut that fits: short questions go wide, long ones go narrow. Native ships four static cuts: 130, 100, 75 and 55.
 - **Instrument Sans** 500 to 700 for everything else.
 - Six sizes: 14, 16, 18, 24, 34, and display (fitted, 18 to 200). Band labels may be 13.
 - Sentence case. No all-caps labels.
@@ -67,16 +67,17 @@ The pointier the rarer. Marks always have an ink outline (white on dark), so the
 |---|---|---|---|
 | Press | Scale .94, 120 ms | Soft tick | Light |
 | Your turn starts | Ground turns hot, 450 ms; screen settles from 1.03 | Three rising notes | Double |
-| Last 12 s | Dial and sky pulse together. Beat gap 1,050 ms down to 350 ms, pulse grows | Low double thump, louder | Each beat |
-| Last 10 s: warning | The dial turns white with rays and grows. | Low double thump | Each beat |
-| Last 5 s: critical | Large red spikes, bigger number, shakes on every beat | Same | Double beat |
+| Turn change | The next player's bird charges across in their own colour with their name, and drags the new turn in behind it. You come from the left, rivals from the right. 820 ms, after the answer has had its moment; typing works all the while | None | None |
+| Last 12 s | Each beat sends a ring out of the hill, floods the sky red and swells the number and question. Beat gap 1,050 ms down to 350 ms, flood up to 60% | Low double thump, louder | Each beat |
+| Last 10 s: warning | The number turns coral, grows, and every new second slams in from 1.45 times its size | Low double thump | Each beat |
+| Last 5 s: critical | Deep red number up to 1.9 times its size on each slam; other answers clear away; both birds look worried | Same | Double beat |
 | Answer accepted | Mark hops band by band, about 250 ms each; word and shape change on each hop | One note per band, rising | Stronger per band |
 | Drawn Once | Burst, then the sky goes dark | Chord | Long pattern |
 | Rejected | Input shakes, strip names the reason | Low buzz | Triple |
 | Time out | Leaf becomes an outline | Falling tone | Long |
 | Screen change | The field's geometry eases to the next screen; panels rise 24 to 40 px | None | None |
 
-**Reduced motion** (the device setting, or the switch in settings): no scaling, shaking, hopping or easing. The answer appears in its band; urgency stays in the number, the coral wipe and the dial's change of shape and colour. The mute button sits in the top bar on every screen. Screen readers hear the turn, the question, 10 and 5 seconds left, and each result.
+**Reduced motion** (the device setting, or the switch in settings): no scaling, shaking, hopping or easing. The answer appears in its band; urgency stays in the number, the coral wipe and the number's size and colour. The mute button sits in the top bar on every screen. Screen readers hear the turn, the question, 10 and 5 seconds left, and each result.
 
 ## Layouts: height first, then width
 
@@ -105,14 +106,14 @@ The layout is computed from the bottom up: dock height sets the horizon, fitted 
 | Long answer | 80 characters max; ellipsis in the field, full text on the hill |
 | 10 players on a phone | Heads shrink to fit and short names sit under them. When typing in landscape or on a very small phone, heads and leaf counts move to the header |
 | Crowded bands | Each mark looks for a free, labelled spot; the rest are counted in "+N more", and the taken button lists all of them |
-| Clock over the question | It has its own reserved space above the text |
+| Countdown behind the question | The hill sits over it, so the question always has a near-white ground; answers sit on light patches |
 | Large text | Text scales; buttons and tiles use minimum heights and wrap |
 | Rejected answer | The reason shows above the input (in the header when short), and Send never moves. "Count it?" is in the demo only; the app needs a server endpoint for it |
 | Colour-blind play | Shape, word, points and distance all carry the tier |
 
 ## The Flock
 
-Ten birds, drawn once in `src/far/birds.ts` as plain shapes. Rules for a new one: a different outline at 28 px (beak plus crest), one body colour from `PLAYER_COLORS`, one darker shade, a 4 unit ink outline, cut flat by the ground. Four moods: calm (some are fierce or sleepy by nature), happy (closed eyes), worried (small pupil, raised brow), out (grey, crossed eyes). The other two directions tried are in `characters/directions.html`.
+Ten birds, drawn once in `src/far/birds.ts` as plain shapes. Rules for a new one: a different outline at 28 px (beak plus crest), one body colour from `PLAYER_COLORS`, one darker shade, a 4 unit ink outline, cut flat by the ground. No smiles and no wide round stares: these are rivals, not nursery animals. Four moods: calm (each bird has its own heavy eyelid, from bored to fierce), pleased (narrowed eyes), worried (small pupil, raised brow), out (grey, crossed eyes). The other two directions tried are in `characters/directions.html`.
 
 You choose your bird in settings or on your profile. Nobody shares one in a room: whoever joined first keeps their pick, the next player gets the next free bird, and every phone works out the same answer.
 
