@@ -258,8 +258,8 @@ export default function HomeDeskScreen() {
       if (Platform.OS === 'web') {
         const inviteUrl = buildWebUrl(`/c/${created.code}`);
         void shareOrCopyText({
-          title: `Join Wayward Circle #${created.code}`,
-          text: `Join my Wayward Circle #${created.code}`,
+          title: `Join Waywarrd Circle #${created.code}`,
+          text: `Join my Waywarrd Circle #${created.code}`,
           url: inviteUrl,
         });
       }

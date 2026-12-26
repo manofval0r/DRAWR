@@ -1700,8 +1700,8 @@ export default function CircleBoardScreen() {
   const handleShareInvite = async () => {
     const webUrl = buildWebUrl(`/c/${code}`);
     const res = await shareOrCopyText({
-      title: `Wayward Circle #${code}`,
-      text: `Join my Wayward Circle! Code: ${code}`,
+      title: `Waywarrd Circle #${code}`,
+      text: `Join my Waywarrd Circle! Code: ${code}`,
       url: webUrl,
     });
     if (res === 'copied') {

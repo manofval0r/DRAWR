@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Wayward",
+    "name": "Waywarrd",
     "slug": "deepcut",
     "owner": "manofval0r",
     "version": "0.1.0",
@@ -33,7 +33,8 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#A5DAF7"
+        "backgroundImage": "./assets/adaptive-background.png",
+        "backgroundColor": "#FFD43A"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",

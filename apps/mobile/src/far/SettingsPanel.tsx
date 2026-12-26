@@ -78,13 +78,13 @@ export function SettingsPanel({ onSaved }: { onSaved?: (p: GuestProfile) => void
       </View>
       {s.bgmEnabled && s.soundEnabled ? <Choice<BgmTrackId> label="Track" value={s.bgmTrack} options={[['study_desk', 'Calm'], ['chalkboard_groove', 'Groove'], ['clock_sprint', 'Fast']]} onPick={(bgmTrack) => void set({ bgmTrack })} /> : null}
       <H>Playing</H>
-      {kind === 'wide' ? null : <Choice label="Keyboard when the phone is upright" value={s.defaultSystemKeyboard} options={[[false, 'Wayward keys'], [true, 'My keyboard']]} onPick={(defaultSystemKeyboard) => void set({ defaultSystemKeyboard })} />}
+      {kind === 'wide' ? null : <Choice label="Keyboard when the phone is upright" value={s.defaultSystemKeyboard} options={[[false, 'Waywarrd keys'], [true, 'My keyboard']]} onPick={(defaultSystemKeyboard) => void set({ defaultSystemKeyboard })} />}
       <Choice label="Practice hints" value={s.typingAssist} options={[['rescue_only', 'Only fix typos'], ['casual_hints', 'Suggest easy ones']]} onPick={(typingAssist) => void set({ typingAssist })} />
       <T s={16 * fs} f={F.bold}>Goodbye message when you forfeit</T>
       <Field value={bye} onChangeText={setBye} onBlur={() => void set({ customSayonaraMessage: bye })} onSubmitEditing={() => void set({ customSayonaraMessage: bye })} maxLength={80} accessibilityLabel="Goodbye message" />
       <H>Connection</H>
       <T s={16 * fs}>Server: {server}</T>
-      <Row>{([['Wayward cloud', PRODUCTION_EDGE_HOST], ['This network', detectLiveLanServerHost()]] as const).filter(([, h], i, all) => !i || h !== all[0]![1]).map(([l, h]) => <Btn key={l} grow on={s.serverHost === h} fs={fs * 0.92} label={l} onPress={() => void set({ serverHost: h })} />)}</Row>
+      <Row>{([['Waywarrd cloud', PRODUCTION_EDGE_HOST], ['This network', detectLiveLanServerHost()]] as const).filter(([, h], i, all) => !i || h !== all[0]![1]).map(([l, h]) => <Btn key={l} grow on={s.serverHost === h} fs={fs * 0.92} label={l} onPress={() => void set({ serverHost: h })} />)}</Row>
       <Field value={host} onChangeText={setHost} onBlur={() => host.trim() && host !== s.serverHost && void set({ serverHost: host })} autoCapitalize="none" accessibilityLabel="Server address" />
       {web ? null : <><H>Updates</H>
         <Btn tone={ota.status === 'ready' ? 'sun' : 'soft'} fs={fs} disabled={busy} label={ota.status === 'ready' ? 'Restart and update' : ota.status === 'checking' ? 'Checking…' : ota.status === 'downloading' ? `Downloading, ${Math.round(ota.progress * 100)}%` : 'Check for updates'} onPress={() => void update()} />

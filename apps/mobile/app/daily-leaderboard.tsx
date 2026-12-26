@@ -89,8 +89,8 @@ export default function DailyLeaderboardScreen() {
       challenger: entry.username,
     });
     const res = await shareOrCopyText({
-      title: `Wayward Daily Challenge (${selectedDateKey})`,
-      text: `Can you beat ${entry.username}'s ${entry.score} pts on the Wayward Daily Chalkboard (${selectedDateKey})?`,
+      title: `Waywarrd Daily Challenge (${selectedDateKey})`,
+      text: `Can you beat ${entry.username}'s ${entry.score} pts on the Waywarrd Daily Chalkboard (${selectedDateKey})?`,
       url: challengeUrl,
     });
     if (res === 'dismissed') return;

@@ -63,7 +63,7 @@ export default function StudentDossierScreen() {
     hapticSelect();
     await Share.share({
       message: [
-        `Wayward | ${profile?.username ?? 'Player'}`,
+        `Waywarrd | ${profile?.username ?? 'Player'}`,
         `Rank: ${vpProg.currentRank.label} (rating ${vp})`,
         `Games: ${summary.totalMatches} | Win Rate: ${summary.winRatePct}% | Double wins: ${summary.doubleCrowns}`,
         `Best Score: ${summary.bestScore} pts`,
