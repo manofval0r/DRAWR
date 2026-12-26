@@ -5,7 +5,7 @@ import type {
   GlobalOlaEntry,
   RarityTier,
 } from '@deepcut/shared';
-import { PRODUCTION_EDGE_HOST, detectLiveLanServerHost } from './settings';
+import { PRODUCTION_EDGE_HOST, detectLiveLanServerHost, PRODUCTION_WEB_ORIGIN } from './settings';
 
 export function sanitizeRoomCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -15,6 +15,15 @@ export function parseCircleDeepLink(url: string): string | null {
   const match = url.match(/\/c\/([A-Za-z0-9]{4,6})(?:[/?#]|$)/i);
   if (!match?.[1]) return null;
   return sanitizeRoomCode(match[1]);
+}
+
+/** What a scanned QR code means: a room code if it is one of ours, otherwise null. Links to any other site are refused. */
+export function roomCodeFromScan(text: string): string | null {
+  const raw = text.trim();
+  if (/^[A-Za-z0-9]{4,6}$/.test(raw)) return sanitizeRoomCode(raw);
+  const link = raw.match(/^(?:https:\/\/([^/?#@]+)|deepcut:\/)\/c\/([A-Za-z0-9]{4,6})\/?(?:[?#].*)?$/i);
+  if (!link || (link[1] && link[1].toLowerCase() !== PRODUCTION_WEB_ORIGIN.replace('https://', ''))) return null;
+  return sanitizeRoomCode(link[2]!);
 }
 
 function isLocalOrLanHost(host: string): boolean {
