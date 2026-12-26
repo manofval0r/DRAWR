@@ -48,6 +48,7 @@ import type {
 import type { DrawnWordEntry } from '../../src/far/props';
 import type { ClockRarityStamp } from '../../src/far/props';
 import { CircleView } from '../../src/far/CircleView';
+import type { CircleViewProps } from '../../src/far/props';
 import { rotateSeatsForViewer } from '../../src/crew-layout';
 import {
   customPackToQuestion,
@@ -290,9 +291,11 @@ export default function CircleBoardScreen() {
     if (matchStatus === 'playing') markQuestionSeen(currentPrompt.id);
   }, [matchStatus, currentPrompt.id]);
   const isHost = Boolean(profile && hostId === profile.playerId);
+  const [room, setRoom] = useState<Pick<CircleViewProps, 'round' | 'predictionScores' | 'voted' | 'difficulty' | 'rounds'>>({ round: null, predictionScores: {}, voted: [], difficulty: 'standard', rounds: 5 });
   const isYourTurn = Boolean(
-    matchStatus === 'playing' && !isSpectator && profile && activePlayerId === profile.playerId,
+    matchStatus === 'playing' && !isSpectator && profile && (room.round ? !room.round.locked.includes(profile.playerId) : activePlayerId === profile.playerId),
   );
+  const sendRoom = (msg: object) => { if (wsRef.current?.readyState === WebSocket.OPEN) wsRef.current.send(JSON.stringify(msg)); };
   // Competitive Multiplayer is ALWAYS Post-Submit Rescue Only (zero spoilers).
   // Practice Desk allows optional Common/Clever hints when enabled in Desk Settings.
   const suggestions = useMemo(
@@ -483,9 +486,8 @@ export default function CircleBoardScreen() {
                   if (Array.isArray(snap.config?.categories) && snap.config.categories.length > 0) {
                     setCategories(snap.config.categories);
                   }
-                  if (snap.config?.mode === 'sequence' || snap.config?.mode === 'random') {
-                    setMode(snap.config.mode);
-                  }
+                  if (snap.config?.mode) setMode(snap.config.mode);
+                  setRoom({ round: snap.round ?? null, predictionScores: snap.predictionScores ?? {}, voted: snap.voted ?? [], difficulty: snap.config?.difficulty ?? 'standard', rounds: snap.config?.rounds ?? 5 });
                   if (snap.activePlayerId) {
                     activePlayerIdRef.current = snap.activePlayerId;
                     setActivePlayerId(snap.activePlayerId);
@@ -693,13 +695,13 @@ export default function CircleBoardScreen() {
   }, [code, params.practice, params.spectate, params.projector]);
 
   // Add another seat while waiting in lobby (lets host test 2 up to 10 players!)
-  const handleAddSeat = () => {
+  const handleAddSeat = (picked?: BotLevel) => {
     if (matchStatus !== 'waiting' || seats.length >= 10) return;
     // In a live room the server seats and plays the bot, so friends stay connected.
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       hapticSelect();
-      const level: BotLevel =
-        botDifficulty === 'casual' ? 'rookie' : botDifficulty === 'grandmaster' ? 'loki' : 'valor';
+      const level: BotLevel = picked ??
+        (botDifficulty === 'casual' ? 'rookie' : botDifficulty === 'grandmaster' ? 'loki' : 'valor');
       wsRef.current.send(JSON.stringify({ type: 'add_bot', level }));
       return;
     }
@@ -1798,6 +1800,10 @@ export default function CircleBoardScreen() {
 
   return (
       <CircleView
+        {...room}
+        onRules={(patch) => { if (!isHost) return; if (patch.mode) setMode(patch.mode); sendRoom({ type: 'update_config', config: patch }); }}
+        onPredict={(targetId) => sendRoom({ type: 'predict', targetId })}
+        onVote={(category) => sendRoom({ type: 'vote_category', category })}
         bonusPlayerIds={bonusIds}
         wsConnected={wsConnected}
         systemKeyboard={useSystemKeyboard}

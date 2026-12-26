@@ -39,7 +39,7 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
   const nameW = wide ? s.wing - 20 : short ? s.wing - s.hero - 10 : (s.FW - s.il - s.ir) / 2 - s.hero - 30, clover = wide ? 54 : short ? 24 : s.row < 60 ? 26 : 34;
   const facts = (
     <View style={{ alignItems: mine ? 'flex-start' : 'flex-end' }}>
-      <T s={wide ? 21 : 14} lh={wide ? 26 : 17} f={F.bold} c={fg} numberOfLines={1}>{clip(mine ? 'You' : r.name, F.bold, wide ? 21 : 14, nameW)}</T>
+      <T s={wide ? 26 : 15} lh={wide ? 31 : 18} f={F.bold} c={fg} numberOfLines={1}>{clip(mine ? 'You' : r.name, F.bold, wide ? 21 : 14, nameW)}</T>
       <View style={{ flexDirection: mine ? 'row' : 'row-reverse', alignItems: 'center', gap: wide ? 10 : 5 }}>
         <T s={wide ? 58 : short ? 24 : 32} lh={wide ? 60 : short ? 25 : 33} f={F.reg} c={fg}>{r.points}</T>
         <Animated.View style={{ transform: [{ scale: hurt.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }, { rotate: hurt.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ['0deg', '-18deg', '18deg', '-18deg', '0deg'] }) }] }}><Clover leaves={r.lives} size={clover} /></Animated.View>
@@ -58,7 +58,7 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
     </View>
   );
 }
-export const Tag = ({ children, on }: { children: React.ReactNode; on?: boolean }) => <View style={{ backgroundColor: on ? C.sun : C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 7, marginTop: 2 }}><T s={13} lh={17} f={F.bold}>{children}</T></View>;
+export const Tag = ({ children, on }: { children: React.ReactNode; on?: boolean }) => <View style={{ backgroundColor: on ? C.sun : C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 7, marginTop: 2 }}><T s={14} lh={18} f={F.bold}>{children}</T></View>;
 
 /** Everyone else in the match, ranked, with score and leaves. */
 export function Others({ list, w, column, fg }: { list: Rival[]; w: number; column?: boolean; fg: string }) {
@@ -67,7 +67,7 @@ export function Others({ list, w, column, fg }: { list: Rival[]; w: number; colu
     <View style={{ width: w, flexDirection: column ? 'column' : 'row', justifyContent: 'center', gap: column ? 6 : 0 }}>
       {shown.map((r) => column ? (
         <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4 }}>
-          <T s={16} f={F.reg} style={{ width: 28 }}>{r.place}</T><Head i={r.i} size={38} look={-0.6} out={r.lives < 1} /><T s={16} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.name}</T><Clover leaves={r.lives} size={24} /><T s={20} f={F.reg}>{r.points}</T></View>
+          <T s={20} f={F.reg} style={{ width: 32 }}>{r.place}</T><Head i={r.i} size={44} look={-0.6} out={r.lives < 1} /><T s={20} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.name}</T><Clover leaves={r.lives} size={28} /><T s={24} f={F.reg}>{r.points}</T></View>
       ) : (
         <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ width: each, alignItems: 'center' }}><Head i={r.i} size={26} out={r.lives < 1} /><View style={{ flexDirection: 'row', alignItems: 'center' }}><Clover leaves={r.lives} size={16} /><T s={13} lh={16} f={F.bold} c={fg}>{r.points}</T></View></View>
       ))}

@@ -50,7 +50,7 @@ export function HomeView(p: HomeViewProps) {
         <Field value={p.joinCode} onChangeText={(t) => p.onChangeJoinCode(t.toUpperCase())} autoFocus autoCapitalize="characters" maxLength={8} placeholder="Room code" accessibilityLabel="Room code" returnKeyType="go" onSubmitEditing={() => { if (p.joinCode.trim().length >= 4) { shut(); p.onJoinCode(); } }} /></Sheet> : null}
       {sheet === 'rooms' ? <Sheet title="Open rooms" onClose={shut} foot={<Btn fs={fs} label="Close" onPress={shut} />}>{p.publicCircles.map((c) => <Btn key={c.code} tone="soft" fs={fs} label={`${c.title || c.code}, ${c.playerCount} of ${c.maxPlayers}`} onPress={() => go(`/c/${c.code}`)} />)}</Sheet> : null}
       {sheet === 'opts' ? <Sheet title="Room options" onClose={shut} foot={<Btn fs={fs} label="Done" onPress={shut} />}>
-        <Choice label="Turn order" value={p.mode} options={[['sequence', 'Around the table'], ['random', 'Random']]} onPick={p.onSetMode} />
+        <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ['same_prompt', 'Everyone at once']]} onPick={p.onSetMode} />
         <Choice label="Seats" value={p.maxPlayers} options={[[2, '2'], [4, '4'], [6, '6'], [8, '8'], [10, '10']]} onPick={p.onSetMaxPlayers} />
         <Choice label="Who can join" value={p.isPublic} options={[[false, 'Friends with the code'], [true, 'Anyone']]} onPick={p.onSetIsPublic} /></Sheet> : null}
     </>
@@ -89,5 +89,5 @@ export function HomeView(p: HomeViewProps) {
 
 export function Choice<V extends string | number | boolean>({ label, value, options, onPick }: { label: string; value: V; options: Array<[V, string]>; onPick: (v: V) => void }) {
   const { fs, W } = usePanel();
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}><T s={15 * fs} f={F.bold}>{label}</T>{(options.length === 4 && W < 380 ? [options.slice(0, 2), options.slice(2)] : [options]).map((part, i) => <Row key={i}>{part.map(([v, l]) => <Btn key={String(v)} grow fs={fs * 0.92} on={v === value} label={l} onPress={() => onPick(v)} />)}</Row>)}</View>;
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}><T s={15 * fs} f={F.bold}>{label}</T>{(options.length === 4 && W < 380 ? [options.slice(0, 2), options.slice(2)] : options.length === 3 && W < 500 && options.some((o) => o[1].length > 11) ? options.map((o) => [o]) : [options]).map((part, i) => <Row key={i}>{part.map(([v, l]) => <Btn key={String(v)} grow fs={fs * 0.92} on={v === value} label={l} onPress={() => onPick(v)} />)}</Row>)}</View>;
 }
