@@ -13,10 +13,12 @@ const validate = (questionId: string, rawInput: string) =>
 
 describe('word fragments', () => {
   it('are offered back as a suggestion instead of scoring', async () => {
-    expect(await validate('countries-ending-a', 'chin')).toEqual({ valid: false, reason: 'invalid', suggestion: 'China' });
+    const q = ALL_QUESTION_PACKS.find((p) => p.answers.some((a) => a.canonical === 'South Korea') && p.answers.some((a) => a.canonical === 'China'))!;
+    expect(await validate(q.id, 'kore')).toEqual({ valid: false, reason: 'invalid', suggestion: 'South Korea' });
   });
 
   it('still lets full answers and typos score', async () => {
+    expect((await validate('countries-ending-a', 'chin')).valid).toBe(true);
     expect((await validate('countries-ending-a', 'China')).valid).toBe(true);
     expect((await validate('countries-ending-a', 'Argentnia')).valid).toBe(true);
   });

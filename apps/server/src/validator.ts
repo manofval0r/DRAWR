@@ -56,6 +56,8 @@ export type FallbackValidator = (input: {
   baseRarityScore?: number;
   /** The source failed or throttled us, so "not valid" means nothing. */
   unavailable?: boolean;
+  /** Pages a descriptive answer ("the witch's henchmen") may be talking about. */
+  related?: string[];
 }>;
 
 export interface KnowledgeTierStore {
@@ -249,6 +251,7 @@ export class AnswerValidator {
     }
 
     let unavailable = false;
+    let related: string[] = [];
     // Tier 3: open-knowledge (Wikipedia) fallback on cache miss with persistent write-through caching
     if (!matched && this.fallback) {
       const fb = await this.fallback({
@@ -256,6 +259,7 @@ export class AnswerValidator {
         rawInput: input.rawInput,
       });
       unavailable = Boolean(fb.unavailable);
+      related = fb.related ?? [];
       if (fb.valid && fb.canonical) {
         const rarity = fb.baseRarityScore ?? 0.7;
         const added: CuratedAnswer = {
@@ -280,6 +284,17 @@ export class AnswerValidator {
               baseRarityScore: rarity,
             })
             .catch(() => undefined);
+        }
+      }
+    }
+
+    // A description is offered back by name, never scored on its own: search results are loose.
+    if (!matched && !suggestion) {
+      for (const title of related) {
+        const hit = findCuratedMatch(qIndex.question, title.replace(/\s*\(.*\)$/, ''), input.usedCanonicalKeys);
+        if (hit?.exact && !input.usedCanonicalKeys.has(hit.canonicalKey)) {
+          suggestion = hit.answer.canonical;
+          break;
         }
       }
     }

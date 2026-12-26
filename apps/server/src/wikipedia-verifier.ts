@@ -1435,8 +1435,38 @@ export function createWikipediaVerifier(
       }
     }) as typeof fetch;
     const result = await buildVerifier(watched, options)(input);
-    return !result.valid && unreachable ? { valid: false, unavailable: true } : result;
+    if (result.valid) return result;
+    if (unreachable) return { valid: false, unavailable: true };
+    const related = await relatedPages(input.question, input.rawInput, real, options);
+    return related.length ? { ...result, related } : result;
   };
+}
+
+/** For descriptions of three words or more: search them beside the names in the question. */
+async function relatedPages(
+  question: Parameters<FallbackValidator>[0]['question'],
+  rawInput: string,
+  fetchFn: typeof fetch,
+  options?: WikipediaVerifierOptions,
+): Promise<string[]> {
+  if (rawInput.trim().split(/\s+/).length < 3) return [];
+  const topic = (question.judgeText ?? question.text).split(/\s+/).slice(1)
+    .filter((word) => /^[A-Z]/.test(word) && word !== 'The').join(' ').replace(/[^\p{L}\p{N} ]/gu, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? 3000);
+  try {
+    const data = await fetchWikiSearch(`${rawInput.trim()} ${topic}`.trim(), fetchFn, controller.signal, Boolean(options?.fetchImpl));
+    const pages = data?.query?.pages ?? data?.query?.search ?? [];
+    return Object.values(pages)
+      .sort((a, b) => ((a as { index?: number }).index ?? 0) - ((b as { index?: number }).index ?? 0))
+      .slice(0, 3)
+      .map((page) => (page as { title?: string }).title ?? '')
+      .filter(Boolean);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function buildVerifier(fetchFn: typeof fetch, options?: WikipediaVerifierOptions): FallbackValidator {
