@@ -15,6 +15,7 @@ export interface AppSettings {
   customSayonaraMessage: string;
   bgmEnabled: boolean;
   bgmTrack: BgmTrackId;
+  reduceMotion: boolean;
 }
 
 const VALID_BGM_TRACKS: readonly BgmTrackId[] = [
@@ -82,6 +83,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customSayonaraMessage: DEFAULT_SAYONARA_MESSAGE,
   bgmEnabled: true,
   bgmTrack: 'study_desk',
+  reduceMotion: false,
 };
 
 export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
@@ -114,6 +116,7 @@ export async function loadSettings(storage: StorageLike): Promise<AppSettings> {
         customSayonaraMessage: sanitizeSayonaraMessage(parsed.customSayonaraMessage),
         bgmEnabled: parsed.bgmEnabled ?? DEFAULT_SETTINGS.bgmEnabled,
         bgmTrack: sanitizeBgmTrack(parsed.bgmTrack),
+        reduceMotion: Boolean(parsed.reduceMotion),
       };
     }
   } catch {
@@ -138,6 +141,7 @@ export async function saveSettings(
     customSayonaraMessage: sanitizeSayonaraMessage(merged.customSayonaraMessage),
     bgmEnabled: Boolean(merged.bgmEnabled),
     bgmTrack: sanitizeBgmTrack(merged.bgmTrack),
+    reduceMotion: Boolean(merged.reduceMotion),
   };
   await storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(safe));
   return safe;

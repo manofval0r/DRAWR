@@ -3,12 +3,12 @@ import { TextInput, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { BotPersonaId, CategoryId, RarityTier } from '@deepcut/shared';
 import type { HomeViewProps } from './props';
-import { Head, Mark } from './art';
+import { Head, Icon, Mark, Portrait } from './art';
 import { Dock, Pick, TopBar, usePanel } from './Pick';
 import { ScoreSheet } from './PlayView';
 import { fitText } from './layout';
 import { C, CAT_ORDER, F, TIERS, TIER_ORDER } from './tokens';
-import { Btn, IconBtn, Row, Sheet, T, Tap } from './ui';
+import { Btn, IconBtn, Item, Row, Sheet, T } from './ui';
 
 /* What the game is, in one picture: rivals answer the same question, and the rarer answer stands higher. */
 const CAST: Array<{ i: number; word: string; tier: RarityTier; pts: number; up: number }> = [{ i: 1, word: 'Shark', tier: 'common', pts: 1, up: 0 }, { i: 3, word: 'Springbok', tier: 'obscure', pts: 8, up: 0.5 }, { i: 5, word: 'Dik-dik', tier: 'phantom', pts: 16, up: 1 }];
@@ -27,7 +27,9 @@ function Hero({ w, h }: { w: number; h: number }) {
     </View>
   );
 }
-const MENU: Array<[string, string]> = [['Profile', '/profile'], ['Progress', '/progress'], ['Daily leaderboard', '/daily-leaderboard'], ['Your ledger', '/ledger'], ['Pack studio', '/create-pack']];
+const MENU: Array<[label: string, about: string, href: string, art: (me: number) => React.ReactNode]> = [
+  ['Profile', 'Your name, character and best answers', '/profile', (i) => <Portrait i={i} size={46} />], ['Progress', 'Ranks and milestones', '/progress', () => <Mark tier="phantom" size={36} />], ['Daily leaderboard', 'Everyone who played today', '/daily-leaderboard', () => <Mark tier="obscure" size={36} />],
+  ['Your ledger', 'Answers you were first to play', '/ledger', () => <Mark tier="drawn_once" size={36} />], ['Pack studio', 'Write your own questions', '/create-pack', () => <Mark tier="clever" size={36} />]];
 const heads = (...i: number[]) => i.map((n) => <Head key={n} i={n} size={i.length > 1 ? 42 : 84} look={n % 2 ? 0.8 : -0.8} up />);
 
 export function Field(p: React.ComponentProps<typeof TextInput>) {
@@ -41,15 +43,17 @@ export function HomeView(p: HomeViewProps) {
   const all = () => p.onSetSelectedCats(p.selectedCats.length === CAT_ORDER.length ? p.selectedCats.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   const sheets = (
     <>
-      {sheet === 'menu' ? <Sheet title={p.username} onClose={shut} foot={<Btn fs={fs} label="Close" onPress={shut} />}>
-        <T s={15 * fs} c={C.inkSoft}>{p.rankLabel}, rating {p.vp}. {p.streakDays}-day streak, {p.freezeCount} streak {p.freezeCount === 1 ? 'freeze' : 'freezes'}.</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4 }}>{MENU.map(([l, h]) => <View key={h} style={{ width: kind === 'short' || fs < 1.15 ? '50%' : '100%', padding: 4 }}><Btn tone="soft" fs={fs} label={l} onPress={() => go(h)} /></View>)}</View>
-        <Row><Btn grow tone="soft" fs={fs} label="How to play" onPress={() => setSheet('score')} /><Btn grow tone="soft" fs={fs} label="Settings" onPress={() => { shut(); p.onOpenSettings(); }} /></Row></Sheet> : null}
+      {sheet === 'menu' ? <Sheet title={p.username} onClose={shut}>
+        <T s={16 * fs} c={C.inkSoft}>{p.rankLabel}, rating {p.vp}. {p.streakDays}-day streak, {p.freezeCount} streak {p.freezeCount === 1 ? 'freeze' : 'freezes'}.</T>
+        <View>{MENU.map(([l, d, h, art]) => <Item key={h} art={art(p.avatar ?? 0)} title={l} meta={d} onPress={() => go(h)} />)}
+          <Item art={<Icon name="help" size={34} />} title="How to play" onPress={() => setSheet('score')} /><Item art={<Icon name="tune" size={34} />} title="Settings" onPress={() => { shut(); p.onOpenSettings(); }} /></View></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={shut} /> : null}
-      {sheet === 'join' ? <Sheet input title="Join a room" onClose={shut} foot={<Row><Btn grow tone="soft" fs={fs} label="Cancel" onPress={shut} /><Btn grow fs={fs} label="Join" disabled={p.joinCode.trim().length < 4} onPress={() => { shut(); p.onJoinCode(); }} /></Row>}>
-        <Field value={p.joinCode} onChangeText={(t) => p.onChangeJoinCode(t.toUpperCase())} autoFocus autoCapitalize="characters" maxLength={8} placeholder="Room code" accessibilityLabel="Room code" returnKeyType="go" onSubmitEditing={() => { if (p.joinCode.trim().length >= 4) { shut(); p.onJoinCode(); } }} /></Sheet> : null}
-      {sheet === 'rooms' ? <Sheet title="Open rooms" onClose={shut} foot={<Btn fs={fs} label="Close" onPress={shut} />}>{p.publicCircles.map((c) => <Btn key={c.code} tone="soft" fs={fs} label={`${c.title || c.code}, ${c.playerCount} of ${c.maxPlayers}`} onPress={() => go(`/c/${c.code}`)} />)}</Sheet> : null}
-      {sheet === 'opts' ? <Sheet title="Room options" onClose={shut} foot={<Btn fs={fs} label="Done" onPress={shut} />}>
+      {sheet === 'join' ? <Sheet title="Join a room" onClose={shut}>
+        <T s={16 * fs}>Ask your friend for the code on their screen.</T>
+        <Field value={p.joinCode} onChangeText={(t) => p.onChangeJoinCode(t.toUpperCase())} autoFocus autoCapitalize="characters" maxLength={8} placeholder="Room code" accessibilityLabel="Room code" returnKeyType="go" onSubmitEditing={() => { if (p.joinCode.trim().length >= 4) { shut(); p.onJoinCode(); } }} />
+        <Btn fs={fs} label="Join" disabled={p.joinCode.trim().length < 4} onPress={() => { shut(); p.onJoinCode(); }} /></Sheet> : null}
+      {sheet === 'rooms' ? <Sheet title="Open rooms" onClose={shut}><View>{p.publicCircles.map((c) => <Item key={c.code} title={c.title || c.code} meta={`${c.playerCount} of ${c.maxPlayers} players`} onPress={() => go(`/c/${c.code}`)} />)}</View></Sheet> : null}
+      {sheet === 'opts' ? <Sheet title="Room options" onClose={shut}>
         <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ['same_prompt', 'Everyone at once']]} onPick={p.onSetMode} />
         <Choice label="Seats" value={p.maxPlayers} options={[[2, '2'], [4, '4'], [6, '6'], [8, '8'], [10, '10']]} onPick={p.onSetMaxPlayers} />
         <Choice label="Who can join" value={p.isPublic} options={[[false, 'Friends with the code'], [true, 'Anyone']]} onPick={p.onSetIsPublic} /></Sheet> : null}
@@ -59,14 +63,14 @@ export function HomeView(p: HomeViewProps) {
   if (view === 'solo') return (
     <><Pick picked={p.selectedCats} onToggle={p.onToggleCategory} onAll={all} onBack={() => setView('home')}>
       <Btn grow fs={fs} label="Choose your opponent" disabled={!p.selectedCats.length} onPress={() => setSheet('opts')} /></Pick>
-    {sheet === 'opts' ? <Sheet title="Who are you up against?" onClose={shut}><View style={{ flexDirection: kind === 'tall' ? 'column' : 'row', gap: 10 }}>{([[0, 'Your past self', 'Chase your best run, wave by wave', 'valor', 'sprint'], [6, 'Valor', 'A steady bot that rarely slips', 'valor', 'duel'], [5, 'Loki', 'A sly bot that goes for rare answers', 'loki', 'duel']] as Array<[number, string, string, BotPersonaId, 'sprint' | 'duel']>).map(([i, l, d, b, m]) => (
-      <Tap key={l} onPress={() => { shut(); p.onStartSoloBot(b, m); }} accessibilityLabel={`${l}. ${d}`} style={{ flex: kind === 'tall' ? undefined : 1, backgroundColor: C.key, borderRadius: 22, padding: 12, flexDirection: kind === 'tall' ? 'row' : 'column', alignItems: 'center', gap: 12 }}><Head i={i} size={kind === 'tall' ? 76 : 84} mood={i === 5 ? 'happy' : 'calm'} /><View style={{ flex: kind === 'tall' ? 1 : undefined }}><T s={21 * fs} f={F.reg}>{l}</T><T s={16 * fs}>{d}</T></View></Tap>))}</View></Sheet> : null}</>
+    {sheet === 'opts' ? <Sheet title="Who are you up against?" onClose={shut}><View>{([[p.avatar ?? 0, 'Your past self', 'Chase your best run, wave by wave', 'valor', 'sprint'], [5, 'Valor', 'A steady bot that rarely slips', 'valor', 'duel'], [1, 'Loki', 'A sly bot that goes for rare answers', 'loki', 'duel']] as Array<[number, string, string, BotPersonaId, 'sprint' | 'duel']>).map(([i, l, d, b, m]) => (
+      <Item key={l} art={<Portrait i={i} size={kind === 'short' ? 64 : 92} />} title={l} meta={d} onPress={() => { shut(); p.onStartSoloBot(b, m); }} />))}</View></Sheet> : null}</>
   );
   const bh = 52 * Math.min(1.25, fs), h = 10 + panel.base + 3 + (kind === 'wide' ? bh : bh * 2 + 8), t = panel.side;
   const sky = { w: panel.W - panel.panel - panel.insets.left - (t ? 0 : panel.insets.right), h: panel.H - panel.insets.top - (kind === 'wide' ? 60 : 50) - (t ? 0 : h) };
   const name = fitText('Wayward', kind === 'wide' ? sky.w * 0.42 : sky.w - 40, kind === 'short' ? 46 : 150, 150, 1), text = name.lineHeight + 62 * fs;
   const room = <Btn grow tall={t} fs={fs} label="Start a room" art={heads(1, 2, 3)} onPress={() => setView('room')} />, join = <Btn grow tall={t} fs={fs} tone="soft" label="Join with a code" art={heads(4)} onPress={() => setSheet('join')} />;
-  const solo = <Btn grow tall={t} fs={fs} tone="soft" label="Play solo" art={heads(0)} onPress={() => setView('solo')} />, daily = <Btn grow tall={t} fs={fs} tone="sun" label="Today’s five" art={TIER_ORDER.map((x) => <View key={x} style={{ marginBottom: 14, flexShrink: 1 }}><Mark tier={x} size={22} /></View>)} onPress={() => router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)} />;
+  const solo = <Btn grow tall={t} fs={fs} tone="soft" label="Play solo" art={heads(p.avatar ?? 0)} onPress={() => setView('solo')} />, daily = <Btn grow tall={t} fs={fs} tone="sun" label="Today’s five" art={TIER_ORDER.map((x) => <View key={x} style={{ marginBottom: 14, flexShrink: 1 }}><Mark tier={x} size={22} /></View>)} onPress={() => router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)} />;
   return (
     <>
       <View style={{ flex: 1, backgroundColor: C.sky }}>

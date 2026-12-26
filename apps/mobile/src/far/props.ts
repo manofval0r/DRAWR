@@ -66,6 +66,8 @@ export interface CircleViewProps {
 }
 
 export interface SoloViewProps {
+  /** The player's own character. */
+  avatar?: number;
   systemKeyboard: boolean;
   keyboardInset: number;
   /** Offered after a boss wave; the run waits until one is picked. */
@@ -117,6 +119,8 @@ export interface SoloViewProps {
 export interface HomeViewProps {
   /** Which step to open on. */
   start?: 'home' | 'room' | 'solo';
+  /** The player's own character. */
+  avatar?: number;
   username: string;
   vp: number;
   rankLabel: string;

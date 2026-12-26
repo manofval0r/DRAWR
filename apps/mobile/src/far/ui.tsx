@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Keyboard, Modal, PanResponder, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hapticSelect } from '../haptics';
+import { isReduceMotion, subscribeReduceMotion } from '../motion';
 import { loadSettings, saveSettings } from '../settings';
 import { isSoundEnabled, playSound, setSoundEnabled, subscribeSound } from '../sound';
 import { Icon, type IconName } from './art';
@@ -16,13 +17,13 @@ export function useScreen() {
   return { W, H, insets: { top: i.top, right: i.right, bottom: i.bottom, left: i.left }, kind: kindOf(W, H), fs: useScale() * (kindOf(W, H) === 'wide' ? 1.25 : 1) };
 }
 export function useReducedMotion() {
-  const [v, set] = useState(false);
+  const own = useSyncExternalStore(subscribeReduceMotion, isReduceMotion, isReduceMotion), [v, set] = useState(false);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(set).catch(() => {});
     const s = AccessibilityInfo.addEventListener('reduceMotionChanged', set);
     return () => s.remove();
   }, []);
-  return v;
+  return v || own;
 }
 
 /** Text that scales with the system setting through `fs`, so layout and glyphs always agree. */
@@ -69,22 +70,72 @@ export function MuteBtn({ color }: { color?: string }) {
   }} />;
 }
 
-/** Bottom sheet when tall, centred card otherwise. With a text field it hugs the top when short, clear of the keyboard. */
-export function Sheet({ title, onClose, children, foot, input }: { title: string; onClose: () => void; children?: React.ReactNode; foot?: React.ReactNode; input?: boolean }) {
-  const { W, H, insets, kind, fs } = useScreen(), v = useRef(new Animated.Value(0)).current, still = useReducedMotion();
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: still ? 0 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(); }, [v, still]);
-  const tall = kind === 'tall', top = input;
+/** How much of the window the phone's keyboard covers. */
+function useLift() {
+  const [lift, set] = useState(0);
+  useEffect(() => {
+    if (!native) {
+      const vv = typeof window === 'undefined' ? null : window.visualViewport; if (!vv) return;
+      const read = () => set(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+      vv.addEventListener('resize', read); return () => vv.removeEventListener('resize', read);
+    }
+    const ios = Platform.OS === 'ios', a = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => set(Math.round(e.endCoordinates.height))), b = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => set(0));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  return lift;
+}
+
+/** The one way anything opens over a screen: a drawer from the bottom on a phone, from the right when the screen is wide. Drag it, tap outside or press the cross to close. */
+export function Sheet({ title, onClose, children, foot, locked }: { title: string; onClose: () => void; children?: React.ReactNode; foot?: React.ReactNode; /** The player has to choose; there is no way out. */ locked?: boolean }) {
+  const { W, H, insets, kind, fs } = useScreen(), v = useRef(new Animated.Value(1)).current, still = useReducedMotion(), lift = useLift();
+  const side = kind !== 'tall', far = side ? Math.min(W - 40, kind === 'wide' ? 540 : 460 + insets.right) : H * 0.92, pull = useRef({ far, side, shut: onClose }); pull.current = { far, side, shut: onClose };
+  const to = (x: number, then?: () => void) => Animated.timing(v, { toValue: x, duration: still ? 0 : x ? 190 : 300, easing: x ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic), useNativeDriver: native }).start(then);
+  useEffect(() => { to(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const shut = locked ? () => {} : () => to(1, () => pull.current.shut());
+  const drag = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => !locked && (pull.current.side ? g.dx > 6 && g.dx > Math.abs(g.dy) : g.dy > 6 && g.dy > Math.abs(g.dx)),
+    onPanResponderMove: (_, g) => v.setValue(Math.max(0, (pull.current.side ? g.dx : g.dy) / pull.current.far)),
+    onPanResponderRelease: (_, g) => { const d = pull.current.side ? g.dx : g.dy, speed = pull.current.side ? g.vx : g.vy; if (d > 110 || speed > 0.6) to(1, () => pull.current.shut()); else to(0); },
+    onPanResponderTerminate: () => to(0),
+  })).current;
+  const move = v.interpolate({ inputRange: [0, 1], outputRange: [0, far] });
   return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: top ? 'flex-start' : tall ? 'flex-end' : 'center', alignItems: 'center', paddingTop: tall ? 0 : 8, paddingBottom: tall ? 0 : 8 }}>
-        <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(27,23,48,0.45)' }]} />
-        <Animated.View accessibilityViewIsModal style={{ backgroundColor: C.paper, width: tall ? W : Math.min(kind === 'short' ? 520 : 460, W - insets.left - insets.right - 24), maxHeight: tall ? H * 0.86 : H - 16, borderRadius: 26, borderBottomLeftRadius: tall && !top ? 0 : 26, borderBottomRightRadius: tall && !top ? 0 : 26, padding: 18, paddingTop: tall && top ? insets.top + 12 : 18, paddingBottom: tall && !top ? Math.max(insets.bottom, 18) : 18, gap: 12, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [top ? -40 : 40, 0] }) }] }}>
-          <T s={23 * fs} f={F.reg} accessibilityRole="header">{title}</T>
-          {children ? <Scroll shrink gap={10}>{children}</Scroll> : null}
-          {foot}
-        </Animated.View>
-      </View>
+    <Modal transparent visible animationType="none" onRequestClose={shut} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(27,23,48,0.5)', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Pressable accessibilityLabel="Close" onPress={shut} style={{ flex: 1 }} /></Animated.View>
+      <Animated.View accessibilityViewIsModal style={[{ position: 'absolute', right: 0, bottom: side ? 0 : lift, backgroundColor: C.paper, borderColor: C.ink, borderTopLeftRadius: 30, transform: [side ? { translateX: move } : { translateY: move }] },
+        side ? { top: 0, width: far, borderLeftWidth: 3, borderBottomLeftRadius: 30, paddingTop: insets.top + (kind === 'wide' ? 22 : 8), paddingBottom: Math.max(insets.bottom, kind === 'wide' ? 24 : 10) + lift, paddingLeft: kind === 'wide' ? 28 : 18, paddingRight: insets.right + (kind === 'wide' ? 28 : 18) }
+          : { left: 0, maxHeight: Math.min(H * 0.92, H - lift - insets.top - 8), borderTopWidth: 3, borderTopRightRadius: 30, paddingHorizontal: 18, paddingBottom: lift ? 12 : Math.max(insets.bottom, 18) }]}>
+        <View {...drag.panHandlers}>
+          {side ? null : <View style={{ alignSelf: 'center', width: 46, height: 5, borderRadius: 3, backgroundColor: '#C3C9D9', marginTop: 9 }} />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54 }}><T s={(kind === 'wide' ? 26 : 24) * Math.min(fs, 1.2)} f={F.reg} accessibilityRole="header" style={{ flex: 1 }}>{title}</T>{locked ? null : <IconBtn name="close" label="Close" onPress={shut} on={false} />}</View>
+        </View>
+        <Scroll shrink={!side} gap={12}>{children}</Scroll>
+        {foot ? <View style={{ paddingTop: 10 }}>{foot}</View> : null}
+      </Animated.View>
     </Modal>
+  );
+}
+/** A full-width line you can press: picture, name, one line about it. */
+export function Item({ art, title, meta, end, onPress }: { art?: React.ReactNode; title: string; meta?: string; end?: React.ReactNode; onPress: () => void }) {
+  const { fs } = useScreen();
+  return (
+    <Tap onPress={onPress} accessibilityLabel={meta ? `${title}. ${meta}` : title} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 64, paddingVertical: 8, borderBottomWidth: 2, borderColor: C.key }}>
+      {art}<View style={{ flex: 1 }}><T s={19 * fs} lh={24 * fs} f={F.bold}>{title}</T>{meta ? <T s={15 * fs} lh={20 * fs} c={C.inkSoft}>{meta}</T> : null}</View>{end ?? <Icon name="next" size={22} color={C.inkSoft} />}
+    </Tap>
+  );
+}
+/** On or off, at a glance: the knob moves, the track fills and shows a tick. */
+export function Toggle({ label, note, value, onChange }: { label: string; note?: string; value: boolean; onChange: (on: boolean) => void }) {
+  const { fs } = useScreen(), v = useRef(new Animated.Value(value ? 1 : 0)).current, still = useReducedMotion();
+  useEffect(() => { Animated.timing(v, { toValue: value ? 1 : 0, duration: still ? 0 : 160, easing: Easing.out(Easing.quad), useNativeDriver: native }).start(); }, [value, still, v]);
+  return (
+    <Tap accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={note} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 60, paddingVertical: 6, borderBottomWidth: 2, borderColor: C.key }}>
+      <View style={{ flex: 1 }}><T s={18 * fs} f={F.bold}>{label}</T>{note ? <T s={15 * fs} lh={20 * fs} c={C.inkSoft}>{note}</T> : null}</View>
+      <View style={{ width: 66, height: 38, borderRadius: 19, borderWidth: 3, borderColor: C.ink, backgroundColor: value ? C.leaf : C.key, padding: 3, justifyContent: 'center' }}>
+        {value ? <View style={{ position: 'absolute', left: 9 }}><Icon name="tick" size={17} color={C.paper} /></View> : null}
+        <Animated.View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: C.ink, backgroundColor: C.paper, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, 28] }) }] }} />
+      </View>
+    </Tap>
   );
 }
 export const Row = ({ children, grow, gap = 8 }: { children: React.ReactNode; grow?: boolean; gap?: number }) => <View style={[{ flexDirection: 'row', gap }, grow && { flex: 1, alignItems: 'stretch' }]}>{children}</View>;
