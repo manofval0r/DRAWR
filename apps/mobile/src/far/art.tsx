@@ -2,7 +2,7 @@ import React from 'react';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import { View } from 'react-native';
 import type { CategoryId, RarityTier } from '@deepcut/shared';
-import { BIRDS, INK, type Layer } from './birds';
+import { BIRDS, INK, eyeLayers, type Layer, type Mood } from './birds';
 import { C, CAT_COLOR } from './tokens';
 
 const star = (n: number, r: number, cy = 16) => Array.from({ length: n * 2 }, (_, i) => {
@@ -40,29 +40,23 @@ export function Clover({ leaves, size = 34 }: { leaves: number; size?: number })
   );
 }
 
-export type Mood = 'calm' | 'worried' | 'happy';
+export type { Mood };
 export { birdOf } from './birds';
 /** A player. Faces right, or left when `look` is negative, so rivals can face each other. */
-export const Head = React.memo(function Head({ i, size, look = 0, up, out, ghost, mood = 'calm' }: { i: number; size: number; look?: number; up?: boolean; out?: boolean; ghost?: boolean; mood?: Mood }) {
+export const Head = React.memo(function Head({ i, size, look = 0, out, ghost, mood = 'calm' }: { i: number; size: number; look?: number; up?: boolean; out?: boolean; ghost?: boolean; mood?: Mood }) {
   const b = BIRDS[i % BIRDS.length]!, flip = look < 0 ? { transform: [{ scaleX: -1 }] } : undefined, pen = { stroke: C.ink, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
   if (ghost) return <Svg width={size} height={size} viewBox="-1 -6 102 102"><Path d={b.body} fill="#FFFFFF" fillOpacity={0.45} {...pen} strokeOpacity={0.5} strokeWidth={4} strokeDasharray="7 8" /></Svg>;
   const layer = ([d, f, w]: Layer, k: number) => <Path key={k} d={d} fill={out && f !== 'none' && f !== INK && f !== '#FFFFFF' ? C.out : f} {...(w ? { ...pen, strokeWidth: w } : null)} />;
   return (
     <Svg width={size} height={size} viewBox="-1 -6 102 102" style={flip}>
       {b.under?.map(layer)}<Path d={b.body} fill={out && b.skin !== INK ? C.out : b.skin} {...pen} strokeWidth={4} />{b.paint.map(layer)}
-      {b.eyes.map(([x, y, r], n) => out ? <Path key={x} d={`M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`} fill="none" {...pen} strokeWidth={4} /> : (
-        <G key={x}><Circle cx={x} cy={y} r={r} fill="#FFFFFF" {...pen} strokeWidth={3} />
-          {mood === 'happy' ? <Path d={`M${x - r * 0.6} ${y + 2}q${r * 0.6} ${-r} ${r * 1.2} 0`} fill="none" {...pen} strokeWidth={4} /> : <><Circle cx={x + r * 0.22} cy={y - (up ? r * 0.15 : 0)} r={r * (mood === 'worried' ? 0.36 : 0.56)} fill={C.ink} /><Circle cx={x + r * 0.42} cy={y - r * (up ? 0.4 : 0.24)} r={r * 0.17} fill="#FFFFFF" /></>}
-          {mood === 'worried' && !n ? <Path d={`M${x - r - 1} ${y - r * 1.05}l${r * 1.7} ${-r * 0.55}`} fill="none" {...pen} strokeWidth={4} /> : null}
-          {mood === 'calm' && b.look === 'fierce' ? <Path d={`M${x - r - 1} ${y - r * 1.15}L${x + r + 1} ${y - r * 0.35}`} fill="none" {...pen} strokeWidth={5} /> : null}
-          {mood === 'calm' && b.look === 'sleepy' && !up ? <Path d={`M${x - r} ${y - 1}A${r} ${r} 0 0 1 ${x + r} ${y - 1}z`} fill={b.skin} {...pen} strokeWidth={3} /> : null}</G>
-      ))}
+      {eyeLayers(b, out ? 'out' : mood).map(([d, f, w], k) => <Path key={k} d={d} fill={f} {...(w ? { ...pen, strokeWidth: w } : null)} />)}
     </Svg>
   );
 });
 /** A character on a patch of sky, for lists and choices. */
 export const Portrait = ({ i, size, on, mood }: { i: number; size: number; on?: boolean; mood?: Mood }) => (
-  <View style={{ width: size, height: size, borderRadius: size * 0.28, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', backgroundColor: on ? C.sun : C.sky, borderWidth: on ? 3 : 0, borderColor: C.ink }}><Head i={i} size={size * 0.86} up mood={on ? 'happy' : mood} /></View>
+  <View style={{ width: size, height: size, borderRadius: size * 0.28, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', backgroundColor: on ? C.sun : C.sky, borderWidth: on ? 3 : 0, borderColor: C.ink }}><Head i={i} size={size * 0.86} mood={on ? 'happy' : mood} /></View>
 );
 
 const ICONS = {
