@@ -75,9 +75,18 @@ function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
   const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
   const rank = [...seats].sort((a, b) => Number(b === top) - Number(a === top) || a.place - b.place).map((s, i) => ({ ...s, place: i + 1 })), second = rank[1], mine = rank.find((s) => s.me);
   const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : mine && !(mine.id === top?.id) ? `You came ${mine.place} of ${rank.length}` : second && top ? `${top.points - second.points} clear of ${second.name}` : '';
+  const many = rank.length > 5 && kind !== 'wide', areaW = W - insets.left - insets.right, areaH = H - insets.top - (kind === 'short' ? 4 : bar) - foot, title = top ? (top.me ? 'You win' : `${top.name} wins`) : 'Match over';
   return (
     <View style={{ flex: 1, backgroundColor: C.sun, paddingTop: insets.top + (kind === 'short' ? 4 : bar), paddingLeft: insets.left, paddingRight: insets.right }}>
-      <Climb W={W - insets.left - insets.right} H={H - insets.top - (kind === 'short' ? 4 : bar) - foot} seats={rank} title={top ? (top.me ? 'You win' : `${top.name} wins`) : 'Match over'} sub={sub} badges={last ? { [last]: 'Last standing' } : undefined} />
+      {many ? (
+        <View style={{ height: areaH, flexDirection: kind === 'short' ? 'row-reverse' : 'column' }}>
+          <Climb W={kind === 'short' ? areaW * 0.5 : areaW} H={kind === 'short' ? areaH : areaH * 0.54} seats={rank.slice(0, 3)} title={kind === 'short' ? undefined : title} sub={sub} />
+          <View style={{ flex: 1, backgroundColor: C.paper, borderTopWidth: 3, borderRightWidth: kind === 'short' ? 3 : 0, borderColor: C.ink, paddingHorizontal: 12, paddingTop: 6 }}>
+            {kind === 'short' ? <T s={24} f={F.reg} numberOfLines={1} style={{ marginLeft: 48, marginVertical: 6 }}>{title}</T> : null}
+            <Scroll>{rank.slice(3).map((r) => <View key={r.id} accessible accessibilityLabel={`${r.place}: ${r.me ? 'You' : r.name}, ${r.points} points, ${r.lives} leaves`} style={{ height: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, borderColor: C.key }}><T s={18} f={F.reg} style={{ width: 28 }}>{r.place}</T><Head i={r.i} size={42} out={r.lives < 1} /><View style={{ flex: 1 }}><T s={17} lh={20} f={F.bold} numberOfLines={1}>{r.me ? 'You' : r.name}</T><T s={14} lh={17} c={C.inkSoft}>{r.id === last ? 'Last standing' : `${(top?.points ?? 0) - r.points} behind`}</T></View><Clover leaves={r.lives} size={32} /><T s={22} f={F.reg} style={{ minWidth: 34, textAlign: 'right' }}>{r.points}</T></View>)}</Scroll>
+          </View>
+        </View>
+      ) : <Climb W={areaW} H={areaH} seats={rank} title={title} sub={sub} badges={last ? { [last]: 'Last standing' } : undefined} />}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center' }}><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
       <TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />
     </View>

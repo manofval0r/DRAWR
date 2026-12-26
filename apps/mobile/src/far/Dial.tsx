@@ -19,7 +19,7 @@ export function Dial({ size, f, secs, beat, mine }: { size: number; f: number; s
   }, [beat, still, v, native]);
   const hot = st === 'critical', len = 2 * Math.PI * 38;
   return (
-    <Animated.View accessible accessibilityRole="timer" accessibilityLabel={`${secs} seconds left`} style={{ width: size, height: size, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [hot ? 1.18 : 1, hot ? 1.5 : 1.22] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', hot ? '9deg' : '0deg'] }) }] }}>
+    <Animated.View accessible accessibilityRole="timer" accessibilityLabel={`${secs} seconds left`} style={{ width: size, height: size, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [hot ? 1.18 : st === 'warning' ? 1.1 : 1, hot ? 1.5 : 1.3] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', hot ? '9deg' : '0deg'] }) }] }}>
       <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
         {st === 'calm' ? <Circle cx={50} cy={50} r={47} fill={C.ink} /> : <Polygon points={hot ? SPIKY : SOFT} fill={hot ? C.alarm : C.sunSpent} stroke={C.ink} strokeWidth={3.5} strokeLinejoin="round" />}
         {st === 'warning' ? <Circle cx={50} cy={50} r={35} fill={C.paper} /> : null}
