@@ -1,0 +1,187 @@
+[
+[
+"cities-brazil",
+"Name a city in Brazil.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q155.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-india",
+"Name a city in India.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q668.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-japan",
+"Name a city in Japan.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q17.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-germany",
+"Name a city in Germany.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q183.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-france",
+"Name a city in France.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q142.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-italy",
+"Name a city in Italy.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q38.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-spain",
+"Name a city in Spain.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q29.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-mexico",
+"Name a city in Mexico.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q96.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-canada",
+"Name a city in Canada.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q16.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-australia",
+"Name a city in Australia.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q408.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-china",
+"Name a city in China.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q148.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"cities-the-united-states",
+"Name a city in the United States.",
+"VALUES ?t { wd:Q515 wd:Q1549591 wd:Q174844 wd:Q200250 wd:Q1093829 wd:Q42744322 wd:Q15284 wd:Q3184121 wd:Q494721 wd:Q747074 wd:Q484170 wd:Q2074737 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q30.",
+[
+"city",
+"town",
+"municipality"
+]
+],
+[
+"rivers-africa",
+"Name a river in Africa.",
+"VALUES ?t { wd:Q4022 } ?t ^wdt:P31 ?item. ?item wdt:P17 ?c. ?c wdt:P30 wd:Q15.",
+[
+"river"
+]
+],
+[
+"rivers-europe",
+"Name a river in Europe.",
+"VALUES ?t { wd:Q4022 } ?t ^wdt:P31 ?item. ?item wdt:P17 ?c. ?c wdt:P30 wd:Q46.",
+[
+"river"
+]
+],
+[
+"mountains-asia",
+"Name a mountain in Asia.",
+"VALUES ?t { wd:Q8502 } ?t ^wdt:P31 ?item. ?item wdt:P17 ?c. ?c wdt:P30 wd:Q48.",
+[
+"mountain",
+"peak"
+]
+],
+[
+"volcanoes",
+"Name a volcano.",
+"VALUES ?t { wd:Q8072 } ?t ^wdt:P31 ?item.",
+[
+"volcano"
+]
+],
+[
+"deserts",
+"Name a desert.",
+"VALUES ?t { wd:Q8514 } ?t ^wdt:P31 ?item.",
+[
+"desert"
+]
+],
+[
+"islands-indonesia",
+"Name an island that belongs to Indonesia.",
+"VALUES ?t { wd:Q23442 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q252.",
+[
+"island"
+]
+],
+[
+"lakes",
+"Name a lake.",
+"VALUES ?t { wd:Q23397 } ?t ^wdt:P31 ?item.",
+[
+"lake"
+]
+],
+[
+"us-states",
+"Name a state of the United States.",
+"VALUES ?t { wd:Q35657 } ?t ^wdt:P31 ?item.",
+[
+"state"
+]
+]
+]

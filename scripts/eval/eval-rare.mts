@@ -1,5 +1,6 @@
 // Live measurement of curated + Wikipedia judging on rare/local answers. Needs network.
 // Run from apps/server: npx tsx ../../scripts/eval/eval-rare.mts
+// Behind an HTTP proxy, set NODE_USE_ENV_PROXY=1 or every lookup reads as unavailable.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ALL_QUESTION_PACKS } from '../../packages/shared/src/index.ts';
 import { AnswerValidator } from '../../apps/server/src/validator.ts';
