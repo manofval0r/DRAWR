@@ -4,6 +4,12 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (3)
+
+- Merged the handoff items (`d5fcf4c`): "Waywarrd" name, preview image, favicon, search files, kingfisher app icons. Shared 79, mobile 46, server 109 tests and type check pass.
+- Local, when the owner approves: web deploy and server deploy; new APK for the icon, splash and phone display name (an over-the-air update will not change them). After the web deploy, check a room invite link preview in a chat app.
+- In progress in the features session: forgiving near-miss spelling. It will need a server deploy and phone update.
+
 ## 2026-12-26, cloud supervisor (2)
 
 - Owner approved all the "Wanted from cloud" items. The redesign session is doing them now: Waywarrd rename, web preview image, favicon and search files, app icons.
