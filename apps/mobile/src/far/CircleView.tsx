@@ -5,6 +5,7 @@ import type { CategoryId, PlayerSeat } from '@deepcut/shared';
 import { QrCodeSvg } from '../components/QrCodeSvg';
 import type { CircleViewProps } from './props';
 import { Glyph, Head } from './art';
+import { Climb } from './Climb';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
 import { PlayView, Table } from './PlayView';
 import type { Rival } from './Rival';
@@ -46,7 +47,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
   const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 4).map((s) => <Head key={s.id} i={s.i} size={46} up />)} onPress={p.onHostStart} />;
   return (
     <>
-      <Stage side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}
+      <Stage plain side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}
         before={<T s={17 * fs} lh={24 * fs} f={F.bold}>{practice ? `You and ${n - 1} ${n === 2 ? 'bot' : 'bots'}` : 'Room code'}</T>} beforeH={24 * fs} after={<T s={16 * fs} lh={24 * fs}>{p.wsReconnecting ? 'Reconnecting…' : practice ? 'Same rules, no pressure' : `${n} of 10 here`}</T>} afterH={24 * fs}
         top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} mid={<Row gap={2}>{shown.slice(0, kind === 'wide' ? 8 : 3).map((c) => <Glyph key={c} cat={c} size={34} />)}{shown.length > (kind === 'wide' ? 8 : 3) ? <T s={15} f={F.bold} style={{ alignSelf: 'center' }}>+{shown.length - (kind === 'wide' ? 8 : 3)}</T> : null}</Row>} right={p.isHost ? <Btn tone="soft" label="Topics" onPress={() => setTopics(true)} /> : null} />}
         dock={<Dock p={panel} h={h} names><View style={[{ gap: 8, width: '100%', alignSelf: 'center' }, t ? { flex: 1 } : { maxWidth: 760 }]}>{practice ? <><Row grow={t}><Btn grow tall={t} fs={fs} tone="soft" label="Players" art={head(5)} onPress={() => setSheet('who')} />{bot}</Row><Row grow={t}>{start}</Row></> : <><Row grow={t}>{invite}{qr}</Row><Row grow={t}>{bot}{start}</Row></>}
@@ -60,14 +61,15 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
 }
 
 function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
-  const panel = usePanel(true), { fs } = panel, router = useRouter(), h = Math.round(panel.H * 0.58);
-  const last = p.winners?.survivorWinnerId, best = p.winners?.rarityWinnerId, top = seats.find((s) => s.id === (best ?? last));
-  const rows = [...seats].sort((a, b) => Number(b.id === top?.id) - Number(a.id === top?.id) || b.points - a.points).map((s) => ({ ...s, note: s.id === last && s.id === best ? 'Last one standing, most points' : s.id === last ? 'Last one standing' : s.id === best ? 'Most points' : undefined }));
-  const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word })), [p.drawnHistory]);
-  const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : last && last !== top?.id ? `Last one standing: ${seats.find((s) => s.id === last)?.name ?? ''}` : `${top?.points ?? 0} points`;
+  const panel = usePanel(), { W, H, insets, kind, fs } = panel, router = useRouter(), last = p.winners?.survivorWinnerId, best = p.winners?.winnerId ?? p.winners?.rarityWinnerId;
+  const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
+  const rank = [...seats].sort((a, b) => Number(b === top) - Number(a === top) || a.place - b.place).map((s, i) => ({ ...s, place: i + 1 })), second = rank[1], mine = rank.find((s) => s.me);
+  const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : mine && !(mine.id === top?.id) ? `You came ${mine.place} of ${rank.length}` : second && top ? `${top.points - second.points} clear of ${second.name}` : '';
   return (
-    <Stage hot side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={top ? (top.me ? 'You win' : `${top.name} wins`) : 'Nobody survived'} max={96} marks={marks} seats={seats.map((s) => ({ ...s, active: s.id === top?.id }))}
-      after={<T s={16 * fs} lh={24 * fs} f={F.bold} numberOfLines={1}>{sub}</T>} afterH={24 * fs} top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />}
-      dock={<Dock p={panel} h={h} names><Scroll><Table rows={rows} /></Scroll><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></Dock>} />
+    <View style={{ flex: 1, backgroundColor: C.sun, paddingTop: insets.top + (kind === 'short' ? 4 : bar), paddingLeft: insets.left, paddingRight: insets.right }}>
+      <Climb W={W - insets.left - insets.right} H={H - insets.top - (kind === 'short' ? 4 : bar) - foot} seats={rank} title={top ? (top.me ? 'You win' : `${top.name} wins`) : 'Match over'} sub={sub} badges={last ? { [last]: 'Last standing' } : undefined} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center' }}><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
+      <TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />
+    </View>
   );
 }
