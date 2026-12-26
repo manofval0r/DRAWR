@@ -1,7 +1,9 @@
 import React from 'react';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
+import { View } from 'react-native';
 import type { CategoryId, RarityTier } from '@deepcut/shared';
-import { C, CAT_COLOR, PLAYER_COLORS } from './tokens';
+import { BIRDS, INK, type Layer } from './birds';
+import { C, CAT_COLOR } from './tokens';
 
 const star = (n: number, r: number, cy = 16) => Array.from({ length: n * 2 }, (_, i) => {
   const a = (Math.PI * i) / n - Math.PI / 2, q = i % 2 ? r : 15;
@@ -38,47 +40,34 @@ export function Clover({ leaves, size = 34 }: { leaves: number; size?: number })
   );
 }
 
-/* Ten rivals. Each has its own silhouette, eyes, mouth and one odd detail, so you know them without the colour. */
-type Eyes = 'two' | 'one' | 'glasses' | 'sleepy' | 'wide' | 'three';
-interface Cast { body: string; back?: string; front?: string; eyes: Eyes; y: number; mouth: string; teeth?: boolean; accent: string }
-const CAST: Cast[] = [
-  { body: 'M6 45V26a18 18 0 0 1 36 0v19c-4 0-4-3-8-3s-4 3-10 3-6-3-10-3-4 3-8 3z', front: 'M24 8c0-5-5-7-9-5 0 4 4 7 9 5zm0 0c0-4 4-7 9-6 0 5-4 8-9 6z', eyes: 'two', y: 24, mouth: 'M18 34q6 6 12 0', accent: '#2FA866' },
-  { body: 'M7 45V18q0-6 6-6h22q6 0 6 6v27H28v-4h-8v4z', back: 'M24 12V4M24 5a2.5 2.5 0 1 0 .1 0', eyes: 'wide', y: 23, mouth: 'M15 33h18v5H15z', teeth: true, accent: '#FFD43A' },
-  { body: 'M4 45C6 20 14 6 24 6s18 14 20 39q-5-4-10 0-5-4-10 0-5-4-10 0-5-4-10 0z', front: 'M17 13q7 5 14-1', eyes: 'sleepy', y: 25, mouth: 'M20 35q5-3 9 1', accent: '#1F7A53' },
-  { body: 'M5 45V20L10 4l9 8h10l9-8 5 16v25z', front: 'M3 31l8 1M3 36l8-1M45 31l-8 1M45 36l-8-1', eyes: 'two', y: 23, mouth: 'M18 33q3 3 6 0 3 3 6 0', accent: '#FF8FD0' },
-  { body: 'M6 45q-5-6 0-12-5-8 3-12 0-10 10-10 6-7 12-1 10-1 9 9 9 4 4 13 4 7-1 13z', front: 'M31 31q5 7 0 9-4-1-1-8', eyes: 'two', y: 24, mouth: 'M17 33q8 5 14-2', accent: '#C8321A' },
-  { body: 'M6 45V28a18 18 0 0 1 36 0v17z', back: 'M11 18Q3 13 6 3q3 8 11 9zM37 18q8-5 5-15-3 8-11 9z', eyes: 'one', y: 25, mouth: 'M17 37q7 4 14 0l-3 4-3-3-3 3z', accent: '#FFFFFF' },
-  { body: 'M8 45V14q16-8 32 0v31z', back: 'M10 14q-5-8 4-9 3-5 10-2 8-4 11 3 7 2 3 9z', eyes: 'glasses', y: 23, mouth: 'M19 35h10', accent: '#1B1730' },
-  { body: 'M7 38V25a17 17 0 0 1 34 0v13q4 2 3 7-5 0-6-4-2 4-6 4-3 0-4-4-1 4-4 4t-4-4q-1 4-4 4-4 0-6-4-1 4-6 4-1-5 3-7z', eyes: 'three', y: 23, mouth: 'M21 33a3 3 0 1 0 6 0 3 3 0 1 0-6 0', accent: '#1B1730' },
-  { body: 'M8 45V30a16 15 0 0 1 32 0v15z', back: 'M14 20Q7 4 13 2q7 2 7 15zM34 20q7-16 1-18-7 2-7 15z', eyes: 'two', y: 28, mouth: 'M20 36h8v6h-8z', teeth: true, accent: '#FF8FD0' },
-  { body: 'M6 45V25a18 16 0 0 1 36 0v20z', back: 'M5 17a7 7 0 1 1 12-7zM43 17a7 7 0 1 0-12-7z', front: 'M15 34a9 7 0 1 0 18 0 9 7 0 1 0-18 0M21 31h6l-3 3z', eyes: 'sleepy', y: 22, mouth: 'M20 37q4 2 8 0', accent: '#F1D6BC' },
-];
 export type Mood = 'calm' | 'worried' | 'happy';
-/** A player. Eyes follow whoever is up, brows show nerves, closed eyes mean out. */
+export { birdOf } from './birds';
+/** A player. Faces right, or left when `look` is negative, so rivals can face each other. */
 export const Head = React.memo(function Head({ i, size, look = 0, up, out, ghost, mood = 'calm' }: { i: number; size: number; look?: number; up?: boolean; out?: boolean; ghost?: boolean; mood?: Mood }) {
-  const c = CAST[i % 10]!, y = c.y, dx = look * 2.2, dy = up ? -1.8 : 0, pen = { stroke: C.ink, strokeWidth: 2.2, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }, skin = out ? C.out : PLAYER_COLORS[i % 10]!;
-  if (ghost) return <Svg width={size} height={size} viewBox="0 0 48 48"><Path d={c.body} fill="#FFFFFF" fillOpacity={0.5} stroke={C.ink} strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 4" /></Svg>;
-  const eye = (x: number, r: number) => (
-    <G key={x}><Circle cx={x} cy={y} r={r} fill="#FFFFFF" {...pen} strokeWidth={1.7} /><Circle cx={x + dx} cy={y + dy} r={r * 0.52} fill={C.ink} /><Circle cx={x + dx + r * 0.18} cy={y + dy - r * 0.2} r={r * 0.17} fill="#FFFFFF" />
-      {c.eyes === 'sleepy' && mood === 'calm' ? <Path d={`M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}z`} fill={skin} {...pen} strokeWidth={1.7} /> : null}</G>
-  );
-  const xs = c.eyes === 'one' ? [24] : c.eyes === 'three' ? [14, 24, 34] : [17, 31], r = c.eyes === 'one' ? 8.5 : c.eyes === 'three' ? 4.4 : c.eyes === 'wide' ? 6.6 : 5.8;
+  const b = BIRDS[i % BIRDS.length]!, flip = look < 0 ? { transform: [{ scaleX: -1 }] } : undefined, pen = { stroke: C.ink, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+  if (ghost) return <Svg width={size} height={size} viewBox="-1 -6 102 102"><Path d={b.body} fill="#FFFFFF" fillOpacity={0.45} {...pen} strokeOpacity={0.5} strokeWidth={4} strokeDasharray="7 8" /></Svg>;
+  const layer = ([d, f, w]: Layer, k: number) => <Path key={k} d={d} fill={out && f !== 'none' && f !== INK && f !== '#FFFFFF' ? C.out : f} {...(w ? { ...pen, strokeWidth: w } : null)} />;
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48">
-      {c.back ? <Path d={c.back} fill={out ? C.out : i % 10 === 5 || i % 10 === 6 ? c.accent : skin} {...pen} /> : null}
-      <Path d={c.body} fill={skin} {...pen} />
-      {c.front ? <Path d={c.front} fill={i % 10 === 2 || i % 10 === 3 ? 'none' : out ? C.out : c.accent} {...pen} strokeWidth={1.8} /> : null}
-      {out ? <Path d={xs.map((x) => `M${x - 4} ${y - 3}l8 6M${x + 4} ${y - 3}l-8 6`).join('')} fill="none" {...pen} /> : xs.map((x) => eye(x, r))}
-      {c.eyes === 'glasses' && !out ? <Path d="M9 23a8 7.5 0 1 0 16 0 8 7.5 0 1 0-16 0M23 23a8 7.5 0 1 0 16 0 8 7.5 0 1 0-16 0" fill="none" {...pen} /> : null}
-      {mood === 'worried' && !out ? <Path d={c.eyes === 'one' ? 'M16 13l6-3M32 13l-6-3' : `M12 ${y - 8}l7-4M36 ${y - 8}l-7-4`} fill="none" {...pen} strokeWidth={2.4} /> : null}
-      {out ? <Path d="M19 36q5-4 10 0" fill="none" {...pen} /> : mood === 'worried' ? <Path d="M18 37q1.5-3 3 0t3 0 3 0 3 0" fill="none" {...pen} /> : mood === 'happy' ? <Path d="M16 32q8 12 16 0z" fill="#C8321A" {...pen} /> : <><Path d={c.mouth} fill={c.teeth ? '#FFFFFF' : i % 10 === 7 ? C.ink : i % 10 === 5 ? '#FFFFFF' : 'none'} {...pen} />{c.teeth ? <Path d={i % 10 === 1 ? 'M21 33v5M27 33v5' : 'M24 36v6'} fill="none" {...pen} strokeWidth={1.6} /> : null}</>}
+    <Svg width={size} height={size} viewBox="-1 -6 102 102" style={flip}>
+      {b.under?.map(layer)}<Path d={b.body} fill={out && b.skin !== INK ? C.out : b.skin} {...pen} strokeWidth={4} />{b.paint.map(layer)}
+      {b.eyes.map(([x, y, r], n) => out ? <Path key={x} d={`M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`} fill="none" {...pen} strokeWidth={4} /> : (
+        <G key={x}><Circle cx={x} cy={y} r={r} fill="#FFFFFF" {...pen} strokeWidth={3} />
+          {mood === 'happy' ? <Path d={`M${x - r * 0.6} ${y + 2}q${r * 0.6} ${-r} ${r * 1.2} 0`} fill="none" {...pen} strokeWidth={4} /> : <><Circle cx={x + r * 0.22} cy={y - (up ? r * 0.15 : 0)} r={r * (mood === 'worried' ? 0.36 : 0.56)} fill={C.ink} /><Circle cx={x + r * 0.42} cy={y - r * (up ? 0.4 : 0.24)} r={r * 0.17} fill="#FFFFFF" /></>}
+          {mood === 'worried' && !n ? <Path d={`M${x - r - 1} ${y - r * 1.05}l${r * 1.7} ${-r * 0.55}`} fill="none" {...pen} strokeWidth={4} /> : null}
+          {mood === 'calm' && b.look === 'fierce' ? <Path d={`M${x - r - 1} ${y - r * 1.15}L${x + r + 1} ${y - r * 0.35}`} fill="none" {...pen} strokeWidth={5} /> : null}
+          {mood === 'calm' && b.look === 'sleepy' && !up ? <Path d={`M${x - r} ${y - 1}A${r} ${r} 0 0 1 ${x + r} ${y - 1}z`} fill={b.skin} {...pen} strokeWidth={3} /> : null}</G>
+      ))}
     </Svg>
   );
 });
+/** A character on a patch of sky, for lists and choices. */
+export const Portrait = ({ i, size, on, mood }: { i: number; size: number; on?: boolean; mood?: Mood }) => (
+  <View style={{ width: size, height: size, borderRadius: size * 0.28, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', backgroundColor: on ? C.sun : C.sky, borderWidth: on ? 3 : 0, borderColor: C.ink }}><Head i={i} size={size * 0.86} up mood={on ? 'happy' : mood} /></View>
+);
 
 const ICONS = {
   back: 'M15 5l-7 7 7 7', menu: 'M4 7h16M4 12h16M4 17h16', help: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18v.1', sound: 'M4 9v6h4l5 4V5L8 9zM17 9c1.5 2 1.5 4 0 6', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
-  down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6', tick: 'M5 12l5 5 9-10', del: 'M9 6h11v12H9l-6-6zM12.5 10l4 4M16.5 10l-4 4', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', close: 'M6 6l12 12M18 6L6 18',
+  next: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6', tick: 'M5 12l5 5 9-10', del: 'M9 6h11v12H9l-6-6zM12.5 10l4 4M16.5 10l-4 4', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', close: 'M6 6l12 12M18 6L6 18',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const Icon = ({ name, size = 26, color = C.ink }: { name: IconName; size?: number; color?: string }) => (
