@@ -28,8 +28,6 @@ let soundEnabled = true;
 let bgmEnabled = true;
 let activeBgmTrack: BgmTrack = 'study_desk';
 let bgmPlaying = false;
-let bgmTimer: ReturnType<typeof setInterval> | null = null;
-let bgmStep = 0;
 let bgmMasterGain: GainNode | null = null;
 
 const soundListeners = new Set<() => void>();
@@ -362,10 +360,11 @@ interface NativeAudioPlayerLike {
   release?: () => void;
   seekTo?: (seconds: number) => void;
   loop?: boolean;
+  volume?: number;
 }
 
 let nativeAudioMod: {
-  createAudioPlayer?: (source: { uri: string }) => NativeAudioPlayerLike;
+  createAudioPlayer?: (source: { uri: string } | number) => NativeAudioPlayerLike;
 } | null = null;
 
 // Fixed pre-allocated native player pool (prevents Android AudioTrack exhaustion)
@@ -432,148 +431,54 @@ export function playAcceptChime(streak = 1): void {
   }
 }
 
-// --- Procedural Tabletop Ambient BGM Loop Controller ---
-const BGM_PATTERNS: Record<
-  BgmTrack,
-  {
-    stepMs: number;
-    gainPeak: number;
-    chords: readonly (readonly number[])[];
-    pulseNote?: readonly number[];
-    wave: OscillatorType;
-  }
-> = {
-  study_desk: {
-    stepMs: 2200,
-    gainPeak: 0.026,
-    wave: 'sine',
-    chords: [
-      [261.63, 329.63, 392.0, 493.88],
-      [220.0, 261.63, 329.63, 392.0],
-      [174.61, 220.0, 261.63, 329.63],
-      [196.0, 246.94, 293.66, 329.63],
-    ],
-  },
-  chalkboard_groove: {
-    stepMs: 920,
-    gainPeak: 0.024,
-    wave: 'triangle',
-    chords: [
-      [293.66, 349.23, 440.0],
-      [261.63, 329.63, 392.0],
-      [220.0, 261.63, 329.63],
-      [246.94, 293.66, 392.0],
-    ],
-    pulseNote: [587.33, 523.25, 440.0, 493.88],
-  },
-  clock_sprint: {
-    stepMs: 560,
-    gainPeak: 0.022,
-    wave: 'triangle',
-    chords: [
-      [220.0, 329.63],
-      [261.63, 392.0],
-      [293.66, 440.0],
-      [246.94, 369.99],
-    ],
-    pulseNote: [659.25, 587.33, 659.25, 783.99],
-  },
-};
+// --- Music: three recorded loops. Sources and licences are in assets/music/LICENSE.md ---
+/** Seconds in one pass. Notes that ring past the end are already mixed into the start, so it loops cleanly. */
+const BGM_SECONDS: Record<BgmTrack, number> = { study_desk: (64 * 60) / 74, chalkboard_groove: (64 * 60) / 98, clock_sprint: (64 * 60) / 138 };
+const BGM_GAIN = 0.4;
+function bgmModule(track: BgmTrack): number {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  if (track === 'chalkboard_groove') return require('../assets/music/groove.mp3') as number;
+  if (track === 'clock_sprint') return require('../assets/music/fast.mp3') as number;
+  return require('../assets/music/calm.mp3') as number;
+}
 
-function scheduleWebBgmStep(track: BgmTrack, stepIndex: number): void {
+const bgmBuffers = new Map<BgmTrack, Promise<AudioBuffer>>();
+let webBgm: { track: BgmTrack; source: AudioBufferSourceNode } | null = null;
+async function playWebBgm(track: BgmTrack): Promise<void> {
   const ctx = getWebAudioContext();
   if (!ctx) return;
-
   if (!bgmMasterGain) {
     bgmMasterGain = ctx.createGain();
-    bgmMasterGain.gain.setValueAtTime(0.85, ctx.currentTime);
     bgmMasterGain.connect(ctx.destination);
   }
-
-  const pattern = BGM_PATTERNS[track];
-  const chord = pattern.chords[stepIndex % pattern.chords.length]!;
-  const now = ctx.currentTime;
-  const durationSec = Math.min(2.6, (pattern.stepMs / 1000) * 1.15);
-
-  for (const freq of chord) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = pattern.wave;
-    osc.frequency.setValueAtTime(freq, now);
-
-    const perVoiceGain = pattern.gainPeak / Math.max(1, chord.length);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(perVoiceGain, now + 0.14);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    osc.connect(gain);
-    gain.connect(bgmMasterGain);
-    osc.start(now);
-    osc.stop(now + durationSec + 0.04);
+  let load = bgmBuffers.get(track);
+  if (!load) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Asset } = require('expo-asset') as { Asset: { fromModule(m: number): { uri: string } } };
+    load = fetch(Asset.fromModule(bgmModule(track)).uri).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+    bgmBuffers.set(track, load);
+    load.catch(() => bgmBuffers.delete(track)); // offline now, may work later
   }
-
-  if (pattern.pulseNote && pattern.pulseNote.length > 0) {
-    const pulseFreq = pattern.pulseNote[stepIndex % pattern.pulseNote.length]!;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(pulseFreq, now + 0.04);
-    gain.gain.setValueAtTime(0.0001, now + 0.04);
-    gain.gain.linearRampToValueAtTime(pattern.gainPeak * 0.45, now + 0.065);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-    osc.connect(gain);
-    gain.connect(bgmMasterGain);
-    osc.start(now + 0.04);
-    osc.stop(now + 0.27);
-  }
+  const buffer = await load;
+  // The player may have stopped it or changed track while it loaded.
+  if (!bgmPlaying || activeBgmTrack !== track || webBgm) return;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  // Some browsers keep the 25 ms of silence that MP3 adds at the front; step over it.
+  source.loopStart = Math.max(0, Math.min(0.026, buffer.duration - BGM_SECONDS[track]));
+  source.loopEnd = source.loopStart + BGM_SECONDS[track];
+  source.connect(bgmMasterGain);
+  bgmMasterGain.gain.cancelScheduledValues(ctx.currentTime);
+  bgmMasterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  bgmMasterGain.gain.setTargetAtTime(BGM_GAIN, ctx.currentTime, 0.4);
+  source.start(0, source.loopStart);
+  webBgm = { track, source };
 }
 
 let nativeBgmPlayer: NativeAudioPlayerLike | null = null;
-const nativeBgmWavCache = new Map<BgmTrack, string>();
-
-function buildNativeBgmLoopWav(track: BgmTrack): string {
-  const cached = nativeBgmWavCache.get(track);
-  if (cached) return cached;
-
-  const pattern = BGM_PATTERNS[track];
-  const sr = 12000;
-  const stepSec = Math.min(1.4, Math.max(0.5, pattern.stepMs / 1000));
-  const totalSec = stepSec * pattern.chords.length;
-  const totalSamples = Math.floor(sr * totalSec);
-  const samples = new Float32Array(totalSamples);
-  const stepSamples = Math.floor(sr * stepSec);
-
-  for (let cIdx = 0; cIdx < pattern.chords.length; cIdx++) {
-    const chord = pattern.chords[cIdx]!;
-    const bassFreq = (chord[0] ?? 220) * 0.5;
-    const pulse = pattern.pulseNote?.[cIdx % (pattern.pulseNote?.length || 1)];
-    const startSample = cIdx * stepSamples;
-    for (let i = 0; i < stepSamples && startSample + i < totalSamples; i++) {
-      const t = i / sr;
-      const attack = Math.min(1, t / 0.06);
-      const release = Math.min(1, (stepSamples - i) / (sr * 0.08));
-      const env = attack * release * Math.exp(-t * 1.45);
-      let v = 0.34 * Math.sin(2 * Math.PI * bassFreq * t);
-      for (const f of chord) {
-        v += (0.66 / chord.length) * (Math.sin(2 * Math.PI * f * t) + 0.14 * Math.sin(4 * Math.PI * f * t));
-      }
-      if (pulse && t < 0.32) {
-        v += 0.28 * Math.sin(2 * Math.PI * pulse * t) * Math.exp(-t * 8.5);
-      }
-      samples[startSample + i] = Math.max(-0.9, Math.min(0.9, v * env * 0.28));
-    }
-  }
-
-  const uri = encodeWavBase64(samples, sr);
-  nativeBgmWavCache.set(track, uri);
-  return uri;
-}
-
-function clearBgmTimer(): void {
-  if (bgmTimer !== null) {
-    clearInterval(bgmTimer);
-    bgmTimer = null;
-  }
+let nativeBgmTrack: BgmTrack | null = null;
+function endBgm(): void {
   if (nativeBgmPlayer) {
     try {
       nativeBgmPlayer.pause?.();
@@ -583,20 +488,20 @@ function clearBgmTimer(): void {
     }
     nativeBgmPlayer = null;
   }
-  if (bgmMasterGain && webAudioCtx) {
+  if (webBgm && webAudioCtx) {
     try {
-      const now = webAudioCtx.currentTime;
-      bgmMasterGain.gain.cancelScheduledValues(now);
-      bgmMasterGain.gain.setTargetAtTime(0.0001, now, 0.05);
+      bgmMasterGain?.gain.setTargetAtTime(0.0001, webAudioCtx.currentTime, 0.05);
+      webBgm.source.stop(webAudioCtx.currentTime + 0.25);
     } catch {
       // ignore audio teardown errors
     }
+    webBgm = null;
   }
 }
 
 export function stopBgm(): void {
   bgmPlaying = false;
-  clearBgmTimer();
+  endBgm();
 }
 
 export function startBgm(track?: BgmTrack): void {
@@ -608,39 +513,26 @@ export function startBgm(track?: BgmTrack): void {
     return;
   }
 
-  clearBgmTimer();
+  // Screens call this on every visit; the music that is already playing just carries on.
+  if (bgmPlaying && (webBgm?.track === activeBgmTrack || (nativeBgmPlayer && nativeBgmTrack === activeBgmTrack))) return;
+  endBgm();
   bgmPlaying = true;
-  bgmStep = 0;
 
   try {
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-      if (bgmMasterGain && webAudioCtx) {
-        bgmMasterGain.gain.setTargetAtTime(0.85, webAudioCtx.currentTime, 0.08);
-      }
-      const pattern = BGM_PATTERNS[activeBgmTrack];
-      scheduleWebBgmStep(activeBgmTrack, bgmStep++);
-      bgmTimer = setInterval(() => {
-        if (!bgmEnabled || !soundEnabled || !bgmPlaying) {
-          stopBgm();
-          return;
-        }
-        try {
-          scheduleWebBgmStep(activeBgmTrack, bgmStep++);
-        } catch {
-          // Never interrupt gameplay on audio device errors
-        }
-      }, pattern.stepMs);
+      void playWebBgm(activeBgmTrack).catch(() => {});
     } else if (typeof navigator !== 'undefined' && navigator.product === 'ReactNative') {
       if (!nativeAudioMod) {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         nativeAudioMod = require('expo-audio') as typeof nativeAudioMod;
       }
       if (nativeAudioMod?.createAudioPlayer) {
-        const uri = buildNativeBgmLoopWav(activeBgmTrack);
-        const player = nativeAudioMod.createAudioPlayer({ uri });
+        const player = nativeAudioMod.createAudioPlayer(bgmModule(activeBgmTrack));
         player.loop = true;
+        player.volume = BGM_GAIN;
         player.play();
         nativeBgmPlayer = player;
+        nativeBgmTrack = activeBgmTrack;
       }
     }
   } catch {
