@@ -4,6 +4,15 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, local supervisor: released 0.2.0
+
+- Released from old commit `3751c5a` (same code as `a1ae9b9`): server (version `469d6007-76dc-4f05-b150-5ac970c9611f`, `/health` ok) and web (waywarrd.pages.dev, new title live, `robots.txt` and `sitemap.xml` answer 200). No migrations.
+- APK 0.2.0 built (EAS build `6a4103d8-93dc-46ea-85e0-6c8e0e08b505`): https://expo.dev/artifacts/eas/F-dsKwi3nQ-C7O_sKq2PeFJ7x1OrSpOY97UU9IV6B8Q.apk
+- Shared 82, mobile 52, server 110 tests and type check passed on `3751c5a`.
+- **Not released:** `97d0b05` (camera inside the join drawer). The web build and APK do not have it; the over-the-air update waits for the owner.
+- Not done: `assetlinks.json`, the real-phone checks, no game played on the live server or web.
+- Local branch is now on the re-authored history.
+
 ## 2026-12-26, cloud supervisor (8): main updated, history re-authored
 
 - The owner asked to merge and to count the commits as theirs: the 134 "Claude" commits were re-authored (Claude kept as co-author) and `main` fast-forwarded. Same files, **new commit IDs**.
