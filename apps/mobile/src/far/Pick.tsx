@@ -31,7 +31,7 @@ export function TopBar({ p, left, right, mid }: { p: Panel; left?: React.ReactNo
 }
 
 export function Tiles({ picked, onToggle, wide }: { picked: CategoryId[]; onToggle: (c: CategoryId) => void; wide?: boolean }) {
-  const { fs } = useScreen(), one = fs > 1.2;
+  const { fs } = useScreen(), one = !wide && fs > 1.2;
   return (
     <Scroll><View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
       {CAT_ORDER.map((c) => {
@@ -52,7 +52,7 @@ export function Tiles({ picked, onToggle, wide }: { picked: CategoryId[]; onTogg
 export function Pick({ picked, onToggle, onAll, onBack, title, children, options }: { picked: CategoryId[]; onToggle: (c: CategoryId) => void; onAll: () => void; onBack: () => void; title?: string; children: React.ReactNode; options?: () => void }) {
   const p = usePanel(true), h = Math.round(p.H * 0.68), slices = CAT_ORDER.filter((c) => picked.includes(c));
   return (
-    <Stage hot side={p.side} panel={p.panel} dockH={groundH(p, h)} title={title ?? (slices.length ? `${slices.length} ${slices.length > 1 ? 'topics' : 'topic'}` : 'Pick a topic')} max={p.kind === 'tall' ? 40 : 54} slices={slices}
+    <Stage plain hot side={p.side} panel={p.panel} dockH={groundH(p, h)} title={title ?? (slices.length ? `${slices.length} ${slices.length > 1 ? 'topics' : 'topic'}` : 'Pick a topic')} max={p.kind === 'tall' ? 40 : 54} slices={slices}
       top={<TopBar p={p} left={<IconBtn name="back" label="Back" onPress={onBack} />} right={options ? <IconBtn name="tune" label="Options" onPress={options} /> : null} />}
       dock={<Dock p={p} h={h}><Tiles picked={picked} onToggle={onToggle} wide={p.kind === 'wide'} /><Row><Btn tone="soft" fs={p.fs} label={slices.length === CAT_ORDER.length ? 'Just one' : `All ${CAT_ORDER.length}`} onPress={onAll} />{children}</Row></Dock>} />
   );

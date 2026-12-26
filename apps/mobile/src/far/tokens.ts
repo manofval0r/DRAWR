@@ -25,3 +25,8 @@ export const CAT_LABEL: Record<CategoryId, string> = {
   nigeria: 'Nigeria', animals: 'Animals', random: 'Random', computer_hardware: 'Hardware', computer_software: 'Software', history: 'History', english: 'English',
 };
 export const CAT_ORDER = Object.keys(CAT_LABEL) as CategoryId[];
+/** Each topic owns a colour; ink reads on all of them. */
+export const CAT_COLOR: Record<CategoryId, string> = {
+  countries: '#7FC1EC', sports: '#FF9A5C', movies: '#FF8163', famous_people: '#FFD43A', music: '#C9A6FF', superheroes: '#FF8FD0', korea: '#F7A8B8',
+  nigeria: '#5FD08F', animals: '#B5DE6B', random: '#FFFFFF', computer_hardware: '#9DB9FF', computer_software: '#4FD1D9', history: '#E0B68A', english: '#F3E08C',
+};

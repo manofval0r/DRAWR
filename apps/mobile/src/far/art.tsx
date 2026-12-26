@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import type { CategoryId, RarityTier } from '@deepcut/shared';
-import { C, PLAYER_COLORS } from './tokens';
+import { C, CAT_COLOR, PLAYER_COLORS } from './tokens';
 
 const star = (n: number, r: number, cy = 16) => Array.from({ length: n * 2 }, (_, i) => {
   const a = (Math.PI * i) / n - Math.PI / 2, q = i % 2 ? r : 15;
@@ -104,5 +104,5 @@ const GLYPH: Record<CategoryId, React.ReactNode> = {
 const PEN = { fill: '#FFFFFF', stroke: C.ink, strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 export const glyphGroup = (cat: CategoryId, transform: string) => <G key={cat} transform={transform} {...PEN}>{GLYPH[cat]}</G>;
 export const Glyph = React.memo(function Glyph({ cat, size = 42 }: { cat: CategoryId; size?: number }) {
-  return <Svg width={size} height={size} viewBox="0 0 42 42"><Circle cx={21} cy={21} r={20} fill={C.sun} />{glyphGroup(cat, 'translate(5.3 5.3) scale(0.75)')}</Svg>;
+  return <Svg width={size} height={size} viewBox="0 0 42 42"><Circle cx={21} cy={21} r={20} fill={CAT_COLOR[cat]} />{glyphGroup(cat, 'translate(5.3 5.3) scale(0.75)')}</Svg>;
 });
