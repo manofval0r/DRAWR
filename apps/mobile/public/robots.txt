@@ -1,0 +1,5 @@
+# Everything is open: link previews for room invites (/c/CODE) need to read the page.
+User-agent: *
+Allow: /
+
+Sitemap: https://waywarrd.pages.dev/sitemap.xml
