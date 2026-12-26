@@ -1,6 +1,16 @@
-import type { BotPersonaId, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSummary, MatchWinners, OlaDeltaResult, PlayerSeat, RarityTier, ReactionId, TurnMode } from '@deepcut/shared';
+import type { BotLevel, BotPersonaId, Difficulty, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSummary, MatchWinners, OlaDeltaResult, PlayerSeat, RarityTier, ReactionId, TurnMode } from '@deepcut/shared';
 
+export interface RoundInfo { number: number; of: number; locked: string[]; reveal: Array<{ playerId: string; word: string; tier: RarityTier; points: number; shared?: boolean }> | null }
 export interface CircleViewProps {
+  /** Same Prompt only: everyone answers at once. */
+  round: RoundInfo | null;
+  predictionScores: Record<string, number>;
+  voted: string[];
+  difficulty: Difficulty;
+  rounds: number;
+  onRules: (patch: { mode?: TurnMode; difficulty?: Difficulty; rounds?: number }) => void;
+  onPredict: (targetId: string) => void;
+  onVote: (category: CategoryId) => void;
   wsConnected: boolean;
   /** Players whose standing earns 3 extra seconds. */
   bonusPlayerIds: string[];
@@ -45,7 +55,7 @@ export interface CircleViewProps {
   onToggleProjector: (enable: boolean) => void;
   onToggleCategory: (cat: CategoryId) => void;
   onSetCategories: (cats: CategoryId[]) => void;
-  onAddSeat: () => void;
+  onAddSeat: (level?: BotLevel) => void;
   onHostStart: () => void;
   onChangeDraft: (text: string) => void;
   onSubmitAnswer: (override?: string) => void;
