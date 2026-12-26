@@ -10,7 +10,7 @@ import { Keys } from './Keys';
 import { Others, type Rival } from './Rival';
 import { Burst, Stage, type Seat } from './Stage';
 import { C, F, TIERS, TIER_ORDER } from './tokens';
-import { Btn, IconBtn, MuteBtn, Row, Sheet, T, Tap, useReducedMotion, useScreen } from './ui';
+import { Btn, IconBtn, MuteBtn, Row, Item, Sheet, T, Tap, useReducedMotion, useScreen } from './ui';
 
 export interface PlayMark { id: string; tier: RarityTier; word: string; by: string; points: number; i?: number }
 export interface PlayProps {
@@ -123,7 +123,7 @@ export function PlayView(p: PlayProps) {
     </View>
   ) : null;
   const clock = useMemo(() => ({ f: 1 - Math.max(0, p.remainingMs) / Math.max(1, p.totalMs), secs, beat: p.beat, last: hotLast }), [p.remainingMs, p.totalMs, secs, p.beat, hotLast]);
-  const ranked = [...p.seats].sort((a, b) => b.points - a.points), close = <Btn label="Back to the game" fs={fs} onPress={() => setSheet(null)} />;
+  const ranked = [...p.seats].sort((a, b) => b.points - a.points);
   return (
     <>
       <Stage busy={Boolean(pill)} hot={p.mine} dark={dark} plain={!fly} flash={fly?.done ? fly.m.tier : null} duel={duel} top={top} dock={dock} dockH={dockH} max={fly ? (kind === 'wide' ? 120 : 52) : kind === 'wide' ? 104 : 84} share={tiny ? 0.62 : kind === 'short' ? 0.72 : p.prompt.length > 60 || fs > 1.1 ? 0.68 : 0.62}
@@ -131,23 +131,23 @@ export function PlayView(p: PlayProps) {
         after={fly ? <T s={kind === 'wide' ? 28 : 19} lh={kind === 'wide' ? 34 : 24} f={F.bold} c={fg} numberOfLines={1}>{`${fly.m.by}: ${fly.m.word}`}</T> : undefined} afterH={fly ? (kind === 'wide' ? 36 : 26) : 0}
         marks={p.marks} clock={fly && kind === 'short' ? null : clock} headroom={kind === 'tall' && others.length ? 56 : 0}
         over={<>{kind === 'tall' && others.length ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 54, left: 8, right: 8 }}><Others list={others} w={W - 16} fg={fg} /></View> : null}{split && say ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 110 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={17} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
-      {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)} foot={close}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}
-      {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)} foot={close}><Table rows={ranked} /></Sheet> : null}
+      {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}
+      {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)}><Table rows={ranked} /></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={() => setSheet(null)} /> : null}
-      {sheet === 'leave' ? <Sheet title="Game menu" onClose={() => setSheet(null)} foot={close}>
-        {p.mine && p.onSkip ? <Btn tone="soft" fs={fs} label="Skip this one (costs a leaf)" onPress={() => { setSheet(null); p.onSkip?.(); }} /> : null}
-        <Btn tone="soft" fs={fs} label="How scoring works" onPress={() => setSheet('score')} />
-        {p.watching || !p.onFarewell || p.lives !== 1 ? null : <Btn tone="soft" fs={fs} label="Say goodbye and forfeit" onPress={() => { setSheet(null); p.onFarewell?.(); }} />}
-        <Btn tone="soft" fs={fs} label="Leave the game" onPress={p.onLeave} /></Sheet> : null}
+      {sheet === 'leave' ? <Sheet title="Game menu" onClose={() => setSheet(null)}>
+        <View>{p.mine && p.onSkip ? <Item title="Skip this one" meta="Costs a leaf" onPress={() => { setSheet(null); p.onSkip?.(); }} /> : null}
+          <Item title="How scoring works" onPress={() => setSheet('score')} />
+          {p.watching || !p.onFarewell || p.lives !== 1 ? null : <Item title="Say goodbye and forfeit" onPress={() => { setSheet(null); p.onFarewell?.(); }} />}
+          <Item title="Leave the game" onPress={p.onLeave} /></View></Sheet> : null}
     </>
   );
 }
 
 export function ScoreSheet({ onClose }: { onClose: () => void }) {
-  const { fs, kind } = useScreen();
+  const { fs } = useScreen();
   return (
-    <Sheet title="Rarer answers fly further" onClose={onClose} foot={<Btn label="Got it" fs={fs} onPress={onClose} />}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: kind === 'short' ? '50%' : '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
+    <Sheet title="Rarer answers fly further" onClose={onClose}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
       <T s={16 * fs}>The most points wins. If the clock runs out before you answer, you lose a clover leaf; lose them all and you’re out. The last one standing earns an award.</T>
       <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Leaders get 3 extra seconds. On your last leaf the clock waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>
     </Sheet>

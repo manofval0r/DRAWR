@@ -5,8 +5,11 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C } from '../src/far/tokens';
 import { applyGlobalFontScaleGuard } from '../src/font-guard';
+import { setReduceMotion } from '../src/motion';
+import { loadSettings } from '../src/settings';
 import { installWebAudioUnlock } from '../src/sound';
 
 applyGlobalFontScaleGuard();
@@ -44,6 +47,7 @@ export default function RootLayout() {
   const [fonts, fontError] = useFonts(FONTS);
 
   useEffect(() => {
+    void loadSettings(AsyncStorage).then((s) => setReduceMotion(s.reduceMotion));
     if (Platform.OS === 'web') {
       installWebAudioUnlock();
       registerWebServiceWorker();

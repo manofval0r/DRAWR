@@ -4,7 +4,8 @@ import { useRouter, type Href } from 'expo-router';
 import type { CategoryId, PlayerSeat } from '@deepcut/shared';
 import { QrCodeSvg } from '../components/QrCodeSvg';
 import type { CircleViewProps } from './props';
-import { Clover, Glyph, Head, Mark } from './art';
+import { castBirds } from './birds';
+import { Clover, Glyph, Head, Mark, Portrait } from './art';
 import { Dial } from './Dial';
 import { Choice } from './HomeView';
 import { Climb } from './Climb';
@@ -13,13 +14,13 @@ import { PlayView, Table } from './PlayView';
 import type { Rival } from './Rival';
 import { Stage } from './Stage';
 import { C, CAT_LABEL, CAT_ORDER, F } from './tokens';
-import { Btn, IconBtn, Row, Scroll, Sheet, T, Tap } from './ui';
+import { Btn, IconBtn, Item, Row, Scroll, Sheet, T } from './ui';
 
-/** Same character for the same player on every phone: order of joining, not order on this screen. */
+/** The same character for the same player on every phone. Your pick is yours unless someone who joined earlier has it; then you get the next free one. */
 export function seatsFor(display: PlayerSeat[], active: string, me?: string, bonus: string[] = []): Rival[] {
-  const order = [...display].sort((a, b) => a.joinedAt - b.joinedAt || a.playerId.localeCompare(b.playerId)).map((s) => s.playerId);
+  const bird = castBirds([...display].sort((a, b) => a.joinedAt - b.joinedAt || a.playerId.localeCompare(b.playerId)));
   const rank = [...display].sort((a, b) => b.points - a.points || a.joinedAt - b.joinedAt).map((s) => s.playerId);
-  return display.map((s) => ({ place: rank.indexOf(s.playerId) + 1, typing: s.liveTyping || undefined, bonus: bonus.includes(s.playerId), id: s.playerId, name: s.username, i: order.indexOf(s.playerId), lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
+  return display.map((s) => ({ place: rank.indexOf(s.playerId) + 1, typing: s.liveTyping || undefined, bonus: bonus.includes(s.playerId), id: s.playerId, name: s.username, i: bird.get(s.playerId)!, lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
 }
 
 export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {
@@ -48,7 +49,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
   const head = (i: number) => <Head i={i} size={84} look={0.7} up />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
   const invite = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label={p.copiedLink ? 'Invite copied' : 'Send invite'} art={head(5)} onPress={p.onShareInvite} />, qr = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label="Show QR code" art={head(6)} onPress={() => setSheet('qr')} />;
   const bot = <Btn grow tall={t} fs={fs} tone="soft" label={n >= 10 ? 'Room is full' : 'Add a bot'} disabled={n >= 10 || !p.isHost} art={head(7)} onPress={() => (practice || !p.wsConnected ? p.onAddSeat() : setSheet('bot'))} />;
-  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 3).map((s) => <Head key={s.id} i={s.i} size={42} up />)} onPress={p.onHostStart} />;
+  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={<View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>{seats.slice(0, 3).map((s) => <Portrait key={s.id} i={s.i} size={42} />)}</View>} onPress={p.onHostStart} />;
   return (
     <>
       <Stage plain side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}
@@ -57,15 +58,15 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
         dock={<Dock p={panel} h={h} names><View style={[{ gap: 8, width: '100%', alignSelf: 'center' }, t ? { flex: 1 } : { maxWidth: 760 }]}>{practice ? <><Row grow={t}><Btn grow tall={t} fs={fs} tone="soft" label="Players" art={head(5)} onPress={() => setSheet('who')} />{bot}</Row><Row grow={t}>{start}</Row></> : <><Row grow={t}>{invite}{qr}</Row><Row grow={t}>{bot}{start}</Row></>}
 </View></Dock>}
         over={!practice ? <View style={{ position: 'absolute', top: panel.insets.top + (kind === 'wide' ? 72 : 56), right: panel.panel + (t ? 0 : panel.insets.right) + 10 }}><Btn tone="soft" label="Rules" onPress={() => setSheet('rules')} /></View> : null} />
-      {sheet === 'qr' ? <Sheet title={`Scan to join ${p.code}`} onClose={() => setSheet(null)} foot={<Row><Btn grow tone="soft" fs={fs} label={p.isProjectorMode ? 'Play on this screen' : 'Big screen mode'} onPress={() => { setSheet(null); p.onToggleProjector(!p.isProjectorMode); }} /><Btn grow fs={fs} label="Done" onPress={() => setSheet(null)} /></Row>}>
+      {sheet === 'qr' ? <Sheet title={`Scan to join ${p.code}`} onClose={() => setSheet(null)} foot={<Btn tone="soft" fs={fs} label={p.isProjectorMode ? 'Play on this screen' : 'Big screen mode'} onPress={() => { setSheet(null); p.onToggleProjector(!p.isProjectorMode); }} />}>
         <View style={{ alignItems: 'center', gap: 8 }}><QrCodeSvg value={p.inviteUrl} size={kind === 'short' ? 170 : 220} color={C.ink} backgroundColor={C.paper} /><T s={15} c={C.inkSoft} style={{ textAlign: 'center' }}>{p.shortJoinPath}</T></View></Sheet> : null}
-      {sheet === 'rules' ? <Sheet title={p.isHost ? 'Room rules' : 'Room rules, set by the host'} onClose={() => setSheet(null)} foot={<Row>{n > 1 && p.onKick && p.isHost ? <Btn grow tone="soft" fs={fs} label="Players" onPress={() => setSheet('who')} /> : null}<Btn grow fs={fs} label="Done" onPress={() => setSheet(null)} /></Row>}>
+      {sheet === 'rules' ? <Sheet title={p.isHost ? 'Room rules' : 'Room rules, set by the host'} onClose={() => setSheet(null)} foot={n > 1 && p.onKick && p.isHost ? <Btn tone="soft" fs={fs} label="Remove a player" onPress={() => setSheet('who')} /> : undefined}>
         <Choice label="How you play" value={p.mode} options={[['sequence', 'Take turns'], ['random', 'Random turns'], ...(p.wsConnected ? [['same_prompt', 'Everyone at once'] as ['same_prompt', string]] : [])]} onPick={(mode) => p.onRules({ mode })} />
         <T s={15 * fs} c={C.inkSoft}>{p.mode === 'same_prompt' ? 'One question, everyone answers together. Fast and rare scores most, a shared answer pays half, and nobody is knocked out.' : 'One player at a time. Miss your turn and you lose a leaf.'}</T>
         <Choice label="Clock" value={p.difficulty} options={[['relaxed', 'Relaxed'], ['standard', 'Standard'], ['sharp', 'Sharp']]} onPick={(difficulty) => p.onRules({ difficulty })} />
         {p.mode === 'same_prompt' ? <Choice label="Rounds" value={p.rounds} options={[[3, '3'], [5, '5'], [7, '7'], [10, '10']]} onPick={(rounds) => p.onRules({ rounds })} /> : null}</Sheet> : null}
-      {sheet === 'bot' ? <Sheet title="Pick a bot" onClose={() => setSheet(null)}>{([[2, 'Rookie', 'Forgets a lot, plays it safe', 'rookie'], [6, 'Valor', 'Steady, rarely slips', 'valor'], [5, 'Loki', 'Sly, goes for rare answers', 'loki']] as const).map(([i, l, d, level]) => <Tap key={level} accessibilityLabel={`${l}. ${d}`} onPress={() => { p.onAddSeat(level); setSheet(null); }} style={{ backgroundColor: C.key, borderRadius: 22, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Head i={i} size={64} /><View style={{ flex: 1 }}><T s={20 * fs} f={F.reg}>{l}</T><T s={16 * fs}>{d}</T></View></Tap>)}</Sheet> : null}
-      {sheet === 'who' ? <Sheet title="Players" onClose={() => setSheet(null)} foot={<Btn fs={fs} label="Done" onPress={() => setSheet(null)} />}><Table rows={seats} onKick={p.onKick} /></Sheet> : null}
+      {sheet === 'bot' ? <Sheet title="Pick a bot" onClose={() => setSheet(null)}><View>{([[9, 'Rookie', 'Forgets a lot, plays it safe', 'rookie'], [5, 'Valor', 'Steady, rarely slips', 'valor'], [1, 'Loki', 'Sly, goes for rare answers', 'loki']] as const).map(([i, l, d, level]) => <Item key={level} art={<Portrait i={i} size={kind === 'short' ? 60 : 80} />} title={l} meta={d} onPress={() => { p.onAddSeat(level); setSheet(null); }} />)}</View></Sheet> : null}
+      {sheet === 'who' ? <Sheet title="Players" onClose={() => setSheet(null)}><Table rows={seats} onKick={p.onKick} /></Sheet> : null}
     </>
   );
 }
@@ -95,12 +96,12 @@ function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
 
 /** Out of leaves, not out of the game: call who falls next, and vote for the next topic. */
 function Bench({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
-  const { fs, kind } = usePanel(), [sheet, setSheet] = useState<'who' | 'vote' | null>(null), [pick, setPick] = useState<string | null>(null), voted = Boolean(p.myPlayerId && p.voted.includes(p.myPlayerId)), right = p.predictionScores[p.myPlayerId ?? ''] ?? 0;
+  const { fs } = usePanel(), [sheet, setSheet] = useState<'who' | 'vote' | null>(null), [pick, setPick] = useState<string | null>(null), voted = Boolean(p.myPlayerId && p.voted.includes(p.myPlayerId)), right = p.predictionScores[p.myPlayerId ?? ''] ?? 0;
   return (
     <>
       <Row><Btn grow tone="sun" fs={fs} label={pick ? `Your call: ${seats.find((s) => s.id === pick)?.name ?? ''}` : 'Who falls next?'} onPress={() => setSheet('who')} /><Btn grow tone="soft" fs={fs} label={voted ? 'Voted' : 'Vote next topic'} onPress={() => setSheet('vote')} /></Row>
-      {sheet === 'who' ? <Sheet title="Who runs out next?" onClose={() => setSheet(null)} foot={<T s={15 * fs} c={C.inkSoft}>{right} right so far</T>}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{seats.filter((s) => s.lives > 0).map((s) => <Tap key={s.id} accessibilityLabel={`${s.name}, ${s.lives} leaves`} onPress={() => { setPick(s.id); p.onPredict(s.id); setSheet(null); }} style={{ backgroundColor: C.key, borderRadius: 20, padding: 10, alignItems: 'center', width: kind === 'tall' ? 104 : 116 }}><Head i={s.i} size={64} /><T s={15} f={F.bold} numberOfLines={1}>{s.name}</T><Clover leaves={s.lives} size={28} /></Tap>)}</View></Sheet> : null}
-      {sheet === 'vote' ? <Sheet title="Next topic" onClose={() => setSheet(null)}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{p.categories.map((c) => <Btn key={c} fs={fs} tone="soft" label={CAT_LABEL[c]} onPress={() => { p.onVote(c); setSheet(null); }} />)}</View></Sheet> : null}
+      {sheet === 'who' ? <Sheet title="Who runs out next?" onClose={() => setSheet(null)} foot={<T s={15 * fs} c={C.inkSoft}>{right} right so far</T>}><View>{seats.filter((s) => s.lives > 0).map((s) => <Item key={s.id} art={<Portrait i={s.i} size={60} on={pick === s.id} />} title={s.name} meta={`${s.points} points`} end={<Clover leaves={s.lives} size={36} />} onPress={() => { setPick(s.id); p.onPredict(s.id); setSheet(null); }} />)}</View></Sheet> : null}
+      {sheet === 'vote' ? <Sheet title="Next topic" onClose={() => setSheet(null)}><View>{p.categories.map((c) => <Item key={c} art={<Glyph cat={c} size={46} />} title={CAT_LABEL[c]} onPress={() => { p.onVote(c); setSheet(null); }} />)}</View></Sheet> : null}
     </>
   );
 }
