@@ -4,6 +4,11 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-26, cloud supervisor (9)
+
+- Published the camera-in-drawer update over the air: channel `preview`, runtime 0.2.0, Android, group `4929abe8-44e8-4716-aafb-8309634a9a18` (from `ba8e61c`). Do not publish it again.
+- The website still has the `3751c5a` build; this change only affects the phone app, so no web deploy is needed.
+
 ## 2026-12-26, local supervisor: released 0.2.0
 
 - Released from old commit `3751c5a` (same code as `a1ae9b9`): server (version `469d6007-76dc-4f05-b150-5ac970c9611f`, `/health` ok) and web (waywarrd.pages.dev, new title live, `robots.txt` and `sitemap.xml` answer 200). No migrations.
