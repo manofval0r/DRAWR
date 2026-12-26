@@ -1,6 +1,6 @@
-# Far Field: the Wayward design system
+# Far Field: the Waywarrd design system
 
-Wayward has one idea: **the obvious answer is close, the rare answer is far away.** The whole screen is a picture of that. The question is a hill. Bands of sky rise from it, one per rarity. The countdown is the background: a number as big as the sky, behind the question. You stand on the left, your rival on the right.
+Waywarrd has one idea: **the obvious answer is close, the rare answer is far away.** The whole screen is a picture of that. The question is a hill. Bands of sky rise from it, one per rarity. The countdown is the background: a number as big as the sky, behind the question. You stand on the left, your rival on the right.
 
 Demo: `app-demo/` runs the app’s own components with sample data. Build it with `node app-demo/build.mjs`.
 App: `apps/mobile/src/far/` holds the tokens, layout engine, art and views. Web, iOS and Android run the same code. `src/shoot-app.js` and `src/play-app.js` photograph and play the real build.
@@ -132,3 +132,7 @@ One question, everyone answers together. Everyone uses the hot ground. When the 
 ## Three.js
 
 Not used. The field already does the job a 3D hero would, costs no battery, and is the same code on native and web.
+
+## Brand images
+
+App icon, splash, favicon and link preview are drawn by `brand/make.mjs` from the same bird paths the app uses. The mark is the kingfisher on yellow: the clearest outline at 48 px, and not a bot character. Run it again after changing a bird. The visible name is Waywarrd, with two r's.

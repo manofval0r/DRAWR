@@ -134,8 +134,8 @@ export default function CreatePackScreen() {
     const code = encodeCustomPackCode(pack);
     const importUrl = buildCustomPackImportUrl(code);
     const res = await shareOrCopyText({
-      title: `Wayward Deck: ${pack.title}`,
-      text: `Wayward Custom Deck: "${pack.title}"\n1-click import: ${importUrl}\nDeck code: ${code}`,
+      title: `Waywarrd Deck: ${pack.title}`,
+      text: `Waywarrd Custom Deck: "${pack.title}"\n1-click import: ${importUrl}\nDeck code: ${code}`,
       url: importUrl,
     });
     if (res === 'dismissed') return;
