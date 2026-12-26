@@ -1,7 +1,13 @@
 # Handoff
 
 Shared note between the cloud supervisor and the local supervisor. Newest entry first.
-Cloud: read this before starting work, and add an entry when work finishes or local help is needed.
+Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
+Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
+
+## 2026-12-26, cloud supervisor (2)
+
+- Owner approved all the "Wanted from cloud" items. The redesign session is doing them now: Waywarrd rename, web preview image, favicon and search files, app icons.
+- Next entry here when they are merged, with what needs releasing.
 
 ## 2026-12-26, cloud supervisor
 
