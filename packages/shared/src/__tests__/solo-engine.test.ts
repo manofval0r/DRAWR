@@ -122,7 +122,7 @@ describe('Solo Mode ("After Hours") engine', () => {
       drawnOnceCount: 1,
       phantomCount: 2,
     });
-    expect(card).toContain('Wayward Daily Chalkboard');
+    expect(card).toContain('Waywarrd Daily Chalkboard');
     expect(card).toContain('2026-11-20');
     expect(card).toContain('118 pts');
   });

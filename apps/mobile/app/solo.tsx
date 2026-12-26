@@ -932,7 +932,7 @@ export default function SoloAfterHoursScreen() {
       challenger: profile?.username ?? 'Deskmate',
     });
     const res = await shareOrCopyText({
-      title: `Wayward Daily Chalkboard (${dateKey})`,
+      title: `Waywarrd Daily Chalkboard (${dateKey})`,
       text: `${cardText}\nRace my score:`,
       url: challengeUrl,
     });
