@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wayward-offline-v1';
+const CACHE_NAME = 'waywarrd-offline-v2';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -44,7 +44,7 @@ function isHashedStaticAsset(pathname) {
 function isStaticAsset(pathname) {
   return (
     pathname.startsWith('/assets/') ||
-    pathname === '/icon.png' ||
+    pathname === '/icon-512.png' ||
     pathname === '/icon-192.png' ||
     pathname === '/favicon.png' ||
     pathname === '/manifest.webmanifest'
