@@ -19,12 +19,13 @@ export function Count({ s, secs, beat, mine, dark }: { s: Sky; secs: number; bea
     Animated.sequence([run(thump, 1, 70), run(thump, 0.3, 90), run(thump, 0.75, 60), run(thump, 0, 200)]).start();
   }, [beat, still, thump]);
   /* room above the question; the number is allowed to stand behind its top edge */
-  const room = s.oy - s.hh - s.topB, grow = secs > 10 ? 0 : (10 - secs) / 10, W = s.FW - s.il - s.ir, tall = room * (0.94 + grow * 0.5) + (s.kind === 'short' ? 26 : 34);
-  const size = Math.min(tall / 0.74, (W * (0.62 + grow * 0.3)) / (textWidth(`${Math.max(10, secs)}`, F.reg, 100) / 100)), cy = s.topB + Math.max(room / 2, size * 0.4);
+  const top = s.topB + (s.kind === 'wide' ? 26 : s.kind === 'short' ? 2 : 14), room = s.oy - s.hh - top, grow = secs > 10 ? 0 : (10 - secs) / 10, W = s.FW - s.il - s.ir, tall = room * (0.94 + grow * 0.5) + (s.kind === 'short' ? 26 : 34);
+  const size = Math.min(tall / 0.74, (W * (0.62 + grow * 0.3)) / (textWidth(`${Math.max(10, secs)}`, F.reg, 100) / 100)), cy = top + Math.max(room / 2, size * 0.37);
   const color = dark ? '#3A3458' : !mine ? (end ? '#2F86C2' : '#6DB9E8') : end ? '#D4260F' : late ? '#F4552F' : '#F5AE00';
   return (
     <View pointerEvents="none" accessible accessibilityRole="timer" accessibilityLabel={`${secs} seconds left`} style={{ position: 'absolute', left: s.il, width: W, top: cy - size * 0.6, height: size * 1.2, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={{ opacity: slam.interpolate({ inputRange: [0, 1], outputRange: [1, 0.25], extrapolate: 'clamp' }), transform: [{ scale: Animated.add(slam.interpolate({ inputRange: [0, 1], outputRange: [1, end ? 1.9 : 1.45] }), thump.interpolate({ inputRange: [0, 1], outputRange: [0, end ? 0.2 : 0.12] })) }] }}>
+      {/* swells down towards the question, never up into the scores */}
+      <Animated.View style={{ transformOrigin: 'top', opacity: slam.interpolate({ inputRange: [0, 1], outputRange: [1, 0.25], extrapolate: 'clamp' }), transform: [{ scale: Animated.add(slam.interpolate({ inputRange: [0, 1], outputRange: [1, end ? 1.9 : 1.45] }), thump.interpolate({ inputRange: [0, 1], outputRange: [0, end ? 0.32 : 0.16] })) }] }}>
         <T s={size} lh={size * 1.2} f={F.reg} c={color} numberOfLines={1} style={{ width: textWidth(`${secs}`, F.reg, size) * 1.12, textAlign: 'center' }}>{secs}</T>
       </Animated.View>
     </View>
