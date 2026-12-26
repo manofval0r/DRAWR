@@ -50,6 +50,9 @@ export type RarityTier =
 
 /** Which character a player picked. Some ids are older than the characters they now stand for. */
 export const MASCOTS = ['plane', 'mask', 'cassette', 'kingfisher', 'eraser', 'owl', 'toucan', 'peacock', 'mug', 'kiwi'] as const;
+/** Valor and Loki. Players cannot pick these, so nobody looks like the bot they are facing. */
+export const BOT_MASCOTS: readonly MascotId[] = ['owl', 'mask'];
+export const PLAYER_MASCOTS: readonly MascotId[] = MASCOTS.filter((m) => !BOT_MASCOTS.includes(m));
 export type MascotId = (typeof MASCOTS)[number];
 
 export type ReactionId = 'clap' | 'spark' | 'respect';

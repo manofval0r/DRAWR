@@ -87,14 +87,14 @@ describe('Mobile guest profile & deep-link helpers', () => {
     const saved = await saveGuestProfile(storage, {
       ...initial,
       username: 'Aisha_7',
-      mascot: 'owl',
+      mascot: 'kiwi',
       ola: 750, // below floor -> clamped to 900
     });
     expect(saved.ola).toBe(900);
 
     const reloaded = await loadGuestProfile(storage);
     expect(reloaded.username).toBe('Aisha_7');
-    expect(reloaded.mascot).toBe('owl');
+    expect(reloaded.mascot).toBe('kiwi');
     expect(reloaded.ola).toBe(900);
   });
 
@@ -137,7 +137,7 @@ describe('Mobile guest profile & deep-link helpers', () => {
         JSON.stringify({
           playerId: 'guest_sync_1',
           username: '  Hana!!  ',
-          mascot: 'owl',
+          mascot: 'kiwi',
           ola: 1425,
         }),
       );
@@ -145,7 +145,7 @@ describe('Mobile guest profile & deep-link helpers', () => {
         {
           playerId: 'guest_sync_1',
           username: 'Hana',
-          mascot: 'owl',
+          mascot: 'kiwi',
           ola: 1425,
         },
       ]);

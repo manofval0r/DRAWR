@@ -1,4 +1,4 @@
-import type { MascotId } from '@deepcut/shared';
+import { BOT_MASCOTS, type MascotId } from '@deepcut/shared';
 
 /** How the upper eyelid sits: [height at the back of the eye, height at the beak], -1 is the top of the eye and 1 the bottom. */
 export type Look = [back: number, front: number];
@@ -52,7 +52,12 @@ export const birdOf = (id?: string) => Math.max(0, BIRDS.findIndex((b) => b.id =
 export function castBirds(joined: Array<{ playerId: string; mascot: string }>): Map<string, number> {
   const owner = new Map<number, string>(), bird = new Map<string, number>(), give = (id: string, i: number) => { owner.set(i, id); bird.set(id, i); };
   for (const s of joined) if (!owner.has(birdOf(s.mascot))) give(s.playerId, birdOf(s.mascot));
-  for (const s of joined) if (!bird.has(s.playerId)) { let i = birdOf(s.mascot); for (let n = 0; n < BIRDS.length && owner.has(i); n++) i = (i + 1) % BIRDS.length; give(s.playerId, i); }
+  /* the two bot characters go last, when a full room leaves nothing else */
+  const spare = [...BIRDS.keys()].sort((a, b) => Number(BOT_MASCOTS.includes(BIRDS[a]!.id)) - Number(BOT_MASCOTS.includes(BIRDS[b]!.id)));
+  for (const s of joined) if (!bird.has(s.playerId)) {
+    const from = spare.indexOf(birdOf(s.mascot)), free = spare.filter((i) => !owner.has(i));
+    give(s.playerId, free.find((i) => spare.indexOf(i) > from) ?? free[0] ?? birdOf(s.mascot));
+  }
   return bird;
 }
 

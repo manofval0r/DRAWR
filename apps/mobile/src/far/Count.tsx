@@ -19,7 +19,7 @@ export function Count({ s, secs, beat, mine, dark }: { s: Sky; secs: number; bea
     Animated.sequence([run(thump, 1, 70), run(thump, 0.3, 90), run(thump, 0.75, 60), run(thump, 0, 200)]).start();
   }, [beat, still, thump]);
   /* room above the question; the number is allowed to stand behind its top edge */
-  const top = s.topB + (s.kind === 'wide' ? 26 : s.kind === 'short' ? 2 : 14), room = s.oy - s.hh - top, grow = secs > 10 ? 0 : (10 - secs) / 10, W = s.FW - s.il - s.ir, tall = room * (0.94 + grow * 0.5) + (s.kind === 'short' ? 26 : 34);
+  const top = s.topB + (s.kind === 'wide' ? 26 : s.kind === 'short' ? 2 : 14), room = s.oy - s.hh - top, grow = secs > 10 ? 0 : (10 - secs) / 10, W = s.FW - s.il - s.ir, tall = room * (0.96 + grow * 0.24) + (s.kind === 'short' ? 22 : 8);
   const size = Math.min(tall / 0.74, (W * (0.62 + grow * 0.3)) / (textWidth(`${Math.max(10, secs)}`, F.reg, 100) / 100)), cy = top + Math.max(room / 2, size * 0.37);
   const color = dark ? '#3A3458' : !mine ? (end ? '#2F86C2' : '#6DB9E8') : end ? '#D4260F' : late ? '#F4552F' : '#F5AE00';
   return (
