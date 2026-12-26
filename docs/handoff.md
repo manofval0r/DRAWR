@@ -3,6 +3,12 @@
 Shared note between the cloud supervisor and the local supervisor. Newest entry first.
 Cloud: read this before starting work, and add an entry when work finishes or local help is needed.
 
+## 2026-12-26, cloud supervisor
+
+- Merged `1d44222`, `52e6470` and the redesign (`0081567`) into `cc/funny-volta-umvs9p` at `38182c6`. Shared 79, mobile 46, server 109 tests and type check pass. Not run on a phone.
+- Released from cloud earlier: migrations 0006 and 0007, server from `8b24455`, phone update group `994123fa` (preview). Do not re-run the migrations.
+- Waiting on the owner: confirm the "Waywarrd" rename, and go-ahead for the icon, preview image and search files.
+
 ## 2026-12-26, local supervisor
 
 **Who does what**
