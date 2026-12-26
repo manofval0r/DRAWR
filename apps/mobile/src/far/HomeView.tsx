@@ -89,5 +89,5 @@ export function HomeView(p: HomeViewProps) {
 
 export function Choice<V extends string | number | boolean>({ label, value, options, onPick }: { label: string; value: V; options: Array<[V, string]>; onPick: (v: V) => void }) {
   const { fs, W } = usePanel();
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}><T s={15 * fs} f={F.bold}>{label}</T>{(options.length === 4 && W < 380 ? [options.slice(0, 2), options.slice(2)] : options.length === 3 && W < 500 && options.some((o) => o[1].length > 11) ? options.map((o) => [o]) : [options]).map((part, i) => <Row key={i}>{part.map(([v, l]) => <Btn key={String(v)} grow fs={fs * 0.92} on={v === value} label={l} onPress={() => onPick(v)} />)}</Row>)}</View>;
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}><T s={15 * fs} f={F.bold}>{label}</T>{(options.length === 4 && W < 430 ? [options.slice(0, 2), options.slice(2)] : options.length === 3 && W < 500 && options.some((o) => o[1].length > 11) ? options.map((o) => [o]) : [options]).map((part, i) => <Row key={i}>{part.map(([v, l]) => <Btn key={String(v)} grow fs={fs * 0.92} on={v === value} label={l} onPress={() => onPick(v)} />)}</Row>)}</View>;
 }
