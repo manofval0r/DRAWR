@@ -78,7 +78,7 @@ export default function StudentDossierScreen() {
   }), [history]);
   const nm = profile?.username ?? '';
   return (
-    <Page marks={best} art={<Head i={birdOf(profile?.mascot)} size={60} up />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
+    <Page marks={best} art={<Head i={birdOf(profile?.mascot)} size={60} />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
       foot={<><Btn grow tone="soft" label="Leaderboard" onPress={() => router.push('/daily-leaderboard' as Href)} /><Btn grow label="Share" onPress={() => void shareCard()} /></>}>
       <Who onSaved={setProfile} />
       <Bar value={vpProg.ratio} label={`${vpProg.currentRank.label}, ${vp}`} end={vpProg.nextRank ? `${vpProg.nextRank.label}, ${vpProg.nextRank.minVp}` : 'Top rank'} />
