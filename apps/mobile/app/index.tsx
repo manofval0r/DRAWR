@@ -32,29 +32,17 @@ import {
 } from '../src/server-client';
 import {
   DEFAULT_SETTINGS,
-  detectLiveLanServerHost,
-  PRODUCTION_EDGE_HOST,
   loadSettings,
-  saveSettings,
   type AppSettings,
 } from '../src/settings';
 import {
-  INITIAL_OTA_STATE,
-  getOtaMetadata,
-  type OtaUpdateState,
-  applyDownloadedUpdate,
-  checkAndFetchOtaUpdate,
-} from '../src/ota-updates';
-import {
-  playSound,
   setBgmEnabled,
   setBgmTrack,
   setSoundEnabled,
-  startBgm,
-  stopBgm,
 } from '../src/sound';
 import { HomeView } from '../src/far/HomeView';
-import { SettingsSheet } from '../src/far/SettingsSheet';
+import { birdOf } from '../src/far/art';
+import { SettingsDrawer } from '../src/far/SettingsPanel';
 import { buildWebUrl, shareOrCopyText } from '../src/web-share';
 
 
@@ -76,7 +64,6 @@ export default function HomeDeskScreen() {
   useWindowDimensions();
 
   const [profile, setProfile] = useState<GuestProfile | null>(null);
-  const [, setNameInput] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>([]);
 
@@ -85,19 +72,10 @@ export default function HomeDeskScreen() {
   >('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [dailyStreak, setDailyStreak] = useState<DailyStreakState>(EMPTY_DAILY_STREAK);
-  const [otaState, setOtaState] = useState<OtaUpdateState>(() => {
-    const meta = getOtaMetadata();
-    return {
-      ...INITIAL_OTA_STATE,
-      channel: meta.channel,
-      runtimeVersion: meta.runtimeVersion,
-    };
-  });
   const [creatingCircle, setCreatingCircle] = useState(false);
   const [] = useState(false);
   const [, setHasHostedCircle] = useState(true);
   const [serverStatus, setServerStatus] = useState<'checking' | 'live' | 'offline'>('checking');
-  const [serverHostLabel, setServerHostLabel] = useState('');
 
   // Create Circle configuration
   const [circleTitle] = useState('After Class Table');
@@ -125,7 +103,6 @@ export default function HomeDeskScreen() {
       }
       try {
         const health = await checkServerHealth(hostOverride);
-        setServerHostLabel(health.host);
         if (health.ok) {
           setServerStatus('live');
           const list = await fetchPublicCircles(health.host).catch(() => null);
@@ -144,7 +121,6 @@ export default function HomeDeskScreen() {
   useEffect(() => {
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
-      setNameInput(p.username);
     });
     void loadSettings(AsyncStorage).then((s) => {
       settingsRef.current = s;
@@ -228,12 +204,10 @@ export default function HomeDeskScreen() {
     };
   }, [serverStatus, probeServer]);
 
-  useFocusEffect(
-    useCallback(() => {
+  const reload = useCallback(() => {
       void loadGuestProfile(AsyncStorage).then((p) => {
         setProfile(p);
-        setNameInput(p.username);
-      });
+        });
       void loadSettings(AsyncStorage).then((s) => {
         settingsRef.current = s;
         setSettings(s);
@@ -244,8 +218,8 @@ export default function HomeDeskScreen() {
         void probeServer(s.serverHost, { silent: true });
       });
     void loadDailyStreak(AsyncStorage).then(setDailyStreak);
-    }, [probeServer]),
-  );
+  }, [probeServer]);
+  useFocusEffect(reload);
 
 
   const toggleCategory = (cat: CategoryId) => {
@@ -262,41 +236,6 @@ export default function HomeDeskScreen() {
 
 
   const settingsRef = React.useRef<AppSettings>(DEFAULT_SETTINGS);
-
-  const updateSettings = async (patch: Partial<AppSettings>) => {
-    const merged: AppSettings = {
-      ...settingsRef.current,
-      ...patch,
-      // Auto-enable sound if user explicitly enables BGM or picks a BGM track
-      ...(patch.bgmEnabled === true || patch.bgmTrack !== undefined
-        ? { soundEnabled: true }
-        : null),
-    };
-    settingsRef.current = merged;
-    setSettings(merged);
-    const saved = await saveSettings(AsyncStorage, merged);
-    settingsRef.current = saved;
-    setSettings(saved);
-    setHapticsEnabled(saved.hapticsEnabled);
-    setSoundEnabled(saved.soundEnabled);
-    setBgmEnabled(saved.bgmEnabled);
-    setBgmTrack(saved.bgmTrack);
-    if (patch.soundEnabled === true) {
-      playSound('accept');
-    }
-    if (patch.bgmEnabled === false || patch.soundEnabled === false) {
-      stopBgm();
-    } else if (
-      (patch.bgmEnabled === true || patch.bgmTrack !== undefined) &&
-      saved.bgmEnabled &&
-      saved.soundEnabled
-    ) {
-      startBgm(saved.bgmTrack);
-    }
-    if (patch.serverHost !== undefined) {
-      void probeServer(saved.serverHost);
-    }
-  };
 
   const handleHostCircle = async () => {
     if (creatingCircle) return;
@@ -366,19 +305,6 @@ export default function HomeDeskScreen() {
     new Date().toISOString().slice(0, 10),
   );
 
-  const handleCheckOtaUpdates = async () => {
-    if (otaState.status === 'checking' || otaState.status === 'downloading') return;
-    hapticSelect();
-    if (otaState.status === 'ready') {
-      await applyDownloadedUpdate();
-      return;
-    }
-    const finalState = await checkAndFetchOtaUpdate(setOtaState);
-    if (finalState.status === 'ready' || finalState.status === 'up_to_date') {
-      playSound('accept');
-    }
-  };
-
   return (
     <>
         <HomeView
@@ -403,7 +329,8 @@ export default function HomeDeskScreen() {
           onSetIsPublic={setIsPublic}
           creatingCircle={creatingCircle}
           onHostCircle={() => void handleHostCircle()}
-          onOpenSettings={() => void loadSettings(AsyncStorage).then((s) => { settingsRef.current = s; setSettings(s); setActiveDrawer('settings'); })}
+          onOpenSettings={() => (Platform.OS === 'web' ? router.push('/settings') : setActiveDrawer('settings'))}
+          avatar={birdOf(profile?.mascot)}
           onStartSoloBot={(bot, playType = 'duel') => {
             if (playType === 'duel') {
               router.push({
@@ -424,19 +351,7 @@ export default function HomeDeskScreen() {
             } as Href);
           }}
         />
-        {activeDrawer === 'settings' ? (
-          <SettingsSheet
-            settings={settings}
-            onChange={(patch) => void updateSettings(patch)}
-            onClose={() => setActiveDrawer('none')}
-            ota={otaState}
-            onCheckOta={() => void handleCheckOtaUpdates()}
-            server={serverStatus}
-            serverLabel={serverHostLabel}
-            servers={[['Wayward cloud', PRODUCTION_EDGE_HOST], ['This network', detectLiveLanServerHost()]]}
-            onServer={(serverHost) => { void updateSettings({ serverHost }); }}
-          />
-        ) : null}
+        {activeDrawer === 'settings' ? <SettingsDrawer onClose={() => { setActiveDrawer('none'); reload(); }} /> : null}
     </>
   );
 }
