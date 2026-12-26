@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Path, Polygon } from 'react-native-svg';
+import { VISORS } from './visors';
 import { Clover, Head, Icon } from './art';
 import { clip, fitText } from './layout';
 import type { Rival } from './Rival';
-import { C, F, PLAYER_COLORS } from './tokens';
+import { C, F } from './tokens';
 import { T, useReducedMotion } from './ui';
 
 export const RAYS = Array.from({ length: 36 }, (_, i) => { const a = (Math.PI * i) / 18, r = i % 2 ? 26 : 50; return `${50 + r * Math.cos(a)},${50 + r * Math.sin(a)}`; }).join(' ');
@@ -20,7 +21,7 @@ function Column({ r, w, h, head, gap, delay, crown, badge, done, tight }: { r: R
         {done ? <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.leaf, borderWidth: 2.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}><Icon name="tick" size={17} color={C.paper} /></View> : null}
         <Head i={r.i} size={head} mood={crown ? 'happy' : 'calm'} out={!crown && r.lives < 1} look={crown ? 0 : -0.8} />
       </View>
-      <View style={{ width: w - 6, height: 2000, backgroundColor: PLAYER_COLORS[r.i % 10], borderWidth: 3, borderColor: C.ink, borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', paddingTop: 6 }}>
+      <View style={{ width: w - 6, height: 2000, backgroundColor: VISORS[r.i % 10]!.color, borderWidth: 3, borderColor: C.ink, borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', paddingTop: 6 }}>
         <T s={tight ? 26 : Math.min(w * 0.42, crown ? 60 : 48)} f={F.reg}>{r.points}</T>
         {roomy ? <T s={line} lh={line + 4} f={F.bold} numberOfLines={1}>{clip(r.me ? 'You' : r.name, F.bold, line, w - 12)}</T> : null}
         <Clover leaves={r.lives} size={tight ? 26 : Math.min(44, w * 0.6)} />

@@ -40,7 +40,7 @@ import {
   setSoundEnabled,
 } from '../src/sound';
 import { HomeView } from '../src/far/HomeView';
-import { birdOf } from '../src/far/art';
+import { visorOf } from '../src/far/art';
 import { SettingsDrawer } from '../src/far/SettingsPanel';
 import { buildWebUrl, shareOrCopyText } from '../src/web-share';
 
@@ -326,7 +326,7 @@ export default function HomeDeskScreen() {
           creatingCircle={creatingCircle}
           onHostCircle={() => void handleHostCircle()}
           onOpenSettings={() => (Platform.OS === 'web' ? router.push('/settings') : setActiveDrawer('settings'))}
-          avatar={birdOf(profile?.mascot)}
+          avatar={visorOf(profile?.mascot)}
           onStartSoloBot={(bot, playType = 'duel') => {
             if (playType === 'duel') {
               router.push({

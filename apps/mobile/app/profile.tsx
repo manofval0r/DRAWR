@@ -1,7 +1,7 @@
 import { Page, H, Note, Line, Stats, Bar, CatLine } from '../src/far/Page';
 import { Btn } from '../src/far/ui';
 import { CAT_LABEL } from '../src/far/tokens';
-import { Head, birdOf } from '../src/far/art';
+import { Head, visorOf } from '../src/far/art';
 import { Who } from '../src/far/SettingsPanel';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -77,7 +77,7 @@ export default function StudentDossierScreen() {
   }), [history]);
   const nm = profile?.username ?? '';
   return (
-    <Page marks={best} art={<Head i={birdOf(profile?.mascot)} size={60} />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
+    <Page marks={best} art={<Head i={visorOf(profile?.mascot)} size={60} />} title={nm || 'Your profile'} sub={`${vpProg.currentRank.label}, rating ${vp}${vpProg.nextRank ? `. ${vpProg.pointsToNext} to ${vpProg.nextRank.label}` : ''}`} onBack={navigateBack}
       foot={<><Btn grow tone="soft" label="Leaderboard" onPress={() => router.push('/daily-leaderboard' as Href)} /><Btn grow label="Share" onPress={() => void shareCard()} /></>}>
       <Who onSaved={setProfile} />
       <Bar value={vpProg.ratio} label={`${vpProg.currentRank.label}, ${vp}`} end={vpProg.nextRank ? `${vpProg.nextRank.label}, ${vpProg.nextRank.minVp}` : 'Top rank'} />

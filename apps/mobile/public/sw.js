@@ -1,4 +1,4 @@
-const CACHE_NAME = 'waywarrd-offline-v2';
+const CACHE_NAME = 'waywarrd-offline-v3';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {

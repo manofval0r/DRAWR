@@ -5,7 +5,7 @@ import type { CategoryId, PlayerSeat } from '@deepcut/shared';
 import { haptic } from '../haptics';
 import { QrCodeSvg } from '../components/QrCodeSvg';
 import type { CircleViewProps } from './props';
-import { castBirds } from './birds';
+import { seatVisors } from './visors';
 import { Clover, Glyph, Head, Mark, Portrait } from './art';
 import { Choice } from './HomeView';
 import { Climb } from './Climb';
@@ -18,9 +18,9 @@ import { Btn, IconBtn, Item, Row, Scroll, Sheet, T } from './ui';
 
 /** The same character for the same player on every phone. Your pick is yours unless someone who joined earlier has it; then you get the next free one. */
 export function seatsFor(display: PlayerSeat[], active: string, me?: string, bonus: string[] = []): Rival[] {
-  const bird = castBirds([...display].sort((a, b) => a.joinedAt - b.joinedAt || a.playerId.localeCompare(b.playerId)));
+  const cast = seatVisors([...display].sort((a, b) => a.joinedAt - b.joinedAt || a.playerId.localeCompare(b.playerId)));
   const rank = [...display].sort((a, b) => b.points - a.points || a.joinedAt - b.joinedAt).map((s) => s.playerId);
-  return display.map((s) => ({ place: rank.indexOf(s.playerId) + 1, typing: s.liveTyping || undefined, bonus: bonus.includes(s.playerId), id: s.playerId, name: s.username, i: bird.get(s.playerId)!, lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
+  return display.map((s) => ({ place: rank.indexOf(s.playerId) + 1, typing: s.liveTyping || undefined, bonus: bonus.includes(s.playerId), id: s.playerId, name: s.username, i: cast.get(s.playerId)!, lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
 }
 
 export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {

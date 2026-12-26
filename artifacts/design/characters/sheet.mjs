@@ -1,0 +1,10 @@
+// from the repo root: apps/server/node_modules/.bin/tsx artifacts/design/characters/sheet.mjs <out.png>: the ten Visors the app uses, in every state and size
+import { createRequire } from 'node:module';
+import { VISORS } from '../../../apps/mobile/src/far/visors.ts';
+const p = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`;
+export const visor = (v, m = 'calm') => { const out = m === 'out'; return `${v.body.map(([d, f]) => p(d, f)).join('')}${out ? p(v.slit, '#10131F') : `${m === 'flare' ? p(v.slit, v.light, `stroke="${v.light}" stroke-width="5" stroke-opacity=".35" stroke-linejoin="round"`) : ''}${p(v.slit, v.light, m === 'dim' ? 'fill-opacity=".45"' : '')}${m === 'flare' ? p(v.slit, '#fff', 'fill-opacity=".55"') : ''}`}${(v.over ?? []).map(([d, f]) => p(d, f)).join('')}`; };
+export const pic = (v, size, m, flip) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -6 102 102" width="${size}" height="${size}" style="${flip ? 'transform:scaleX(-1);' : ''}${m === 'out' ? 'filter:grayscale(1) opacity(.55)' : ''}">${visor(v, m)}</svg>`;
+if (process.argv[1].endsWith('sheet.mjs')) {
+  const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch(), g = await b.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 1.5 }), row = (bg, s, m) => `<div style="background:${bg};padding:14px 14px 0;display:flex;gap:10px;align-items:flex-end;border-radius:18px;margin-top:12px">${VISORS.map((v, i) => pic(v, s, m, i % 2)).join('')}</div>`;
+  await g.setContent(`<body style="margin:20px;font:600 17px sans-serif">${row('#A5DAF7', 114)}<div style="display:flex;gap:10px;padding:4px 14px">${VISORS.map((v) => `<span style="width:114px;text-align:center">${v.name}<br><i style="display:inline-block;width:60px;height:14px;background:${v.color}"></i></span>`).join('')}</div>${row('#FFD43A', 114, 'flare')}${row('#E7EBF3', 74, 'dim')}${row('#E7EBF3', 74, 'out')}${row('#fff', 42)}${row('#fff', 28)}</body>`); await g.screenshot({ path: process.argv[2], fullPage: true }); await b.close();
+}

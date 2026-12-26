@@ -9,19 +9,19 @@ import { loadGuestProfile, saveGuestProfile, type GuestProfile } from '../profil
 import { checkServerHealth } from '../server-client';
 import { PRODUCTION_EDGE_HOST, detectLiveLanServerHost, loadSettings, saveSettings, type AppSettings, type BgmTrackId } from '../settings';
 import { playSound, setBgmEnabled, setBgmTrack, setSoundEnabled, startBgm, stopBgm } from '../sound';
-import { Portrait, birdOf } from './art';
-import { BIRDS } from './birds';
+import { Portrait, visorOf } from './art';
+import { VISORS } from './visors';
 import { Choice, Field } from './HomeView';
 import { H } from './Page';
 import { C, F } from './tokens';
 import { Btn, Row, Sheet, T, Tap, Toggle, useScreen } from './ui';
 
-/** Pick a character. Eight, in two rows; the owl and the cardinal belong to the bots. */
-export function BirdPicker({ value, onPick }: { value: number; onPick: (i: number) => void }) {
+/** Pick a character. Eight, in two rows; the knight and the trickster belong to the bots. */
+export function VisorPicker({ value, onPick }: { value: number; onPick: (i: number) => void }) {
   const [w, setW] = useState(0), size = Math.min(96, Math.floor((w - 24) / 4));
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Your character" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 2 * 48 + 8 }}>
-      {w ? BIRDS.map((b, i) => BOT_MASCOTS.includes(b.id) ? null : <Tap key={b.id} accessibilityRole="radio" accessibilityLabel={b.name} accessibilityState={{ checked: i === value }} onPress={() => onPick(i)} style={{ width: size }}><Portrait i={i} size={size} on={i === value} /></Tap>) : null}
+      {w ? VISORS.map((b, i) => BOT_MASCOTS.includes(b.id) ? null : <Tap key={b.id} accessibilityRole="radio" accessibilityLabel={b.name} accessibilityState={{ checked: i === value }} onPress={() => onPick(i)} style={{ width: size }}><Portrait i={i} size={size} on={i === value} /></Tap>) : null}
     </View>
   );
 }
@@ -41,8 +41,8 @@ export function Who({ onSaved }: { onSaved?: (p: GuestProfile) => void }) {
   if (!me) return null;
   return (
     <View style={{ gap: 12 }}>
-      <BirdPicker value={birdOf(me.mascot)} onPick={(i) => void save({ mascot: MASCOTS[i]! })} />
-      <T s={15 * fs} c={C.inkSoft}>Friends see your {BIRDS[birdOf(me.mascot)]!.name.toLowerCase()} in every room. If someone who joined first has it too, you get the next free one.</T>
+      <VisorPicker value={visorOf(me.mascot)} onPick={(i) => void save({ mascot: MASCOTS[i]! })} />
+      <T s={15 * fs} c={C.inkSoft}>Friends see your {VISORS[visorOf(me.mascot)]!.name.toLowerCase()} in every room. If someone who joined first has it too, you get the next free one.</T>
       <T s={16 * fs} f={F.bold}>{saved ? 'Name saved' : 'Name'}</T>
       <Field value={name} onChangeText={(t) => { setName(t); setSaved(false); }} onBlur={() => void commit()} onSubmitEditing={() => void commit()} maxLength={16} placeholder="Your name" accessibilityLabel="Your name" />
     </View>

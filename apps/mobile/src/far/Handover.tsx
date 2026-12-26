@@ -5,7 +5,8 @@ import { Head } from './art';
 import { fitText } from './layout';
 import { RAYS } from './Climb';
 import type { Rival } from './Rival';
-import { C, PLAYER_COLORS } from './tokens';
+import { VISORS } from './visors';
+import { C } from './tokens';
 import { T } from './ui';
 
 export const HANDOVER_MS = 820;
@@ -19,7 +20,7 @@ export function Handover({ who, W, H, onDone }: { who: Rival; W: number; H: numb
   }, [v]);
   const dir = who.me ? 1 : -1, cut = Math.min(150, H * 0.28), P = W + cut * 2 + 90, stack = W < H * 1.25, size = stack ? Math.min(W * 0.86, H * 0.56) : Math.min(H * 0.86, W * 0.5, 560), text = fitText(who.me ? 'Your turn' : who.name, stack ? W - 36 : Math.max(120, W - size - 60), H * (stack ? 0.36 : 0.6), stack ? W * 0.3 : Math.min(230, W * 0.2), 2);
   const rays = stack ? W / 2 : H; // a phone shows the whole star, so no spoke is cut by the edge
-  const color = PLAYER_COLORS[who.i % 10]!, bar = (from: number, to: number) => `${from + cut},0 ${to + cut},0 ${to},${H} ${from},${H}`;
+  const color = VISORS[who.i % 10]!.color, bar = (from: number, to: number) => `${from + cut},0 ${to + cut},0 ${to},${H} ${from},${H}`;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden' }}>
       <Animated.View style={{ position: 'absolute', top: 0, left: (W - P) / 2, width: P, height: H, transform: [{ translateX: v.interpolate({ inputRange: [0, 1, 1.12, 2], outputRange: [-dir * P, 0, dir * W * 0.03, dir * P] }) }] }}>
@@ -27,7 +28,7 @@ export function Handover({ who, W, H, onDone }: { who: Rival; W: number; H: numb
         <View style={{ position: 'absolute', left: (P - W) / 2, width: W, top: 0, bottom: 0, overflow: 'hidden', flexDirection: stack ? 'column' : dir > 0 ? 'row' : 'row-reverse', alignItems: 'center', justifyContent: stack ? 'space-between' : 'center', gap: 14 }}>
           <Svg width={rays * 2} height={rays * 2} viewBox="0 0 100 100" style={{ position: 'absolute', left: (stack ? W / 2 : dir > 0 ? W * 0.72 : W * 0.28) - rays, top: H - size / 2 - rays }}><Polygon points={RAYS} fill="#FFFFFF" fillOpacity={0.45} /></Svg>
           <View style={{ position: 'relative', paddingTop: stack ? H * 0.12 : 0, alignItems: stack ? 'center' : dir > 0 ? 'flex-end' : 'flex-start' }}>{text.lines.map((l) => <T key={l} s={text.size} lh={text.lineHeight} f={text.font}>{l}</T>)}</View>
-          <View style={{ position: 'relative', alignSelf: stack ? 'center' : 'flex-end' }}><Head i={who.i} size={size} look={dir} /></View>
+          <View style={{ position: 'relative', alignSelf: stack ? 'center' : 'flex-end' }}><Head i={who.i} size={size} look={dir} mood="happy" /></View>
         </View>
       </Animated.View>
     </View>
