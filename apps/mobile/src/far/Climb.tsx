@@ -21,8 +21,9 @@ function Column({ r, w, h, head, gap, delay, crown, badge }: { r: Rival; w: numb
       </View>
       <View style={{ width: w - 6, height: 2000, backgroundColor: PLAYER_COLORS[r.i % 10], borderWidth: 3, borderColor: C.ink, borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', paddingTop: 6 }}>
         <T s={Math.min(w * 0.42, crown ? 60 : 48)} f={F.reg}>{r.points}</T>
-        <T s={line} lh={line + 4} f={F.bold} numberOfLines={1}>{clip(r.me ? 'You' : roomy ? r.name : r.name.split(/[ _-]/)[0]!, F.bold, line, w - 12)}</T>
+        {roomy ? <T s={line} lh={line + 4} f={F.bold} numberOfLines={1}>{clip(r.me ? 'You' : r.name, F.bold, line, w - 12)}</T> : null}
         <Clover leaves={r.lives} size={Math.min(44, w * 0.6)} />
+        {roomy ? null : <View style={{ width: 80, height: 80, alignItems: 'center', justifyContent: 'center' }}><T s={16} f={F.bold} numberOfLines={1} style={{ width: 78, transform: [{ rotate: '90deg' }] }}>{clip(r.me ? 'You' : r.name, F.bold, 16, 76)}</T></View>}
         {roomy && gap > 0 ? <T s={15} lh={19} f={F.bold}>{gap} behind</T> : null}
         {roomy && badge ? <View style={{ backgroundColor: C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 6, marginTop: 4 }}><T s={14} lh={18} f={F.bold} style={{ textAlign: 'center' }}>{badge}</T></View> : null}
       </View>
@@ -37,7 +38,7 @@ export function Climb({ W, H, seats, title, sub, badges, crown = true }: { W: nu
   const order: Rival[] = []; ranked.forEach((r, i) => (i % 2 ? order.unshift(r) : order.push(r)));
   const w = Math.min(W > 900 ? 190 : 124, (W - 12) / n), head = Math.min(w * 0.92, H * 0.24, 150), side = title && W > H * 1.6 && H < 430;
   const fit = title ? fitText(title, side ? W * 0.42 : W - 40, H * (side ? 0.34 : 0.17), side ? 48 : Math.min(130, W * 0.17), 2) : null, area = side ? W * 0.55 : W, cw = Math.min(w, (area - 12) / n), hd = Math.min(head, cw * 0.95), headH = side ? 6 : (fit?.height ?? 0) + (sub ? 34 : 0) + 6;
-  const base = Math.min(126, H * 0.3), room = Math.max(10, H - headH - hd * (crown ? 1.4 : 1.05) - base), max = Math.max(1, top?.points ?? 1), x0 = (side ? W - area : 0) + (area - cw * n) / 2;
+  const base = Math.min(cw < 74 ? 150 : 126, H * 0.34), room = Math.max(10, H - headH - hd * (crown ? 1.4 : 1.05) - base), max = Math.max(1, top?.points ?? 1), x0 = (side ? W - area : 0) + (area - cw * n) / 2;
   return (
     <View style={{ width: W, height: H, overflow: 'hidden' }}>
       {crown && top ? <Svg width={H * 1.6} height={H * 1.6} viewBox="0 0 100 100" style={{ position: 'absolute', left: x0 + cw * (order.indexOf(top) + 0.5) - H * 0.8, top: headH + hd * 0.7 - H * 0.8 }}><Polygon points={RAYS} fill="#FFFFFF" fillOpacity={0.35} /></Svg> : null}

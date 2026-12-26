@@ -38,13 +38,13 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
 
 function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => void }; seats: Rival[] }) {
   const panel = usePanel(), { fs, kind } = panel, t = panel.side, practice = p.code === 'DESK', [sheet, setSheet] = useState<'qr' | 'who' | null>(null), [topics, setTopics] = useState(false);
-  const n = seats.length, can = p.isHost && n >= 2, h = 26 + 10 + 3 + panel.base + 112;
+  const n = seats.length, can = p.isHost && n >= 2, h = 26 + 10 + 3 + panel.base + 104 * Math.min(1.25, fs) + 8;
   const all = () => p.onSetCategories(p.categories.length === CAT_ORDER.length ? p.categories.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   if (topics) return <Pick picked={p.categories} onToggle={p.onToggleCategory} onAll={all} onBack={() => setTopics(false)}><Btn grow fs={fs} label="Back to the room" onPress={() => setTopics(false)} /></Pick>;
   const head = (i: number) => <Head i={i} size={84} look={0.7} up />, shown = CAT_ORDER.filter((c) => p.categories.includes(c));
   const invite = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label={p.copiedLink ? 'Invite copied' : 'Send invite'} art={head(5)} onPress={p.onShareInvite} />, qr = practice ? null : <Btn grow tall={t} fs={fs} tone="soft" label="Show QR code" art={head(6)} onPress={() => setSheet('qr')} />;
   const bot = <Btn grow tall={t} fs={fs} tone="soft" label={n >= 10 ? 'Room is full' : 'Add a bot'} disabled={n >= 10 || !p.isHost} art={head(7)} onPress={p.onAddSeat} />;
-  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 4).map((s) => <Head key={s.id} i={s.i} size={46} up />)} onPress={p.onHostStart} />;
+  const start = <Btn grow tall={t} fs={fs} label={can ? `Start with ${n}` : p.isHost ? 'Waiting for one more' : 'Waiting for the host'} disabled={!can} art={seats.slice(0, 3).map((s) => <Head key={s.id} i={s.i} size={42} up />)} onPress={p.onHostStart} />;
   return (
     <>
       <Stage plain side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={120} seats={seats} ghosts={!practice}

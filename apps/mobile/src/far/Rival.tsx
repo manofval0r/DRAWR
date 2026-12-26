@@ -48,7 +48,7 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
     </View>
   );
   const head = <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -s.hero * 0.1] }) }] }}><Head i={r.i} size={s.hero} look={mine ? 0.9 : -0.9} up={r.active} out={r.lives < 1} mood={happy ? 'happy' : worried ? 'worried' : 'calm'} /></Animated.View>;
-  const bubble = r.typing ? <Bubble text={r.typing} max={wide ? s.wing + 60 : short ? 200 : (s.FW - s.il - s.ir) / 2 - 14} right={!mine} /> : null;
+  const bubble = r.typing && !(mine && !wide && !short && s.row < 60) ? <Bubble text={r.typing} max={wide ? s.wing + 60 : short ? 200 : (s.FW - s.il - s.ir) / 2 - 14} right={!mine} /> : null;
   const label = `${mine ? 'You' : r.name}: ${PLACE[r.place - 1]}, ${r.points} points, ${r.lives} leaves${r.active ? ', up now' : ''}`;
   if (wide) return <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, bottom: s.H - s.oy - s.hero * 0.06, alignItems: mine ? 'flex-start' : 'flex-end', gap: 6 }}>{facts}{bubble}{head}</View>;
   return (
@@ -67,7 +67,7 @@ export function Others({ list, w, column, fg }: { list: Rival[]; w: number; colu
     <View style={{ width: w, flexDirection: column ? 'column' : 'row', justifyContent: 'center', gap: column ? 6 : 0 }}>
       {shown.map((r) => column ? (
         <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4 }}>
-          <T s={16} f={F.reg} style={{ width: 20 }}>{r.place}</T><Head i={r.i} size={38} look={-0.6} out={r.lives < 1} /><T s={16} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.name}</T><Clover leaves={r.lives} size={24} /><T s={20} f={F.reg}>{r.points}</T></View>
+          <T s={16} f={F.reg} style={{ width: 28 }}>{r.place}</T><Head i={r.i} size={38} look={-0.6} out={r.lives < 1} /><T s={16} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.name}</T><Clover leaves={r.lives} size={24} /><T s={20} f={F.reg}>{r.points}</T></View>
       ) : (
         <View key={r.id} accessible accessibilityLabel={`${r.name}: ${r.points} points, ${r.lives} leaves`} style={{ width: each, alignItems: 'center' }}><Head i={r.i} size={26} out={r.lives < 1} /><View style={{ flexDirection: 'row', alignItems: 'center' }}><Clover leaves={r.lives} size={16} /><T s={13} lh={16} f={F.bold} c={fg}>{r.points}</T></View></View>
       ))}

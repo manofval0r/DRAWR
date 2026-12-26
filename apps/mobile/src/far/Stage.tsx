@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import type { CategoryId, RarityTier } from '@deepcut/shared';
@@ -6,7 +6,7 @@ import { Head, Mark, glyphGroup } from './art';
 import { Dial } from './Dial';
 import { Others, RivalSide, type Rival } from './Rival';
 import { clip, computeSky, dialAt, placeMarks, type Placed, type Sky, type SkyMark } from './layout';
-import { C, F, TIERS } from './tokens';
+import { C, CAT_COLOR, CAT_ORDER, F, TIERS } from './tokens';
 import { T, useReducedMotion, useScreen } from './ui';
 
 const native = Platform.OS !== 'web';
@@ -28,14 +28,24 @@ export interface StageProps {
   headroom?: number; dock: React.ReactNode; dockH: number; side?: boolean; panel?: number; top: React.ReactNode; over?: React.ReactNode;
 }
 
-/** The sky splits into one slice per picked topic. */
+/** The sky splits into one slice per picked topic, each in that topic's own colour. Slices open and close like a fan. */
 function Slices({ s, cats }: { s: Sky; cats: CategoryId[] }) {
-  const n = cats.length, R = Math.hypot(s.W, s.H), fills = [C.sun, C.sunSpent, C.sky, '#7BE0B0'], r = (s.ry0 + (s.oy - s.topB)) / 2 + 4;
-  const rx = Math.min(s.FW / 2 - 34, r * 1.35), size = Math.min(s.kind === 'wide' ? 150 : 66, ((Math.PI * r) / Math.max(1, n)) * 0.82, (s.oy - s.topB - s.ry0) * 0.8);
-  return <>{cats.map((c, i) => {
-    const a = Math.PI * (1 - i / n), b = Math.PI * (1 - (i + 1) / n), m = (a + b) / 2, p = (t: number) => `${s.ox + R * Math.cos(t)} ${s.oy - R * Math.sin(t)}`;
-    const x = s.ox + rx * Math.cos(m), y = Math.min(s.oy - Math.max(r * Math.sin(m), size * 0.8), s.oy - s.ry0 * Math.sqrt(Math.max(0, 1 - ((rx * Math.cos(m)) / s.rx0) ** 2)) - size * 0.55);
-    return <G key={c}><Path d={`M${s.ox} ${s.oy}L${p(a)}L${p(m)}L${p(b)}z`} fill={fills[i === n - 1 && n % 4 === 1 && n > 1 ? 1 : i % 4]} stroke={C.ink} strokeWidth={3} />{size > 15 ? glyphGroup(c, `translate(${x - size / 2} ${y - size / 2}) scale(${size / 42})`) : null}</G>;
+  const still = useReducedMotion(), share = useRef<Partial<Record<CategoryId, number>>>(Object.fromEntries(cats.map((c) => [c, 1]))), [, tick] = useReducer((n: number) => n + 1, 0), key = cats.join();
+  useEffect(() => {
+    let raf = 0; const want = new Set(cats);
+    const step = () => {
+      let busy = false;
+      for (const c of CAT_ORDER) { const now = share.current[c] ?? 0, to = want.has(c) ? 1 : 0, next = still || Math.abs(to - now) < 0.01 ? to : now + (to - now) * 0.17; if (next !== now) { share.current[c] = next; busy = true; } }
+      tick(); if (busy) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
+  }, [key, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = CAT_ORDER.filter((c) => (share.current[c] ?? 0) > 0), sum = shown.reduce((n, c) => n + share.current[c]!, 0) || 1, R = Math.hypot(s.W, s.H), r = (s.ry0 + (s.oy - s.topB)) / 2 + 4, rx = Math.min(s.FW / 2 - 34, r * 1.35);
+  let at = 0;
+  return <>{shown.map((c) => {
+    const part = share.current[c]! / sum, a = Math.PI * (1 - at), b = Math.PI * (1 - at - part), m = (a + b) / 2, p = (t: number) => `${s.ox + R * Math.cos(t)} ${s.oy - R * Math.sin(t)}`; at += part;
+    const size = Math.min(s.kind === 'wide' ? 170 : 74, Math.PI * r * part * 0.82, (s.oy - s.topB - s.ry0) * 0.8), x = s.ox + rx * Math.cos(m), y = Math.min(s.oy - Math.max(r * Math.sin(m), size * 0.8), s.oy - s.ry0 * Math.sqrt(Math.max(0, 1 - ((rx * Math.cos(m)) / s.rx0) ** 2)) - size * 0.55);
+    return <G key={c}><Path d={`M${s.ox} ${s.oy}L${p(a)}L${p(m)}L${p(b)}z`} fill={CAT_COLOR[c]} stroke={C.ink} strokeWidth={3} strokeLinejoin="round" />{size > 15 ? glyphGroup(c, `translate(${x - size / 2} ${y - size / 2}) scale(${size / 42})`) : null}</G>;
   })}</>;
 }
 
@@ -55,7 +65,7 @@ const Labels = React.memo(function Labels({ items, dark, only }: { items: Placed
   ))}</>;
 });
 
-function Player({ p, s, x, look, act }: { p: Seat; s: Sky; x: number; look: number; act: boolean }) {
+function Player({ p, s, x, up, look, act }: { p: Seat; up: number; s: Sky; x: number; look: number; act: boolean }) {
   const hop = useRef(new Animated.Value(0)).current, still = useReducedMotion(), size = act ? Math.min(s.head * 1.12, s.slot) : s.head;
   useEffect(() => {
     if (!act || still) { hop.setValue(0); return; }
@@ -64,7 +74,7 @@ function Player({ p, s, x, look, act }: { p: Seat; s: Sky; x: number; look: numb
   }, [act, still, hop]);
   const first = s.slot >= 82 ? p.name : (p.name.split(/[ _-]/)[0] || p.name);
   return (
-    <View style={{ position: 'absolute', left: x - s.slot / 2, top: s.oy - size * 0.95, width: s.slot, alignItems: 'center' }}>
+    <View style={{ position: 'absolute', left: x - s.slot / 2, top: s.oy - up - size * 0.95, width: s.slot, alignItems: 'center' }}>
       <Animated.View style={{ transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.16] }) }] }}><Head i={p.i} size={size} look={look} up={act} out={p.lives < 1} /></Animated.View>
       <T s={s.slot < 82 ? 13 : 14} lh={18} f={act ? F.bold : F.body} style={{ position: 'absolute', top: size * 0.95 + 4 }} numberOfLines={1}>{clip(p.me ? 'You' : first, act ? F.bold : F.body, s.slot < 82 ? 13 : 14, s.slot + (s.slot < 82 ? 2 : -4))}</T>
     </View>
@@ -73,7 +83,8 @@ function Player({ p, s, x, look, act }: { p: Seat; s: Sky; x: number; look: numb
 
 export function useSky(p: StageProps) {
   const { W, H, insets, fs, kind } = useScreen(), n = p.seats?.length ?? 0, crowd = p.hideCrowd ? 0 : n, clock = Boolean(p.clock);
-  return useMemo(() => computeSky({ W, H, insets, fs, side: Boolean(p.side), panel: p.panel ?? 0, dock: p.dockH, title: p.title, max: p.max ?? 84, share: p.share ?? 0.72, before: p.beforeH ?? 0, after: p.afterH ?? 0, crowd, crowdSlots: p.ghosts && crowd ? 10 : crowd, sun: clock, headroom: p.headroom, duel: Boolean(p.duel) }),
+  const rows = p.ghosts && kind !== 'wide' ? 2 : 1;
+  return useMemo(() => computeSky({ W, H, insets, fs, side: Boolean(p.side), panel: p.panel ?? 0, dock: p.dockH, title: p.title, max: p.max ?? 84, share: p.share ?? 0.72, before: p.beforeH ?? 0, after: p.afterH ?? 0, crowd, crowdSlots: p.ghosts && crowd ? (rows === 2 ? 5 : 10) : crowd, crowdRows: rows, sun: clock, headroom: p.headroom, duel: Boolean(p.duel) }),
     [W, H, insets.top, insets.left, insets.right, insets.bottom, fs, kind, p.side, p.panel, p.dockH, p.title, p.max, p.share, p.beforeH, p.afterH, crowd, p.ghosts, clock, p.headroom, Boolean(p.duel)]);
 }
 
@@ -94,7 +105,7 @@ export function Stage(p: StageProps) {
   const heat = clock ? Math.min(1, Math.max(0, (clock.f - 0.4) / 0.6)) : 0;
   let sweep = '';
   if (clock && !p.flash) { const an = Math.PI * (1 - Math.min(1, Math.max(0, clock.f))), R = s.W + s.H, hx = s.ox + R * Math.cos(an), hy = s.oy - R * Math.sin(an); sweep = `M${s.ox} ${s.oy}L${-R} ${s.oy}L${-R} ${-R}L${Math.max(hx, -R)} ${-R}L${hx} ${hy}z`; }
-  const seats = p.hideCrowd ? [] : p.seats ?? [], slots = p.ghosts ? 10 : seats.length, x0 = s.ox - (s.slot * slots) / 2, act = seats.findIndex((q) => q.active);
+  const seats = p.hideCrowd ? [] : p.seats ?? [], per = p.ghosts && s.kind !== 'wide' ? 5 : 10, slots = p.ghosts ? per : seats.length, up = (i: number) => Math.floor(i / per) * (s.head + 24), x0 = s.ox - (s.slot * slots) / 2, act = seats.findIndex((q) => q.active);
   return (
     <View style={{ flex: 1, backgroundColor: old.current, overflow: 'hidden' }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', width: D, height: D, borderRadius: D / 2, left: s.ox - D / 2, top: s.oy - D / 2, backgroundColor: ground, transform: [{ scale: flood }] }} />
@@ -119,8 +130,8 @@ export function Stage(p: StageProps) {
       {hot && clock?.last ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: s.oy, borderWidth: 5, borderBottomWidth: 0, borderColor: C.alarm }} /> : null}
       {p.dock}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
-        {p.ghosts ? Array.from({ length: 10 - seats.length }, (_, k) => <View key={k} style={{ position: 'absolute', left: x0 + s.slot * (seats.length + k + 0.5) - s.head / 2, top: s.oy - s.head * 0.95 }}><Head i={seats.length + k} size={s.head} ghost /></View>) : null}
-        {seats.map((q, i) => <Player key={q.id} p={q} s={s} x={x0 + s.slot * (i + 0.5)} act={i === act && q.lives > 0} look={act < 0 ? 0 : Math.sign(act - i)} />)}
+        {p.ghosts ? Array.from({ length: 10 - seats.length }, (_, k) => <View key={k} style={{ position: 'absolute', left: x0 + s.slot * (((seats.length + k) % per) + 0.5) - s.head / 2, top: s.oy - up(seats.length + k) - s.head * 0.95 }}><Head i={seats.length + k} size={s.head} ghost /></View>) : null}
+        {seats.map((q, i) => <Player key={q.id} p={q} s={s} up={p.ghosts ? up(i) : 0} x={x0 + s.slot * ((p.ghosts ? i % per : i) + 0.5)} act={i === act && q.lives > 0} look={act < 0 ? 0 : Math.sign(act - i)} />)}
       </View>
       {clock && s.dial ? <View pointerEvents="none" style={{ position: 'absolute', left: dialAt(s)[0] - s.dial / 2, top: dialAt(s)[1] - s.dial / 2 }}><Dial size={s.dial} f={clock.f} secs={clock.secs} beat={clock.beat} mine={Boolean(hot)} /></View> : null}
       {p.duel?.me ? <RivalSide r={p.duel.me} s={s} dark={dark} worried={clock?.last && hot} /> : null}

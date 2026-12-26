@@ -63,7 +63,7 @@ export function PlayView(p: PlayProps) {
 
   /* On-screen keys on every phone and on native tablets; a laptop brings its own. */
   const system = Boolean(p.systemKeyboard) && kind !== 'short', lift = system && p.mine ? p.keyboardInset ?? 0 : 0;
-  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', tiny = kind === 'tall' && H - insets.top - insets.bottom < 640,  inputH = split ? 52 : Math.round(56 * (fs > 1 ? 1.08 : 1));
+  const keys = p.mine && !system && !(kind === 'wide' && Platform.OS === 'web'), split = keys && kind === 'short', tiny = kind === 'tall' && H - insets.top - insets.bottom < 640,  inputH = split ? 52 : Math.round(kind === 'wide' ? 65 : 56 * (fs > 1 ? 1.08 : 1));
   const input = useRef<React.ComponentRef<typeof TextInput>>(null), can = p.draft.trim().length > 0 && !p.busy;
   useEffect(() => { if (p.mine && !sheet) input.current?.focus(); }, [p.mine, sheet, p.prompt]);
   /* Two quick taps can land before a redraw, so keys build on the latest text, not the drawn one. */
@@ -87,7 +87,7 @@ export function PlayView(p: PlayProps) {
 
   const pad = kind === 'wide' ? 24 : 10, base = Math.max(insets.bottom, 10), col = { width: '100%' as const, maxWidth: 760, alignSelf: 'center' as const };
   const showReact = !p.mine && Boolean(p.onReact);
-  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : 8 + (p.mine ? (sayOn ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 : 0) + (lift ? 10 + lift : base);
+  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : 8 + (p.mine ? (sayOn ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 * Math.min(1.25, fs) : 0) + (lift ? 10 + lift : base);
   const dock = (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: dockH, paddingTop: split ? 6 : 8, paddingBottom: split ? Math.max(insets.bottom, 6) : lift ? 10 + lift : base, paddingLeft: Math.max(insets.left, split ? 6 : pad), paddingRight: Math.max(insets.right, split ? 6 : pad), backgroundColor: hotLast ? C.hotDock : C.paper, borderTopWidth: 3, borderColor: C.ink, gap: 10 }}>
       {split ? <Keys split hot={hotLast} onKey={onKey} half={Math.max(215, Math.min(270, (W - Math.max(insets.left, 6) - Math.max(insets.right, 6) - 210) / 2))} mid={(space) => <>{field}{send}{space}</>} />
@@ -104,7 +104,7 @@ export function PlayView(p: PlayProps) {
   const top = (
     <View style={{ position: 'absolute', top: insets.top + (kind === 'wide' ? 12 : 2), left: insets.left + pad, right: insets.right + pad, height: 48, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <IconBtn name="back" color={fg} label="Leave or skip" onPress={() => setSheet('leave')} />
-      <Tap onPress={() => setSheet('board')} accessibilityLabel={`${p.title}. ${race}. Open standings`} style={{ flex: 1, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+      <Tap onPress={() => setSheet('board')} accessibilityLabel={`${p.title}. ${race}. Open standings`} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
         {kind === 'short' && others.length ? <Others list={others} w={W - insets.left - insets.right - 240} fg={fg} /> : <><T s={(kind === 'wide' ? 24 : 18) * Math.min(fs, 1.15)} lh={kind === 'wide' ? 28 : 21} f={F.reg} c={fg} numberOfLines={1}>{p.title}</T><T s={kind === 'wide' ? 18 : 14} lh={kind === 'wide' ? 22 : 17} f={F.bold} c={fg} numberOfLines={1}>{foe ? race : p.sub}</T></>}
       </Tap>
       <Tap onPress={() => setSheet('taken')} accessibilityLabel={`${p.marks.length} answers taken. Open the list`} style={{ height: 48, minWidth: 52, paddingHorizontal: 10, borderRadius: 24, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' }}><T s={17} lh={19} f={F.reg}>{p.marks.length}</T><T s={13} lh={15} f={F.bold}>taken</T></Tap>
