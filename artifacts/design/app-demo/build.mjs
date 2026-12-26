@@ -18,4 +18,4 @@ await build({
 for (const f of fs.readdirSync(path.join(mobile, 'assets/fonts'))) fs.copyFileSync(path.join(mobile, 'assets/fonts', f), path.join(here, 'dist', f));
 fs.copyFileSync(path.join(here, 'app.html'), path.join(here, 'dist/app.html')); fs.copyFileSync(path.join(here, 'index.html'), path.join(here, 'dist/index.html'));
 
-fs.copyFileSync(path.join(here, '../characters/directions.html'), path.join(here, 'dist/characters.html'));
+fs.copyFileSync(path.join(here, '../characters/round3.html'), path.join(here, 'dist/characters.html'));
