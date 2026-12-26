@@ -7,24 +7,26 @@ import type { CircleViewProps } from './props';
 import { Glyph, Head } from './art';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
 import { PlayView, Table } from './PlayView';
-import { Stage, type Seat } from './Stage';
+import type { Rival } from './Rival';
+import { Stage } from './Stage';
 import { C, CAT_ORDER, F } from './tokens';
 import { Btn, IconBtn, Row, Scroll, Sheet, T } from './ui';
 
 /** Same character for the same player on every phone: order of joining, not order on this screen. */
-export function seatsFor(display: PlayerSeat[], active: string, me?: string): Array<Seat & { points: number }> {
+export function seatsFor(display: PlayerSeat[], active: string, me?: string, bonus: string[] = []): Rival[] {
   const order = [...display].sort((a, b) => a.joinedAt - b.joinedAt || a.playerId.localeCompare(b.playerId)).map((s) => s.playerId);
-  return display.map((s) => ({ id: s.playerId, name: s.username, i: order.indexOf(s.playerId), lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
+  const rank = [...display].sort((a, b) => b.points - a.points || a.joinedAt - b.joinedAt).map((s) => s.playerId);
+  return display.map((s) => ({ place: rank.indexOf(s.playerId) + 1, typing: s.liveTyping || undefined, bonus: bonus.includes(s.playerId), id: s.playerId, name: s.username, i: order.indexOf(s.playerId), lives: s.leaves, points: s.points, active: s.playerId === active, me: s.playerId === me }));
 }
 
 export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {
-  const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId]);
-  const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: d.playerName, points: d.points })), [p.drawnHistory]);
+  const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId, p.bonusPlayerIds), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId, p.bonusPlayerIds]);
+  const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, by: d.playerName, points: d.points, i: seats.find((s) => s.name === d.playerName)?.i })), [p.drawnHistory, seats]);
   if (p.matchStatus === 'waiting') return <Lobby p={p} seats={seats} />;
   if (p.matchStatus === 'finished') return <Over p={p} seats={seats} />;
-  const mine = seats.find((s) => s.me), active = seats.find((s) => s.active), typing = p.displaySeats.find((s) => s.playerId === p.activePlayerId)?.liveTyping;
+  const mine = seats.find((s) => s.me), active = seats.find((s) => s.active);
   const alive = seats.filter((s) => s.lives > 0), at = alive.findIndex((s) => s.active), next = p.mode === 'sequence' ? alive[(at + 1) % Math.max(1, alive.length)] : undefined;
-  const status = p.wsReconnecting ? 'Reconnecting…' : p.isYourTurn || !typing ? (next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`) : 'Typing…';
+  const status = p.wsReconnecting ? 'Reconnecting…' : next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`;
   return (
     <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.isYourTurn ? 'Your turn' : active ? `${active.name} is up` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
@@ -33,7 +35,7 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
   );
 }
 
-function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => void }; seats: Array<Seat & { points: number }> }) {
+function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => void }; seats: Rival[] }) {
   const panel = usePanel(), { fs, kind } = panel, t = panel.side, practice = p.code === 'DESK', [sheet, setSheet] = useState<'qr' | 'who' | null>(null), [topics, setTopics] = useState(false);
   const n = seats.length, can = p.isHost && n >= 2, h = 26 + 10 + 3 + panel.base + 112;
   const all = () => p.onSetCategories(p.categories.length === CAT_ORDER.length ? p.categories.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
@@ -57,7 +59,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
   );
 }
 
-function Over({ p, seats }: { p: CircleViewProps; seats: Array<Seat & { points: number }> }) {
+function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
   const panel = usePanel(true), { fs } = panel, router = useRouter(), h = Math.round(panel.H * 0.58);
   const last = p.winners?.survivorWinnerId, best = p.winners?.rarityWinnerId, top = seats.find((s) => s.id === (best ?? last));
   const rows = [...seats].sort((a, b) => Number(b.id === top?.id) - Number(a.id === top?.id) || b.points - a.points).map((s) => ({ ...s, note: s.id === last && s.id === best ? 'Last one standing, most points' : s.id === last ? 'Last one standing' : s.id === best ? 'Most points' : undefined }));

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
-import Svg, { Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
-import type { CategoryId } from '@deepcut/shared';
+import Svg, { Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
+import type { CategoryId, RarityTier } from '@deepcut/shared';
 import { Head, Mark, glyphGroup } from './art';
-import { clip, computeSky, placeMarks, sunAt, type Placed, type Sky, type SkyMark } from './layout';
-import { C, F } from './tokens';
+import { Dial } from './Dial';
+import { Others, RivalSide, type Rival } from './Rival';
+import { clip, computeSky, dialAt, placeMarks, type Placed, type Sky, type SkyMark } from './layout';
+import { C, F, TIERS } from './tokens';
 import { T, useReducedMotion, useScreen } from './ui';
 
 const native = Platform.OS !== 'web';
@@ -15,6 +17,10 @@ export interface StageProps {
   seats?: Seat[]; ghosts?: boolean; hideCrowd?: boolean; marks?: SkyMark[]; slices?: CategoryId[];
   /** Turn clock: 0 to 1, with whole seconds left. */
   clock?: { f: number; secs: number; beat: number; last: boolean } | null;
+  /** The match, seen as opposing sides. Rivals beyond the one you face line up apart. */
+  duel?: { me?: Rival; foe?: Rival; others: Rival[] };
+  /** An answer just scored: the whole sky takes its colour and the ladder shows where it landed. */
+  flash?: RarityTier | null;
   /** A message is on screen, so the overflow count steps aside. */
   busy?: boolean;
   /** Hides the rarity guide where nothing is scored. */
@@ -33,6 +39,7 @@ function Slices({ s, cats }: { s: Sky; cats: CategoryId[] }) {
   })}</>;
 }
 
+const FLASH: Record<RarityTier, string> = { ...(Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, v.fill])) as Record<RarityTier, string>), common: '#DDE3F0', obscure: '#9DB9FF', drawn_once: C.ink };
 const Bands = React.memo(function Bands({ s, dark, cap }: { s: Sky; dark?: boolean; cap?: boolean }) {
   return <>{cap ? null : [4, 3, 2, 1, 0].map((i) => <Ellipse key={i} cx={s.ox} cy={s.oy} rx={s.rx0 + s.track * 0.9 + (i + 1) * s.stepx} ry={s.ry0 + s.track + (i + 1) * s.step} fill="#FFFFFF" fillOpacity={dark ? 0.05 : 0.17} />)}
     {s.track && !cap ? <Ellipse cx={s.ox} cy={s.oy} rx={s.rx0 + s.track * 0.9} ry={s.ry0 + s.track} fill="#FFFFFF" fillOpacity={dark ? 0.05 : 0.17} /> : null}
@@ -40,10 +47,10 @@ const Bands = React.memo(function Bands({ s, dark, cap }: { s: Sky; dark?: boole
     <Rect x={0} y={s.oy} width={s.W} height={s.H} fill="#FFFFFF" /><Rect x={0} y={s.oy - 1.5} width={s.FW} height={3} fill={C.ink} /></>;
 });
 
-const Labels = React.memo(function Labels({ items, dark }: { items: Placed[]; dark?: boolean }) {
+const Labels = React.memo(function Labels({ items, dark, only }: { items: Placed[]; dark?: boolean; only?: RarityTier | null }) {
   return <>{items.map((m) => (
-    <View key={m.id} style={{ position: 'absolute', left: m.x, top: m.y, width: m.w + 4, height: m.h, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Mark tier={m.tier} size={m.mark} inverse={dark} /><T s={m.px} f={F.bold} c={dark ? C.paper : C.ink} numberOfLines={1} style={{ flexShrink: 0 }}>{m.label}</T>
+    <View key={m.id} style={{ position: 'absolute', left: m.x, top: m.y, width: m.w + 4, height: m.h, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: only && only !== m.tier ? 0.4 : 1 }}>
+      {m.i != null ? <Head i={m.i} size={m.mark} /> : null}<Mark tier={m.tier} size={m.mark} inverse={dark} /><T s={m.px} f={F.bold} c={dark ? C.paper : C.ink} numberOfLines={1} style={{ flexShrink: 0 }}>{m.label}</T>
     </View>
   ))}</>;
 });
@@ -66,14 +73,14 @@ function Player({ p, s, x, look, act }: { p: Seat; s: Sky; x: number; look: numb
 
 export function useSky(p: StageProps) {
   const { W, H, insets, fs, kind } = useScreen(), n = p.seats?.length ?? 0, crowd = p.hideCrowd ? 0 : n, clock = Boolean(p.clock);
-  return useMemo(() => computeSky({ W, H, insets, fs, side: Boolean(p.side), panel: p.panel ?? 0, dock: p.dockH, title: p.title, max: p.max ?? 84, share: p.share ?? 0.72, before: p.beforeH ?? 0, after: p.afterH ?? 0, crowd, crowdSlots: p.ghosts && crowd ? 10 : crowd, sun: clock, headroom: p.headroom }),
-    [W, H, insets.top, insets.left, insets.right, insets.bottom, fs, kind, p.side, p.panel, p.dockH, p.title, p.max, p.share, p.beforeH, p.afterH, crowd, p.ghosts, clock, p.headroom]);
+  return useMemo(() => computeSky({ W, H, insets, fs, side: Boolean(p.side), panel: p.panel ?? 0, dock: p.dockH, title: p.title, max: p.max ?? 84, share: p.share ?? 0.72, before: p.beforeH ?? 0, after: p.afterH ?? 0, crowd, crowdSlots: p.ghosts && crowd ? 10 : crowd, sun: clock, headroom: p.headroom, duel: Boolean(p.duel) }),
+    [W, H, insets.top, insets.left, insets.right, insets.bottom, fs, kind, p.side, p.panel, p.dockH, p.title, p.max, p.share, p.beforeH, p.afterH, crowd, p.ghosts, clock, p.headroom, Boolean(p.duel)]);
 }
 
 export function Stage(p: StageProps) {
   const s = useSky(p), { hot, dark, clock } = p, still = useReducedMotion(), fg = dark ? C.paper : C.ink;
-  const ground = dark ? C.ink : hot ? C.sun : C.sky, spent = dark ? C.ink : hot ? C.sunSpent : C.skySpent;
-  const placed = useMemo(() => placeMarks(s, p.marks ?? []), [s, p.marks]);
+  const ground = dark ? C.ink : p.flash ? FLASH[p.flash] : hot ? C.sun : C.sky, spent = dark ? C.ink : hot ? C.sunSpent : C.skySpent;
+  const placed = useMemo(() => placeMarks(s, p.marks ?? [], !p.plain), [s, p.marks, p.plain]);
   /* the new colour floods out from the hill */
   const was = useRef(ground), flood = useRef(new Animated.Value(1)).current, old = useRef(ground);
   if (was.current !== ground) { old.current = was.current; was.current = ground; flood.setValue(still ? 1 : 0); }
@@ -85,13 +92,9 @@ export function Stage(p: StageProps) {
   }, [beat, still, pulse]);
   const scale = (k: number) => ({ transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, k] }) }] });
   const heat = clock ? Math.min(1, Math.max(0, (clock.f - 0.4) / 0.6)) : 0;
-  let sweep = '', sun: [number, number] | null = null, hand: [number, number] = [0, 0];
-  if (clock) {
-    sun = sunAt(s, clock.f); const an = Math.atan2(s.oy - sun[1], sun[0] - s.ox), R = s.W + s.H, hx = s.ox + R * Math.cos(an), hy = s.oy - R * Math.sin(an);
-    sweep = `M${s.ox} ${s.oy}L${-R} ${s.oy}L${-R} ${-R}L${Math.max(hx, -R)} ${-R}L${hx} ${hy}z`; hand = [sun[0] + Math.cos(an) * s.sunR * 1.3, sun[1] - Math.sin(an) * s.sunR * 1.3];
-  }
+  let sweep = '';
+  if (clock && !p.flash) { const an = Math.PI * (1 - Math.min(1, Math.max(0, clock.f))), R = s.W + s.H, hx = s.ox + R * Math.cos(an), hy = s.oy - R * Math.sin(an); sweep = `M${s.ox} ${s.oy}L${-R} ${s.oy}L${-R} ${-R}L${Math.max(hx, -R)} ${-R}L${hx} ${hy}z`; }
   const seats = p.hideCrowd ? [] : p.seats ?? [], slots = p.ghosts ? 10 : seats.length, x0 = s.ox - (s.slot * slots) / 2, act = seats.findIndex((q) => q.active);
-  const ghostH = Math.min(s.oy - s.topB - s.hh, 460);
   return (
     <View style={{ flex: 1, backgroundColor: old.current, overflow: 'hidden' }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', width: D, height: D, borderRadius: D / 2, left: s.ox - D / 2, top: s.oy - D / 2, backgroundColor: ground, transform: [{ scale: flood }] }} />
@@ -100,12 +103,10 @@ export function Stage(p: StageProps) {
           {sweep ? <Path d={sweep} fill={spent} /> : null}
           {p.slices?.length ? <Slices s={s} cats={p.slices} /> : null}
           <Bands s={s} dark={dark} cap={Boolean(p.slices)} />
-          {sun && !dark ? <Line x1={sun[0]} y1={sun[1]} x2={hand[0]} y2={hand[1]} stroke={C.ink} strokeWidth={3} /> : null}
         </Svg>
       </Animated.View>
-      {clock?.last ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, width: s.FW, top: s.topB, height: ghostH, alignItems: 'center', justifyContent: 'center', opacity: 0.13 }, scale(1.06)]}><T s={ghostH * 1.1} lh={ghostH * 1.1} f={F.wide}>{clock.secs}</T></Animated.View> : null}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s.FW, height: s.oy }}>
-        {p.slices || p.plain ? null : <Labels items={placed.guides} dark={dark} />}<Labels items={placed.marks} dark={dark} />
+        <Labels items={placed.guides} dark={dark} only={p.flash} /><Labels items={placed.marks} dark={dark} />
         {placed.more && !p.busy ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
       </View>
       <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: s.ox - s.hw / 2, width: s.hw, top: s.oy - s.hh, alignItems: 'center' }, clock?.last && scale(1.035)]}>
@@ -120,8 +121,11 @@ export function Stage(p: StageProps) {
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         {p.ghosts ? Array.from({ length: 10 - seats.length }, (_, k) => <View key={k} style={{ position: 'absolute', left: x0 + s.slot * (seats.length + k + 0.5) - s.head / 2, top: s.oy - s.head * 0.95 }}><Head i={seats.length + k} size={s.head} ghost /></View>) : null}
         {seats.map((q, i) => <Player key={q.id} p={q} s={s} x={x0 + s.slot * (i + 0.5)} act={i === act && q.lives > 0} look={act < 0 ? 0 : Math.sign(act - i)} />)}
-        {sun && clock && !dark ? <Animated.View style={[{ position: 'absolute', left: sun[0] - s.sunR, top: sun[1] - s.sunR, width: s.sunR * 2, height: s.sunR * 2, borderRadius: s.sunR, backgroundColor: clock.last ? C.paper : C.ink, borderWidth: clock.last ? 4 : 0, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' }, scale(1.12 + heat * 0.2)]}><T s={s.sunR * 0.9} f={F.reg} c={clock.last ? C.ink : C.paper}>{clock.secs}</T></Animated.View> : null}
       </View>
+      {clock && s.dial ? <View pointerEvents="none" style={{ position: 'absolute', left: dialAt(s)[0] - s.dial / 2, top: dialAt(s)[1] - s.dial / 2 }}><Dial size={s.dial} f={clock.f} secs={clock.secs} beat={clock.beat} mine={Boolean(hot)} /></View> : null}
+      {p.duel?.me ? <RivalSide r={p.duel.me} s={s} dark={dark} worried={clock?.last && hot} /> : null}
+      {p.duel?.foe ? <RivalSide r={p.duel.foe} s={s} dark={dark} worried={!hot && clock != null && clock.secs <= 5} /> : null}
+      {p.duel && s.kind === 'wide' && p.duel.others.length ? <View pointerEvents="none" style={{ position: 'absolute', right: s.ir + 30, top: s.topB + 14 }}><Others column list={p.duel.others} w={s.wing + 10} fg={fg} /></View> : null}
       {p.top}{p.over}
     </View>
   );

@@ -2,6 +2,8 @@ import type { BotPersonaId, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSu
 
 export interface CircleViewProps {
   wsConnected: boolean;
+  /** Players whose standing earns 3 extra seconds. */
+  bonusPlayerIds: string[];
   systemKeyboard: boolean;
   keyboardInset: number;
   code: string;
@@ -103,6 +105,8 @@ export interface SoloViewProps {
 }
 
 export interface HomeViewProps {
+  /** Which step to open on. */
+  start?: 'home' | 'room' | 'solo';
   username: string;
   vp: number;
   rankLabel: string;

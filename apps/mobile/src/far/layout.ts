@@ -129,6 +129,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
   [...marks].reverse().forEach((m, n) => {
     const label = clip(m.word, F.bold, px, wide ? 280 : 170), w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
     const put = (x: number, y: number) => out.push({ i: m.i, id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
+    if (strip && s.dial) { const [dx] = dialAt(s), half = s.dial * 0.75; if (sx + w > dx - half && sx < dx + half) sx = dx + half; } // step over the clock
     if (strip) { if (more || sx + w > hi - 76) more++; else { put(sx, s.topB + 9); sx += w + 14; } return; }
     const t = TIERS[m.tier].i, { rx } = lane(s, t), want = s.ox + (((n * 0.37 + t * 0.23) % 1) - 0.5) * (hi - lo) * 0.7;
     for (let d = 0; d < s.FW; d += 7) for (const sg of d ? [1, -1] : [1]) for (const jy of rows) {

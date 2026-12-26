@@ -1790,12 +1790,15 @@ export default function CircleBoardScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const bonusKey = seats.filter((s) => lbRef.current.hasBonusTime(s.playerId)).map((s) => s.playerId).join();
+  const bonusIds = useMemo(() => bonusKey.split(',').filter(Boolean), [bonusKey]);
   const inviteUrl = buildWebUrl(`/c/${code}`);
   const shortJoinPath = inviteUrl.replace(/^https?:\/\//i, '');
   const myLeaves = seats.find((x) => x.playerId === profile?.playerId)?.leaves ?? 0;
 
   return (
       <CircleView
+        bonusPlayerIds={bonusIds}
         wsConnected={wsConnected}
         systemKeyboard={useSystemKeyboard}
         keyboardInset={keyboardInset}
