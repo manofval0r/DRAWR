@@ -805,6 +805,7 @@ export class CircleRoomDO {
   private async submitAndBroadcast(playerId: string, answer: string): Promise<void> {
     const engine = this.engine;
     if (!engine) return;
+    const username = engine.getSnapshot().seats.find((s) => s.playerId === playerId)?.username;
     const result = await engine.submitAnswer(playerId, answer, engine.getRemainingTurnMs(Date.now()));
     if (result.stale) return;
     if (engine.getSnapshot().config.mode === 'same_prompt') {
@@ -812,6 +813,7 @@ export class CircleRoomDO {
       const own = JSON.stringify({
         type: 'answer_result',
         playerId,
+        username,
         word: result.valid ? result.canonical : answer,
         valid: result.valid,
         retryAllowed: result.retryAllowed,
@@ -833,6 +835,7 @@ export class CircleRoomDO {
     this.broadcast({
       type: 'answer_result',
       playerId,
+      username,
       word: result.valid ? result.canonical : answer,
       valid: result.valid,
       retryAllowed: result.retryAllowed,
