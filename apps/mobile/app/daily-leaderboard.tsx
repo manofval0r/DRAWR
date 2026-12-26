@@ -126,5 +126,5 @@ export default function DailyLeaderboardScreen() {
 }
 
 function Rank({ n }: { n: number }) {
-  return <View style={{ width: 58, flexDirection: 'row', alignItems: 'center', gap: 6 }}><T s={18} f={F.reg}>{n + 1}</T>{n < 3 ? <Head i={n + 1} size={34} up /> : null}</View>;
+  return <View style={{ width: 58, flexDirection: 'row', alignItems: 'center', gap: 6 }}><T s={18} f={F.reg}>{n + 1}</T>{n < 3 ? <Head i={n + 1} size={34} /> : null}</View>;
 }
