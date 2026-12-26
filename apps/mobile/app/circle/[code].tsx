@@ -6,7 +6,6 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
 import {
   ALL_QUESTION_PACKS,
   applyCloverReward,
@@ -56,7 +55,7 @@ import {
   getCustomPackById,
   type CustomPromptPack,
 } from '../../src/custom-packs';
-import { hapticImpact, hapticNotify, hapticSelect } from '../../src/haptics';
+import { haptic } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
 import { recordProgressEvent } from '../../src/progress-store';
@@ -69,7 +68,7 @@ import {
 } from '../../src/server-client';
 import {
   DEFAULT_SAYONARA_MESSAGE,
-  loadSettings,
+  loadSettings, saveSettings,
   type TypingAssistMode,
 } from '../../src/settings';
 import { useClockIntensity } from '../../src/clock-intensity';
@@ -586,7 +585,7 @@ export default function CircleBoardScreen() {
                   );
                 } else if (data.type === 'answer_result') {
                   if (!data.valid && data.playerId === p.playerId) {
-                    hapticNotify(Haptics.NotificationFeedbackType.Warning);
+                    haptic(data.suggestion ? 'hint' : 'wrong');
                     playSound('wrong');
                     setDraft('');
                     showTimedRetryNotice(
@@ -618,11 +617,6 @@ export default function CircleBoardScreen() {
                     if (data.playerId === p.playerId) {
                       setDraft('');
                       showTimedRetryNotice(null);
-                    }
-                    if (tier !== 'common') {
-                      if (data.leavesInkMark) {
-                        hapticNotify(Haptics.NotificationFeedbackType.Success);
-                      }
                     }
                   }
                 } else if (data.type === 'error') {
@@ -702,7 +696,6 @@ export default function CircleBoardScreen() {
     if (matchStatus !== 'waiting' || seats.length >= 10) return;
     // In a live room the server seats and plays the bot, so friends stay connected.
     if (wsRef.current?.readyState === WebSocket.OPEN) {
-      hapticSelect();
       const level: BotLevel = picked ??
         (botDifficulty === 'casual' ? 'rookie' : botDifficulty === 'grandmaster' ? 'loki' : 'valor');
       wsRef.current.send(JSON.stringify({ type: 'add_bot', level }));
@@ -710,7 +703,6 @@ export default function CircleBoardScreen() {
     }
     const nextBot = EXTRA_BOT_ROSTER.find((b) => !seats.some((s) => s.playerId === b.id));
     if (!nextBot) return;
-    hapticSelect();
     const newSeat: PlayerSeat = {
       playerId: nextBot.id,
       username: nextBot.name,
@@ -732,7 +724,6 @@ export default function CircleBoardScreen() {
   // Host Lobby Controls: kick/remove non-host seat, swap categories, toggle mode
   const handleKickSeat = (targetPlayerId: string) => {
     if (!isHost || matchStatus !== 'waiting' || targetPlayerId === hostId) return;
-    hapticSelect();
     if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'kick_player', targetPlayerId }));
       return;
@@ -748,7 +739,6 @@ export default function CircleBoardScreen() {
 
   const handleToggleLobbyCategory = (cat: CategoryId) => {
     if (!isHost || matchStatus !== 'waiting') return;
-    hapticSelect();
     setCategories((prev) => {
       const next = prev.includes(cat)
         ? prev.length > 1
@@ -778,10 +768,9 @@ export default function CircleBoardScreen() {
   // Host starts the match (strictly requires >1 player!)
   const handleHostStart = () => {
     if (!isHost || seats.length < 2) {
-      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      haptic('wrong');
       return;
     }
-    hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
 
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       usedKeysRef.current.clear();
@@ -878,7 +867,7 @@ export default function CircleBoardScreen() {
         );
         if (siphon.active) {
           playSound('clockSiphon');
-          hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
+          haptic('hint');
           updateBotQuip('clock_shrink', {
             bot: 'loki',
             playerLeading: (mySeat?.points ?? 0) >= lokiSeat.points,
@@ -899,10 +888,9 @@ export default function CircleBoardScreen() {
     setGraceRemainingMs(graceMs);
   };
 
-  // When it becomes YOUR turn, ignite with haptic & push any pre-typed draft live to your slip!
+  // When it becomes YOUR turn, push any pre-typed draft live to your slip!
   useEffect(() => {
     if (!isYourTurn || !profile) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (draft.length > 0) {
       setSeats((prev) =>
         prev.map((s) => (s.playerId === profile.playerId ? { ...s, liveTyping: draft } : s)),
@@ -1031,7 +1019,6 @@ export default function CircleBoardScreen() {
   };
 
   const handleSendReaction = (reactionId: ReactionId) => {
-    hapticSelect();
     playSound('reaction');
     if (wsConnected && wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'reaction', reactionId }));
@@ -1131,7 +1118,6 @@ export default function CircleBoardScreen() {
   };
 
   const handleNextRound = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     usedKeysRef.current.clear();
     myDrawnOnceCountRef.current = 0;
     setDrawnHistory([]);
@@ -1291,7 +1277,6 @@ export default function CircleBoardScreen() {
     const player = seats.find((s) => s.playerId === playerId);
     if (scored.isBuzzerBeater && playerId === profile?.playerId) {
       playSound('buzzerBeater');
-      hapticNotify(Haptics.NotificationFeedbackType.Success);
     } else if (scored.leavesInkMark) {
       playSound('rareStamp');
     } else if (playerId === profile?.playerId) {
@@ -1323,12 +1308,6 @@ export default function CircleBoardScreen() {
     );
     seatsRef.current = updatedSeats;
     setSeats(updatedSeats);
-
-    if (scored.tier !== 'common') {
-      if (scored.leavesInkMark) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    }
 
     if (scored.leavesInkMark) {
       if (scored.tier === 'drawn_once' && playerId === profile?.playerId) {
@@ -1456,7 +1435,7 @@ export default function CircleBoardScreen() {
     if (!isYourTurn || !profile || isValidatingRef.current) return;
     const raw = (overrideText ?? draft).trim();
     if (!raw) {
-      hapticNotify(Haptics.NotificationFeedbackType.Error);
+      haptic('wrong');
       return;
     }
 
@@ -1482,7 +1461,7 @@ export default function CircleBoardScreen() {
       const anyCurated = findCuratedMatch(currentPrompt, raw);
       if (usedKeysRef.current.has(normRaw) || (anyCurated && usedKeysRef.current.has(anyCurated.canonicalKey))) {
         const dupLabel = anyCurated?.answer.canonical ?? raw;
-        hapticNotify(Haptics.NotificationFeedbackType.Warning);
+        haptic('wrong');
         playSound('wrong');
         lastMissedWordRef.current = dupLabel;
         playerStreakRef.current = 0;
@@ -1557,7 +1536,7 @@ export default function CircleBoardScreen() {
 
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
       // Non-destructive rejection: shake input, preserve draft so player can fix a typo fast
-      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      haptic('wrong');
       playSound('wrong');
       lastMissedWordRef.current = raw;
       playerStreakRef.current = 0;
@@ -1590,7 +1569,6 @@ export default function CircleBoardScreen() {
   // Skip Turn: forfeits current turn, loses 1 clover leaf, advances to a fresh question
   const handleSkipTurn = () => {
     if (!isYourTurn || !profile || matchStatus !== 'playing' || isSpectator || wsConnected) return;
-    hapticNotify(Haptics.NotificationFeedbackType.Warning);
     playSound('wrong');
     setLossTrigger((n) => n + 1);
     playerStreakRef.current = 0;
@@ -1664,7 +1642,6 @@ export default function CircleBoardScreen() {
     const mySeat = seats.find((s) => s.playerId === profile.playerId);
     if (!mySeat || mySeat.leaves !== 1) return;
 
-    hapticNotify(Haptics.NotificationFeedbackType.Warning);
     playSound('bell');
     setDraft('');
     showTimedRetryNotice(null);
@@ -1691,7 +1668,6 @@ export default function CircleBoardScreen() {
 
 
   const handleToggleProjectorMode = (enable: boolean) => {
-    hapticSelect();
     setShowQrDrawer(false);
     setShowStandingsDrawer(false);
     setIsProjectorMode(enable);
@@ -1813,6 +1789,7 @@ export default function CircleBoardScreen() {
         bonusPlayerIds={bonusIds}
         wsConnected={wsConnected}
         systemKeyboard={useSystemKeyboard}
+        onSystemKeyboard={(own) => { setUseSystemKeyboard(own); void saveSettings(AsyncStorage, { defaultSystemKeyboard: own }); }}
         keyboardInset={keyboardInset}
         code={code}
         inviteUrl={inviteUrl}

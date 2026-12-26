@@ -6,7 +6,6 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
 import {
   ALL_QUESTION_PACKS,
   DEFAULT_STARTING_VP,
@@ -43,7 +42,7 @@ import {
 import type { DrawnWordEntry } from '../src/far/props';
 import type { ClockRarityStamp } from '../src/far/props';
 import { SoloView } from '../src/far/SoloView';
-import { hapticImpact, hapticNotify, hapticSelect, setHapticsEnabled } from '../src/haptics';
+import { haptic, setHapticsEnabled } from '../src/haptics';
 import {
   customPackToQuestion,
   getCustomPackById,
@@ -61,7 +60,7 @@ import {
 } from '../src/server-client';
 import {
   DEFAULT_SAYONARA_MESSAGE,
-  loadSettings,
+  loadSettings, saveSettings,
   type TypingAssistMode,
 } from '../src/settings';
 import { useClockIntensity } from '../src/clock-intensity';
@@ -333,7 +332,6 @@ export default function SoloAfterHoursScreen() {
   }, []);
 
   const toggleSoloCategory = (cat: CategoryId) => {
-    hapticSelect();
     setSelectedCats((prev) =>
       prev.includes(cat)
         ? prev.length > 1
@@ -344,7 +342,6 @@ export default function SoloAfterHoursScreen() {
   };
 
   const startRun = (selectedMode: 'endless' | 'daily') => {
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     setShowCatDrawer(false);
     setSoloMode(selectedMode);
     let firstPrompt = dailyDeck[0] ?? ALL_QUESTION_PACKS[0]!;
@@ -542,7 +539,6 @@ export default function SoloAfterHoursScreen() {
 
   const handleSkipQuestion = () => {
     if (phaseState !== 'playing') return;
-    hapticNotify(Haptics.NotificationFeedbackType.Warning);
     playSound('wrong');
     setLossTrigger((n) => n + 1);
     setDraft('');
@@ -563,7 +559,6 @@ export default function SoloAfterHoursScreen() {
 
   const handleSayonara = () => {
     if (phaseState !== 'playing' || leaves !== 1) return;
-    hapticNotify(Haptics.NotificationFeedbackType.Warning);
     playSound('bell');
     setDraft('');
     showTimedNotice(null);
@@ -629,7 +624,7 @@ export default function SoloAfterHoursScreen() {
 
   const handlePickBossRelic = (relic: SoloDeskRelic) => {
     if (!pendingRelicDraft) return;
-    hapticNotify(Haptics.NotificationFeedbackType.Success);
+    haptic('success');
     playSound('rareStamp');
     const draftInfo = pendingRelicDraft;
     setPendingRelicDraft(null);
@@ -668,7 +663,7 @@ export default function SoloAfterHoursScreen() {
       const anyCurated = findCuratedMatch(currentPrompt, raw);
       if (usedKeysRef.current.has(normRaw) || (anyCurated && usedKeysRef.current.has(anyCurated.canonicalKey))) {
         const dupLabel = anyCurated?.answer.canonical ?? raw;
-        hapticNotify(Haptics.NotificationFeedbackType.Warning);
+        haptic('wrong');
         playSound('wrong');
         soloStreakRef.current = 0;
         setMissShakeTrigger((n) => n + 1);
@@ -741,7 +736,7 @@ export default function SoloAfterHoursScreen() {
     }
 
     if (!match || usedKeysRef.current.has(match.canonicalKey)) {
-      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      haptic('wrong');
       playSound('wrong');
       soloStreakRef.current = 0;
       setMissShakeTrigger((n) => n + 1);
@@ -773,7 +768,7 @@ export default function SoloAfterHoursScreen() {
     });
 
     if (!canAcceptSoloTier(waveSpec, scored.tier)) {
-      hapticNotify(Haptics.NotificationFeedbackType.Warning);
+      haptic('wrong');
       playSound('wrong');
       soloStreakRef.current = 0;
       setMissShakeTrigger((n) => n + 1);
@@ -797,7 +792,6 @@ export default function SoloAfterHoursScreen() {
     globalDrawsRef.current.set(match.canonicalKey, prevDraws + 1);
     if (scored.isBuzzerBeater) {
       playSound('buzzerBeater');
-      hapticNotify(Haptics.NotificationFeedbackType.Success);
     } else if (scored.leavesInkMark) {
       playSound('rareStamp');
     } else {
@@ -859,7 +853,7 @@ export default function SoloAfterHoursScreen() {
 
     if (isSoloWaveCleared({ points: nextWavePts, answers: nextWaveAns, quotaPoints: waveSpec.quotaPoints, minAnswers: effectiveMinAnswers })) {
       clearedWavesRef.current += 1;
-      hapticNotify(Haptics.NotificationFeedbackType.Success);
+      haptic('success');
       playSound('bell');
       const banked = computeBankedMs(liveRemainingMs);
       const rewardedLeaves = waveSpec.isBossWave ? applyCloverReward(leaves) : leaves;
@@ -924,7 +918,6 @@ export default function SoloAfterHoursScreen() {
 
 
   const shareDaily = async () => {
-    hapticSelect();
     const cardText = formatDailyShareCard({
       dateKey,
       leavesLeft: leaves,
@@ -1020,6 +1013,7 @@ export default function SoloAfterHoursScreen() {
         relics={pendingRelicDraft?.choices ?? null}
         onPickRelic={handlePickBossRelic}
         systemKeyboard={useSystemKeyboard}
+        onSystemKeyboard={(own) => { setUseSystemKeyboard(own); void saveSettings(AsyncStorage, { defaultSystemKeyboard: own }); }}
         keyboardInset={keyboardInset}
         history={drawnHistory}
         username={profile?.username ?? 'You'}

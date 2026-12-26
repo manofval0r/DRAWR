@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { CategoryId, PlayerSeat } from '@deepcut/shared';
+import { haptic } from '../haptics';
 import { QrCodeSvg } from '../components/QrCodeSvg';
 import type { CircleViewProps } from './props';
 import { castBirds } from './birds';
@@ -32,7 +33,7 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
   const alive = seats.filter((s) => s.lives > 0), at = alive.findIndex((s) => s.active), next = p.mode === 'sequence' ? alive[(at + 1) % Math.max(1, alive.length)] : undefined;
   const status = p.wsReconnecting ? 'Reconnecting…' : next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`;
   return (
-    <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.round ? `Round ${p.round.number} of ${p.round.of}` : p.isYourTurn ? 'Your turn' : active ? `${active.name} is up` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
+    <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.round ? `Round ${p.round.number} of ${p.round.of}` : p.isYourTurn ? 'Your turn' : active ? `${active.name} is up` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} onSystemKeyboard={p.onSystemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
       draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating} notice={p.retryNotice} suggestions={p.suggestions} shake={p.missShakeTrigger}
       bench={mine && mine.lives < 1 && !p.round ? <Bench p={p} seats={seats} /> : undefined}
@@ -73,6 +74,8 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
 function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
   const panel = usePanel(), { W, H, insets, kind, fs } = panel, router = useRouter(), last = p.winners?.survivorWinnerId, best = p.winners?.winnerId ?? p.winners?.rarityWinnerId;
   const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
+  const won = Boolean(top?.me);
+  useEffect(() => { if (won) haptic('win'); }, [won]);
   const rank = [...seats].sort((a, b) => Number(b === top) - Number(a === top) || a.place - b.place).map((s, i) => ({ ...s, place: i + 1 })), second = rank[1], mine = rank.find((s) => s.me);
   const sub = p.olaDelta ? `Rating ${p.olaDelta.delta >= 0 ? '+' : ''}${p.olaDelta.delta}, now ${p.olaDelta.nextOla}` : mine && !(mine.id === top?.id) ? `You came ${mine.place} of ${rank.length}` : second && top ? `${top.points - second.points} clear of ${second.name}` : '';
   const many = rank.length > 5 && kind !== 'wide', areaW = W - insets.left - insets.right, areaH = H - insets.top - (kind === 'short' ? 4 : bar) - foot, title = top ? (top.me ? 'You win' : `${top.name} wins`) : 'Match over';

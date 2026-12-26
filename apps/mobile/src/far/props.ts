@@ -15,6 +15,7 @@ export interface CircleViewProps {
   /** Players whose standing earns 3 extra seconds. */
   bonusPlayerIds: string[];
   systemKeyboard: boolean;
+  onSystemKeyboard: (own: boolean) => void;
   keyboardInset: number;
   code: string;
   inviteUrl: string;
@@ -69,6 +70,7 @@ export interface SoloViewProps {
   /** The player's own character. */
   avatar?: number;
   systemKeyboard: boolean;
+  onSystemKeyboard: (own: boolean) => void;
   keyboardInset: number;
   /** Offered after a boss wave; the run waits until one is picked. */
   relics: SoloDeskRelic[] | null;

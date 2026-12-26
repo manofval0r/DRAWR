@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 
 /**
- * Height of the software keyboard overlapping the window (always enabled on iOS;
+ * Height of the software keyboard overlapping the window (always enabled on iOS and the web;
  * opt-in on Android via `{ includeAndroid: true }` when tight-vertical UI needs
  * to compact or lift above an edge-to-edge IME).
  */
@@ -11,6 +11,19 @@ export function useKeyboardInset(options?: { includeAndroid?: boolean }): number
   const [inset, setInset] = useState(0);
 
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      const vv = typeof window === 'undefined' ? null : window.visualViewport;
+      if (!vv) return undefined;
+      const read = () => {
+        // Pinch zoom also shrinks this viewport; only a keyboard does it at normal scale.
+        const covered = vv.scale > 1.05 ? 0 : Math.round(window.innerHeight - vv.height);
+        setInset(covered > 80 ? covered : 0);
+        // Safari scrolls the page to show the field. The layout already lifts it, so undo that.
+        if (covered > 80) window.scrollTo(0, 0);
+      };
+      vv.addEventListener('resize', read);
+      return () => vv.removeEventListener('resize', read);
+    }
     if (Platform.OS === 'ios') {
       const show = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
         setInset(Math.max(0, Math.round(e.endCoordinates.height)));
