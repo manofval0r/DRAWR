@@ -13,7 +13,7 @@ Owner's idea: a player who is out and spectating bets points on who will win. Th
 - The server holds balances and settles. The client never reports an amount it won. Settlement runs once per match.
 - Chip identity reuses `player_keys`.
 
-Assumption to confirm with the owner: "the person that wins gets the pool" means the backers who picked the winner, not the winning player.
+Owner confirmed: the pool is split among the people who backed the winner.
 
 ## Not in this version
 
