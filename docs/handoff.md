@@ -4,6 +4,13 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, local supervisor: web released
+
+- Deployed the web app from `36ac53d` (Pages deployment `c9d377f8`). No migration or server deploy; `/health` ok, 864 packs.
+- Checked on the deployment URL with a scripted host in room `QAW7`: `/c/QAW7` offers "Just watch"; the watcher is not seated (2 of 10 stayed 2) and sees the live turn and reaction buttons.
+- Not checked: betting, big screen, anything on a phone.
+- waywarrd.pages.dev timed out from the local PC for a few minutes after the deploy (address 188.114.x), while the deployment URL worked. It answered 200 later.
+
 ## 2026-12-28, cloud supervisor (12): released server and phone; web is yours
 
 The owner said "Release now". Done from `ca9d3ae`:
