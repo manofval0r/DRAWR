@@ -9,13 +9,13 @@ import { C, CAT_LABEL, F } from './tokens';
 import { IconBtn, Row, Scroll, T, useReducedMotion, useScreen } from './ui';
 
 /** Every screen that is not a turn: its title is the hill, its content the panel. */
-export function Page({ title, art, sub, onBack, right, foot, seats, marks, hot, children }: { title: string; art?: React.ReactNode; sub?: string; onBack: () => void; right?: React.ReactNode; foot?: React.ReactNode; seats?: Seat[]; marks?: SkyMark[]; hot?: boolean; children?: React.ReactNode }) {
+export function Page({ title, art, artW = 62, sub, onBack, right, foot, seats, marks, hot, children }: { title: string; art?: React.ReactNode; /** Its width before scaling. */ artW?: number; sub?: string; onBack: () => void; right?: React.ReactNode; foot?: React.ReactNode; seats?: Seat[]; marks?: SkyMark[]; hot?: boolean; children?: React.ReactNode }) {
   const p = usePanel(true), busy = !p.side && Boolean(marks?.length), pic = art && !busy && (p.side || p.H > 700) ? art : null, h = Math.round(p.H * (marks || seats ? 0.62 : 0.72));
   /* side pages get one big picture instead of an empty sky */
   const artH = !p.side || p.kind === 'short' ? (p.side && !marks?.length ? 92 : 62) : marks?.length ? 150 : Math.min(300, p.H * 0.36);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stage plain={!marks?.length} hot={hot} share={busy ? 0.42 : 0.94} before={pic ? <View style={{ height: artH, justifyContent: 'flex-end', alignItems: 'center' }}><View style={{ height: 60, justifyContent: 'flex-end', transform: [{ scale: artH / 62 }], transformOrigin: 'bottom' }}>{pic}</View></View> : undefined} beforeH={pic ? artH : 0} side={p.side} panel={p.panel} dockH={groundH(p, h, Boolean(seats))} title={title} max={p.kind === 'tall' ? 48 : 84} marks={marks} seats={seats}
+      <Stage plain={!marks?.length} hot={hot} share={busy ? 0.42 : 0.94} before={pic ? <View style={{ height: artH, justifyContent: 'flex-end', alignItems: 'center' }}><View style={{ height: 60, justifyContent: 'flex-end', transform: [{ scale: Math.min(artH / 62, ((p.W - p.panel) * 0.8) / artW) }], transformOrigin: 'bottom' }}>{pic}</View></View> : undefined} beforeH={pic ? artH : 0} side={p.side} panel={p.panel} dockH={groundH(p, h, Boolean(seats))} title={title} max={p.kind === 'tall' ? 48 : 84} marks={marks} seats={seats}
         after={sub ? <T s={15 * p.fs} lh={20 * p.fs} numberOfLines={2} style={{ textAlign: 'center' }}>{sub}</T> : undefined} afterH={sub ? 42 * p.fs : 0}
         top={<TopBar p={p} left={<IconBtn name="back" label="Back" onPress={onBack} />} right={right} />}
         dock={<Dock p={p} h={h} names={Boolean(seats)}><Scroll gap={12}>{children}</Scroll>{foot ? <Row>{foot}</Row> : null}</Dock>} />

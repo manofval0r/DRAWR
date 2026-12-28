@@ -21,7 +21,7 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
   };
   const duel = async (w, h) => { const p = await open(w, h, '/circle/DESK?practice=1&bot=valor&cats=countries,animals'); await btn(p, /^Start with/).click(); let shot = 0;
     for (let i = 0; i < 160; i++) { if (await btn(p, 'Rematch').count()) break; const seen = await taken(p).catch(() => 0); if (seen && !shot && !(await p.getByLabel('Your answer').count())) { shot = 1; await p.screenshot({ path: `${out}/duel-${w}-wait.png` }); }
-      if (await p.getByLabel('Your answer').count()) { await btn(p, 'Leave or skip').click(); if (await btn(p, /^Skip/).count()) await btn(p, /^Skip/).click(); else await btn(p, 'Back to the game').click(); await p.waitForTimeout(500); } else await p.waitForTimeout(150); }
+      if (await p.getByLabel('Your answer').count()) { await btn(p, 'Leave or skip').click(); /* the turn can end while the menu opens, and Skip goes with it */ if (!(await btn(p, /^Skip/).click({ timeout: 1500 }).then(() => 1, () => 0))) await btn(p, 'Close').click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(500); } else await p.waitForTimeout(150); }
     await p.waitForTimeout(900); await p.screenshot({ path: `${out}/duel-${w}-over.png` }); };
   await Promise.all([...[[390, 844], [667, 375], [1440, 900]].map(([w, h]) => duel(w, h).catch((e) => console.log('DUEL', w, e.message.slice(0, 700)))), ...(ONLY ? [] : [solo().catch((e) => console.log('SOLO', e.message.slice(0, 200))), room().catch((e) => console.log('ROOM', e.message.slice(0, 200)))])]);
   console.log('errors', errs); await b.close(); srv.close();

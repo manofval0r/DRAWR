@@ -7,7 +7,7 @@ import { Clover, Head, Icon, Mark } from './art';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
 import { PlayView } from './PlayView';
 import { Stage } from './Stage';
-import { C, CAT_ORDER, F } from './tokens';
+import { C, CAT_ORDER, F, TIERS, TIER_ORDER } from './tokens';
 import { Btn, IconBtn, Item, Row, Scroll, Sheet, T } from './ui';
 import type { DrawnWordEntry } from './props';
 
@@ -33,7 +33,7 @@ export function SoloView(p: SoloViewProps & { history: DrawnWordEntry[] }) {
       after={<T s={16 * fs} lh={22 * fs} numberOfLines={2} style={{ textAlign: 'center' }}>{ended ? (p.streakAwardNote ?? (p.olaSummary ? `Rating ${p.olaSummary.delta >= 0 ? '+' : ''}${p.olaSummary.delta}, now ${p.olaSummary.nextOla}` : p.bestScore != null && p.totalPoints >= p.bestScore ? 'Your best yet' : p.ghostPaceLabel)) : 'Five questions. The same for everyone, once a day.'}</T>} afterH={46 * fs}
       top={<TopBar p={panel} left={<IconBtn name="back" label="Back" onPress={p.onBack} />} />}
       dock={<Dock p={panel} h={h}><Scroll>{ended ? <>{fact(<Mark tier="drawn_once" size={26} />, 'Drawn Once', p.drawnOnceCount)}{fact(<Mark tier="phantom" size={26} />, 'Phantom', p.phantomCount)}{fact(daily ? <Clover leaves={p.leaves} size={28} /> : <Head i={me} size={28} />, daily ? 'Leaves left' : 'Wave reached', daily ? p.leaves : p.wave)}{p.bestScore != null ? fact(<Icon name="tick" />, 'Best run', Math.max(p.bestScore, p.totalPoints)) : null}</>
-        : <>{fact(<Clover leaves={3} size={28} />, 'Leaves', 3)}{fact(<Mark tier="drawn_once" size={26} />, 'Rarest answer', '+30')}</>}</Scroll>
+        : <>{fact(<Clover leaves={3} size={28} />, 'Leaves', 3)}{TIER_ORDER.map((t) => fact(<Mark tier={t} size={26} />, TIERS[t].label, `+${TIERS[t].pts}`))}</>}</Scroll>
         {daily ? <Row>{ended ? <Btn grow tone="soft" fs={fs} label={p.dailyShareFeedback ?? 'Share score'} onPress={p.onShareDaily} /> : null}<Btn grow tone="soft" fs={fs} label="Leaderboard" onPress={p.onOpenLeaderboard} /></Row> : null}
         <Row>{ended ? <Btn grow tone="soft" fs={fs} label="Done" onPress={p.onBack} /> : null}{ended && daily ? null : <Btn grow fs={fs} label={ended ? 'Run it again' : 'Start'} onPress={() => p.onStartRun(ended ? 'endless' : 'daily')} />}</Row></Dock>} />
   );
