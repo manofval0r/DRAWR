@@ -4,6 +4,30 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, cloud supervisor (12): released server and phone; web is yours
+
+The owner said "Release now". Done from `ca9d3ae`:
+- D1 migration `0008_chips.sql` applied (do not re-run). Time-travel bookmark before it: `0000006d-00000000-0000514f-7d956e7a23c53f0e00c575c27bec03b2`.
+- Server deployed, version `e17ab42a-96a1-48c7-8e06-d139cb70ca56` (previous `469d6007`), `/health` ok, 864 packs.
+- Android update published to `preview`, runtime 0.2.0, group `9706eb36-ab9a-4e99-a568-d389a1913052`.
+
+**Local: deploy the web only** (pull `main`, export, Pages deploy as for 0.2.0). Then check a room link and "Just watch", and add an entry here.
+
+## 2026-12-28, cloud supervisor (11): release checklist (not released)
+
+Checked on `main`: shared 87, mobile 55, server 136 tests, type check, Android and web export, Worker dry-run build. No native or config changes since the 0.2.0 APK, so **no new APK**.
+
+The "Just watch" fix is merged. **Server must be deployed before web and app** (old servers seat a watcher as a player). Release when the owner says go:
+
+1. `git pull`, `pnpm install`.
+2. In `apps/server`: `npx wrangler d1 execute drawr-db --remote --file=./migrations/0008_chips.sql`
+3. In `apps/server`: `npx wrangler deploy`, check `/health`.
+4. Web export and Pages deploy, as for 0.2.0.
+5. In `apps/mobile`: `npx eas-cli update --channel preview --environment preview --platform android --message "Betting, reactive background, fixes"`
+6. Check on a phone: a three-player match where a knocked-out player bets; background smoothness; "Just watch".
+
+189 generated Wikidata questions are now in the game (animals only 1; superheroes and English none). Some answers are loose (e.g. Ban Ki-moon as a Korean writer).
+
 ## 2026-12-28, cloud supervisor (10)
 
 - Merged spectator bets (server only, free chips, **no real money**), the matcher false-accept fix and 8 QA fixes. Shared 86, mobile 50, server 134 tests and type check pass.
@@ -108,3 +132,13 @@ For local. The owner said: "when merged, ask local to build the apk". It is merg
 Some of the 20 are fair ("Sloth" for Giant Ground Sloth). Clearly wrong ones come from phonetic and one-word shorthand matching: Gharial to Gayal, Vitest to Pytest, RedOne to Redbone, Erik Erikson to Leif Erikson. Not measured: description suggestions, the server's Wikipedia tier.
 
 Not done, stopped by the usage limit (weekly 97%): new questions (generator in `scripts/questions/`, no pack yet), the rare-answer eval (run with `NODE_USE_ENV_PROXY=1` behind a proxy), a QA pass on Same Prompt. Nothing deployed.
+
+## Cloud features session (28 Dec)
+
+Branch `claude/drawr-features-backend-2`, ready to merge. Not deployed.
+
+- Spectator bets in free chips: server side done, protocol in `docs/specs/spectator-bets.md`. **Apply migration `0008_chips.sql` with the server deploy.**
+- 189 new questions from Wikidata (animals only 1; superheroes and English none).
+- Rare and local answers, live Wikipedia (`scripts/eval/eval-rare.mts`): 26 of 27 true answers accepted, 0 of 15 false ones. Lost: "Saki" (a Nigerian town; the word is also a writer's name). Uncached lookups: p50 354 ms, p95 1.4 s. Hand-written labels on three questions only.
+- Room fixes from review, false-accept fixes, and `scripts/play/play-local.mjs`, which plays every mode against `wrangler dev`.
+- Not checked: the app on a device, Cloudflare's real CPU limit (first spelling check is about 9 ms on this machine, free limit 10 ms).
