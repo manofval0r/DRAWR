@@ -190,9 +190,7 @@ export default function CircleBoardScreen() {
   const [isProjectorMode, setIsProjectorMode] = useState(initialProjector);
   const isProjectorModeRef = useRef(initialProjector);
   isProjectorModeRef.current = isProjectorMode;
-  const [matchStatus, setMatchStatus] = useState<'waiting' | 'playing' | 'finished'>(
-    initialSpectate ? 'playing' : 'waiting',
-  );
+  const [matchStatus, setMatchStatus] = useState<'waiting' | 'playing' | 'finished'>('waiting');
   const [isSpectator, setIsSpectator] = useState(initialSpectate);
   const [hostId, setHostId] = useState<string | null>(null);
   const [seats, setSeats] = useState<PlayerSeat[]>([]);
@@ -329,33 +327,8 @@ export default function CircleBoardScreen() {
     void loadGuestProfile(AsyncStorage).then((p) => {
       setProfile(p);
 
-      if (params.spectate === '1' || params.projector === '1') {
-        // Spectating / projecting an already-running table
-        const runningSeats: PlayerSeat[] = EXTRA_BOT_ROSTER.slice(0, 4).map((b, i) => ({
-          playerId: b.id,
-          username: b.name,
-          mascot: 'owl',
-          ola: b.ola,
-          vp: b.ola,
-          joinedAt: i + 1,
-          connected: true,
-          readyForNext: true,
-          leaves: 3,
-          points: 0,
-          lastWord: null,
-          lastTier: null,
-          liveTyping: '',
-        }));
-        lbRef.current = new CachedLeaderboard(
-          runningSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
-        );
-        setSeats(runningSeats);
-        setHostId(runningSeats[0]!.playerId);
-        setActivePlayerId(runningSeats[0]!.playerId);
-        setMatchStatus('playing');
-        setIsSpectator(true);
-        return;
-      }
+      // A big screen joins under its own id, so it never takes over the seat of whoever opened it.
+      const watch = params.spectate === '1' || params.projector === '1', joinAs = params.projector === '1' ? `${p.playerId}-tv` : p.playerId;
 
       const practiceBotSeat = initialBot === 'loki' ? LOKI_BOT_SEAT : EXTRA_BOT_ROSTER[0]!;
       const initialSeats: PlayerSeat[] = [
@@ -399,9 +372,12 @@ export default function CircleBoardScreen() {
       lbRef.current = new CachedLeaderboard(
         initialSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
       );
-      setSeats(initialSeats);
-      setHostId(p.playerId);
-      setActivePlayerId(p.playerId);
+      if (watch) setIsSpectator(true);
+      else {
+        setSeats(initialSeats);
+        setHostId(p.playerId);
+        setActivePlayerId(p.playerId);
+      }
 
       // Connect live WebSocket using configured server host if not in offline practice sandbox
       if (params.practice !== '1') {
@@ -431,10 +407,11 @@ export default function CircleBoardScreen() {
               socket.send(
                 JSON.stringify({
                   type: 'join',
-                  playerId: p.playerId,
+                  playerId: joinAs,
                   username: p.username,
                   mascot: p.mascot,
-                  writeKey: p.writeKey,
+                  writeKey: joinAs === p.playerId ? p.writeKey : undefined,
+                  watch,
                   recent: recentQuestionIds(),
                 }),
               );
@@ -573,6 +550,7 @@ export default function CircleBoardScreen() {
                   }
                   const amSpectating =
                     isProjectorModeRef.current ||
+                    (snap.spectators ?? []).some((s: { playerId: string }) => s.playerId === joinAs) ||
                     (snap.status === 'playing' &&
                       !snap.seats.some((s: PlayerSeat) => s.playerId === p.playerId));
                   setIsSpectator(amSpectating);
