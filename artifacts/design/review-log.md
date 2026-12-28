@@ -61,3 +61,5 @@ Fixed while going through every screen in five sizes:
 - Daily leaderboard on desktop: the last symbol was cut off.
 - Ledger: the empty page now offers a game.
 - Home: the example line sat against the edge and broke on small phones.
+
+Then added: betting with chips for spectators and knocked-out players. Building it showed that "Just watch" and "Show this room on a big screen" had never connected to the room; they played an invented match. Both now watch the real one. Checked with `src/play-bets.cjs` against the real server code on a local database. No critic has scored the betting screens.

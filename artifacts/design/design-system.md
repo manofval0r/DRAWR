@@ -97,6 +97,15 @@ Code: `src/far/Sky.tsx`. The bands are plain views moved by the native driver, n
 
 With reduced motion there is no bounce, shake, ring or falling leaf. The colours and the lit-up answer stay, and the clock still turns. A message never moves the rest of the screen.
 
+## Betting
+
+Code: `src/bets.ts`, `src/far/BetBar.tsx`. One yellow button above the other spectator buttons, only for people who are out or watching, only while betting is open. It opens a drawer: players first, then your stake and what you would get, then the rules. Results show how the bet ended.
+
+- Always say "last one standing". The bet is not on the highest score.
+- Always say what you can lose next to what you can win.
+- The amount shown is an estimate; the server decides.
+- Chips are free and have no cash value, and the drawer says so.
+
 ## Layouts: height first, then width
 
 | | Tall | Short (height ≤ 430, wider than tall) | Wide (≥ 900 and not short) |

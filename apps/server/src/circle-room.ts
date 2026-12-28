@@ -216,7 +216,7 @@ export class CircleRoomEngine {
   }
 
   join(
-    player: { playerId: string; username: string; mascot: MascotId; vp?: number; ola?: number },
+    player: { playerId: string; username: string; mascot: MascotId; vp?: number; ola?: number; watch?: boolean },
     now = Date.now(),
   ): { ok: boolean; role?: 'player' | 'spectator'; reason?: string } {
     const incomingVp = player.vp ?? player.ola;
@@ -236,10 +236,12 @@ export class CircleRoomEngine {
       return { ok: true, role: 'player' };
     }
 
+    const watching = this.spectators.find((sp) => sp.playerId === player.playerId);
     // Once a match has started, newcomers cannot enter active seats — they spectate!
-    if (this.status === 'playing') {
+    if (this.status === 'playing' || player.watch) {
       this.watcherMascots.set(player.playerId, player.mascot);
-      if (!this.spectators.some((sp) => sp.playerId === player.playerId)) {
+      if (watching) watching.watch = player.watch;
+      else {
         const rating = incomingVp ?? DEFAULT_STARTING_VP;
         this.spectators.push({
           playerId: player.playerId,
@@ -247,6 +249,7 @@ export class CircleRoomEngine {
           vp: rating,
           ola: rating,
           joinedAt: now,
+          watch: player.watch,
         });
       }
       return { ok: true, role: 'spectator' };
@@ -256,6 +259,7 @@ export class CircleRoomEngine {
       return { ok: false, reason: 'Circle is full.' };
     }
 
+    if (watching) this.spectators = this.spectators.filter((sp) => sp !== watching);
     const rating = incomingVp ?? DEFAULT_STARTING_VP;
     const seat: PlayerSeat = {
       playerId: player.playerId,
@@ -616,9 +620,10 @@ export class CircleRoomEngine {
     this.predictionScores.clear();
     this.votes.clear();
 
-    // People who left sit this one out; people who watched the last one take a seat.
+    // People who left sit this one out; people who arrived mid-match take a seat.
     this.seats = this.seats.filter((s) => s.connected);
-    const waiting = this.spectators.splice(0);
+    const waiting = this.spectators.filter((s) => !s.watch);
+    this.spectators = this.spectators.filter((s) => s.watch);
     this.status = 'waiting';
     for (const watcher of waiting) {
       const mascot = this.watcherMascots.get(watcher.playerId) ?? 'owl';

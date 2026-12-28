@@ -80,6 +80,8 @@ export interface SpectatorSeat {
   vp?: number;
   ola: number;
   joinedAt: number;
+  /** Came only to watch, so the next match doesn't give them a seat. */
+  watch?: boolean;
 }
 
 export interface CircleConfig {
@@ -141,7 +143,7 @@ export interface GlobalOlaEntry {
 export type GlobalVpEntry = GlobalOlaEntry;
 
 export type ClientMessage =
-  | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string; recent?: string[] }
+  | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string; recent?: string[]; /** Watch, don't take a seat. */ watch?: boolean }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
   /** Players who are out, and spectators. The stake is whole chips. See docs/specs/spectator-bets.md. */
