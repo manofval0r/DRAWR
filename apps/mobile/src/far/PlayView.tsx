@@ -23,7 +23,7 @@ export interface PlayProps {
   /** Solo: your best run stands in as the rival. */
   ghost?: Rival;
   /** Shown in place of the reactions, for players who are out. */
-  bench?: React.ReactNode; clue?: VisualClue; systemKeyboard?: boolean; keyboardInset?: number; /** The player switched keyboards; remember it. */
+  bench?: React.ReactNode; /** A second row under the horizon, above the first. */ bar?: React.ReactNode; clue?: VisualClue; systemKeyboard?: boolean; keyboardInset?: number; /** The player switched keyboards; remember it. */
   onSystemKeyboard?: (own: boolean) => void;
   onLeave: () => void; /** Left out in live rooms, where the server has no skip. */
   onSkip?: () => void; /** Only works on the last leaf. */
@@ -123,12 +123,12 @@ export function PlayView(p: PlayProps) {
 
   const pad = kind === 'wide' ? 24 : 10, base = Math.max(insets.bottom, 10), col = { width: '100%' as const, maxWidth: 760, alignSelf: 'center' as const };
   const showReact = !p.mine && Boolean(p.onReact || p.bench);
-  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : 8 + (p.mine ? (kind === 'wide' ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 * Math.min(1.25, fs) : 0) + (lift ? 10 + lift : base);
+  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : 8 + (p.mine ? (kind === 'wide' ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 * Math.min(1.25, fs) * (p.bar ? 2 : 1) + (p.bar ? 8 : 0) : 0) + (lift ? 10 + lift : base);
   const dock = (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: dockH, paddingTop: split ? 6 : 8, paddingBottom: split ? Math.max(insets.bottom, 6) : lift ? 10 + lift : base, paddingLeft: Math.max(insets.left, split ? 6 : pad), paddingRight: Math.max(insets.right, split ? 6 : pad), backgroundColor: hotLast ? C.hotDock : C.paper, borderTopWidth: 3, borderColor: C.ink, gap: 10 }}>
       {split ? <Keys split hot={hotLast} onKey={onKey} onOwn={p.onSystemKeyboard ? own : undefined} half={Math.max(215, Math.min(270, (W - Math.max(insets.left, 6) - Math.max(insets.right, 6) - 210) / 2))} mid={(space) => <>{field}{send}{space}</>} />
         : p.mine ? <View style={[col, { gap: 10 }]}>{kind === 'wide' ? <View style={{ height: 48 }}>{say}</View> : null}<Row>{back}{field}{send}</Row>{keys ? <Keys hot={hotLast} onKey={onKey} onOwn={p.onSystemKeyboard ? own : undefined} /> : null}</View>
-        : p.bench ? <View style={col}>{p.bench}</View> : showReact ? <View style={col}><Row>{(Object.keys(REACT) as ReactionId[]).map((r) => <Btn key={r} grow tone="soft" fs={fs} label={REACT[r]} onPress={() => p.onReact!(r)} />)}</Row></View> : null}
+        : p.bench ? <View style={[col, { gap: 8 }]}>{p.bar ? <Row>{p.bar}</Row> : null}{p.bench}</View> : showReact ? <View style={[col, { gap: 8 }]}>{p.bar ? <Row>{p.bar}</Row> : null}<Row>{(Object.keys(REACT) as ReactionId[]).map((r) => <Btn key={r} grow tone="soft" fs={fs} label={REACT[r]} onPress={() => p.onReact!(r)} />)}</Row></View> : null}
     </View>
   );
   const fg = dark ? C.paper : C.ink;

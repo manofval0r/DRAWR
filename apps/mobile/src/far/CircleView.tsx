@@ -8,6 +8,7 @@ import type { CircleViewProps } from './props';
 import { seatVisors } from './visors';
 import { Clover, Glyph, Head, Mark, Portrait } from './art';
 import { Choice } from './HomeView';
+import { BetBar, Payout } from './BetBar';
 import { Climb } from './Climb';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
 import { PlayView, Table } from './PlayView';
@@ -31,12 +32,14 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
   if (p.round && (p.remainingMs > p.totalTurnMs || !p.isYourTurn)) return <Together p={p} seats={seats} />;
   const mine = seats.find((s) => s.me), active = seats.find((s) => s.active);
   const alive = seats.filter((s) => s.lives > 0), at = alive.findIndex((s) => s.active), next = p.mode === 'sequence' ? alive[(at + 1) % Math.max(1, alive.length)] : undefined;
+  /* only people who cannot change the result may bet: players who are out, and spectators */
+  const canBet = !p.round && !p.isProjectorMode && (p.isSpectator || Boolean(mine && mine.lives < 1)) && (p.bets.open || Boolean(p.bets.mine));
   const status = p.wsReconnecting ? 'Reconnecting…' : next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`;
   return (
     <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.round ? `Round ${p.round.number} of ${p.round.of}` : p.isYourTurn ? 'Your turn' : active ? `${active.name} is up` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} onSystemKeyboard={p.onSystemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
       draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating} notice={p.retryNotice} suggestions={p.suggestions} shake={p.missShakeTrigger}
-      bench={mine && mine.lives < 1 && !p.round ? <Bench p={p} seats={seats} /> : undefined}
+      bench={mine && mine.lives < 1 && !p.round ? <Bench p={p} seats={seats} bet={canBet} /> : undefined} bar={canBet ? <BetBar bets={p.bets} seats={seats} onBet={p.onBet} /> : undefined}
       banner={p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={p.wsConnected ? undefined : p.onSkipTurn} onFarewell={p.wsConnected ? undefined : p.onSayonara} />
   );
 }
@@ -75,7 +78,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
 
 function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
   const panel = usePanel(), { W, H, insets, kind, fs } = panel, router = useRouter(), last = p.winners?.survivorWinnerId, best = p.winners?.winnerId ?? p.winners?.rarityWinnerId;
-  const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
+  const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + (p.bets.settled ? 40 : 0) + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
   const won = Boolean(top?.me);
   useEffect(() => { if (won) haptic('win'); }, [won]);
   const rank = [...seats].sort((a, b) => Number(b === top) - Number(a === top) || a.place - b.place).map((s, i) => ({ ...s, place: i + 1 })), second = rank[1], mine = rank.find((s) => s.me);
@@ -92,18 +95,18 @@ function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
           </View>
         </View>
       ) : <Climb W={areaW} H={areaH} seats={rank} title={title} sub={sub} badges={last ? { [last]: 'Last standing' } : undefined} />}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center' }}><Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', gap: 4 }}>{p.bets.settled ? <Payout settled={p.bets.settled} /> : null}<Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
       <TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />
     </View>
   );
 }
 
 /** Out of leaves, not out of the game: call who falls next, and vote for the next topic. */
-function Bench({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
+function Bench({ p, seats, bet }: { p: CircleViewProps; seats: Rival[]; bet?: boolean }) {
   const { fs } = usePanel(), [sheet, setSheet] = useState<'who' | 'vote' | null>(null), [pick, setPick] = useState<string | null>(null), voted = Boolean(p.myPlayerId && p.voted.includes(p.myPlayerId)), right = p.predictionScores[p.myPlayerId ?? ''] ?? 0;
   return (
     <>
-      <Row><Btn grow tone="sun" fs={fs} label={pick ? `Your call: ${seats.find((s) => s.id === pick)?.name ?? ''}` : 'Who falls next?'} onPress={() => setSheet('who')} /><Btn grow tone="soft" fs={fs} label={voted ? 'Voted' : 'Vote next topic'} onPress={() => setSheet('vote')} /></Row>
+      <Row><Btn grow tone={bet ? 'soft' : 'sun'} fs={fs} label={pick ? `Your call: ${seats.find((s) => s.id === pick)?.name ?? ''}` : 'Who falls next?'} onPress={() => setSheet('who')} /><Btn grow tone="soft" fs={fs} label={voted ? 'Voted' : 'Vote next topic'} onPress={() => setSheet('vote')} /></Row>
       {sheet === 'who' ? <Sheet title="Who runs out next?" onClose={() => setSheet(null)} foot={<T s={15 * fs} c={C.inkSoft}>{right} right so far</T>}><View>{seats.filter((s) => s.lives > 0).map((s) => <Item key={s.id} art={<Portrait i={s.i} size={60} on={pick === s.id} />} title={s.name} meta={`${s.points} points`} end={<Clover leaves={s.lives} size={36} />} onPress={() => { setPick(s.id); p.onPredict(s.id); setSheet(null); }} />)}</View></Sheet> : null}
       {sheet === 'vote' ? <Sheet title="Next topic" onClose={() => setSheet(null)}><View>{p.categories.map((c) => <Item key={c} art={<Glyph cat={c} size={46} />} title={CAT_LABEL[c]} onPress={() => { p.onVote(c); setSheet(null); }} />)}</View></Sheet> : null}
     </>
