@@ -4,6 +4,21 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, cloud supervisor (11): release checklist (not released)
+
+Checked on `main`: shared 87, mobile 55, server 136 tests, type check, Android and web export, Worker dry-run build. No native or config changes since the 0.2.0 APK, so **no new APK**.
+
+Waiting on one fix from the redesign session ("Just watch" showed a made-up match). Release after it is merged and the owner says go:
+
+1. `git pull`, `pnpm install`.
+2. In `apps/server`: `npx wrangler d1 execute drawr-db --remote --file=./migrations/0008_chips.sql`
+3. In `apps/server`: `npx wrangler deploy`, check `/health`.
+4. Web export and Pages deploy, as for 0.2.0.
+5. In `apps/mobile`: `npx eas-cli update --channel preview --environment preview --platform android --message "Betting, reactive background, fixes"`
+6. Check on a phone: a three-player match where a knocked-out player bets; background smoothness; "Just watch".
+
+The generated Wikidata questions are **not** in the game yet; they do not block this release.
+
 ## 2026-12-28, cloud supervisor (10)
 
 - Merged spectator bets (server only, free chips, **no real money**), the matcher false-accept fix and 8 QA fixes. Shared 86, mobile 50, server 134 tests and type check pass.
