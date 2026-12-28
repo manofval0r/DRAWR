@@ -79,6 +79,24 @@ The pointier the rarer. Marks always have an ink outline (white on dark), so the
 
 **Reduced motion** (the device setting, or the switch in settings): no scaling, shaking, hopping or easing. The answer appears in its band; urgency stays in the number, the coral wipe and the number's size and colour. The mute button sits in the top bar on every screen. Screen readers hear the turn, the question, 10 and 5 seconds left, and each result.
 
+## The sky reacts
+
+Code: `src/far/Sky.tsx`. The bands are plain views moved by the native driver, never a redrawn picture. Nothing moves while nothing happens.
+
+| What happens | What the sky does |
+|---|---|
+| Typing | Light in the player's colour grows from their side, and each letter sends out a ring. Your rival's typing does the same from their side. |
+| Wrong answer | Red flush, a sideways jolt, bands flinch from the outside in, the typing light drains |
+| Already taken | That answer lights up on the board, the others fade for a moment |
+| Accepted | Bands light up one by one in the rarity's colour, up to the rarity reached. Rarer means more bands and stronger landing rings. |
+| Turn change | The next player's colour sweeps across (`Handover`) |
+| Last seconds | Bands close in on the question and turn red |
+| Leaf lost | The sky goes dark and a giant clover leaf falls through |
+| You are out | The sky loses its colour while others play |
+| Win | Light turns behind the winner, confetti in their colour |
+
+With reduced motion there is no bounce, shake, ring or falling leaf. The colours and the lit-up answer stay, and the clock still turns. A message never moves the rest of the screen.
+
 ## Layouts: height first, then width
 
 | | Tall | Short (height ≤ 430, wider than tall) | Wide (≥ 900 and not short) |

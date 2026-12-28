@@ -42,3 +42,22 @@ New requests: no popup cards, drawers instead; characters redone (cooler, older,
 | 9, drawers and first Flock | 7.6 | Drawers and settings pass. Lone Rules button, clipped focus ring, a wrapped option, wrapping titles. Fixed. |
 | 10, background countdown, turn change, heavier-lidded birds | 6.8 | A new critic marked every request "partly". Number ran into the scores, was buried when sideways, bird edges showed under the turn change, podium text cramped, guide too faint. Fixed after the score, not scored again. Still open: it finds outlined birds a little family-friendly, other players small on phones with 10 players, and the top of the lobby empty. |
 
+
+## Third owner review: the background and every screen
+
+The owner likes the answer board and the question card, but found the background's response "pretty bad". Films of the old version showed why: typing, wrong answers and taken answers changed nothing in the sky. It was rebuilt to react to each event (see "The sky reacts" in the design system). Before and after clips are in `clips/` and in the demo under "Background: before and after". No critic has scored this version.
+
+Speed, measured in Chrome with the processor slowed four times, the worst case because the web has no native driver: 35 to 49 frames a second on your turn, against 55 for the old sky. At normal speed it holds 60. No real phone has been measured.
+
+Fixed while going through every screen in five sizes:
+
+- Results: the light stopped at a hard line under the top bar, confetti covered the rating, and "10 behind" broke over two lines.
+- Desktop turn: taken answers shrank to 13 px exactly when it was your turn. They now stay at 18 px or more.
+- Desktop turn: a long rival name ran into the question.
+- Small phones (320 wide): the two clovers touched, and a new answer could land on top of the other players.
+- Messages such as "did not match" pushed the whole screen up. They now float over it.
+- Live rooms: a refused answer now gets the same reaction as in practice.
+- Today's five: the start screen was nearly empty. It now lists what each kind of answer is worth.
+- Daily leaderboard on desktop: the last symbol was cut off.
+- Ledger: the empty page now offers a game.
+- Home: the example line sat against the edge and broke on small phones.
