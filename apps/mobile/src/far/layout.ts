@@ -85,14 +85,14 @@ export function computeSky(p: SkyInput) {
   const tiny = kind === 'tall' && sky < 330;
   const dial = p.sun ? Math.round(kind === 'wide' ? Math.min(150, sky * 0.22) : kind === 'short' ? 54 : tiny ? 58 : 92) : 0, track = dial ? dial + 10 : 0;
   /* the two rivals: a row under the question when tall, a column each side otherwise */
-  const hero = !p.duel ? 0 : Math.round(kind === 'wide' ? Math.min(190, sky * 0.3) : kind === 'short' ? 62 : tiny ? 50 : 74), wing = !p.duel ? 0 : kind === 'wide' ? Math.max(230, FW * 0.19) : kind === 'short' ? 128 : 0, row = p.duel && kind === 'tall' ? hero + (tiny ? 8 : 38) : 0;
+  const hero = !p.duel ? 0 : Math.round(kind === 'wide' ? Math.min(190, sky * 0.3) : kind === 'short' ? 62 : tiny ? 50 : Math.min(74, FW * 0.19)), wing = !p.duel ? 0 : kind === 'wide' ? Math.max(230, FW * 0.19) : kind === 'short' ? 128 : 0, row = p.duel && kind === 'tall' ? hero + (tiny ? 8 : Math.max(38, 108 - hero)) : 0;
   const hw = Math.min(FW - il - ir - 32 - wing * 2, kind === 'wide' ? 860 : kind === 'short' ? 640 : 600);
   const rest = p.before + p.after + (row || (head ? (head + 24) * (p.crowdRows ?? 1) - 14 : 6));
   const fit = fitText(p.title, hw, Math.max(22, Math.min(sky - track - rest, sky * p.share - rest - (p.duel ? 0 : track * 0.5))), Math.min(p.max, kind === 'short' ? 44 : kind === 'tall' ? 76 : 180), kind === 'short' ? 4 : 6);
   const hh = Math.min(fit.height + rest, sky - track), ry0 = Math.min(hh + (kind === 'wide' ? 34 : 16), Math.max(hh, sky - track - 10)), rx0 = Math.max(hw * 0.5 + 30, FW * (kind === 'wide' ? 0.36 : 0.56));
   const step = Math.max(6, (sky - ry0 - track + (kind === 'wide' ? 40 : 16)) / 5), stepx = Math.max(step * 1.35, FW * 0.07);
   const wide = Math.max(fit.width, p.before ? hw : 0); // art above the question counts as part of it
-  return { kind, W: p.W, H: p.H, FW, il, ir, ox, oy, topB, slot, head, track, dial, hero, wing, row, sunR: dial / 2, fit, hw, hh, rx0, ry0, step, stepx, sun: p.sun, fs: p.fs,
+  return { kind, slack: p.headroom ? 0 : 14, W: p.W, H: p.H, FW, il, ir, ox, oy, topB, slot, head, track, dial, hero, wing, row, sunR: dial / 2, fit, hw, hh, rx0, ry0, step, stepx, sun: p.sun, fs: p.fs,
     hill: [ox - hw / 2, oy - hh - 3, ox + hw / 2, oy] as Box, text: { x0: ox - wide / 2, x1: ox + wide / 2, y: oy - hh } };
 }
 
@@ -124,8 +124,9 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
     boxes.push(b); guides.push({ word: '', id: tier, tier, label, x, y: y - 9, w: w + 2, h: 18, mark: mk, px });
   });
   if (s.dial && s.kind !== 'short') boxes.push([hi - 86, s.topB - 2, hi + 6, s.topB + 28]); // room for "+N more"
-  const px = small ? 14 : wide ? 20 : 15 * s.fs, bh = small ? 11 : wide ? 18 : 14, mk = small ? clamp(s.step, 18, 20) : wide ? 34 : 24;
-  const who = (m: SkyMark) => (m.i == null ? 0 : mk + 4), rows = s.step > bh * 4 ? [-0.22, 0.22, 0] : [0], strip = s.kind === 'short' && s.dial > 0;
+  const mid = small && wide; // a desktop never drops to phone-size labels
+  const px = mid ? 18 : small ? 14 : wide ? 20 : 15 * s.fs, bh = mid ? 15 : small ? 11 : wide ? 18 : 14, mk = mid ? 28 : small ? clamp(s.step, 18, 20) : wide ? 34 : 24;
+  const who = (m: SkyMark) => (m.i == null ? 0 : mk + 4), rows = s.step > bh * 4 ? [-0.22, 0.22, 0] : mid ? [0, 0.45, -0.45] : [0], strip = s.kind === 'short' && s.dial > 0;
   let sx = lo + 8;
   [...marks].reverse().forEach((m, n) => {
     const label = `${clip(m.word, F.bold, px, wide ? 300 : 190)} +${TIERS[m.tier].pts}`, w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
@@ -137,7 +138,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
       const x = want + d * sg - w / 2, u = (x + w / 2 - s.ox) / rx;
       if (Math.abs(u) >= 1) continue;
       const y = s.oy - lane(s, t + jy).ry * Math.sqrt(1 - u * u), b: Box = [x, y - bh, x + w, y + bh];
-      if (x < lo || x + w > hi || b[1] < s.topB - 14 || b[3] > s.oy - s.head - 6 || boxes.some((o) => hit(b, o))) continue;
+      if (x < lo || x + w > hi || b[1] < s.topB - s.slack || b[3] > s.oy - s.head - 6 || boxes.some((o) => hit(b, o))) continue;
       boxes.push([b[0] - 8, b[1] - 1, b[2] + 8, b[3] + 1]); put(x, y); return;
     }
     more++;

@@ -47,12 +47,12 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
     if (!won) return;
     setHappy(true); const t = setTimeout(() => setHappy(false), 1300); return () => clearTimeout(t);
   }, [r.id, r.lives, r.points, still, hurt, stutter]);
-  const nameW = wide ? s.wing - 20 : short ? s.wing - s.hero - 10 : (s.FW - s.il - s.ir) / 2 - s.hero - 30, clover = wide ? 54 : short ? 24 : s.row < 60 ? 26 : 34;
+  const nameW = wide ? s.wing - 20 : short ? s.wing - s.hero - 10 : (s.FW - s.il - s.ir) / 2 - s.hero - 30, narrow = !wide && !short && s.FW < 360, clover = wide ? 54 : short ? 24 : narrow || s.row < 60 ? 26 : 34;
   const facts = (
     <View style={{ alignItems: mine ? 'flex-start' : 'flex-end' }}>
-      <T s={wide ? 26 : 15} lh={wide ? 31 : 18} f={F.bold} c={fg} numberOfLines={1}>{clip(mine ? 'You' : r.name, F.bold, wide ? 21 : 14, nameW)}</T>
+      <T s={wide ? 26 : 15} lh={wide ? 31 : 18} f={F.bold} c={fg} numberOfLines={1}>{clip(mine ? 'You' : r.name, F.bold, wide ? 26 : 15, nameW)}</T>
       <View style={{ flexDirection: mine ? 'row' : 'row-reverse', alignItems: 'center', gap: wide ? 10 : 5 }}>
-        <T s={wide ? 58 : short ? 24 : 32} lh={wide ? 60 : short ? 25 : 33} f={F.reg} c={fg}>{r.points}</T>
+        <T s={wide ? 58 : short ? 24 : narrow ? 28 : 32} lh={wide ? 60 : short ? 25 : 33} f={F.reg} c={fg}>{r.points}</T>
         <Animated.View style={{ transform: [{ scale: hurt.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }, { rotate: hurt.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ['0deg', '-18deg', '18deg', '-18deg', '0deg'] }) }] }}><Clover leaves={r.lives} size={clover} /></Animated.View>
       </View>
       {short || (!wide && s.row < 60) ? null : <View style={{ flexDirection: 'row', gap: 5 }}><Tag on={r.place === 1}>{PLACE[r.place - 1] ?? `${r.place}th`}</Tag>{r.bonus ? <Tag>+3 s</Tag> : null}</View>}
@@ -63,9 +63,9 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
   const label = `${mine ? 'You' : r.name}: ${PLACE[r.place - 1]}, ${r.points} points, ${r.lives} leaves${r.active ? ', up now' : ''}`;
   if (wide) return <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, bottom: s.H - s.oy - s.hero * 0.06, alignItems: mine ? 'flex-start' : 'flex-end', gap: 6 }}>{facts}{bubble}{head}</View>;
   return (
-    <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', top: hy, [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, flexDirection: mine ? 'row' : 'row-reverse', alignItems: 'center', gap: 6 }}>
+    <View accessible accessibilityLabel={label} pointerEvents="none" style={{ position: 'absolute', ...(narrow ? { bottom: s.H - s.oy + 2 } : { top: hy }), [mine ? 'left' : 'right']: mine ? hx : s.W - hx - s.hero, flexDirection: mine ? 'row' : 'row-reverse', alignItems: narrow ? 'flex-end' : 'center', gap: 6 }}>
       {head}{facts}
-      {bubble ? <View style={{ position: 'absolute', bottom: s.hero + 1, [mine ? 'left' : 'right']: 0 }}>{bubble}</View> : null}
+      {bubble ? <View style={{ position: 'absolute', bottom: narrow && s.row >= 60 ? 78 : s.hero + 1, [mine ? 'left' : 'right']: 0 }}>{bubble}</View> : null}
     </View>
   );
 }
