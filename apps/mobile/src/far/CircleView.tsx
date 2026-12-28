@@ -10,6 +10,7 @@ import { Clover, Glyph, Head, Mark, Portrait } from './art';
 import { Choice } from './HomeView';
 import { BetBar, Payout } from './BetBar';
 import { Climb } from './Climb';
+import { Message } from './Message';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
 import { PlayView, Table } from './PlayView';
 import type { Rival } from './Rival';
@@ -33,10 +34,11 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
   /* kept between clock ticks, so the play screen can skip them */
   const bench = useMemo(() => (isOut && !p.round ? <Bench p={p} seats={seats} bet={canBet} /> : undefined), [isOut, !p.round, seats, canBet, p.voted, p.predictionScores, p.categories]); // eslint-disable-line react-hooks/exhaustive-deps
   const bar = useMemo(() => (canBet ? <BetBar bets={p.bets} seats={seats} onBet={p.onBet} /> : undefined), [canBet, p.bets, seats]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (p.door) return <Door p={p} door={p.door} />;
   if (p.matchStatus === 'waiting') return <Lobby p={p} seats={seats} />;
   if (p.matchStatus === 'finished') return <Over p={p} seats={seats} />;
   if (p.round && (p.remainingMs > p.totalTurnMs || !p.isYourTurn)) return <Together p={p} seats={seats} />;
-  const mine = seats.find((s) => s.me), active = seats.find((s) => s.active);
+  const practice = p.code === 'DESK', mine = seats.find((s) => s.me), active = seats.find((s) => s.active);
   const alive = seats.filter((s) => s.lives > 0), at = alive.findIndex((s) => s.active), next = p.mode === 'sequence' ? alive[(at + 1) % Math.max(1, alive.length)] : undefined;
   const status = p.wsReconnecting ? 'Reconnecting…' : next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`;
   return (
@@ -44,8 +46,18 @@ export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void 
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
       draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating} notice={p.retryNotice} suggestions={p.suggestions} shake={p.missShakeTrigger}
       bench={bench} bar={bar}
-      banner={p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={p.wsConnected ? undefined : p.onSkipTurn} onFarewell={p.wsConnected ? undefined : p.onSayonara} />
+      banner={p.wsReconnecting ? 'Reconnecting…' : p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={practice ? p.onSkipTurn : undefined} onFarewell={practice ? p.onSayonara : undefined} />
   );
+}
+
+/** You are not in the room yet, and this says so: opening it, no connection, turned away, or open somewhere else. */
+function Door({ p, door }: { p: CircleViewProps; door: NonNullable<CircleViewProps['door']> }) {
+  const { fs } = usePanel(), router = useRouter(), full = /full/.test(door.why ?? ''), kicked = /^Removed/.test(door.why ?? ''), opening = door.state === 'opening', slow = opening && p.wsReconnecting;
+  const title = opening ? p.code : door.state === 'lost' ? 'No connection' : door.state === 'moved' ? 'Open elsewhere' : full ? 'Room is full' : kicked ? 'You’re out' : 'Can’t join';
+  const sub = opening ? (slow ? 'Still trying to reach the room…' : 'Opening the room…') : door.state === 'lost' ? `We can’t reach room ${p.code} right now.` : door.state === 'moved' ? 'You opened this room in another tab or on another phone.' : full ? `Every seat in ${p.code} is taken. You can still watch.` : kicked ? 'The host took you off the list.' : door.why ?? '';
+  const home = <Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} />, go = (params: Record<string, string>) => router.replace({ pathname: '/circle/[code]', params } as Href);
+  const main = door.state === 'refused' ? (full ? <Btn grow fs={fs} label="Just watch" onPress={() => go({ code: p.code, spectate: '1' })} /> : null) : opening ? (slow ? <Btn grow fs={fs} label="Play a bot instead" onPress={() => go({ code: 'DESK', practice: '1' })} /> : null) : <Btn grow fs={fs} label={door.state === 'moved' ? 'Play here' : 'Try again'} onPress={p.onReopen} />;
+  return <Message title={title} sub={sub} waiting={opening} onBack={p.onBack}>{home}{main}</Message>;
 }
 
 function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => void }; seats: Rival[] }) {
@@ -62,7 +74,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
   return (
     <>
       <Stage plain side={panel.side} panel={panel.panel} dockH={groundH(panel, h, true)} title={practice ? 'Practice' : p.code} max={qr ? 96 : 120} share={qr ? 0.98 : undefined} seats={seats} ghosts={!practice}
-        before={<View style={{ alignItems: 'center', gap: qr ? 6 : 0 }}>{qr ? <Tap onPress={() => setSheet('qr')} accessibilityLabel="QR code to join this room. Tap to make it bigger"><QrCodeSvg value={p.inviteUrl} size={qr} /></Tap> : null}<T s={17 * fs} lh={24 * fs} f={F.bold}>{practice ? `You and ${n - 1} ${n === 2 ? 'bot' : 'bots'}` : qr ? 'Scan to join, or type' : 'Room code'}</T></View>} beforeH={24 * fs + (qr ? qr + 6 : 0)} after={<T s={16 * fs} lh={24 * fs}>{p.wsReconnecting ? 'Reconnecting…' : p.isSpectator && !p.wsConnected ? 'Looking for the room' : practice ? 'Same rules, no pressure' : `${n} of 10 here. ${p.mode === 'same_prompt' ? 'Everyone at once' : p.mode === 'random' ? 'Random turns' : 'Taking turns'}${panel.W < 380 ? '' : `, ${p.difficulty} clock`}`}</T>} afterH={24 * fs}
+        before={<View style={{ alignItems: 'center', gap: qr ? 6 : 0 }}>{qr ? <Tap onPress={() => setSheet('qr')} accessibilityLabel="QR code to join this room. Tap to make it bigger"><QrCodeSvg value={p.inviteUrl} size={qr} /></Tap> : null}<T s={17 * fs} lh={24 * fs} f={F.bold}>{practice ? `You and ${n - 1} ${n === 2 ? 'bot' : 'bots'}` : qr ? 'Scan to join, or type' : 'Room code'}</T></View>} beforeH={24 * fs + (qr ? qr + 6 : 0)} after={<T s={16 * fs} lh={24 * fs}>{p.wsReconnecting ? 'Reconnecting…' : practice ? (p.offline ? 'No connection, so here’s practice' : 'Same rules, no pressure') : `${n} of 10 here. ${p.mode === 'same_prompt' ? 'Everyone at once' : p.mode === 'random' ? 'Random turns' : 'Taking turns'}${panel.W < 380 ? '' : `, ${p.difficulty} clock`}`}</T>} afterH={24 * fs}
         top={<TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} mid={<Row gap={2}>{shown.slice(0, kind === 'wide' ? 8 : 3).map((c) => <Glyph key={c} cat={c} size={34} />)}{shown.length > (kind === 'wide' ? 8 : 3) ? <T s={15} f={F.bold} style={{ alignSelf: 'center' }}>+{shown.length - (kind === 'wide' ? 8 : 3)}</T> : null}</Row>} right={practice ? <Btn tone="soft" label="Topics" onPress={() => setTopics(true)} /> : <Btn tone="soft" label="Rules" onPress={() => setSheet('rules')} />} />}
         dock={<Dock p={panel} h={h} names><View style={[{ gap: 8, width: '100%', alignSelf: 'center' }, t ? { flex: 1 } : { maxWidth: 760 }]}>{practice ? <><Row grow={t}><Btn grow tall={t} fs={fs} tone="soft" label="Players" art={head(5)} onPress={() => setSheet('who')} />{bot}</Row><Row grow={t}>{start}</Row></> : <><Row grow={t}>{invite}{big}</Row><Row grow={t}>{bot}{start}</Row></>}
 </View></Dock>} />

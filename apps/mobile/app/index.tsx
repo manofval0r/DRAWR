@@ -278,6 +278,7 @@ export default function HomeDeskScreen() {
         params: {
           code: 'DESK',
           practice: '1',
+          offline: '1',
           mode,
           cats: selectedCats.join(','),
           title: circleTitle.trim() || 'After Class Table',
