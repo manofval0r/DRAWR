@@ -1,9 +1,13 @@
 import type { BotLevel, BotPersonaId, Difficulty, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSummary, MatchWinners, OlaDeltaResult, PlayerSeat, RarityTier, ReactionId, TurnMode } from '@deepcut/shared';
 
+import type { Bets } from '../bets';
+
 export interface RoundInfo { number: number; of: number; locked: string[]; reveal: Array<{ playerId: string; word: string; tier: RarityTier; points: number; shared?: boolean }> | null }
 export interface CircleViewProps {
   /** Same Prompt only: everyone answers at once. */
   round: RoundInfo | null;
+  bets: Bets;
+  onBet: (targetId: string, stake: number) => void;
   predictionScores: Record<string, number>;
   voted: string[];
   difficulty: Difficulty;
