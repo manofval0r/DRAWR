@@ -9,6 +9,7 @@ import { Handover } from './Handover';
 import { Keys } from './Keys';
 import { fitText } from './layout';
 import { Others, type Rival } from './Rival';
+import { verdict, type SkyAct, type SkyHit } from './Sky';
 import { Burst, Stage, type Seat } from './Stage';
 import { C, F, TIERS, TIER_ORDER } from './tokens';
 import { Btn, IconBtn, MuteBtn, Row, Item, Sheet, T, Tap, useReducedMotion, useScreen } from './ui';
@@ -60,11 +61,15 @@ export function PlayView(p: PlayProps) {
     if (fly || out || !upNow || upNow === upSeen.current) return;
     upSeen.current = upNow; if (!still && !solo) setHand(p.seats.find((x) => x.id === upNow) ?? null);
   }, [upNow, fly, out, still, solo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [act, setAct] = useState<SkyAct | null>(null), acts = useRef(0), react = (a: SkyHit) => setAct({ ...a, n: ++acts.current });
+  useEffect(() => { const v = p.mine ? verdict(p.notice) : null; if (v) react(v); else setAct((a) => (a?.kind === 'taken' ? null : a)); }, [p.notice, p.shake, p.mine]);
+  useEffect(() => { if (fly?.done) react({ kind: 'land', tier: fly.m.tier }); }, [fly?.done, fly?.m.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const livesSeen = useRef(p.seats);
   useEffect(() => {
     const was = livesSeen.current.find((o) => o.me)?.lives, now = p.seats.find((o) => o.me)?.lives;
     if (was != null && now != null && was !== now) haptic(now < was ? 'leafLost' : 'leafGained');
     const hurt = p.seats.find((s) => (livesSeen.current.find((o) => o.id === s.id)?.lives ?? 0) > s.lives); livesSeen.current = p.seats;
+    if (hurt) react({ kind: 'leaf', mine: Boolean(hurt.me) });
     if (hurt) setOut((o) => o && `${hurt.me ? 'You lost' : `${hurt.name} lost`} a leaf, ${hurt.lives} left`);
   }, [p.seats]);
 
@@ -118,11 +123,11 @@ export function PlayView(p: PlayProps) {
 
   const pad = kind === 'wide' ? 24 : 10, base = Math.max(insets.bottom, 10), col = { width: '100%' as const, maxWidth: 760, alignSelf: 'center' as const };
   const showReact = !p.mine && Boolean(p.onReact || p.bench);
-  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : 8 + (p.mine ? (sayOn && !strip ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 * Math.min(1.25, fs) : 0) + (lift ? 10 + lift : base);
+  const dockH = split ? 160 + 12 + Math.max(insets.bottom, 6) : 8 + (p.mine ? (kind === 'wide' ? 58 : 0) + inputH + (keys ? 10 + 210 : 0) : showReact ? 52 * Math.min(1.25, fs) : 0) + (lift ? 10 + lift : base);
   const dock = (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: dockH, paddingTop: split ? 6 : 8, paddingBottom: split ? Math.max(insets.bottom, 6) : lift ? 10 + lift : base, paddingLeft: Math.max(insets.left, split ? 6 : pad), paddingRight: Math.max(insets.right, split ? 6 : pad), backgroundColor: hotLast ? C.hotDock : C.paper, borderTopWidth: 3, borderColor: C.ink, gap: 10 }}>
       {split ? <Keys split hot={hotLast} onKey={onKey} onOwn={p.onSystemKeyboard ? own : undefined} half={Math.max(215, Math.min(270, (W - Math.max(insets.left, 6) - Math.max(insets.right, 6) - 210) / 2))} mid={(space) => <>{field}{send}{space}</>} />
-        : p.mine ? <View style={[col, { gap: 10 }]}>{strip ? null : say}<Row>{back}{field}{send}</Row>{keys ? <Keys hot={hotLast} onKey={onKey} onOwn={p.onSystemKeyboard ? own : undefined} /> : null}</View>
+        : p.mine ? <View style={[col, { gap: 10 }]}>{kind === 'wide' ? <View style={{ height: 48 }}>{say}</View> : null}<Row>{back}{field}{send}</Row>{keys ? <Keys hot={hotLast} onKey={onKey} onOwn={p.onSystemKeyboard ? own : undefined} /> : null}</View>
         : p.bench ? <View style={col}>{p.bench}</View> : showReact ? <View style={col}><Row>{(Object.keys(REACT) as ReactionId[]).map((r) => <Btn key={r} grow tone="soft" fs={fs} label={REACT[r]} onPress={() => p.onReact!(r)} />)}</Row></View> : null}
     </View>
   );
@@ -167,11 +172,11 @@ export function PlayView(p: PlayProps) {
   const ranked = [...p.seats].sort((a, b) => b.points - a.points);
   return (
     <>
-      <Stage strip={strip ? tight() : undefined} busy={Boolean(pill)} hot={p.mine} dark={dark} plain={!fly} flash={fly?.done ? fly.m.tier : null} duel={duel} top={top} dock={dock} dockH={dockH} max={fly ? (kind === 'wide' ? 120 : 52) : kind === 'wide' ? 104 : 84} share={tiny ? 0.62 : kind === 'short' ? 0.72 : p.prompt.length > 60 || fs > 1.1 ? 0.68 : 0.62}
+      <Stage act={act} drained={Boolean(me && me.lives < 1)} flying={fly ? { reach: fly.step, tier: fly.m.tier } : null} charge={{ me: me ? { i: me.i, letters: p.mine ? p.draft.length : 0 } : null, foe: foe ? { i: foe.i, letters: foe.typing?.length ?? 0 } : null }} strip={strip ? tight() : undefined} busy={Boolean(pill)} hot={p.mine} dark={dark} plain={!fly} flash={fly?.done ? fly.m.tier : null} duel={duel} top={top} dock={dock} dockH={dockH} max={fly ? (kind === 'wide' ? 120 : 52) : kind === 'wide' ? 104 : 84} share={tiny ? 0.62 : kind === 'short' ? 0.72 : p.prompt.length > 60 || fs > 1.1 ? 0.68 : 0.62}
         title={fly ? `${TIERS[tier].label} +${pts}` : p.prompt} before={fly ? <View style={{ height: 52, justifyContent: 'center' }}><Mark tier={tier} size={48} inverse={dark} /></View> : p.clue ? <Clue clue={p.clue} slim={kind === 'short' || tiny} /> : undefined} beforeH={fly ? 52 : p.clue ? clueH(kind === 'short' || tiny) : 0}
         after={fly ? <T s={kind === 'wide' ? 28 : 19} lh={kind === 'wide' ? 34 : 24} f={F.bold} c={fg} numberOfLines={1}>{`${fly.m.by}: ${fly.m.word}${fly.m.fixed ? ' (spelling fixed)' : ''}`}</T> : undefined} afterH={fly ? (kind === 'wide' ? 36 : 26) : 0}
         marks={p.marks} clock={fly && kind === 'short' ? null : clock} headroom={kind === 'tall' && others.length ? 56 : 0}
-        over={<>{kind === 'tall' && others.length ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 54, left: 8, right: 8 }}><Others list={others} w={W - 16} fg={fg} /></View> : null}{split && say && !strip ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{hand ? <Handover key={hand.id} who={hand} W={W} H={H - dockH + 12} onDone={() => setHand(null)} /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 110 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={17} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
+        over={<>{kind === 'tall' && others.length ? <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 54, left: 8, right: 8 }}><Others list={others} w={W - 16} fg={fg} /></View> : null}{/* messages float over the scores for a moment, so nothing else moves */}{say && kind === 'tall' ? <View style={{ position: 'absolute', left: insets.left + 10, right: insets.right + 10, bottom: dockH + 10 }}>{say}</View> : null}{split && say && !strip ? <View style={{ position: 'absolute', top: insets.top + 51, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none"><View style={{ width: Math.min(460, W - insets.left - insets.right - 40) }}>{say}</View></View> : null}{dark ? <Burst /> : null}{hand ? <Handover key={hand.id} who={hand} W={W} H={H - dockH + 12} onDone={() => setHand(null)} /> : null}{pill}{(p.reactions ?? []).map((r, i) => <View key={r.id} pointerEvents="none" style={{ position: 'absolute', bottom: dockH + 110 + i * 44, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}><T s={17} f={F.bold} c={C.paper} numberOfLines={1}>{r.username}: {REACT[r.reactionId]}</T></View>)}</>} />
       {sheet === 'taken' ? <Sheet title={p.marks.length ? 'Already taken' : 'Nothing taken yet'} onClose={() => setSheet(null)}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[...p.marks].sort((a, b) => TIERS[b.tier].i - TIERS[a.tier].i).map((m) => <View key={m.id} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingRight: 10 }}><Mark tier={m.tier} size={26} /><View style={{ flex: 1 }}><T f={F.bold} s={16 * fs}>{m.word}</T><T s={14} c={C.inkSoft} numberOfLines={1}>{m.by}, {TIERS[m.tier].label}</T></View><T f={F.reg} s={16}>+{m.points}</T></View>)}</View></Sheet> : null}
       {sheet === 'board' ? <Sheet title="Standings" onClose={() => setSheet(null)}><Table rows={ranked} /></Sheet> : null}
       {sheet === 'score' ? <ScoreSheet onClose={() => setSheet(null)} /> : null}

@@ -25,7 +25,7 @@ export const Mark = React.memo(function Mark({ tier, size = 22, inverse }: { tie
   );
 });
 
-const LEAF = 'M0 0C-9-3-10-13-4-14c2 0 4 1 4 3 0-2 2-3 4-3 6 1 5 11-4 14z';
+export const LEAF = 'M0 0C-9-3-10-13-4-14c2 0 4 1 4 3 0-2 2-3 4-3 6 1 5 11-4 14z';
 /** Three leaves to start; earned ones (up to five) join the ring. */
 export function Clover({ leaves, size = 34 }: { leaves: number; size?: number }) {
   return (
