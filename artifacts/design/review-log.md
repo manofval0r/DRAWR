@@ -63,3 +63,5 @@ Fixed while going through every screen in five sizes:
 - Home: the example line sat against the edge and broke on small phones.
 
 Then added: betting with chips for spectators and knocked-out players. Building it showed that "Just watch" and "Show this room on a big screen" had never connected to the room; they played an invented match. Both now watch the real one. Checked with `src/play-bets.cjs` against the real server code on a local database. No critic has scored the betting screens.
+
+Speed, second pass: the play screen was redrawn on every clock tick (ten a second). Now only the turning sky is. Six runs each, side by side with the old sky, processor slowed four times: your turn 50 to 56 frames a second (old 42 to 49), last seconds 42 to 48 (old 32 to 49), rival's turn 49 to 56 (old 47 to 58). These replace the numbers above.
