@@ -616,6 +616,8 @@ export class LobbyDirectoryDO {
             : ['countries', 'korea', 'movies', 'sports'],
         mode: body.mode ?? 'sequence',
         baseTurnDurationMs: body.baseTurnDurationMs ?? 20_000,
+        difficulty: body.difficulty,
+        rounds: body.rounds,
       };
       this.store.upsert({
         code,

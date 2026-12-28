@@ -274,3 +274,14 @@ describe('Cloudflare Worker entry & Durable Objects', () => {
     expect(boundedRes.status).toBe(200);
   });
 });
+
+describe('creating a Circle', () => {
+  it('keeps the chosen rounds and difficulty', async () => {
+    const { env } = createMockEnv();
+    const res = await worker.fetch(
+      new Request('https://x/circles', { method: 'POST', body: JSON.stringify({ mode: 'same_prompt', rounds: 3, difficulty: 'sharp' }) }),
+      env,
+    );
+    expect(((await res.json()) as { config: object }).config).toMatchObject({ rounds: 3, difficulty: 'sharp' });
+  });
+});
