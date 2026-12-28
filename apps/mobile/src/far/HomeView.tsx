@@ -7,17 +7,17 @@ import { Head, Icon, Mark, Portrait } from './art';
 import { Dock, Pick, TopBar, usePanel } from './Pick';
 import { ScoreSheet } from './PlayView';
 import { Scan, canScan } from './Scan';
-import { fitText } from './layout';
+import { fitText, textWidth } from './layout';
 import { C, CAT_ORDER, F, TIERS, TIER_ORDER } from './tokens';
 import { Btn, IconBtn, Item, Row, Sheet, T } from './ui';
 
 /* What the game is, in one picture: rivals answer the same question, and the rarer answer stands higher. */
 const CAST: Array<{ i: number; word: string; tier: RarityTier; pts: number; up: number }> = [{ i: 1, word: 'Shark', tier: 'common', pts: 1, up: 0 }, { i: 3, word: 'Springbok', tier: 'obscure', pts: 8, up: 0.5 }, { i: 5, word: 'Dik-dik', tier: 'phantom', pts: 16, up: 1 }];
 function Hero({ w, h }: { w: number; h: number }) {
-  const col = Math.min(w / 3, 260), head = Math.min(col * 0.8, h * 0.3), step = Math.max(0, h - head - 74 - 44) , f = head > 110 ? 24 : 16;
+  const col = Math.min(w / 3, 260), head = Math.min(col * 0.8, h * 0.3), step = Math.max(0, h - head - 74 - 44) , f = head > 110 ? 24 : 16, ask = Math.min(f + 2, (col * 2 - 12) / textWidth('Animals that end in K', F.reg, 1));
   return (
     <View accessible accessibilityLabel="Animals that end in K. Shark scores 1, Springbok scores 8, Dik-dik scores 16." style={{ width: w, height: h, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end' }}>
-      <View style={{ position: 'absolute', left: (w - col * 3) / 2 + 6, top: 4, maxWidth: col * 2 - 10 }}><T s={f + 2} lh={f * 1.3} f={F.reg}>Animals that end in K</T></View>
+      <View style={{ position: 'absolute', left: Math.max(14, (w - col * 3) / 2 + 6), top: 4 }}><T s={ask} lh={f * 1.3} f={F.reg} numberOfLines={1}>Animals that end in K</T></View>
       {CAST.map((c) => (
         <View key={c.i} style={{ width: col, alignItems: 'center' }}>
           <View style={{ backgroundColor: C.paper, borderWidth: 2.5, borderColor: C.ink, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 3, flexDirection: 'row', alignItems: 'center', gap: 4 }}><T s={f} lh={f * 1.3} f={F.bold}>{c.word}</T></View>
