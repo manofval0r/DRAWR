@@ -14,6 +14,7 @@ import { applyPackEnrichments } from './new-categories-enrichment';
 import { MEGA_EXPANSION_PACKS } from './mega-expansion';
 import { EXPANSION_V2_PACKS } from './expansion-v2';
 import { QUESTION_WORDING } from './wording';
+import { WIKIDATA_PACKS } from './wikidata';
 
 export * from './types';
 export * from './matcher';
@@ -35,6 +36,7 @@ const PACKS: CuratedQuestion[] = [
   ...ENRICHED_NEW_CATEGORY_PACKS,
   ...MEGA_EXPANSION_PACKS,
   ...EXPANSION_V2_PACKS,
+  ...WIKIDATA_PACKS,
 ];
 
 export const ALL_QUESTION_PACKS: CuratedQuestion[] = PACKS.map((q) => ({

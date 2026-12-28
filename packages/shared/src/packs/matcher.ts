@@ -650,18 +650,24 @@ function pickPreferred(
  * 5. Prefix & Stopword-Filtered Inverted Token Index with IDF/Collision Guard ("kore" -> "South Korea", "wizard" -> "The Wizard of Oz")
  */
 let knownPacks: readonly CuratedQuestion[] = [];
-let knownNames: Set<string> | null = null;
+const knownNames = new Map<string, Set<string>>();
 
 /** Every pack's answers: a word that is a real answer somewhere is probably not a misspelling. */
 export function registerKnownNames(packs: readonly CuratedQuestion[]): void {
   knownPacks = packs;
-  knownNames = null;
+  knownNames.clear();
 }
 
-function isKnownName(norm: string): boolean {
-  // Lowercase only: full normalising of every answer costs more CPU than a free Worker request has.
-  knownNames ??= new Set(knownPacks.flatMap((q) => q.answers.map((a) => a.canonical.toLowerCase())));
-  return knownNames.has(norm);
+/** Within one category, lowercase only: the whole catalogue costs more CPU than a free Worker request has. */
+function isKnownName(category: string, typed: string): boolean {
+  let names = knownNames.get(category);
+  if (!names) {
+    names = new Set(
+      knownPacks.filter((q) => q.category === category).flatMap((q) => q.answers.map((a) => a.canonical.toLowerCase())),
+    );
+    knownNames.set(category, names);
+  }
+  return names.has(typed);
 }
 
 export function findCuratedMatch(
@@ -675,7 +681,7 @@ export function findCuratedMatch(
   // words are left alone (hurried slips), as is part of the same name ("aztec" for "Aztec Empire").
   const typed = normalizeGuess(rawInput);
   const partOfName = ` ${normalizeGuess(match.answer.canonical)} `.includes(` ${typed} `);
-  return typed.length >= 5 && !partOfName && isKnownName(typed) ? { ...match, confident: false } : match;
+  return typed.length >= 5 && !partOfName && isKnownName(question.category, typed) ? { ...match, confident: false } : match;
 }
 
 function matchWithin(
