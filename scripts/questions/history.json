@@ -1,0 +1,183 @@
+[
+[
+"ww2-battles",
+"Name a battle of World War II.",
+"?item wdt:P361+ wd:Q362. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"ww1-battles",
+"Name a battle of World War I.",
+"?item wdt:P361+ wd:Q361. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"civil-war-battles",
+"Name a battle of the American Civil War.",
+"?item wdt:P361+ wd:Q8676. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"napoleonic-battles",
+"Name a battle of the Napoleonic Wars.",
+"?item wdt:P361+ wd:Q78994. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"hundred-years-battles",
+"Name a battle of the Hundred Years' War.",
+"?item wdt:P361+ wd:Q12551. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"punic-battles",
+"Name a battle of the Punic Wars.",
+"?item wdt:P361+ wd:Q124988. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"crusade-battles",
+"Name a battle of the Crusades.",
+"?item wdt:P361+ wd:Q12546. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"vietnam-battles",
+"Name a battle of the Vietnam War.",
+"?item wdt:P361+ wd:Q8740. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"korean-war-battles",
+"Name a battle of the Korean War.",
+"?item wdt:P361+ wd:Q8663. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"thirty-years-battles",
+"Name a battle of the Thirty Years' War.",
+"?item wdt:P361+ wd:Q2487. ?item wdt:P31/wdt:P279* wd:Q178561.",
+[
+"battle"
+]
+],
+[
+"roman-emperors",
+"Name a Roman emperor.",
+"?item wdt:P39 wd:Q842606; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"pharaohs",
+"Name an Egyptian pharaoh.",
+"?item wdt:P39 wd:Q37110; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"english-monarchs",
+"Name a monarch of England.",
+"?item wdt:P39 wd:Q18810062; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"french-monarchs",
+"Name a king of France.",
+"?item wdt:P39 wd:Q18384454; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"russian-tsars",
+"Name a Russian emperor or empress.",
+"?item wdt:P39 wd:Q2618625; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"ottoman-sultans",
+"Name an Ottoman sultan.",
+"?item wdt:P39 wd:Q185193; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"japanese-emperors",
+"Name an emperor of Japan.",
+"?item wdt:P39 wd:Q208233; wdt:P31 wd:Q5.",
+[
+"monarch",
+"emperor",
+"king",
+"ruler"
+]
+],
+[
+"revolutions",
+"Name a revolution in history.",
+"?item wdt:P31 wd:Q10931.",
+[
+"revolution"
+]
+],
+[
+"treaties",
+"Name a peace treaty.",
+"?item wdt:P31 wd:Q625298.",
+[
+"treaty"
+]
+],
+[
+"empires",
+"Name a historical empire.",
+"?item wdt:P31 wd:Q48349.",
+[
+"empire"
+]
+]
+]

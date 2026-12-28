@@ -1,0 +1,162 @@
+[
+[
+"programming-languages",
+"Name a programming language.",
+"?item wdt:P31 wd:Q9143.",
+[
+"programming language"
+]
+],
+[
+"linux-distros",
+"Name a Linux distribution.",
+"?item wdt:P31 wd:Q131669.",
+[
+"linux"
+]
+],
+[
+"web-browsers",
+"Name a web browser.",
+"?item wdt:P31 wd:Q6368.",
+[
+"browser"
+]
+],
+[
+"operating-systems",
+"Name an operating system.",
+"?item wdt:P31 wd:Q9135.",
+[
+"operating system"
+]
+],
+[
+"databases",
+"Name a database system.",
+"?item wdt:P31 wd:Q3932296.",
+[
+"database"
+]
+],
+[
+"game-engines",
+"Name a video game engine.",
+"?item wdt:P31 wd:Q193564.",
+[
+"engine"
+]
+],
+[
+"text-editors",
+"Name a text editor.",
+"?item wdt:P31 wd:Q131093.",
+[
+"editor"
+]
+],
+[
+"web-frameworks",
+"Name a web framework.",
+"?item wdt:P31 wd:Q1330336.",
+[
+"framework"
+]
+],
+[
+"social-networks",
+"Name a social networking service.",
+"?item wdt:P31 wd:Q3220391.",
+[
+"social network"
+]
+],
+[
+"search-engines",
+"Name a search engine.",
+"?item wdt:P31 wd:Q4182287.",
+[
+"search engine"
+]
+],
+[
+"games-nintendo",
+"Name a video game published by Nintendo.",
+"?item wdt:P123 wd:Q8093; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-valve",
+"Name a video game published by Valve.",
+"?item wdt:P123 wd:Q193559; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-rockstar-games",
+"Name a video game published by Rockstar Games.",
+"?item wdt:P123 wd:Q94912; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-ubisoft",
+"Name a video game published by Ubisoft.",
+"?item wdt:P123 wd:Q188273; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-electronic-arts",
+"Name a video game published by Electronic Arts.",
+"?item wdt:P123 wd:Q173941; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-capcom",
+"Name a video game published by Capcom.",
+"?item wdt:P123 wd:Q14428; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-sega",
+"Name a video game published by Sega.",
+"?item wdt:P123 wd:Q122741; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-square-enix",
+"Name a video game published by Square Enix.",
+"?item wdt:P123 wd:Q207784; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-bethesda",
+"Name a video game published by Bethesda.",
+"?item wdt:P123 wd:Q224892; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+],
+[
+"games-blizzard",
+"Name a video game published by Blizzard.",
+"?item wdt:P123 wd:Q178824; wdt:P31 wd:Q7889.",
+[
+"video game"
+]
+]
+]

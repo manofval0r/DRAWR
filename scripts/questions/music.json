@@ -1,0 +1,222 @@
+[
+[
+"by-the-beatles",
+"Name a song or album by The Beatles.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q1299; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-michael-jackson",
+"Name a song or album by Michael Jackson.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q2831; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-madonna",
+"Name a song or album by Madonna.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q1744; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-taylor-swift",
+"Name a song or album by Taylor Swift.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q26876; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-drake",
+"Name a song or album by Drake.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q33240; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-beyoncé",
+"Name a song or album by Beyoncé.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q36153; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-rihanna",
+"Name a song or album by Rihanna.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q36844; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-queen",
+"Name a song or album by Queen.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q15862; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-the-rolling-stones",
+"Name a song or album by The Rolling Stones.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q11036; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-eminem",
+"Name a song or album by Eminem.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q5608; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-kanye-west",
+"Name a song or album by Kanye West.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q15935; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-coldplay",
+"Name a song or album by Coldplay.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q45188; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-u2",
+"Name a song or album by U2.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q396; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-david-bowie",
+"Name a song or album by David Bowie.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q5383; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-elton-john",
+"Name a song or album by Elton John.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q2808; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-pink-floyd",
+"Name a song or album by Pink Floyd.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q2306; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-lady-gaga",
+"Name a song or album by Lady Gaga.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q19848; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-bob-dylan",
+"Name a song or album by Bob Dylan.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q392; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-metallica",
+"Name a song or album by Metallica.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q15920; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-nirvana",
+"Name a song or album by Nirvana.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q11649; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-adele",
+"Name a song or album by Adele.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q23215; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+],
+[
+"by-ed-sheeran",
+"Name a song or album by Ed Sheeran.",
+"VALUES ?t { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q208569 wd:Q222910 } ?item wdt:P175 wd:Q47447; wdt:P31 ?t.",
+[
+"song",
+"album",
+"single"
+]
+]
+]

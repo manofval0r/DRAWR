@@ -1,0 +1,74 @@
+[
+[
+"team-the-avengers",
+"Name a character who has been a member of the Avengers.",
+"{ ?item wdt:P463 wd:Q322646 } UNION { wd:Q322646 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-x-men",
+"Name a character who has been a member of the X-Men.",
+"{ ?item wdt:P463 wd:Q128452 } UNION { wd:Q128452 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-justice-league",
+"Name a character who has been a member of the Justice League.",
+"{ ?item wdt:P463 wd:Q35120 } UNION { wd:Q35120 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-fantastic-four",
+"Name a character who has been a member of the Fantastic Four.",
+"{ ?item wdt:P463 wd:Q180866 } UNION { wd:Q180866 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-guardians-of-the-galaxy",
+"Name a character who has been a member of the Guardians of the Galaxy.",
+"{ ?item wdt:P463 wd:Q1156031 } UNION { wd:Q1156031 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-teen-titans",
+"Name a character who has been a member of the Teen Titans.",
+"{ ?item wdt:P463 wd:Q1146880 } UNION { wd:Q1146880 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-suicide-squad",
+"Name a character who has been a member of the Suicide Squad.",
+"{ ?item wdt:P463 wd:Q1754340 } UNION { wd:Q1754340 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+],
+[
+"team-the-defenders",
+"Name a character who has been a member of the Defenders.",
+"{ ?item wdt:P463 wd:Q1183051 } UNION { wd:Q1183051 wdt:P527 ?item }",
+[
+"character",
+"superhero"
+]
+]
+]

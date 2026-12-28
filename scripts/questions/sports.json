@@ -1,0 +1,200 @@
+[
+[
+"players-real-madrid",
+"Name a footballer who has played for Real Madrid.",
+"?item wdt:P54 wd:Q8682; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-barcelona",
+"Name a footballer who has played for Barcelona.",
+"?item wdt:P54 wd:Q7156; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-manchester-united",
+"Name a footballer who has played for Manchester United.",
+"?item wdt:P54 wd:Q18656; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-liverpool",
+"Name a footballer who has played for Liverpool.",
+"?item wdt:P54 wd:Q1130849; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-arsenal",
+"Name a footballer who has played for Arsenal.",
+"?item wdt:P54 wd:Q9617; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-chelsea",
+"Name a footballer who has played for Chelsea.",
+"?item wdt:P54 wd:Q9616; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-bayern-munich",
+"Name a footballer who has played for Bayern Munich.",
+"?item wdt:P54 wd:Q15789; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-juventus",
+"Name a footballer who has played for Juventus.",
+"?item wdt:P54 wd:Q1422; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-ac-milan",
+"Name a footballer who has played for AC Milan.",
+"?item wdt:P54 wd:Q1543; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-paris-saint-germain",
+"Name a footballer who has played for Paris Saint-Germain.",
+"?item wdt:P54 wd:Q483020; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-manchester-city",
+"Name a footballer who has played for Manchester City.",
+"?item wdt:P54 wd:Q50602; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-inter-milan",
+"Name a footballer who has played for Inter Milan.",
+"?item wdt:P54 wd:Q631; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-borussia-dortmund",
+"Name a footballer who has played for Borussia Dortmund.",
+"?item wdt:P54 wd:Q41420; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-ajax",
+"Name a footballer who has played for Ajax.",
+"?item wdt:P54 wd:Q81888; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"players-atlético-madrid",
+"Name a footballer who has played for Atlético Madrid.",
+"?item wdt:P54 wd:Q8701; wdt:P106 wd:Q937857.",
+[
+"footballer",
+"football player"
+]
+],
+[
+"premier-league",
+"Name a club that has played in the Premier League.",
+"?item wdt:P118 wd:Q9448.",
+[
+"team",
+"club"
+]
+],
+[
+"la-liga",
+"Name a club that has played in La Liga.",
+"?item wdt:P118 wd:Q324867.",
+[
+"team",
+"club"
+]
+],
+[
+"serie-a",
+"Name a club that has played in Serie A.",
+"?item wdt:P118 wd:Q15804.",
+[
+"team",
+"club"
+]
+],
+[
+"bundesliga",
+"Name a club that has played in the Bundesliga.",
+"?item wdt:P118 wd:Q82595.",
+[
+"team",
+"club"
+]
+],
+[
+"nfl",
+"Name a team in the NFL.",
+"?item wdt:P118 wd:Q1215884.",
+[
+"team",
+"club"
+]
+],
+[
+"mlb",
+"Name a Major League Baseball team.",
+"?item wdt:P118 wd:Q1163715.",
+[
+"team",
+"club"
+]
+],
+[
+"nhl",
+"Name a team in the NHL.",
+"?item wdt:P118 wd:Q1215892.",
+[
+"team",
+"club"
+]
+]
+]

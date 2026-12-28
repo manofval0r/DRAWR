@@ -1,0 +1,249 @@
+[
+[
+"consoles",
+"Name a video game console.",
+"?item wdt:P31 wd:Q8076.",
+[
+"console"
+]
+],
+[
+"home-computers",
+"Name a home computer model.",
+"?item wdt:P31 wd:Q473708.",
+[
+"computer"
+]
+],
+[
+"made-apple",
+"Name a device or chip made by Apple.",
+"?item wdt:P176 wd:Q312.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-samsung",
+"Name a device or chip made by Samsung.",
+"?item wdt:P176 wd:Q20718.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-nokia",
+"Name a device or chip made by Nokia.",
+"?item wdt:P176 wd:Q1418.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-sony",
+"Name a device or chip made by Sony.",
+"?item wdt:P176 wd:Q41187.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-intel",
+"Name a device or chip made by Intel.",
+"?item wdt:P176 wd:Q248.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-amd",
+"Name a device or chip made by AMD.",
+"?item wdt:P176 wd:Q128896.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-nvidia",
+"Name a device or chip made by Nvidia.",
+"?item wdt:P176 wd:Q182477.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-ibm",
+"Name a device or chip made by IBM.",
+"?item wdt:P176 wd:Q37156.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-microsoft",
+"Name a device or chip made by Microsoft.",
+"?item wdt:P176 wd:Q2283.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-google",
+"Name a device or chip made by Google.",
+"?item wdt:P176 wd:Q95.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-motorola",
+"Name a device or chip made by Motorola.",
+"?item wdt:P176 wd:Q259739.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-huawei",
+"Name a device or chip made by Huawei.",
+"?item wdt:P176 wd:Q160120.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-lg",
+"Name a device or chip made by LG.",
+"?item wdt:P176 wd:Q189492.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-dell",
+"Name a device or chip made by Dell.",
+"?item wdt:P176 wd:Q30873.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-hp",
+"Name a device or chip made by HP.",
+"?item wdt:P176 wd:Q80978.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-lenovo",
+"Name a device or chip made by Lenovo.",
+"?item wdt:P176 wd:Q263593.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-asus",
+"Name a device or chip made by Asus.",
+"?item wdt:P176 wd:Q152125.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-canon",
+"Name a device or chip made by Canon.",
+"?item wdt:P176 wd:Q62621.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-commodore",
+"Name a device or chip made by Commodore.",
+"?item wdt:P176 wd:Q48432.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-atari",
+"Name a device or chip made by Atari.",
+"?item wdt:P176 wd:Q35000.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+],
+[
+"made-xiaomi",
+"Name a device or chip made by Xiaomi.",
+"?item wdt:P176 wd:Q1636958.",
+[
+"computer",
+"phone",
+"processor",
+"device"
+]
+]
+]

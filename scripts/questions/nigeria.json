@@ -1,0 +1,205 @@
+[
+[
+"actors",
+"Name an actor from Nigeria.",
+"?item wdt:P106 wd:Q33999; wdt:P27 wd:Q1033.",
+[
+"actor",
+"actress"
+]
+],
+[
+"singers",
+"Name a singer from Nigeria.",
+"?item wdt:P106 wd:Q177220; wdt:P27 wd:Q1033.",
+[
+"singer"
+]
+],
+[
+"footballers",
+"Name a footballer from Nigeria.",
+"?item wdt:P106 wd:Q937857; wdt:P27 wd:Q1033.",
+[
+"footballer"
+]
+],
+[
+"writers",
+"Name a writer from Nigeria.",
+"?item wdt:P106 wd:Q36180; wdt:P27 wd:Q1033.",
+[
+"writer",
+"author"
+]
+],
+[
+"politicians",
+"Name a politician from Nigeria.",
+"?item wdt:P106 wd:Q82955; wdt:P27 wd:Q1033.",
+[
+"politician"
+]
+],
+[
+"directors",
+"Name a film director from Nigeria.",
+"?item wdt:P106 wd:Q2526255; wdt:P27 wd:Q1033.",
+[
+"director"
+]
+],
+[
+"rappers",
+"Name a rapper from Nigeria.",
+"?item wdt:P106 wd:Q2252262; wdt:P27 wd:Q1033.",
+[
+"rapper"
+]
+],
+[
+"models",
+"Name a model from Nigeria.",
+"?item wdt:P106 wd:Q4610556; wdt:P27 wd:Q1033.",
+[
+"model"
+]
+],
+[
+"comedians",
+"Name a comedian from Nigeria.",
+"?item wdt:P106 wd:Q245068; wdt:P27 wd:Q1033.",
+[
+"comedian"
+]
+],
+[
+"journalists",
+"Name a journalist from Nigeria.",
+"?item wdt:P106 wd:Q1930187; wdt:P27 wd:Q1033.",
+[
+"journalist"
+]
+],
+[
+"athletes",
+"Name an athletics competitor from Nigeria.",
+"?item wdt:P106 wd:Q11513337; wdt:P27 wd:Q1033.",
+[
+"athlete"
+]
+],
+[
+"basketballers",
+"Name a basketball player from Nigeria.",
+"?item wdt:P106 wd:Q3665646; wdt:P27 wd:Q1033.",
+[
+"basketball"
+]
+],
+[
+"producers",
+"Name a record producer from Nigeria.",
+"?item wdt:P106 wd:Q183945; wdt:P27 wd:Q1033.",
+[
+"producer"
+]
+],
+[
+"businesspeople",
+"Name a businessperson from Nigeria.",
+"?item wdt:P106 wd:Q43845; wdt:P27 wd:Q1033.",
+[
+"business"
+]
+],
+[
+"boxers",
+"Name a boxer from Nigeria.",
+"?item wdt:P106 wd:Q11338576; wdt:P27 wd:Q1033.",
+[
+"boxer"
+]
+],
+[
+"universities",
+"Name a university from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q3918. ?item wdt:P17 wd:Q1033.",
+[
+"university"
+]
+],
+[
+"films",
+"Name a film from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q11424. ?item wdt:P495 wd:Q1033.",
+[
+"film"
+]
+],
+[
+"rivers",
+"Name a river from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q4022. ?item wdt:P17 wd:Q1033.",
+[
+"river"
+]
+],
+[
+"companies",
+"Name a company from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q4830453. ?item wdt:P17 wd:Q1033.",
+[
+"company"
+]
+],
+[
+"mountains",
+"Name a mountain from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q8502. ?item wdt:P17 wd:Q1033.",
+[
+"mountain",
+"hill"
+]
+],
+[
+"islands",
+"Name a island from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q23442. ?item wdt:P17 wd:Q1033.",
+[
+"island"
+]
+],
+[
+"stadiums",
+"Name a stadium from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q483110. ?item wdt:P17 wd:Q1033.",
+[
+"stadium"
+]
+],
+[
+"museums",
+"Name a museum from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q33506. ?item wdt:P17 wd:Q1033.",
+[
+"museum"
+]
+],
+[
+"tv",
+"Name a television series from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q5398426. ?item wdt:P495 wd:Q1033.",
+[
+"television"
+]
+],
+[
+"newspapers",
+"Name a newspaper from Nigeria.",
+"?item wdt:P31/wdt:P279? wd:Q11032. ?item wdt:P17 wd:Q1033.",
+[
+"newspaper"
+]
+]
+]

@@ -1,0 +1,165 @@
+[
+[
+"actors",
+"Name an actor from South Korea.",
+"?item wdt:P106 wd:Q33999; wdt:P27 wd:Q884.",
+[
+"actor",
+"actress"
+]
+],
+[
+"singers",
+"Name a singer from South Korea.",
+"?item wdt:P106 wd:Q177220; wdt:P27 wd:Q884.",
+[
+"singer"
+]
+],
+[
+"footballers",
+"Name a footballer from South Korea.",
+"?item wdt:P106 wd:Q937857; wdt:P27 wd:Q884.",
+[
+"footballer"
+]
+],
+[
+"writers",
+"Name a writer from South Korea.",
+"?item wdt:P106 wd:Q36180; wdt:P27 wd:Q884.",
+[
+"writer",
+"author"
+]
+],
+[
+"politicians",
+"Name a politician from South Korea.",
+"?item wdt:P106 wd:Q82955; wdt:P27 wd:Q884.",
+[
+"politician"
+]
+],
+[
+"directors",
+"Name a film director from South Korea.",
+"?item wdt:P106 wd:Q2526255; wdt:P27 wd:Q884.",
+[
+"director"
+]
+],
+[
+"rappers",
+"Name a rapper from South Korea.",
+"?item wdt:P106 wd:Q2252262; wdt:P27 wd:Q884.",
+[
+"rapper"
+]
+],
+[
+"models",
+"Name a model from South Korea.",
+"?item wdt:P106 wd:Q4610556; wdt:P27 wd:Q884.",
+[
+"model"
+]
+],
+[
+"comedians",
+"Name a comedian from South Korea.",
+"?item wdt:P106 wd:Q245068; wdt:P27 wd:Q884.",
+[
+"comedian"
+]
+],
+[
+"journalists",
+"Name a journalist from South Korea.",
+"?item wdt:P106 wd:Q1930187; wdt:P27 wd:Q884.",
+[
+"journalist"
+]
+],
+[
+"universities",
+"Name a university from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q3918. ?item wdt:P17 wd:Q884.",
+[
+"university"
+]
+],
+[
+"films",
+"Name a film from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q11424. ?item wdt:P495 wd:Q884.",
+[
+"film"
+]
+],
+[
+"rivers",
+"Name a river from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q4022. ?item wdt:P17 wd:Q884.",
+[
+"river"
+]
+],
+[
+"companies",
+"Name a company from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q4830453. ?item wdt:P17 wd:Q884.",
+[
+"company"
+]
+],
+[
+"mountains",
+"Name a mountain from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q8502. ?item wdt:P17 wd:Q884.",
+[
+"mountain",
+"hill"
+]
+],
+[
+"islands",
+"Name a island from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q23442. ?item wdt:P17 wd:Q884.",
+[
+"island"
+]
+],
+[
+"stadiums",
+"Name a stadium from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q483110. ?item wdt:P17 wd:Q884.",
+[
+"stadium"
+]
+],
+[
+"museums",
+"Name a museum from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q33506. ?item wdt:P17 wd:Q884.",
+[
+"museum"
+]
+],
+[
+"tv",
+"Name a television series from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q5398426. ?item wdt:P495 wd:Q884.",
+[
+"television"
+]
+],
+[
+"newspapers",
+"Name a newspaper from South Korea.",
+"?item wdt:P31/wdt:P279? wd:Q11032. ?item wdt:P17 wd:Q884.",
+[
+"newspaper"
+]
+]
+]
