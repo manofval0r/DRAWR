@@ -123,3 +123,13 @@ For local. The owner said: "when merged, ask local to build the apk". It is merg
 Some of the 20 are fair ("Sloth" for Giant Ground Sloth). Clearly wrong ones come from phonetic and one-word shorthand matching: Gharial to Gayal, Vitest to Pytest, RedOne to Redbone, Erik Erikson to Leif Erikson. Not measured: description suggestions, the server's Wikipedia tier.
 
 Not done, stopped by the usage limit (weekly 97%): new questions (generator in `scripts/questions/`, no pack yet), the rare-answer eval (run with `NODE_USE_ENV_PROXY=1` behind a proxy), a QA pass on Same Prompt. Nothing deployed.
+
+## Cloud features session (28 Dec)
+
+Branch `claude/drawr-features-backend-2`, ready to merge. Not deployed.
+
+- Spectator bets in free chips: server side done, protocol in `docs/specs/spectator-bets.md`. **Apply migration `0008_chips.sql` with the server deploy.**
+- 189 new questions from Wikidata (animals only 1; superheroes and English none).
+- Rare and local answers, live Wikipedia (`scripts/eval/eval-rare.mts`): 26 of 27 true answers accepted, 0 of 15 false ones. Lost: "Saki" (a Nigerian town; the word is also a writer's name). Uncached lookups: p50 354 ms, p95 1.4 s. Hand-written labels on three questions only.
+- Room fixes from review, false-accept fixes, and `scripts/play/play-local.mjs`, which plays every mode against `wrangler dev`.
+- Not checked: the app on a device, Cloudflare's real CPU limit (first spelling check is about 9 ms on this machine, free limit 10 ms).
