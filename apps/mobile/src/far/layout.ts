@@ -106,7 +106,7 @@ export const heroAt = (s: Sky, mine: boolean): [number, number] => [mine ? s.il 
 
 const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 export interface SkyMark { id: string; tier: RarityTier; word: string; /** Whose answer: their character sits beside it. */ i?: number }
-export interface Placed { i?: number; id: string; tier: RarityTier; label: string; x: number; y: number; w: number; h: number; mark: number; px: number }
+export interface Placed { word: string; i?: number; id: string; tier: RarityTier; label: string; x: number; y: number; w: number; h: number; mark: number; px: number }
 
 /** Gives every answer a free, labelled spot in its band. What does not fit is counted in `more`, never dropped silently. */
 export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[] = []): { guides: Placed[]; marks: Placed[]; more: number } {
@@ -121,7 +121,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
     if (Math.abs(u) >= 1) return;
     const y = s.oy - ry * Math.sqrt(1 - u * u), b: Box = [x, y - 10, x + w + 4, y + 10];
     if (y > s.oy - 14 || b[1] < s.topB - 14 || boxes.some((o) => hit(b, o))) return;
-    boxes.push(b); guides.push({ id: tier, tier, label, x, y: y - 9, w: w + 2, h: 18, mark: mk, px });
+    boxes.push(b); guides.push({ word: '', id: tier, tier, label, x, y: y - 9, w: w + 2, h: 18, mark: mk, px });
   });
   if (s.dial && s.kind !== 'short') boxes.push([hi - 86, s.topB - 2, hi + 6, s.topB + 28]); // room for "+N more"
   const px = small ? 14 : wide ? 20 : 15 * s.fs, bh = small ? 11 : wide ? 18 : 14, mk = small ? clamp(s.step, 18, 20) : wide ? 34 : 24;
@@ -129,7 +129,7 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
   let sx = lo + 8;
   [...marks].reverse().forEach((m, n) => {
     const label = `${clip(m.word, F.bold, px, wide ? 300 : 190)} +${TIERS[m.tier].pts}`, w = who(m) + mk + 7 + textWidth(label, F.bold, px) + 3;
-    const put = (x: number, y: number) => out.push({ i: m.i, id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
+    const put = (x: number, y: number) => out.push({ word: m.word, i: m.i, id: m.id, tier: m.tier, label, x, y: y - bh, w, h: bh * 2, mark: mk, px });
     if (strip && s.dial) { const [dx] = dialAt(s), half = s.dial * 0.75; if (sx + w > dx - half && sx < dx + half) sx = dx + half; } // step over the clock
     if (strip) { if (more || sx + w > hi - 76) more++; else { put(sx, s.topB + 9); sx += w + 14; } return; }
     const t = TIERS[m.tier].i, { rx } = lane(s, t), want = s.ox + (((n * 0.37 + t * 0.23) % 1) - 0.5) * (hi - lo) * 0.7;
