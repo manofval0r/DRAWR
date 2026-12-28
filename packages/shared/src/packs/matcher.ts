@@ -649,7 +649,36 @@ function pickPreferred(
  * 4. Phonetic & Double Metaphone sound-alike rescue ("kong" -> "Congo", "phrans" -> "France", "wisard" -> "The Wizard of Oz")
  * 5. Prefix & Stopword-Filtered Inverted Token Index with IDF/Collision Guard ("kore" -> "South Korea", "wizard" -> "The Wizard of Oz")
  */
+let knownPacks: readonly CuratedQuestion[] = [];
+let knownNames: Set<string> | null = null;
+
+/** Every pack's answers: a word that is a real answer somewhere is probably not a misspelling. */
+export function registerKnownNames(packs: readonly CuratedQuestion[]): void {
+  knownPacks = packs;
+  knownNames = null;
+}
+
+function isKnownName(norm: string): boolean {
+  // Lowercase only: full normalising of every answer costs more CPU than a free Worker request has.
+  knownNames ??= new Set(knownPacks.flatMap((q) => q.answers.map((a) => a.canonical.toLowerCase())));
+  return knownNames.has(norm);
+}
+
 export function findCuratedMatch(
+  question: CuratedQuestion,
+  rawInput: string,
+  usedKeys?: ReadonlySet<string>,
+): CuratedMatchResult | null {
+  const match = matchWithin(question, rawInput, usedKeys);
+  if (!match || match.exact || match.matchMethod === 'alias' || match.confident === false) return match;
+  // "RedOne" is its own name, not a typo of "Redbone": ask instead of rewriting it. Very short
+  // words are left alone (hurried slips), as is part of the same name ("aztec" for "Aztec Empire").
+  const typed = normalizeGuess(rawInput);
+  const partOfName = ` ${normalizeGuess(match.answer.canonical)} `.includes(` ${typed} `);
+  return typed.length >= 5 && !partOfName && isKnownName(typed) ? { ...match, confident: false } : match;
+}
+
+function matchWithin(
   question: CuratedQuestion,
   rawInput: string,
   usedKeys?: ReadonlySet<string>,
