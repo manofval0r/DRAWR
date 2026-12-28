@@ -1100,6 +1100,7 @@ declare global {
     run(): Promise<unknown>;
   }
   interface D1Database {
+    batch(statements: D1PreparedStatement[]): Promise<unknown[]>;
     prepare(query: string): D1PreparedStatement;
   }
   class WebSocketPair {
