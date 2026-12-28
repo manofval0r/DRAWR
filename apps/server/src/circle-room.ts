@@ -166,6 +166,8 @@ export class CircleRoomEngine {
   private asked = new Set<string>();
   /** Counts matches in this room so each is rated once. */
   matchNumber = 0;
+  /** Unique across restarts, so bets can never settle against the wrong match. */
+  matchId = '';
 
   constructor(
     config: CircleConfig,
@@ -412,6 +414,25 @@ export class CircleRoomEngine {
     if (this.status === 'playing' && now >= this.turnEndsAt! + SUBMIT_LENIENCY_MS) this.closeRoundIfDone(now, true);
   }
 
+  /** Betting runs while three or more are alive: it closes as the final two start. */
+  bettingOpen(): boolean {
+    return (
+      this.status === 'playing' &&
+      this.config.mode !== 'same_prompt' &&
+      this.seats.filter((s) => s.leaves > 0).length > 2
+    );
+  }
+
+  /** Why this bet isn't allowed, or null. Only people who can't affect the result may bet. */
+  betRefusal(bettorId: string, targetId: string): string | null {
+    if (!this.bettingOpen()) return 'Betting is closed.';
+    const seat = this.seats.find((s) => s.playerId === bettorId);
+    if (seat && seat.leaves > 0) return 'You can’t bet while you’re still playing.';
+    if (!seat && !this.spectators.some((s) => s.playerId === bettorId)) return 'Join the room to bet.';
+    if (!this.seats.some((s) => s.playerId === targetId && s.leaves > 0)) return 'Pick a player who is still in.';
+    return null;
+  }
+
   private reopenLobby(): void {
     if (this.status !== 'finished') return;
     this.status = 'waiting';
@@ -537,6 +558,7 @@ export class CircleRoomEngine {
     this.status = 'playing';
     this.winners = null;
     this.matchNumber += 1;
+    this.matchId = `${this.config.code}-${now}-${Math.random().toString(36).slice(2, 10)}`;
     this.inkMarks = [];
     this.turnId = 0;
     this.uncheckedTurn = 0;
