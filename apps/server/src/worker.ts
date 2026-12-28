@@ -934,10 +934,12 @@ export class CircleRoomDO {
     const db = this.env.DEEPCUT_DB;
     if (!db) return;
     await this.inChipOrder(async () => {
-      for (const { playerId, ...result } of await settleMatch(db, matchId, winnerId)) {
-        this.sendTo(playerId, { type: 'bet_settled', ...result });
-      }
-    }).catch(() => undefined); // left open, so the stale refund returns the stakes
+      // Settling only touches open bets, so trying again can't pay twice.
+      const results = await settleMatch(db, matchId, winnerId)
+        .catch(() => settleMatch(db, matchId, winnerId))
+        .catch(() => settleMatch(db, matchId, winnerId));
+      for (const { playerId, ...result } of results) this.sendTo(playerId, { type: 'bet_settled', ...result });
+    }).catch((error) => console.error('bets left open, stakes will be refunded', matchId, error));
   }
   private savedSeen: string | undefined;
   private storedSeen: string[] = [];

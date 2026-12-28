@@ -627,7 +627,9 @@ export class CircleRoomEngine {
     this.status = 'waiting';
     for (const watcher of waiting) {
       const mascot = this.watcherMascots.get(watcher.playerId) ?? 'owl';
-      this.join({ playerId: watcher.playerId, username: watcher.username, mascot }, watcher.joinedAt);
+      const seated = this.join({ playerId: watcher.playerId, username: watcher.username, mascot }, watcher.joinedAt);
+      // Table full: they keep watching (and betting).
+      if (!seated.ok) this.spectators.push(watcher);
     }
     this.status = 'playing';
     this.disconnectedAt.clear();

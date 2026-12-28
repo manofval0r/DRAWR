@@ -15,6 +15,17 @@ function room(mode: 'sequence' | 'same_prompt' = 'sequence', ledger?: Constructo
 }
 
 describe('a crafted or flaky client cannot break a room', () => {
+  it('keeps a watcher watching when the table is full at the rematch', () => {
+    const e = room();
+    e.join({ playerId: 'p3', username: 'C', mascot: 'owl' }, 3);
+    e.join({ playerId: 'p4', username: 'D', mascot: 'owl' }, 4);
+    e.startMatch('p1');
+    e.join({ playerId: 'p5', username: 'E', mascot: 'owl' }, 5);
+    (e as unknown as { status: string }).status = 'finished';
+    expect(e.startMatch('p1').ok).toBe(true);
+    expect(e.getSnapshot().spectators.map((s) => s.playerId)).toEqual(['p5']);
+  });
+
   it('only takes well-formed settings, never the room code, and never mid-match', () => {
     const e = room();
     for (const bad of [{ rounds: 'x' }, { categories: 'countries' }, { categories: [] }, { mode: 'chaos' }, { baseTurnDurationMs: -1 }]) {
