@@ -68,7 +68,7 @@ export default function InstantWebJoinGateScreen() {
   if (!isValidCode) return <Message title="Broken invite" sub="This link has no room code in it. Ask for a new one, or start your own room." onBack={home}><Btn grow label="Go to Waywarrd" onPress={home} /></Message>;
 
   return (
-    <Page art={<View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3].map((i) => <Head key={i} i={i} size={54} look={2 - i} />)}</View>} title={roomCode} sub="You’re invited. No account needed." onBack={home}
+    <Page low={isWideWeb ? 250 : 190} artW={174} art={<View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3].map((i) => <Head key={i} i={i} size={54} look={2 - i} />)}</View>} title={roomCode} sub="You’re invited. No account needed." onBack={home}
       foot={<>{defaultSpectate ? null : <Btn grow tone="soft" label="Just watch" onPress={() => void handleSpectate()} />}<Btn grow label={defaultSpectate ? 'Watch the game' : 'Join the room'} onPress={() => void (defaultSpectate ? handleSpectate() : handleSitDown())} /></>}>
       <H>Your name</H><Field value={nameDraft} onChangeText={setNameDraft} placeholder="Your name" accessibilityLabel="Your name" maxLength={18} disableFullscreenUI autoFocus={isWeb} returnKeyType="go" onSubmitEditing={() => void (defaultSpectate ? handleSpectate() : handleSitDown())} />
         {isWideWeb ? <Btn tone="soft" label="Show this room on a big screen" onPress={handleOpenProjector} /> : null}
