@@ -25,21 +25,25 @@ export function seatsFor(display: PlayerSeat[], active: string, me?: string, bon
 }
 
 export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {
-  const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId, p.bonusPlayerIds), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId, p.bonusPlayerIds]);
+  const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId, p.bonusPlayerIds), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId, p.bonusPlayerIds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, fixed: d.fixed, by: d.playerName, points: d.points, i: seats.find((s) => s.name === d.playerName)?.i })), [p.drawnHistory, seats]);
+  /* only people who cannot change the result may bet: players who are out, and spectators */
+  const isOut = seats.some((s) => s.me && s.lives < 1);
+  const canBet = !p.round && !p.isProjectorMode && (p.isSpectator || isOut) && (p.bets.open || Boolean(p.bets.mine));
+  /* kept between clock ticks, so the play screen can skip them */
+  const bench = useMemo(() => (isOut && !p.round ? <Bench p={p} seats={seats} bet={canBet} /> : undefined), [isOut, !p.round, seats, canBet, p.voted, p.predictionScores, p.categories]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bar = useMemo(() => (canBet ? <BetBar bets={p.bets} seats={seats} onBet={p.onBet} /> : undefined), [canBet, p.bets, seats]); // eslint-disable-line react-hooks/exhaustive-deps
   if (p.matchStatus === 'waiting') return <Lobby p={p} seats={seats} />;
   if (p.matchStatus === 'finished') return <Over p={p} seats={seats} />;
   if (p.round && (p.remainingMs > p.totalTurnMs || !p.isYourTurn)) return <Together p={p} seats={seats} />;
   const mine = seats.find((s) => s.me), active = seats.find((s) => s.active);
   const alive = seats.filter((s) => s.lives > 0), at = alive.findIndex((s) => s.active), next = p.mode === 'sequence' ? alive[(at + 1) % Math.max(1, alive.length)] : undefined;
-  /* only people who cannot change the result may bet: players who are out, and spectators */
-  const canBet = !p.round && !p.isProjectorMode && (p.isSpectator || Boolean(mine && mine.lives < 1)) && (p.bets.open || Boolean(p.bets.mine));
   const status = p.wsReconnecting ? 'Reconnecting…' : next && next !== active ? (next.me ? 'You’re next' : `${next.name.length > 14 ? `${next.name.slice(0, 13)}…` : next.name} is next`) : `${p.lifecycleValid} of ${p.lifecycleMax} found`;
   return (
     <PlayView mine={p.isYourTurn} watching={p.isSpectator} title={p.round ? `Round ${p.round.number} of ${p.round.of}` : p.isYourTurn ? 'Your turn' : active ? `${active.name} is up` : 'Next turn'} sub={status} prompt={p.currentPrompt.text} clue={p.currentPrompt.visualClue} systemKeyboard={p.systemKeyboard} onSystemKeyboard={p.onSystemKeyboard} keyboardInset={p.keyboardInset} seats={seats} marks={marks}
       remainingMs={p.remainingMs} totalMs={p.totalTurnMs} graceMs={p.graceRemainingMs} beat={p.beatNonce} loss={p.lossTrigger} lives={mine?.lives ?? p.myLeaves} points={mine?.points ?? 0}
       draft={p.draft} onDraft={p.onChangeDraft} onSend={p.onSubmitAnswer} busy={p.isValidating} notice={p.retryNotice} suggestions={p.suggestions} shake={p.missShakeTrigger}
-      bench={mine && mine.lives < 1 && !p.round ? <Bench p={p} seats={seats} bet={canBet} /> : undefined} bar={canBet ? <BetBar bets={p.bets} seats={seats} onBet={p.onBet} /> : undefined}
+      bench={bench} bar={bar}
       banner={p.sayonaraBanner} reactions={p.reactions} onReact={p.onSendReaction} onLeave={p.onBack} onSkip={p.wsConnected ? undefined : p.onSkipTurn} onFarewell={p.wsConnected ? undefined : p.onSayonara} />
   );
 }

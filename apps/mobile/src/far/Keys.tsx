@@ -21,7 +21,7 @@ const Key = React.memo(function Key({ k, label, w, hot, onKey }: { k: string; la
 });
 
 /** Full width when tall. When short it splits so each thumb has a half, with `mid` between them. */
-export function Keys({ split, half, mid, hot, onKey, onOwn }: { split?: boolean; half?: number; mid?: (space: React.ReactNode) => React.ReactNode; hot?: boolean; onKey: (k: string) => void; /** Hands over to the phone's own keyboard. */ onOwn?: () => void }) {
+export const Keys = React.memo(function Keys({ split, half, mid, hot, onKey, onOwn }: { split?: boolean; half?: number; mid?: (space: React.ReactNode) => React.ReactNode; hot?: boolean; onKey: (k: string) => void; /** Hands over to the phone's own keyboard. */ onOwn?: () => void }) {
   const [alt, setAlt] = useState(false), rows = alt ? NUM : ABC;
   const press = useCallback((k: string) => (k === 'alt' ? setAlt((a) => !a) : k === 'own' ? onOwn?.() : onKey(k)), [onKey, onOwn]);
   const row = (s: string, more?: React.ReactNode, pre?: React.ReactNode) => <View key={s} style={{ flexDirection: 'row', gap: 5 }}>{pre}{[...s].map((k) => <Key key={k} k={k} hot={hot} onKey={press} />)}{more}</View>;
@@ -37,4 +37,4 @@ export function Keys({ split, half, mid, hot, onKey, onOwn }: { split?: boolean;
     );
   }
   return <View style={{ gap: 6 }}>{row(rows[0]!)}{row(rows[1]!)}{row(rows[2]!, del)}<View style={{ flexDirection: 'row', gap: 5 }}>{sw}{own}<Key k=" " w={onOwn ? 4.5 : 6} label="space" hot={hot} onKey={press} /><Key k="'" w={1.5} hot={hot} onKey={press} /></View></View>;
-}
+});

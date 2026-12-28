@@ -21,7 +21,7 @@ function Bubble({ text, max, right, big }: { text: string; max: number; right?: 
 }
 
 /** One side of the match: character, place, score and clover, always together. */
-export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: boolean; worried?: boolean }) {
+export const RivalSide = React.memo(function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: boolean; worried?: boolean }) {
   const mine = Boolean(r.me), [hx, hy] = heroAt(s, mine), wide = s.kind === 'wide', short = s.kind === 'short', still = useReducedMotion(), fg = dark ? C.paper : C.ink;
   const hop = useRef(new Animated.Value(0)).current, hurt = useRef(new Animated.Value(0)).current, lives = useRef(r.lives), who = useRef(r.id), pts = useRef(r.points), [happy, setHappy] = useState(false);
   useEffect(() => {
@@ -68,11 +68,11 @@ export function RivalSide({ r, s, dark, worried }: { r: Rival; s: Sky; dark?: bo
       {bubble ? <View style={{ position: 'absolute', bottom: narrow && s.row >= 60 ? 78 : s.hero + 1, [mine ? 'left' : 'right']: 0 }}>{bubble}</View> : null}
     </View>
   );
-}
+});
 export const Tag = ({ children, on }: { children: React.ReactNode; on?: boolean }) => <View style={{ backgroundColor: on ? C.sun : C.paper, borderWidth: 2, borderColor: C.ink, borderRadius: 9, paddingHorizontal: 7, marginTop: 2 }}><T s={14} lh={18} f={F.bold}>{children}</T></View>;
 
 /** Everyone else in the match, ranked, with score and leaves. */
-export function Others({ list, w, column, fg, room = 400 }: { list: Rival[]; w: number; column?: boolean; fg: string; room?: number }) {
+export const Others = React.memo(function Others({ list, w, column, fg, room = 400 }: { list: Rival[]; w: number; column?: boolean; fg: string; room?: number }) {
   const each = column ? w : Math.max(36, Math.min(48, w / Math.max(1, list.length))), row = Math.max(34, Math.min(54, room / Math.max(1, list.length) - 5)), fit = column ? Math.max(1, Math.floor(room / (row + 5))) : Math.max(1, Math.floor(w / each)), shown = list.length > fit ? list.slice(0, fit - 1) : list;
   return (
     <View style={{ width: w, flexDirection: column ? 'column' : 'row', justifyContent: 'center', gap: column ? 5 : 0 }}>
@@ -85,4 +85,4 @@ export function Others({ list, w, column, fg, room = 400 }: { list: Rival[]; w: 
       {shown.length < list.length ? <View style={{ width: each, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}><T s={16} f={F.bold} c={fg}>+{list.length - shown.length}</T></View> : null}
     </View>
   );
-}
+});

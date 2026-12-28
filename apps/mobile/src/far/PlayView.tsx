@@ -50,7 +50,21 @@ function useFlight(last: PlayMark | undefined, still: boolean, mine: boolean) {
   return fly;
 }
 
+/** Same value, or lists with the same things in them. */
+const same = (a: unknown, b: unknown) => Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));
+
+/** The clock ticks ten times a second, but only the turning sky needs that. Everything else redraws when it changes, or twice a second. */
 export function PlayView(p: PlayProps) {
+  const live = useRef(p), turn = useRef(new Animated.Value(0)).current, calls = useRef<Record<string, (...a: unknown[]) => unknown>>({}); live.current = p;
+  const f = 1 - Math.max(0, p.remainingMs) / Math.max(1, p.totalMs);
+  useLayoutEffect(() => { turn.setValue(Math.min(1, Math.max(0, f))); }, [f, turn]);
+  const calm = { ...p } as Record<string, unknown>;
+  for (const k of ['remainingMs', 'graceMs']) calm[k] = Math.ceil((calm[k] as number) / 500) * 500;
+  for (const k in calm) if (typeof calm[k] === 'function') calm[k] = calls.current[k] ??= (...a) => (live.current as unknown as Record<string, (...x: unknown[]) => unknown>)[k]?.(...a);
+  return <Play {...(calm as unknown as PlayProps)} turn={turn} />;
+}
+
+const Play = React.memo(function Play(p: PlayProps & { turn: Animated.Value }) {
   const { W, H, insets, kind, fs } = useScreen(), still = useReducedMotion();
   const [sheet, setSheet] = useState<'taken' | 'leave' | 'score' | 'board' | null>(null), [out, setOut] = useState<string | null>(null), lossSeen = useRef(p.loss);
   const last = p.marks[p.marks.length - 1], fly = useFlight(last, still, last?.by === 'You' || Boolean(last && p.seats.some((x) => x.me && x.name === last.by))), dark = Boolean(fly?.done && fly.m.tier === 'drawn_once');
@@ -134,7 +148,7 @@ export function PlayView(p: PlayProps) {
   const fg = dark ? C.paper : C.ink;
   /* Opposing sides: you against whoever is up, or against the best of the rest while you play. */
   const me = p.seats.find((x) => x.me), foes = [...p.seats.filter((x) => !x.me), ...(p.ghost ? [p.ghost] : [])].sort((a, b) => a.place - b.place), foe = foes.find((x) => x.active) ?? foes.find((x) => x.lives > 0) ?? foes[0];
-  const others = foes.filter((x) => x !== foe), gap = me && foe ? me.points - Math.max(...foes.map((x) => x.points)) : 0, lead = foes.find((x) => x.points === Math.max(...foes.map((y) => y.points)));
+  const others = useMemo(() => foes.filter((x) => x !== foe), [p.seats, p.ghost, foe]) /* eslint-disable-line react-hooks/exhaustive-deps */, gap = me && foe ? me.points - Math.max(...foes.map((x) => x.points)) : 0, lead = foes.find((x) => x.points === Math.max(...foes.map((y) => y.points)));
   const race = !me || !foe ? p.sub : gap > 0 ? `You lead by ${gap}` : gap < 0 ? `${lead!.name.length > 12 ? `${lead!.name.slice(0, 11)}…` : lead!.name} leads by ${-gap}` : 'All level';
   const duel = { me: me && { ...me, typing: p.mine ? p.draft : undefined }, foe, others };
   const top = (
@@ -168,7 +182,7 @@ export function PlayView(p: PlayProps) {
       </View>
     </View>
   ) : null;
-  const clock = useMemo(() => ({ f: 1 - Math.max(0, p.remainingMs) / Math.max(1, p.totalMs), secs, beat: p.beat, last: hotLast }), [p.remainingMs, p.totalMs, secs, p.beat, hotLast]);
+  const clock = useMemo(() => ({ f: 1 - Math.max(0, p.remainingMs) / Math.max(1, p.totalMs), turn: p.turn, secs, beat: p.beat, last: hotLast }), [p.turn, p.remainingMs, p.totalMs, secs, p.beat, hotLast]);
   const ranked = [...p.seats].sort((a, b) => b.points - a.points);
   return (
     <>
@@ -187,7 +201,7 @@ export function PlayView(p: PlayProps) {
           <Item title="Leave the game" onPress={p.onLeave} /></View></Sheet> : null}
     </>
   );
-}
+}, (a, b) => Object.keys({ ...a, ...b }).every((k) => same(a[k as keyof typeof a], b[k as keyof typeof b])));
 
 export function ScoreSheet({ onClose }: { onClose: () => void }) {
   const { fs } = useScreen();
