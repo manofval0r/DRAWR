@@ -63,3 +63,19 @@ Fixed while going through every screen in five sizes:
 - Home: the example line sat against the edge and broke on small phones.
 
 Then added: betting with chips for spectators and knocked-out players. Building it showed that "Just watch" and "Show this room on a big screen" had never connected to the room; they played an invented match. Both now watch the real one. Checked with `src/play-bets.cjs` against the real server code on a local database. No critic has scored the betting screens.
+
+Speed, second pass: the play screen was redrawn on every clock tick (ten a second). Now only the turning sky is. Six runs each, side by side with the old sky, processor slowed four times: your turn 50 to 56 frames a second (old 42 to 49), last seconds 42 to 48 (old 32 to 49), rival's turn 49 to 56 (old 47 to 58). These replace the numbers above.
+
+## Improvement loop
+
+Scores are my own, out of 10, from screenshots in up to four sizes. They are not from an independent critic.
+
+| Round | Lowest | What was wrong | Now |
+|---|---|---|---|
+| 1 | 2 | A full, unreachable or closed room looked exactly like being in it, and a dropped live match kept playing by itself on the phone | 9: each case has its own screen and a way forward; live matches are never decided on the device |
+| 1 | 2 | An unknown address showed a black developer page | 8.5 |
+| 1 | 4 | Offline leaderboard said "can't reach the server" and "nobody has played" together | 8.5 |
+| 2 | 6 | Invite and empty ledger were half blank | 8.5 |
+| 2 | 7 | Leaderboard dates filled four rows on a phone | 8.5 |
+
+Not judged: sound, vibration and feel on a real phone. Script for the failure states: `src/bad-day.cjs`.

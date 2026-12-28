@@ -15,6 +15,7 @@ From the web build. `port` is a phone upright, `land` a phone sideways, `desk` a
 | Join by link (`c/[code]`) | `port-join`, `land-join`, `desk-join` | Redesigned, checked |
 | Turn | `port-turn`, `land-turn`, `desk-turn`, `port-turn-last-seconds`, `desk-turn-last-seconds`, `turn-change-frames`, `port-turn-phone-keyboard`, `land-turn-phone-keyboard`, `port-turn-live`, `port-friend-turn-10-players`, `port-reveal`, `port-knocked-out`, `port-game-menu`, `land-game-menu`, `desk-game-menu` | Redesigned, played live on a local server |
 | Results | `port-results`, `land-results`, `port-results-10`, `desk-results-10`, `port-duel-results` | Redesigned, played live on a local server |
+| Room full, no connection, removed, wrong address | `port-room-full` | New, each case checked with a stand-in server |
 | Betting | `port-bet`, `land-bet`, `desk-bet`, `port-bet-won` | New. A whole bet played on a local server |
 | Same Prompt | `same-prompt-answer`, `same-prompt-reveal`, `same-prompt-reveal-desk` | New, played live on a local server |
 | Solo | `port-solo-opponent`, `land-solo-opponent`, `desk-solo-opponent`, `port-solo`, `land-solo`, `desk-solo`, `solo-results` | Redesigned, played through |

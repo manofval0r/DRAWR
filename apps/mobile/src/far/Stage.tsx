@@ -17,7 +17,7 @@ export interface StageProps {
   before?: React.ReactNode; beforeH?: number; after?: React.ReactNode; afterH?: number;
   seats?: Seat[]; ghosts?: boolean; hideCrowd?: boolean; marks?: SkyMark[]; slices?: CategoryId[];
   /** Turn clock: 0 to 1, with whole seconds left. */
-  clock?: { f: number; secs: number; beat: number; last: boolean } | null;
+  clock?: { /** Time spent, 0 to 1. */ f: number; /** The same, live, for the turning sky. */ turn: Animated.Value; secs: number; beat: number; last: boolean } | null;
   /** What just happened, and how far each side has typed: the sky reacts to both. */
   act?: SkyAct | null; charge?: { me: Charge | null; foe: Charge | null }; /** The answer in flight. */ flying?: { reach: number; tier: RarityTier } | null;
   /** You are out: the colour drains from your sky. */
@@ -133,8 +133,8 @@ export function Stage(p: StageProps) {
       <Animated.View pointerEvents="none" style={{ position: 'absolute', width: D, height: D, borderRadius: D / 2, left: s.ox - D / 2, top: s.oy - D / 2, backgroundColor: ground, transform: [{ scale: flood }] }} />
       {clock ? (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: s.W, height: s.oy, overflow: 'hidden', transformOrigin: 'bottom' }, scale(1 + heat * 0.05)]}><Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ translateX: jolt }] }}>
-          {p.flash || dark ? null : <Sweep s={s} f={clock.f} color={spent} />}
-          <Rings s={s} act={p.act ?? null} heat={hot ? Math.round(heat * 10) / 10 : 0} dark={dark} reach={p.flying?.reach ?? -1} tier={p.flying?.tier ?? null} /></Animated.View>
+          {p.flash || dark ? null : <Sweep s={s} turn={clock.turn} color={spent} />}
+          <Rings s={s} act={p.act ?? null} heat={hot ? Math.round(heat * 4) / 4 : 0} dark={dark} reach={p.flying?.reach ?? -1} tier={p.flying?.tier ?? null} /></Animated.View>
         </Animated.View>
       ) : (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}><Svg width={s.W} height={s.H} viewBox={`0 0 ${s.W} ${s.H}`}>

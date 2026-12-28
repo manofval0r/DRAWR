@@ -6,7 +6,7 @@ import { F, TIER_ORDER } from '../src/far/tokens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useWindowDimensions,
-  View,
+  ScrollView, View,
 } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -114,9 +114,9 @@ export default function DailyLeaderboardScreen() {
       right={<Btn tone="soft" label={loading ? 'Checking' : 'Refresh'} onPress={() => void refresh()} />}
       foot={<>{challengeEntry && tab === 'daily' ? <Btn grow tone="soft" label={challengeNotice ?? (myDailyEntry ? `Challenge: beat my ${myDailyEntry.score}` : `Challenge: beat ${challengeEntry.score}`)} onPress={() => void handleShareChallenge(challengeEntry)} /> : null}<Btn grow label={isTodaySelected ? 'Play today’s five' : `Play ${selectedDateOption.label}`} onPress={handlePlaySelectedDaily} /></>}>
       <Choice label="Show" value={tab} options={[['daily', 'Daily scores'], ['ola', 'Ratings']]} onPick={setTab} />
-      {tab === 'daily' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{archiveDates.map((d) => <Btn key={d.dateKey} on={d.dateKey === selectedDateKey} label={d.label} onPress={() => setSelectedDateKey(d.dateKey)} />)}</View> : null}
+      {tab === 'daily' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -10, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 10, paddingTop: 8 }}>{archiveDates.map((d) => <Btn key={d.dateKey} on={d.dateKey === selectedDateKey} label={d.label} onPress={() => setSelectedDateKey(d.dateKey)} />)}</ScrollView> : null}
       {!live && !loading ? <Note>Can’t reach the server right now. Refresh to try again.</Note> : null}
-      {shown === 0 ? <Note>{loading ? 'Loading…' : tab === 'ola' ? 'No ratings yet. Finish a game to be the first.' : isTodaySelected ? 'No scores yet today. Yours could be first.' : 'Nobody played this one.'}</Note>
+      {shown === 0 && (live || loading) ? <Note>{loading ? 'Loading…' : tab === 'ola' ? 'No ratings yet. Finish a game to be the first.' : isTodaySelected ? 'No scores yet today. Yours could be first.' : 'Nobody played this one.'}</Note>
         : tab === 'daily' ? entries.map((e, n) => <Line key={e.playerId} art={<Rank n={n} />} title={`${e.username}${profile?.playerId === e.playerId ? ' (you)' : ''}`} meta={`${e.leavesLeft} ${e.leavesLeft === 1 ? 'leaf' : 'leaves'} left${e.drawnOnceCount > 0 ? `, ${e.drawnOnceCount} Drawn Once` : ''}`} value={e.score} />)
         : olaEntries.map((e, n) => <Line key={e.playerId} art={<Rank n={n} />} title={`${e.username}${profile?.playerId === e.playerId ? ' (you)' : ''}`} meta={`${getOlaRank(e.ola).label}, ${e.matchesPlayed} games`} value={e.ola} />)}
     </Page>
@@ -124,5 +124,5 @@ export default function DailyLeaderboardScreen() {
 }
 
 function Rank({ n }: { n: number }) {
-  return <View style={{ width: 58, flexDirection: 'row', alignItems: 'center', gap: 6 }}><T s={18} f={F.reg}>{n + 1}</T>{n < 3 ? <Head i={n + 1} size={34} /> : null}</View>;
+  return <View style={{ width: 58, flexDirection: 'row', alignItems: 'center', gap: 6 }}><T s={18} f={F.reg}>{n + 1}</T>{n < 6 ? <Head i={n + 1} size={34} /> : null}</View>;
 }

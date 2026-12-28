@@ -25,7 +25,7 @@ export function verdict(notice: string | null | undefined): SkyHit | null {
 }
 
 /** Time spent, as a slab of colour that turns about the middle of the horizon. */
-export const Sweep = ({ s, f, color }: { s: Sky; f: number; color: string }) => <View pointerEvents="none" style={{ position: 'absolute', left: s.ox - s.W - s.H, top: s.oy, width: (s.W + s.H) * 2, height: s.W + s.H, backgroundColor: color, transformOrigin: 'top', transform: [{ rotate: `${Math.min(1, Math.max(0, f)) * 180}deg` }] }} />;
+export const Sweep = ({ s, turn, color }: { s: Sky; turn: Animated.Value; color: string }) => <Animated.View pointerEvents="none" style={{ position: 'absolute', left: s.ox - s.W - s.H, top: s.oy, width: (s.W + s.H) * 2, height: s.W + s.H, backgroundColor: color, transformOrigin: 'top', transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }} />;
 
 /** The five bands. They light up under an answer, flinch at a wrong one and close in as time runs out. Nothing moves while nothing happens, which is what keeps phones cool. */
 export const Rings = React.memo(function Rings({ s, act, heat, dark, reach, tier }: { s: Sky; act: SkyAct | null; heat: number; dark?: boolean; /** How many bands the flying answer has passed, or -1. */ reach: number; tier: RarityTier | null }) {
@@ -67,19 +67,21 @@ export function Glows({ s, me, foe, act }: { s: Sky; me: Charge | null; foe: Cha
   return <>{me ? <Glow s={s} i={me.i} letters={me.letters} left act={act} /> : null}{foe ? <Glow s={s} i={foe.i} letters={foe.letters} act={null} /> : null}</>;
 }
 const Glow = React.memo(function Glow({ s, i: who, letters, left, act }: { s: Sky; i: number; letters: number; left?: boolean; act: SkyAct | null }) {
-  const v = useRef(new Animated.Value(0)).current, kick = useRef(new Animated.Value(0)).current, still = useReducedMotion(), was = useRef(0), pings = useMemo(() => [1, 1, 1, 1].map((n) => new Animated.Value(n)), []), R = Math.max(s.FW * 0.62, s.oy * 0.5), P = Math.max(s.FW, s.oy) * 1.15, full = Math.min(1, letters ? 0.3 + letters * 0.09 : 0);
+  const v = useRef(new Animated.Value(0)).current, still = useReducedMotion(), was = useRef(0), pings = useMemo(() => [1, 1, 1, 1].map((n) => new Animated.Value(n)), []), R = Math.max(s.FW * 0.62, s.oy * 0.5), P = Math.max(s.FW, s.oy) * 1.15, full = Math.min(1, letters ? 0.3 + letters * 0.09 : 0);
   useEffect(() => {
     if (still) { v.setValue(full * 0.8); return; }
     (full ? Animated.spring(v, { toValue: full, friction: 6, tension: 80, useNativeDriver: native }) : go(v, 0, 240)).start();
-    if (letters > was.current) { kick.setValue(1); go(kick, 0, 260).start(); const p = pings[letters % pings.length]!; p.setValue(0); go(p, 1, 620).start(); }
+    if (letters > was.current) { const p = pings[letters % pings.length]!; p.setValue(0); go(p, 1, 620).start(); }
     was.current = letters;
-  }, [letters, full, still, v, kick, pings]);
+  }, [letters, full, still, v, pings]);
   useEffect(() => { if (act?.kind === 'wrong' && !still) Animated.sequence([go(v, 0, 130), Animated.delay(260), go(v, full, 300)]).start(); }, [act]); // eslint-disable-line react-hooks/exhaustive-deps
   const { light, color } = VISORS[who % VISORS.length]!, x = left ? s.il + s.hero * 0.6 : s.FW - s.ir - s.hero * 0.6, y = s.oy - s.hero * 0.5;
   /* each letter sends a ring across the whole sky; four are enough to overlap at full typing speed */
   return (
     <>
-      {[1, 0.55].map((k) => <Animated.View key={k} pointerEvents="none" style={{ position: 'absolute', left: x - R, top: y - R, width: R * 2, height: R * 2, borderRadius: R, backgroundColor: color, opacity: v.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.16, 0.36], extrapolate: 'clamp' }), transform: [{ scale: Animated.multiply(k, Animated.add(v, Animated.multiply(kick, 0.1))) }] }} />)}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: x - R, top: y - R, width: R * 2, height: R * 2, opacity: v.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.16, 0.36], extrapolate: 'clamp' }), transform: [{ scale: v }] }}>
+        {[1, 0.55].map((k) => <View key={k} style={{ position: 'absolute', left: R * (1 - k), top: R * (1 - k), width: R * 2 * k, height: R * 2 * k, borderRadius: R * k, backgroundColor: color }} />)}
+      </Animated.View>
       {still ? null : pings.map((p, i) => <Animated.View key={`p${i}`} pointerEvents="none" style={{ position: 'absolute', left: x - P, top: y - P, width: P * 2, height: P * 2, borderRadius: P, borderWidth: P * 0.035, borderColor: i % 2 ? light : '#FFFFFF', opacity: p.interpolate({ inputRange: [0, 0.08, 1], outputRange: [0, 0.95, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.08, 1] }) }] }} />)}
     </>
   );

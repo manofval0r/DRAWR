@@ -16,6 +16,11 @@ export interface CircleViewProps {
   onPredict: (targetId: string) => void;
   onVote: (category: CategoryId) => void;
   wsConnected: boolean;
+  /** Why you aren't in the room yet; null once you are, and in practice. */
+  door: { state: 'opening' | 'lost' | 'refused' | 'moved'; why?: string } | null;
+  onReopen: () => void;
+  /** Practice, because no room could be opened. */
+  offline?: boolean;
   /** Players whose standing earns 3 extra seconds. */
   bonusPlayerIds: string[];
   systemKeyboard: boolean;

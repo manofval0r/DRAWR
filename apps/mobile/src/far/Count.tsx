@@ -8,7 +8,7 @@ const native = Platform.OS !== 'web';
 const run = (v: Animated.Value, toValue: number, duration: number, easing = Easing.out(Easing.quad)) => Animated.timing(v, { toValue, duration, easing, useNativeDriver: native });
 
 /** The clock is the background: a number as big as the sky, behind the question. It grows as time runs out, and from ten down every second slams in. */
-export function Count({ s, secs, beat, mine, dark }: { s: Sky; secs: number; beat: number; mine: boolean; dark?: boolean }) {
+export const Count = React.memo(function Count({ s, secs, beat, mine, dark }: { s: Sky; secs: number; beat: number; mine: boolean; dark?: boolean }) {
   const slam = useRef(new Animated.Value(0)).current, thump = useRef(new Animated.Value(0)).current, still = useReducedMotion(), late = secs <= 10, end = secs <= 5;
   useEffect(() => {
     if (still || !late) { slam.setValue(0); return; }
@@ -30,10 +30,10 @@ export function Count({ s, secs, beat, mine, dark }: { s: Sky; secs: number; bea
       </Animated.View>
     </View>
   );
-}
+});
 
 /** The heartbeat: a ring bursts out of the hill and the sky floods red, harder with every second lost. */
-export function Shock({ s, beat, heat, mine }: { s: Sky; beat: number; heat: number; mine: boolean }) {
+export const Shock = React.memo(function Shock({ s, beat, heat, mine }: { s: Sky; beat: number; heat: number; mine: boolean }) {
   const ring = useRef(new Animated.Value(1)).current, flood = useRef(new Animated.Value(0)).current, still = useReducedMotion(), D = Math.hypot(s.FW, s.oy) * 1.25;
   useEffect(() => {
     if (!beat || still || !mine) return;
@@ -47,4 +47,4 @@ export function Shock({ s, beat, heat, mine }: { s: Sky; beat: number; heat: num
       {[1, 0.72].map((k) => <Animated.View key={k} style={{ position: 'absolute', width: D, height: D, left: s.ox - D / 2, top: s.oy - D / 2, borderRadius: D / 2, borderWidth: D * (0.02 + heat * 0.035), borderColor: k === 1 ? '#FFFFFF' : C.alarm, opacity: ring.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.75, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.25 * k, 1.5 * k] }) }] }} />)}
     </View>
   );
-}
+});

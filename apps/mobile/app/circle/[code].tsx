@@ -107,6 +107,8 @@ export default function CircleBoardScreen() {
   const params = useLocalSearchParams<{
     code?: string;
     practice?: string;
+    /** Practice because no room could be opened. */
+    offline?: string;
     bot?: 'valor' | 'loki';
     mode?: TurnMode;
     cats?: string;
@@ -136,6 +138,11 @@ export default function CircleBoardScreen() {
   );
   const [showQrDrawer, setShowQrDrawer] = useState(false);
   const [wsReconnecting, setWsReconnecting] = useState(false);
+  /** A room on the server, as opposed to practice on this device. Nothing about it is ever played or decided here. */
+  const live = params.practice !== '1';
+  /** Why you aren't in the room yet, or null once you are. */
+  const [door, setDoor] = useState<CircleViewProps['door']>(live ? { state: 'opening' } : null);
+  const reopenRef = useRef(() => {});
   const [] = useState(0);
   const manualDisconnectRef = useRef(false);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -372,7 +379,11 @@ export default function CircleBoardScreen() {
       lbRef.current = new CachedLeaderboard(
         initialSeats.map((s) => ({ playerId: s.playerId, joinedAt: s.joinedAt })),
       );
-      if (watch) setIsSpectator(true);
+      // The same screen can be reused for another room or for practice, so nothing may carry over.
+      setDoor(live ? { state: 'opening' } : null);
+      setMatchStatus('waiting');
+      setIsSpectator(watch);
+      if (watch) setSeats([]);
       else {
         setSeats(initialSeats);
         setHostId(p.playerId);
@@ -382,6 +393,7 @@ export default function CircleBoardScreen() {
       // Connect live WebSocket using configured server host if not in offline practice sandbox
       if (params.practice !== '1') {
         manualDisconnectRef.current = false;
+        let joined = false;
         let attempt = 0;
         let wsCandidates: string[] = [];
         let activeWsIndex = 0;
@@ -428,7 +440,7 @@ export default function CircleBoardScreen() {
             };
             socket.onclose = (event) => {
               // 4001: this player joined from another tab or phone; reconnecting would take the seat back.
-              if (event.code === 4001) manualDisconnectRef.current = true;
+              if (event.code === 4001) { manualDisconnectRef.current = true; setDoor({ state: 'moved' }); }
               clearKeepalive();
               setWsConnected(false);
               // Retry BOTH initial cold-start handshake drops AND mid-session disconnects (up to 6 attempts)
@@ -446,6 +458,7 @@ export default function CircleBoardScreen() {
                 }, delayMs);
               } else {
                 setWsReconnecting(false);
+                if (!manualDisconnectRef.current) setDoor({ state: 'lost' });
               }
             };
             socket.onerror = () => {
@@ -456,6 +469,8 @@ export default function CircleBoardScreen() {
               try {
                 const data = JSON.parse(String(evt.data));
                 if (data.type === 'room_state' && data.snapshot) {
+                  joined = true;
+                  setDoor(null);
                   const snap = data.snapshot;
                   const prevActiveId = activePlayerIdRef.current;
                   setSeats(snap.seats);
@@ -604,6 +619,11 @@ export default function CircleBoardScreen() {
                   }
                 } else if (/^(bet_|chips$)/.test(data.type)) {
                   setBets((b) => onBetMessage(b, data));
+                } else if (data.type === 'error' && (!joined || /^Removed/.test(String(data.message)))) {
+                  // Refused at the door, or shown out of it: don't knock again.
+                  manualDisconnectRef.current = true;
+                  setDoor({ state: 'refused', why: String(data.message) });
+                  socket.close();
                 } else if (data.type === 'error') {
                   showTimedRetryNotice(String(data.message));
                 } else if (data.type === 'rating_update') {
@@ -633,6 +653,13 @@ export default function CircleBoardScreen() {
           openSocket(wsCandidates[0]!);
         });
 
+        reopenRef.current = () => {
+          manualDisconnectRef.current = false;
+          joined = false;
+          attempt = 0;
+          setDoor({ state: 'opening' });
+          openSocket(wsCandidates[activeWsIndex] ?? wsCandidates[0]!);
+        };
         const wakeReconnect = () => {
           if (manualDisconnectRef.current || wsCandidates.length === 0) return;
           const curState = wsRef.current?.readyState;
@@ -762,6 +789,7 @@ export default function CircleBoardScreen() {
       wsRef.current.send(JSON.stringify({ type: 'start_game' }));
       return;
     }
+    if (live) return;
 
     offlineSpareUsedRef.current = false;
     const nextDeck = freshDeck(filteredPool, currentPrompt?.id);
@@ -934,7 +962,7 @@ export default function CircleBoardScreen() {
 
   // ONLY when grace fully expires -> wild dual-hand spin & lose clover leaf! (local mode only; server handles live WS timeouts)
   useEffect(() => {
-    if (wsConnected || matchStatus !== 'playing' || clockPhase !== 'expired' || expiredHandledRef.current) {
+    if (live || matchStatus !== 'playing' || clockPhase !== 'expired' || expiredHandledRef.current) {
       return;
     }
     expiredHandledRef.current = true;
@@ -1168,7 +1196,7 @@ export default function CircleBoardScreen() {
 
   // Bot turn simulation (Loki = razor-sharp & fast; Valor = steady scholar!)
   useEffect(() => {
-    if (wsConnected || matchStatus !== 'playing' || !activePlayerId.startsWith('bot_')) return;
+    if (live || matchStatus !== 'playing' || !activePlayerId.startsWith('bot_')) return;
 
     const turnBotId = activePlayerId;
     const isLokiTurn = turnBotId === 'bot_loki';
@@ -1432,6 +1460,12 @@ export default function CircleBoardScreen() {
       return;
     }
 
+    if (live) {
+      haptic('wrong');
+      showTimedRetryNotice('Not sent. Your connection dropped; try again in a moment.');
+      return;
+    }
+
     const submitTurnNonce = turnNonceRef.current;
     let remoteUnreachable = false;
     const normRaw = normalizeGuess(raw);
@@ -1553,7 +1587,7 @@ export default function CircleBoardScreen() {
 
   // Skip Turn: forfeits current turn, loses 1 clover leaf, advances to a fresh question
   const handleSkipTurn = () => {
-    if (!isYourTurn || !profile || matchStatus !== 'playing' || isSpectator || wsConnected) return;
+    if (!isYourTurn || !profile || matchStatus !== 'playing' || isSpectator || live) return;
     playSound('wrong');
     setLossTrigger((n) => n + 1);
     playerStreakRef.current = 0;
@@ -1623,7 +1657,7 @@ export default function CircleBoardScreen() {
 
   // Sayonara ("Bye"): ONLY available on last leaf (leaves === 1); dramatic chalk banner + graceful bow-out
   const handleSayonara = () => {
-    if (matchStatus !== 'playing' || !profile || isSpectator) return;
+    if (live || matchStatus !== 'playing' || !profile || isSpectator) return;
     const mySeat = seats.find((s) => s.playerId === profile.playerId);
     if (!mySeat || mySeat.leaves !== 1) return;
 
@@ -1717,7 +1751,7 @@ export default function CircleBoardScreen() {
       const cur = circleHotkeyRef.current;
       const action = matchDeskHotkey(e, {
         isTypingInput: isEditableEventTarget(e.target),
-        canSkip: cur.matchStatus === 'playing' && !cur.isSpectator && !cur.wsConnected && cur.isYourTurn,
+        canSkip: cur.matchStatus === 'playing' && !cur.isSpectator && !live && cur.isYourTurn,
         canSayonara: cur.matchStatus === 'playing' && !cur.isSpectator && cur.myLeaves === 1,
         canReact: cur.matchStatus === 'playing',
       });
@@ -1786,6 +1820,9 @@ export default function CircleBoardScreen() {
         inviteUrl={inviteUrl}
         shortJoinPath={shortJoinPath}
         wsReconnecting={wsReconnecting}
+        door={door}
+        onReopen={() => reopenRef.current()}
+        offline={params.offline === '1'}
         matchStatus={matchStatus}
         isHost={isHost}
         isSpectator={isSpectator}
