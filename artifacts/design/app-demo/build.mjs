@@ -19,3 +19,5 @@ for (const f of fs.readdirSync(path.join(mobile, 'assets/fonts'))) fs.copyFileSy
 fs.copyFileSync(path.join(here, 'app.html'), path.join(here, 'dist/app.html')); fs.copyFileSync(path.join(here, 'index.html'), path.join(here, 'dist/index.html'));
 
 fs.copyFileSync(path.join(here, '../characters/round3.html'), path.join(here, 'dist/characters.html'));
+
+fs.copyFileSync(path.join(here, 'background.html'), path.join(here, 'dist/background.html')); for (const f of fs.readdirSync(path.join(here, '../clips'))) fs.copyFileSync(path.join(here, '../clips', f), path.join(here, 'dist', f));

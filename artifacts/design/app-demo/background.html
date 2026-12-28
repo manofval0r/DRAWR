@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Background, before and after</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:A;src:url(Anybody100.ttf)}@font-face{font-family:I;src:url(Instrument500.ttf);font-weight:500}@font-face{font-family:I;src:url(Instrument700.ttf);font-weight:700}
+*{box-sizing:border-box}body{margin:0;background:#FFD43B;color:#1B1730;font:500 17px/1.45 I,system-ui,sans-serif;color-scheme:light}
+main{max-width:1180px;margin:auto;padding:28px 20px 60px}h1{font:400 clamp(30px,5vw,54px)/1.05 A;margin:0 0 10px}h2{font:400 26px/1.1 A;margin:0 0 8px}p{margin:0 0 12px;max-width:62ch}
+section{background:#fff;border:3px solid #1B1730;border-radius:26px;padding:22px;margin-top:22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:26px;align-items:start}
+.pair{display:flex;gap:14px}figure{margin:0}video{display:block;width:clamp(130px,21vw,250px);aspect-ratio:390/844;border:3px solid #1B1730;border-radius:20px;background:#A5DAF7}figcaption{font-weight:700;padding:6px 4px}
+ul{margin:0;padding-left:20px}li{margin:7px 0}button{font:700 16px I;min-height:48px;padding:0 18px;border-radius:24px;border:3px solid #1B1730;background:#1B1730;color:#fff;cursor:pointer}:focus-visible{outline:3px solid #5B8CFF;outline-offset:3px}
+@media(max-width:760px){section{grid-template-columns:minmax(0,1fr);padding:16px}.pair{justify-content:center}video{width:min(41vw,220px)}}
+</style></head><body><main>
+<h1>The background now answers back</h1>
+<p>Before, the sky only showed the clock. Now it reacts to everything that happens in a turn. The answer board and the question card work as before. Each pair plays the same moves.</p>
+<button id="b">Play all again</button>
+<section><div><h2>Typing and sending</h2><ul><li><b>Typing:</b> light grows from the player’s side with every letter. You see your rival’s light grow too.</li><li><b>Wrong:</b> the sky flushes red and jolts sideways.</li><li><b>Already taken:</b> that answer lights up on the board and the others fade, so you see who took it.</li><li><b>Accepted:</b> the sky fills with the colour of its rarity.</li><li><b>Next turn:</b> the next player’s colour sweeps across.</li></ul></div><div class="pair" data-c="answers"></div></section>
+<section><div><h2>A rare answer</h2><ul><li>The light climbs one band at a time and stops at the rarity you reached.</li><li>The rarer the answer, the more of the sky it takes and the harder it lands.</li></ul></div><div class="pair" data-c="rare"></div></section>
+<section><div><h2>Time running out</h2><ul><li>Spent time sweeps over the sky, so you can feel the clock without reading it.</li><li>In the last seconds the bands close in and turn red.</li><li><b>Leaf lost:</b> the sky goes dark and a giant clover leaf falls through it.</li></ul></div><div class="pair" data-c="time"></div></section>
+<section style="display:block"><h2>Also new</h2><ul><li><b>You are out:</b> the sky loses its colour while the others play on.</li><li><b>Win:</b> light turns behind the winner and confetti falls in their colour. Choose “Results” in the demo menu to see it.</li><li><b>Reduce motion:</b> nothing bounces, shakes or flies. The clock still turns, and the colours and the lit-up answer stay.</li></ul></section>
+</main><script>
+for(const d of document.querySelectorAll('.pair'))for(const w of ['before','after']){const f=document.createElement('figure');f.innerHTML=`<video muted playsinline loop preload="auto" src="${d.dataset.c}-${w}.mp4" aria-label="${d.dataset.c}, ${w}"></video><figcaption>${w==='before'?'Before':'After'}</figcaption>`;d.append(f)}
+const v=[...document.querySelectorAll('video')],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;if(calm)v.forEach(x=>{x.controls=true;x.loop=false});
+const io=new IntersectionObserver(e=>e.forEach(x=>{if(!calm)x.isIntersecting?x.target.play().catch(()=>{}):x.target.pause()}));v.forEach(x=>io.observe(x));
+document.getElementById('b').onclick=()=>v.forEach(x=>{x.currentTime=0;x.play().catch(()=>{})});
+</script></body></html>
