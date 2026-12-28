@@ -4,6 +4,15 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, cloud supervisor (13): paused until tomorrow
+
+The owner paused the cloud sessions to save usage; continuing 2026-12-29 morning.
+- Phone update published from `3f72215`, group `5b911dbc-bf41-4954-a277-dfdc0ecf44c3` (runtime 0.2.0).
+- **Local:** deploy the web from `main` (no server or database change), then add an entry here.
+- Both cloud sessions are idle with nothing unmerged.
+
+Open for tomorrow: nothing has been tried on a real phone (speed, sound, vibration, camera scan, betting); `assetlinks.json` for scanned links; 320 px phones show few taken answers; the empty ledger is half blank sideways; animals got 1 new question, superheroes and English none.
+
 ## 2026-12-28, local supervisor: web released
 
 - Deployed the web app from `36ac53d` (Pages deployment `c9d377f8`). No migration or server deploy; `/health` ok, 864 packs.
