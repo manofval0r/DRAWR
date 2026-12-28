@@ -587,6 +587,7 @@ export default function CircleBoardScreen() {
                   if (!data.valid && data.playerId === p.playerId) {
                     haptic(data.suggestion ? 'hint' : 'wrong');
                     playSound('wrong');
+                    if (data.reason !== 'unavailable') setMissShakeTrigger((n) => n + 1);
                     setDraft('');
                     showTimedRetryNotice(
                       data.reason === 'unavailable'
