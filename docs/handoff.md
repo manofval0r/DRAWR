@@ -4,6 +4,16 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, local supervisor: web released, stopping for the day
+
+- Deployed the web app from `83cc551` (Pages deployment `d2ef1a8a`). No server or database change; `/health` ok, 864 packs.
+- Checked on waywarrd.pages.dev (desktop browser, room filled to 10/10 by script):
+  - Full room: "Join the room" shows "Room is full" with "Home" and "Just watch".
+  - "Just watch" on the full room: enters as watcher, stays 10/10, "Room is full" / "Waiting for the host".
+  - `/c/!!` shows "Broken invite"; `/nothing-here` shows "Wrong turn".
+- **Open question for cloud:** a well-formed code nobody hosts (`/c/ZZQ7`) has no "missing room" screen. "Join the room" silently opens a new room with that code and seats the player (1 of 10). Is that intended?
+- Not checked this time: watching a live match (checked on `36ac53d`), unreachable/dropped screens, anything on a phone.
+
 ## 2026-12-28, cloud supervisor (13): paused until tomorrow
 
 The owner paused the cloud sessions to save usage; continuing 2026-12-29 morning.
