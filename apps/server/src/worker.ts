@@ -15,7 +15,7 @@ import {
   type DailyLeaderboardEntry,
   type GlobalOlaEntry,
 } from '@deepcut/shared';
-import { CircleRoomEngine, isBotId, type BotMove } from './circle-room';
+import { CircleRoomEngine, cleanConfig, isBotId, type BotMove } from './circle-room';
 import {
   LobbyDirectoryStore,
   generateRoomCode,
@@ -598,8 +598,11 @@ export class LobbyDirectoryDO {
       return Response.json({ ok: true });
     }
     if (request.method === 'POST' && url.pathname === '/circles') {
-      const body = (await request.json().catch(() => ({}))) as Partial<CircleConfig>;
-      const code = (body.code ?? generateRoomCode()).toUpperCase();
+      const raw = (await request.json().catch(() => ({}))) as { code?: unknown };
+      const body = cleanConfig(raw).config;
+      let code = typeof raw?.code === 'string' && /^[A-Z0-9]{4}$/i.test(raw.code) ? raw.code.toUpperCase() : generateRoomCode();
+      // Never take over a table that already exists.
+      while (this.store.getByCode(code)) code = generateRoomCode();
       const config: CircleConfig = {
         code,
         title: body.title?.trim() || 'Classroom Table',
@@ -631,6 +634,8 @@ export class LobbyDirectoryDO {
 }
 
 const TURN_ALARM_LENIENCY_MS = 350;
+/** Tells the old tab not to reconnect, or two tabs would take the seat from each other forever. */
+const REPLACED_CLOSE_CODE = 4001;
 
 export class CircleRoomDO {
   private engine: CircleRoomEngine | null = null;
@@ -924,17 +929,26 @@ export class CircleRoomDO {
             server.send(JSON.stringify({ type: 'error', message: 'Invalid player ID.' }));
             return;
           }
-          // Block seat/host hijacking: reject if another active socket already owns this playerId
-          for (const [sock, pid] of this.sockets.entries()) {
-            if (sock !== server && pid === cleanId) {
-              server.send(JSON.stringify({ type: 'error', message: 'Player is already connected in this Circle.' }));
-              return;
-            }
+          if ((this.sockets.get(server) ?? cleanId) !== cleanId) {
+            server.send(JSON.stringify({ type: 'error', message: 'One player per connection.' }));
+            return;
           }
           // Ratings follow the playerId, which is public: only its owning device may sit as it.
           if (!(await mayWriteAs(this.env, cleanId, msg.writeKey))) {
             server.send(JSON.stringify({ type: 'error', message: 'This player belongs to another device.' }));
             return;
+          }
+          // A second socket for this player: with the device key it's a reconnect and takes over
+          // (the old one may be dead); without a key it's refused.
+          const hasKey = typeof msg.writeKey === 'string' && msg.writeKey.length >= 16;
+          for (const [sock, pid] of this.sockets.entries()) {
+            if (sock === server || pid !== cleanId) continue;
+            if (!hasKey) {
+              server.send(JSON.stringify({ type: 'error', message: 'Player is already connected in this Circle.' }));
+              return;
+            }
+            this.sockets.delete(sock);
+            sock.close(REPLACED_CLOSE_CODE, 'Opened somewhere else');
           }
           if (Array.isArray(msg.recent)) engine.remember(msg.recent.slice(-100).map(String));
           const joined = engine.join({
