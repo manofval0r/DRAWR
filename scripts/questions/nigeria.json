@@ -1,44 +1,10 @@
 [
 [
-"actors",
-"Name an actor from Nigeria.",
-"?item wdt:P106 wd:Q33999; wdt:P27 wd:Q1033.",
-[
-"actor",
-"actress"
-]
-],
-[
 "singers",
 "Name a singer from Nigeria.",
 "?item wdt:P106 wd:Q177220; wdt:P27 wd:Q1033.",
 [
 "singer"
-]
-],
-[
-"footballers",
-"Name a footballer from Nigeria.",
-"?item wdt:P106 wd:Q937857; wdt:P27 wd:Q1033.",
-[
-"footballer"
-]
-],
-[
-"writers",
-"Name a writer from Nigeria.",
-"?item wdt:P106 wd:Q36180; wdt:P27 wd:Q1033.",
-[
-"writer",
-"author"
-]
-],
-[
-"politicians",
-"Name a politician from Nigeria.",
-"?item wdt:P106 wd:Q82955; wdt:P27 wd:Q1033.",
-[
-"politician"
 ]
 ],
 [
@@ -82,14 +48,6 @@
 ]
 ],
 [
-"athletes",
-"Name an athletics competitor from Nigeria.",
-"?item wdt:P106 wd:Q11513337; wdt:P27 wd:Q1033.",
-[
-"athlete"
-]
-],
-[
 "basketballers",
 "Name a basketball player from Nigeria.",
 "?item wdt:P106 wd:Q3665646; wdt:P27 wd:Q1033.",
@@ -119,14 +77,6 @@
 "?item wdt:P106 wd:Q11338576; wdt:P27 wd:Q1033.",
 [
 "boxer"
-]
-],
-[
-"universities",
-"Name a university from Nigeria.",
-"?item wdt:P31/wdt:P279? wd:Q3918. ?item wdt:P17 wd:Q1033.",
-[
-"university"
 ]
 ],
 [

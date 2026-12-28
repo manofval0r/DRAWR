@@ -82,22 +82,6 @@
 ]
 ],
 [
-"universities",
-"Name a university from South Korea.",
-"?item wdt:P31/wdt:P279? wd:Q3918. ?item wdt:P17 wd:Q884.",
-[
-"university"
-]
-],
-[
-"films",
-"Name a film from South Korea.",
-"?item wdt:P31/wdt:P279? wd:Q11424. ?item wdt:P495 wd:Q884.",
-[
-"film"
-]
-],
-[
 "rivers",
 "Name a river from South Korea.",
 "?item wdt:P31/wdt:P279? wd:Q4022. ?item wdt:P17 wd:Q884.",
@@ -111,23 +95,6 @@
 "?item wdt:P31/wdt:P279? wd:Q4830453. ?item wdt:P17 wd:Q884.",
 [
 "company"
-]
-],
-[
-"mountains",
-"Name a mountain from South Korea.",
-"?item wdt:P31/wdt:P279? wd:Q8502. ?item wdt:P17 wd:Q884.",
-[
-"mountain",
-"hill"
-]
-],
-[
-"islands",
-"Name a island from South Korea.",
-"?item wdt:P31/wdt:P279? wd:Q23442. ?item wdt:P17 wd:Q884.",
-[
-"island"
 ]
 ],
 [

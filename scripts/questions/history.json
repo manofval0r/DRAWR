@@ -1,13 +1,5 @@
 [
 [
-"ww2-battles",
-"Name a battle of World War II.",
-"?item wdt:P361+ wd:Q362. ?item wdt:P31/wdt:P279* wd:Q178561.",
-[
-"battle"
-]
-],
-[
 "ww1-battles",
 "Name a battle of World War I.",
 "?item wdt:P361+ wd:Q361. ?item wdt:P31/wdt:P279* wd:Q178561.",
@@ -80,28 +72,6 @@
 ]
 ],
 [
-"roman-emperors",
-"Name a Roman emperor.",
-"?item wdt:P39 wd:Q842606; wdt:P31 wd:Q5.",
-[
-"monarch",
-"emperor",
-"king",
-"ruler"
-]
-],
-[
-"pharaohs",
-"Name an Egyptian pharaoh.",
-"?item wdt:P39 wd:Q37110; wdt:P31 wd:Q5.",
-[
-"monarch",
-"emperor",
-"king",
-"ruler"
-]
-],
-[
 "english-monarchs",
 "Name a monarch of England.",
 "?item wdt:P39 wd:Q18810062; wdt:P31 wd:Q5.",
@@ -127,17 +97,6 @@
 "russian-tsars",
 "Name a Russian emperor or empress.",
 "?item wdt:P39 wd:Q2618625; wdt:P31 wd:Q5.",
-[
-"monarch",
-"emperor",
-"king",
-"ruler"
-]
-],
-[
-"ottoman-sultans",
-"Name an Ottoman sultan.",
-"?item wdt:P39 wd:Q185193; wdt:P31 wd:Q5.",
 [
 "monarch",
 "emperor",

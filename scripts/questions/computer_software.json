@@ -1,13 +1,5 @@
 [
 [
-"programming-languages",
-"Name a programming language.",
-"?item wdt:P31 wd:Q9143.",
-[
-"programming language"
-]
-],
-[
 "linux-distros",
 "Name a Linux distribution.",
 "?item wdt:P31 wd:Q131669.",
@@ -48,14 +40,6 @@
 ]
 ],
 [
-"text-editors",
-"Name a text editor.",
-"?item wdt:P31 wd:Q131093.",
-[
-"editor"
-]
-],
-[
 "web-frameworks",
 "Name a web framework.",
 "?item wdt:P31 wd:Q1330336.",
@@ -69,14 +53,6 @@
 "?item wdt:P31 wd:Q3220391.",
 [
 "social network"
-]
-],
-[
-"search-engines",
-"Name a search engine.",
-"?item wdt:P31 wd:Q4182287.",
-[
-"search engine"
 ]
 ],
 [
