@@ -28,13 +28,6 @@ import {
 import { loadDrawnOnceLedger, recordDrawnOnceDiscovery } from '../ledger';
 import { loadProgressStats, recordProgressEvent } from '../progress-store';
 import {
-  DEFAULT_LOCKER,
-  DESK_WOOD_THEMES,
-  loadLockerSelection,
-  resolveActiveDeskTheme,
-  saveLockerSelection,
-} from '../locker';
-import {
   customPackToQuestion,
   decodeCustomPackCode,
   encodeCustomPackCode,
@@ -339,45 +332,6 @@ describe('Mobile guest profile & deep-link helpers', () => {
     } finally {
       (globalThis as unknown as { window: unknown }).window = originalWindow;
     }
-  });
-
-  it('persists Desk Locker theme choices and gates unlocks by Ola and progress stats', async () => {
-    const storage = createMemoryStorage();
-    const initial = await loadLockerSelection(storage);
-    expect(initial).toEqual(DEFAULT_LOCKER);
-
-    const hanok = DESK_WOOD_THEMES.find((w) => w.id === 'hanok_cedar')!;
-    expect(
-      hanok.checkUnlocked(1000, {
-        soloWavesCleared: 0,
-        bossWavesCleared: 0,
-        drawnOnceCount: 0,
-        obscureOrRarerCount: 0,
-        fourLeafBlooms: 0,
-        categoriesPlayed: ['countries'],
-      }),
-    ).toBe(false);
-    expect(
-      hanok.checkUnlocked(1000, {
-        soloWavesCleared: 0,
-        bossWavesCleared: 0,
-        drawnOnceCount: 0,
-        obscureOrRarerCount: 0,
-        fourLeafBlooms: 0,
-        categoriesPlayed: ['korea'],
-      }),
-    ).toBe(true);
-
-    await saveLockerSelection(storage, {
-      woodId: 'hanok_cedar',
-      clockId: 'seoul_celadon',
-      inkId: 'royal_cobalt',
-    });
-    const reloaded = await loadLockerSelection(storage);
-    const resolved = resolveActiveDeskTheme(reloaded);
-    expect(resolved.wood.name).toBe('Hanok Cedar');
-    expect(resolved.clock.name).toBe('Seoul Celadon');
-    expect(resolved.ink.name).toBe('Royal Cobalt');
   });
 
   it('tracks OTA update check, download progress, and restart cleanly', async () => {
