@@ -2,6 +2,7 @@
 // Usage: node scripts/questions/gen.mjs <category>   (specs in scripts/questions/<category>.json)
 // A spec is [slug, "Name a ... .", "SPARQL pattern binding ?item", ["type words for verifying extra answers"]].
 import { readFileSync, writeFileSync } from 'node:fs';
+import { safeAlias } from './alias.mjs';
 
 const category = process.argv[2];
 const specs = JSON.parse(readFileSync(new URL(`./${category}.json`, import.meta.url), 'utf8'));
@@ -47,7 +48,7 @@ for (const [slug, text, pattern, requireAny] of specs) {
     used.add(canonical.toLowerCase());
     const aliases = row.alts.value
       .split('|')
-      .filter((a) => a.length >= 3 && a.length <= 30 && /^[\p{Script=Latin}0-9 .'&-]+$/u.test(a) && !used.has(a.toLowerCase()))
+      .filter((a) => a.length >= 3 && a.length <= 30 && /^[\p{Script=Latin}0-9 .'&-]+$/u.test(a) && !used.has(a.toLowerCase()) && safeAlias(a, canonical))
       .slice(0, 3);
     for (const a of aliases) used.add(a.toLowerCase());
     answers.push({ canonical, ...(aliases.length && { aliases }) });
