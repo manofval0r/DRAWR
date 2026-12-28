@@ -153,35 +153,11 @@
 ]
 ],
 [
-"deserts",
-"Name a desert.",
-"VALUES ?t { wd:Q8514 } ?t ^wdt:P31 ?item.",
-[
-"desert"
-]
-],
-[
 "islands-indonesia",
 "Name an island that belongs to Indonesia.",
 "VALUES ?t { wd:Q23442 } ?t ^wdt:P31 ?item. ?item wdt:P17 wd:Q252.",
 [
 "island"
-]
-],
-[
-"lakes",
-"Name a lake.",
-"VALUES ?t { wd:Q23397 } ?t ^wdt:P31 ?item.",
-[
-"lake"
-]
-],
-[
-"us-states",
-"Name a state of the United States.",
-"VALUES ?t { wd:Q35657 } ?t ^wdt:P31 ?item.",
-[
-"state"
 ]
 ]
 ]

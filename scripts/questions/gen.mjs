@@ -30,11 +30,15 @@ const names = Object.fromEntries((labels ?? []).map((b) => [`wd:${b.x.value.spli
 const packs = [];
 for (const [slug, text, pattern, requireAny] of specs) {
   const about = (pattern.match(/wd:Q\d+/g) ?? []).map((id) => names[id] ?? '??').join(', ');
-  const rows = await sparql(`SELECT ?item ?label ?links (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts) WHERE {
-    { SELECT DISTINCT ?item ?links WHERE { ${pattern} ?item wikibase:sitelinks ?links. FILTER(?links >= 2) } ORDER BY DESC(?links) LIMIT 80 }
-    ?item rdfs:label ?label. FILTER(LANG(?label)="en")
-    OPTIONAL { ?item skos:altLabel ?alt. FILTER(LANG(?alt)="en") }
-  } GROUP BY ?item ?label ?links ORDER BY DESC(?links)`);
+  // Two cheap queries: asking for labels and aliases in the same one times out.
+  const top = await sparql(`SELECT DISTINCT ?item ?links WHERE { ${pattern} ?item wikibase:sitelinks ?links. FILTER(?links >= 2) } ORDER BY DESC(?links) LIMIT 80`);
+  const values = (top ?? []).map((b) => `wd:${b.item.value.split('/').pop()}`).join(' ');
+  const rows = values
+    ? await sparql(`SELECT ?item ?label ?links (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts) WHERE {
+        VALUES ?item { ${values} } ?item wikibase:sitelinks ?links; rdfs:label ?label. FILTER(LANG(?label)="en")
+        OPTIONAL { ?item skos:altLabel ?alt. FILTER(LANG(?alt)="en") }
+      } GROUP BY ?item ?label ?links ORDER BY DESC(?links)`)
+    : [];
   const used = new Set();
   const answers = [];
   for (const row of rows ?? []) {

@@ -447,7 +447,9 @@ export default function CircleBoardScreen() {
                 }
               }, 24_000);
             };
-            socket.onclose = () => {
+            socket.onclose = (event) => {
+              // 4001: this player joined from another tab or phone; reconnecting would take the seat back.
+              if (event.code === 4001) manualDisconnectRef.current = true;
               clearKeepalive();
               setWsConnected(false);
               // Retry BOTH initial cold-start handshake drops AND mid-session disconnects (up to 6 attempts)

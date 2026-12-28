@@ -310,12 +310,10 @@ export class AnswerValidator {
     const { previousDrawCount, firstDrawnBy } =
       input.record === false
         ? { previousDrawCount: 1, firstDrawnBy: '' } // a bot never claims a first draw
-        : await this.ledger.recordDraw(
-            input.questionId,
-            matched.canonicalKey,
-            input.playerName,
-            matched.canonical,
-          );
+        : await this.ledger
+            .recordDraw(input.questionId, matched.canonicalKey, input.playerName, matched.canonical)
+            // A full or unreachable database must not turn a right answer into an error.
+            .catch(() => ({ previousDrawCount: 1, firstDrawnBy: '' }));
 
     const scored = scoreAnswer({
       baseRarityScore: matched.baseRarityScore,

@@ -1,0 +1,141 @@
+[
+[
+"currencies",
+"Name a currency.",
+"?item wdt:P31 wd:Q8142.",
+[
+"currency"
+]
+],
+[
+"languages",
+"Name a language.",
+"?item wdt:P31 wd:Q34770.",
+[
+"language"
+]
+],
+[
+"cheeses",
+"Name a type of cheese.",
+"?item wdt:P31 wd:Q10943.",
+[
+"cheese"
+]
+],
+[
+"cocktails",
+"Name a cocktail.",
+"?item wdt:P31 wd:Q134768.",
+[
+"cocktail"
+]
+],
+[
+"greek-gods",
+"Name a Greek god or goddess.",
+"?item wdt:P31 wd:Q22989102.",
+[
+"greek",
+"deity"
+]
+],
+[
+"norse-gods",
+"Name a Norse god or goddess.",
+"?item wdt:P31 wd:Q16513881.",
+[
+"norse",
+"deity"
+]
+],
+[
+"instruments",
+"Name a musical instrument.",
+"?item wdt:P31 wd:Q34379.",
+[
+"instrument"
+]
+],
+[
+"airports",
+"Name an airport.",
+"?item wdt:P31 wd:Q1248784.",
+[
+"airport"
+]
+],
+[
+"museums",
+"Name a museum.",
+"?item wdt:P31 wd:Q33506.",
+[
+"museum"
+]
+],
+[
+"bridges",
+"Name a bridge.",
+"?item wdt:P31 wd:Q12280.",
+[
+"bridge"
+]
+],
+[
+"skyscrapers",
+"Name a skyscraper.",
+"?item wdt:P31 wd:Q11303.",
+[
+"skyscraper",
+"building"
+]
+],
+[
+"sports",
+"Name a sport.",
+"?item wdt:P31 wd:Q31629.",
+[
+"sport"
+]
+],
+[
+"martial-arts",
+"Name a martial art.",
+"?item wdt:P31 wd:Q11417.",
+[
+"martial art"
+]
+],
+[
+"board-games",
+"Name a board game.",
+"?item wdt:P31 wd:Q131436.",
+[
+"board game"
+]
+],
+[
+"card-games",
+"Name a card game.",
+"?item wdt:P31 wd:Q142714.",
+[
+"card game"
+]
+],
+[
+"flowers-fruit",
+"Name a fruit.",
+"?item wdt:P31 wd:Q3314483.",
+[
+"fruit"
+]
+],
+[
+"apple-varieties",
+"Name a variety of apple.",
+"?item wdt:P31 wd:Q15731356.",
+[
+"apple"
+]
+]
+]

@@ -54,7 +54,7 @@ describe('live room identity', () => {
 
     const owner = await connect(room);
     await owner.say({ ...join, writeKey: 'owner-secret-0123456789' });
-    expect(owner.sent.at(-1)?.type).toBe('room_state');
+    expect(owner.sent.map((m) => m.type)).toContain('room_state'); // the bet pool follows it
 
     const otherRoom = new CircleRoomDO({ id: 'ZZZZ' }, env);
     const thief = await connect(otherRoom);

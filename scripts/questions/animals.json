@@ -1,0 +1,18 @@
+[
+[
+"horse-breeds",
+"Name a horse breed.",
+"?item wdt:P31 wd:Q1160573.",
+[
+"horse breed"
+]
+],
+[
+"cattle-breeds",
+"Name a breed of cattle.",
+"?item wdt:P31 wd:Q12045585.",
+[
+"cattle"
+]
+]
+]

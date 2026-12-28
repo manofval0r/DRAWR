@@ -1,5 +1,6 @@
 import type { CategoryId } from '../types';
 import type { CuratedQuestion } from './types';
+import { registerKnownNames } from './matcher';
 import { COUNTRIES_PACK } from './countries';
 import { SPORTS_PACK } from './sports';
 import { MOVIES_PACK } from './movies';
@@ -41,6 +42,8 @@ export const ALL_QUESTION_PACKS: CuratedQuestion[] = PACKS.map((q) => ({
   judgeText: q.text,
   text: QUESTION_WORDING[q.id] ?? q.text,
 }));
+
+registerKnownNames(ALL_QUESTION_PACKS);
 
 /** O(1) lookup map by question ID for ultra-low-latency validation */
 export const QUESTION_BY_ID: ReadonlyMap<string, CuratedQuestion> = new Map(

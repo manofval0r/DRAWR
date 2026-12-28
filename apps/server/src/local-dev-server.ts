@@ -390,6 +390,8 @@ wss.on('connection', (ws, req) => {
       } else if ((msg.type === 'predict' || msg.type === 'vote_category') && currentPlayerId) {
         const res = msg.type === 'predict' ? live.engine.predict(currentPlayerId, msg.targetId) : live.engine.voteCategory(currentPlayerId, msg.category);
         if (res.ok) broadcast(live, { type: 'room_state', snapshot: live.engine.getSnapshot() });
+      } else if (msg.type === 'place_bet' || msg.type === 'get_chips') {
+        ws.send(JSON.stringify({ type: 'bet_rejected', reason: 'Betting needs the database; use wrangler dev.' }));
       } else if (msg.type === 'typing' && currentPlayerId) {
         const evt = live.engine.setLiveTyping(currentPlayerId, msg.text);
         if (evt) broadcast(live, evt);

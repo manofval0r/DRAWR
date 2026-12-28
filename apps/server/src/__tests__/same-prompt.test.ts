@@ -78,9 +78,12 @@ describe('Same Prompt', () => {
 
   it('does not wait for someone who disconnected, and bots answer by themselves', async () => {
     const e = room(2);
-    e.disconnect('p2');
+    e.disconnect('p2', 1_500);
     await say(e, 'p1', 'China', 2_000);
-    expect(e.getSnapshot().round!.number).toBe(2);
+    expect(e.getSnapshot().round!.number).toBe(1); // a blip is waited out...
+    await e.tick(e.nextWakeAt()!);
+    expect(e.getSnapshot().round!.number).toBe(2); // ...but not for long
+
 
     const b = new CircleRoomEngine(
       { code: 'K7M2', title: 't', isPublic: true, minPlayers: 2, maxPlayers: 4, categories: ['countries'], mode: 'same_prompt', baseTurnDurationMs: 20_000 },

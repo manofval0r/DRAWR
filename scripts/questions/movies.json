@@ -1,0 +1,130 @@
+[
+[
+"by-steven-spielberg",
+"Name a film directed by Steven Spielberg.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q8877; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-martin-scorsese",
+"Name a film directed by Martin Scorsese.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q41148; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-alfred-hitchcock",
+"Name a film directed by Alfred Hitchcock.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q7374; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-stanley-kubrick",
+"Name a film directed by Stanley Kubrick.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q2001; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-ridley-scott",
+"Name a film directed by Ridley Scott.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q56005; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-tim-burton",
+"Name a film directed by Tim Burton.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q56008; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-spike-lee",
+"Name a film directed by Spike Lee.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q51566; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-peter-jackson",
+"Name a film directed by Peter Jackson.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q4465; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-francis-ford-coppola",
+"Name a film directed by Francis Ford Coppola.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q56094; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-clint-eastwood",
+"Name a film directed by Clint Eastwood.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q43203; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-woody-allen",
+"Name a film directed by Woody Allen.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q25089; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-wes-anderson",
+"Name a film directed by Wes Anderson.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q223687; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-akira-kurosawa",
+"Name a film directed by Akira Kurosawa.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q8006; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-bong-joon-ho",
+"Name a film directed by Bong Joon-ho.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q495980; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-robert-zemeckis",
+"Name a film directed by Robert Zemeckis.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q187364; wdt:P31 ?t.",
+[
+"film"
+]
+],
+[
+"by-david-fincher",
+"Name a film directed by David Fincher.",
+"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q184903; wdt:P31 ?t.",
+[
+"film"
+]
+]
+]
