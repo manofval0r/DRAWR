@@ -365,6 +365,7 @@ wss.on('connection', (ws, req) => {
           playerId: msg.playerId,
           username: msg.username,
           mascot: msg.mascot,
+          watch: msg.watch === true,
         });
         if (!joined.ok) {
           ws.send(JSON.stringify({ type: 'error', message: joined.reason ?? 'Could not join.' }));

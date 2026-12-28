@@ -35,3 +35,5 @@ Join with `writeKey` (the app already does); without a key a device cannot bet.
 `open` is true in turn modes while three or more players are alive. Same Prompt has no betting, because nobody is knocked out.
 Refunds: nobody backed the winner, no human is still connected at the end, or the room restarted mid-match (refunded the next time the room or your chips are touched, at the latest after 6 hours).
 Local testing needs `wrangler dev` with the local D1 database; `pnpm dev` (the plain Node server) rejects bets.
+
+Joining with `watch: true` makes you a spectator from the lobby on; you are never given a seat until you join again without it. Older servers ignore it and seat you, so deploy the server before the app.

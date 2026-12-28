@@ -1045,6 +1045,7 @@ export class CircleRoomDO {
             playerId: cleanId,
             username: cleanName,
             mascot: msg.mascot,
+            watch: msg.watch === true,
           });
           if (!joined.ok) {
             server.send(JSON.stringify({ type: 'error', message: joined.reason ?? 'Could not join.' }));

@@ -48,6 +48,17 @@ describe('a crafted or flaky client cannot break a room', () => {
     expect(e.getSnapshot().spectators).toEqual([]);
   });
 
+  it('never seats someone who only came to watch, until they ask to play', () => {
+    const e = room();
+    expect(e.join({ playerId: 'tv', username: 'TV', mascot: 'owl', watch: true }).role).toBe('spectator');
+    e.startMatch('p1');
+    expect(e.getSnapshot().seats.map((s) => s.playerId)).toEqual(['p1', 'p2']);
+    expect(e.getSnapshot().spectators.map((s) => s.playerId)).toEqual(['tv']);
+    for (let i = 0; i < 20; i++) e.handleTimeout(e.getSnapshot().activePlayerId ?? '');
+    expect(e.join({ playerId: 'tv', username: 'TV', mascot: 'owl' }).role).toBe('player');
+    expect(e.getSnapshot().spectators).toEqual([]);
+  });
+
   it('checks one answer per player at a time', async () => {
     const e = room('same_prompt');
     e.startMatch('p1', 1, 1_000);
