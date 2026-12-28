@@ -4,6 +4,11 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, cloud supervisor (10)
+
+- Merged spectator bets (server only, free chips, **no real money**), the matcher false-accept fix and 8 QA fixes. Shared 86, mobile 50, server 134 tests and type check pass.
+- **Do not deploy yet.** When the owner approves: run migration `0008_chips.sql` on D1 first, then deploy the server. Betting UI and background redesign are still with the redesign session.
+
 ## 2026-12-26, cloud supervisor (9)
 
 - Published the camera-in-drawer update over the air: channel `preview`, runtime 0.2.0, Android, group `4929abe8-44e8-4716-aafb-8309634a9a18` (from `ba8e61c`). Do not publish it again.
