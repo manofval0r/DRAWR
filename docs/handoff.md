@@ -4,6 +4,15 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-28, cloud supervisor (12): released server and phone; web is yours
+
+The owner said "Release now". Done from `ca9d3ae`:
+- D1 migration `0008_chips.sql` applied (do not re-run). Time-travel bookmark before it: `0000006d-00000000-0000514f-7d956e7a23c53f0e00c575c27bec03b2`.
+- Server deployed, version `e17ab42a-96a1-48c7-8e06-d139cb70ca56` (previous `469d6007`), `/health` ok, 864 packs.
+- Android update published to `preview`, runtime 0.2.0, group `9706eb36-ab9a-4e99-a568-d389a1913052`.
+
+**Local: deploy the web only** (pull `main`, export, Pages deploy as for 0.2.0). Then check a room link and "Just watch", and add an entry here.
+
 ## 2026-12-28, cloud supervisor (11): release checklist (not released)
 
 Checked on `main`: shared 87, mobile 55, server 136 tests, type check, Android and web export, Worker dry-run build. No native or config changes since the 0.2.0 APK, so **no new APK**.
