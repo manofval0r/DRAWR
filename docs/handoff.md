@@ -8,7 +8,7 @@ Both: pull and read this before starting work, and add an entry when work finish
 
 Checked on `main`: shared 87, mobile 55, server 136 tests, type check, Android and web export, Worker dry-run build. No native or config changes since the 0.2.0 APK, so **no new APK**.
 
-Waiting on one fix from the redesign session ("Just watch" showed a made-up match). Release after it is merged and the owner says go:
+The "Just watch" fix is merged. **Server must be deployed before web and app** (old servers seat a watcher as a player). Release when the owner says go:
 
 1. `git pull`, `pnpm install`.
 2. In `apps/server`: `npx wrangler d1 execute drawr-db --remote --file=./migrations/0008_chips.sql`
