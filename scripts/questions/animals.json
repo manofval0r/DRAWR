@@ -1,21 +1,5 @@
 [
 [
-"dog-breeds",
-"Name a dog breed.",
-"?item wdt:P31 wd:Q39367.",
-[
-"dog breed"
-]
-],
-[
-"cat-breeds",
-"Name a cat breed.",
-"?item wdt:P31 wd:Q43577.",
-[
-"cat breed"
-]
-],
-[
 "horse-breeds",
 "Name a horse breed.",
 "?item wdt:P31 wd:Q1160573.",
@@ -29,30 +13,6 @@
 "?item wdt:P31 wd:Q12045585.",
 [
 "cattle"
-]
-],
-[
-"sheep-breeds",
-"Name a sheep breed.",
-"?item wdt:P31 wd:Q1778810.",
-[
-"sheep"
-]
-],
-[
-"pig-breeds",
-"Name a pig breed.",
-"?item wdt:P31 wd:Q1474532.",
-[
-"pig"
-]
-],
-[
-"chicken-breeds",
-"Name a chicken breed.",
-"?item wdt:P31 wd:Q3055243.",
-[
-"chicken"
 ]
 ]
 ]

@@ -1,13 +1,5 @@
 [
 [
-"consoles",
-"Name a video game console.",
-"?item wdt:P31 wd:Q8076.",
-[
-"console"
-]
-],
-[
 "home-computers",
 "Name a home computer model.",
 "?item wdt:P31 wd:Q473708.",
@@ -19,17 +11,6 @@
 "made-apple",
 "Name a device or chip made by Apple.",
 "?item wdt:P176 wd:Q312.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-samsung",
-"Name a device or chip made by Samsung.",
-"?item wdt:P176 wd:Q20718.",
 [
 "computer",
 "phone",
@@ -71,42 +52,9 @@
 ]
 ],
 [
-"made-amd",
-"Name a device or chip made by AMD.",
-"?item wdt:P176 wd:Q128896.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
 "made-nvidia",
 "Name a device or chip made by Nvidia.",
 "?item wdt:P176 wd:Q182477.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-ibm",
-"Name a device or chip made by IBM.",
-"?item wdt:P176 wd:Q37156.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-microsoft",
-"Name a device or chip made by Microsoft.",
-"?item wdt:P176 wd:Q2283.",
 [
 "computer",
 "phone",
@@ -126,31 +74,9 @@
 ]
 ],
 [
-"made-motorola",
-"Name a device or chip made by Motorola.",
-"?item wdt:P176 wd:Q259739.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
 "made-huawei",
 "Name a device or chip made by Huawei.",
 "?item wdt:P176 wd:Q160120.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-lg",
-"Name a device or chip made by LG.",
-"?item wdt:P176 wd:Q189492.",
 [
 "computer",
 "phone",
@@ -181,53 +107,9 @@
 ]
 ],
 [
-"made-lenovo",
-"Name a device or chip made by Lenovo.",
-"?item wdt:P176 wd:Q263593.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-asus",
-"Name a device or chip made by Asus.",
-"?item wdt:P176 wd:Q152125.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
 "made-canon",
 "Name a device or chip made by Canon.",
 "?item wdt:P176 wd:Q62621.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-commodore",
-"Name a device or chip made by Commodore.",
-"?item wdt:P176 wd:Q48432.",
-[
-"computer",
-"phone",
-"processor",
-"device"
-]
-],
-[
-"made-atari",
-"Name a device or chip made by Atari.",
-"?item wdt:P176 wd:Q35000.",
 [
 "computer",
 "phone",

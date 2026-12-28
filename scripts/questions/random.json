@@ -1,21 +1,5 @@
 [
 [
-"elements",
-"Name a chemical element.",
-"?item wdt:P31 wd:Q11344.",
-[
-"element"
-]
-],
-[
-"constellations",
-"Name a constellation.",
-"?item wdt:P31 wd:Q8928.",
-[
-"constellation"
-]
-],
-[
 "currencies",
 "Name a currency.",
 "?item wdt:P31 wd:Q8142.",
@@ -62,15 +46,6 @@
 "?item wdt:P31 wd:Q16513881.",
 [
 "norse",
-"deity"
-]
-],
-[
-"egyptian-gods",
-"Name an ancient Egyptian god or goddess.",
-"?item wdt:P31 wd:Q146083.",
-[
-"egyptian",
 "deity"
 ]
 ],
@@ -132,14 +107,6 @@
 ]
 ],
 [
-"dances",
-"Name a dance.",
-"?item wdt:P31 wd:Q11639.",
-[
-"dance"
-]
-],
-[
 "board-games",
 "Name a board game.",
 "?item wdt:P31 wd:Q131436.",
@@ -169,15 +136,6 @@
 "?item wdt:P31 wd:Q15731356.",
 [
 "apple"
-]
-],
-[
-"planetary-moons",
-"Name a moon of Saturn or Jupiter.",
-"?item wdt:P31 wd:Q2537.",
-[
-"moon",
-"satellite"
 ]
 ]
 ]

@@ -8,22 +8,6 @@
 ]
 ],
 [
-"by-christopher-nolan",
-"Name a film directed by Christopher Nolan.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q25191; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
-"by-quentin-tarantino",
-"Name a film directed by Quentin Tarantino.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q3772; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
 "by-martin-scorsese",
 "Name a film directed by Martin Scorsese.",
 "VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q41148; wdt:P31 ?t.",
@@ -43,14 +27,6 @@
 "by-stanley-kubrick",
 "Name a film directed by Stanley Kubrick.",
 "VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q2001; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
-"by-james-cameron",
-"Name a film directed by James Cameron.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q42574; wdt:P31 ?t.",
 [
 "film"
 ]
@@ -88,14 +64,6 @@
 ]
 ],
 [
-"by-hayao-miyazaki",
-"Name a film directed by Hayao Miyazaki.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q55400; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
 "by-francis-ford-coppola",
 "Name a film directed by Francis Ford Coppola.",
 "VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q56094; wdt:P31 ?t.",
@@ -107,14 +75,6 @@
 "by-clint-eastwood",
 "Name a film directed by Clint Eastwood.",
 "VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q43203; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
-"by-ron-howard",
-"Name a film directed by Ron Howard.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q103646; wdt:P31 ?t.",
 [
 "film"
 ]
@@ -155,22 +115,6 @@
 "by-robert-zemeckis",
 "Name a film directed by Robert Zemeckis.",
 "VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q187364; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
-"by-denis-villeneuve",
-"Name a film directed by Denis Villeneuve.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q1352; wdt:P31 ?t.",
-[
-"film"
-]
-],
-[
-"by-michael-bay",
-"Name a film directed by Michael Bay.",
-"VALUES ?t { wd:Q11424 wd:Q202866 wd:Q20650540 wd:Q29168811 } ?item wdt:P57 wd:Q189490; wdt:P31 ?t.",
 [
 "film"
 ]
