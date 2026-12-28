@@ -144,9 +144,6 @@ export type ClientMessage =
   | { type: 'join'; playerId: string; username: string; mascot: MascotId; writeKey?: string; recent?: string[] }
   | { type: 'ready'; ready: boolean }
   | { type: 'start_game' }
-  /** Players who are out, and spectators. The stake is whole chips. See docs/specs/spectator-bets.md. */
-  | { type: 'place_bet'; targetId: string; stake: number }
-  | { type: 'get_chips' }
   /** Knocked-out players only. */
   | { type: 'predict'; targetId: string }
   | { type: 'vote_category'; category: CategoryId }
@@ -181,12 +178,5 @@ export type ServerMessage =
       /** Server-computed; the client only displays and stores it. */
       deltas: VpDeltaResult[];
     }
-  /** Sent to the whole room when betting opens, closes or a bet lands. */
-  | { type: 'bet_pool'; open: boolean; pool: number; byTarget: Record<string, number>; bettors: number }
-  /** Private: your balance and your bet on the current match. */
-  | { type: 'chips'; balance: number; bet: { targetId: string; stake: number } | null }
-  | { type: 'bet_rejected'; reason: string }
-  /** Private, once per match you bet on. `payout` is what came back to you (0 if lost). */
-  | { type: 'bet_settled'; outcome: 'won' | 'lost' | 'refunded'; payout: number; balance: number }
   | { type: 'player_eliminated'; playerId: string; reason: 'timeout' | 'no_leaves' }
   | { type: 'host_migrated'; newHostId: string; newHostName: string };

@@ -18,20 +18,3 @@ Assumption to confirm with the owner: "the person that wins gets the pool" means
 ## Not in this version
 
 Real money. It would make this gambling: licences, age checks, payment and app-store rules, and children could be playing. That needs the owner's decision and legal advice before any code.
-
-## Protocol (room WebSocket)
-
-Join with `writeKey` (the app already does); without a key a device cannot bet.
-
-| Direction | Message | Notes |
-|---|---|---|
-| to server | `{type:'get_chips'}` | Answered with `chips`. The first request grants 1000; each new UTC day adds 100 |
-| to server | `{type:'place_bet', targetId, stake}` | Whole number from 1 to the balance. Answered with `chips` or `bet_rejected` |
-| to you | `{type:'chips', balance, bet:{targetId,stake}|null}` | |
-| to you | `{type:'bet_rejected', reason}` | Show `reason` as is |
-| to room | `{type:'bet_pool', open, pool, byTarget, bettors}` | After joining, each turn change and each bet. Show the bet button only when `open` and you are out or spectating |
-| to you | `{type:'bet_settled', outcome, payout, balance}` | `won`, `lost` or `refunded`, sent before the final `room_state` |
-
-`open` is true in turn modes while three or more players are alive. Same Prompt has no betting, because nobody is knocked out.
-Refunds: nobody backed the winner, no human is still connected at the end, or the room restarted mid-match (refunded the next time the room or your chips are touched, at the latest after 6 hours).
-Local testing needs `wrangler dev` with the local D1 database; `pnpm dev` (the plain Node server) rejects bets.
