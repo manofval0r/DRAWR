@@ -17,7 +17,7 @@ The "Just watch" fix is merged. **Server must be deployed before web and app** (
 5. In `apps/mobile`: `npx eas-cli update --channel preview --environment preview --platform android --message "Betting, reactive background, fixes"`
 6. Check on a phone: a three-player match where a knocked-out player bets; background smoothness; "Just watch".
 
-The generated Wikidata questions are **not** in the game yet; they do not block this release.
+189 generated Wikidata questions are now in the game (animals only 1; superheroes and English none). Some answers are loose (e.g. Ban Ki-moon as a Korean writer).
 
 ## 2026-12-28, cloud supervisor (10)
 
