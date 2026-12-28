@@ -102,6 +102,35 @@ export interface RoomSnapshot {
   winners: MatchWinners | null;
 }
 
+const isInt = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const CONFIG_CHECKS: Partial<Record<keyof CircleConfig, (v: unknown) => boolean>> = {
+  title: (v) => typeof v === 'string' && v.length <= 60,
+  isPublic: (v) => typeof v === 'boolean',
+  minPlayers: (v) => isInt(v, 2, 10),
+  maxPlayers: (v) => isInt(v, 2, 10),
+  categories: (v) => Array.isArray(v) && v.length > 0 && v.length <= 20 && v.every((c) => typeof c === 'string' && c.length <= 30),
+  mode: (v) => v === 'sequence' || v === 'random' || v === 'same_prompt',
+  difficulty: (v) => typeof v === 'string' && Object.hasOwn(DIFFICULTY_CLOCK, v),
+  rounds: (v) => isInt(v, 3, 10),
+  baseTurnDurationMs: (v) => isInt(v, 5_000, 120_000),
+};
+
+/** A client's settings, limited to known fields. The room code is never taken from here. */
+export function cleanConfig(patch: unknown): { config: Partial<CircleConfig>; invalid: string | null } {
+  const config: Record<string, unknown> = {};
+  let invalid: string | null = null;
+  for (const [key, value] of Object.entries((patch ?? {}) as Record<string, unknown>)) {
+    const check = CONFIG_CHECKS[key as keyof CircleConfig];
+    if (!check || value === undefined) continue;
+    if (check(value)) config[key] = value;
+    else invalid = key;
+  }
+  return { config: config as Partial<CircleConfig>, invalid };
+}
+
+/** How long a Same Prompt round waits for someone whose connection dropped. */
+const DROP_GRACE_MS = 5_000;
+
 /** Network slack after the grace deadline before a submission counts as late. */
 export const SUBMIT_LENIENCY_MS = 350;
 
@@ -145,6 +174,11 @@ export class CircleRoomEngine {
   private winners: MatchWinners | null = null;
   private seedCounter = 1;
   private pendingChecks = 0;
+  /** Players with a check in flight: one at a time, so nobody can flood lookups or the ledger. */
+  private checking = new Set<string>();
+  private disconnectedAt = new Map<string, number>();
+  private lastTickAt = 0;
+  private watcherMascots = new Map<string, MascotId>();
   private locked = new Map<string, LockedAnswer>();
   /** Knocked-out players' side games. */
   private predictions = new Map<string, string>();
@@ -202,6 +236,7 @@ export class CircleRoomEngine {
 
     // Once a match has started, newcomers cannot enter active seats — they spectate!
     if (this.status === 'playing') {
+      this.watcherMascots.set(player.playerId, player.mascot);
       if (!this.spectators.some((sp) => sp.playerId === player.playerId)) {
         const rating = incomingVp ?? DEFAULT_STARTING_VP;
         this.spectators.push({
@@ -302,6 +337,8 @@ export class CircleRoomEngine {
     ) {
       return { valid: false, reason: 'invalid', retryAllowed: false };
     }
+    if (this.checking.has(playerId)) return { valid: false, reason: 'invalid', retryAllowed: false, stale: true };
+    this.checking.add(playerId);
     const turnId = this.turnId;
     // Speed is measured by when the server got the answer, not by anything the client says.
     const ms = receivedAt - this.turnStartedAt!;
@@ -319,6 +356,7 @@ export class CircleRoomEngine {
       });
     } finally {
       this.pendingChecks -= 1;
+      this.checking.delete(playerId);
     }
     if (this.turnId !== turnId || this.locked.has(playerId)) return { valid: false, reason: 'invalid', stale: true };
     if (!result.valid) return { ...result, retryAllowed: true };
@@ -340,7 +378,10 @@ export class CircleRoomEngine {
   private closeRoundIfDone(now: number, timedOut = false): void {
     // Nothing to close while a reveal is on screen (a disconnect can land here).
     if (this.pendingChecks > 0 || this.status !== 'playing' || this.finishAt !== null || now < this.turnStartedAt!) return;
-    const waiting = this.seats.some((s) => s.connected && !this.locked.has(s.playerId));
+    // A blip shouldn't cost the round: a dropped player is waited for briefly.
+    const waiting = this.seats.some(
+      (s) => !this.locked.has(s.playerId) && (s.connected || now - this.disconnectedAt.get(s.playerId)! < DROP_GRACE_MS),
+    );
     if (waiting && !timedOut) return;
 
     const uses = new Map<string, number>();
@@ -395,12 +436,17 @@ export class CircleRoomEngine {
   /** When the server should next call `tick`; null outside a Same Prompt match. */
   nextWakeAt(): number | null {
     if (this.config.mode !== 'same_prompt' || this.status !== 'playing') return null;
-    return this.finishAt ?? Math.min(this.botQueue[0]?.at ?? Infinity, this.turnEndsAt! + SUBMIT_LENIENCY_MS);
+    const dropGrace = this.seats
+      .filter((s) => !s.connected && !this.locked.has(s.playerId))
+      .map((s) => this.disconnectedAt.get(s.playerId)! + DROP_GRACE_MS)
+      .filter((at) => at > this.lastTickAt);
+    return this.finishAt ?? Math.min(this.botQueue[0]?.at ?? Infinity, this.turnEndsAt! + SUBMIT_LENIENCY_MS, ...dropGrace);
   }
 
   /** Plays due bot answers and closes the round once its clock has run out. */
   async tick(now = Date.now()): Promise<void> {
     if (this.nextWakeAt() === null) return;
+    this.lastTickAt = now;
     if (this.finishAt !== null) {
       if (now >= this.finishAt) this.finishSamePrompt();
       return;
@@ -409,7 +455,8 @@ export class CircleRoomEngine {
       const { playerId, word, at } = this.botQueue.shift()!;
       await this.lockAnswer(playerId, word, at);
     }
-    if (this.status === 'playing' && now >= this.turnEndsAt! + SUBMIT_LENIENCY_MS) this.closeRoundIfDone(now, true);
+    if (this.status !== 'playing' || this.finishAt !== null || now < this.turnStartedAt!) return;
+    this.closeRoundIfDone(now, now >= this.turnEndsAt! + SUBMIT_LENIENCY_MS);
   }
 
   private reopenLobby(): void {
@@ -474,11 +521,12 @@ export class CircleRoomEngine {
     return { ok: true };
   }
 
-  disconnect(playerId: string): ServerMessage | null {
+  disconnect(playerId: string, now = Date.now()): ServerMessage | null {
+    this.spectators = this.spectators.filter((s) => s.playerId !== playerId);
     const seat = this.seats.find((s) => s.playerId === playerId);
     if (!seat) return null;
     seat.connected = false;
-    if (this.config.mode === 'same_prompt') this.closeRoundIfDone(Date.now());
+    this.disconnectedAt.set(playerId, now);
 
     if (this.hostId === playerId) {
       const nextHostId = transferHostFifo(this.seats.filter((s) => !isBotId(s.playerId)), this.hostId, {
@@ -504,14 +552,15 @@ export class CircleRoomEngine {
     if (requesterId !== this.hostId) {
       return { ok: false, reason: 'Only the Circle host can change settings.' };
     }
+    if (this.status === 'playing') return { ok: false, reason: 'Settings change between matches.' };
+    const clean = cleanConfig(patch);
+    if (clean.invalid) return { ok: false, reason: `Invalid setting: ${clean.invalid}.` };
+    patch = clean.config;
     const nextMin = patch.minPlayers ?? this.config.minPlayers;
     const nextMax = patch.maxPlayers ?? this.config.maxPlayers;
     const cap = validateCircleCapacity(nextMin, nextMax);
     if (!cap.valid) return { ok: false, reason: cap.reason };
 
-    if (patch.difficulty !== undefined && !Object.hasOwn(DIFFICULTY_CLOCK, patch.difficulty)) {
-      return { ok: false, reason: 'Unknown difficulty.' };
-    }
     this.config = { ...this.config, ...patch };
     return { ok: true };
   }
@@ -524,6 +573,7 @@ export class CircleRoomEngine {
     if (requesterId !== this.hostId) {
       return { ok: false, reason: 'Only the Circle host can start the match.' };
     }
+    if (this.status === 'playing') return { ok: false, reason: 'The match is already running.' };
     const required = Math.max(2, this.config.minPlayers);
     const connected = this.seats.filter((s) => s.connected);
     if (connected.length < required) {
@@ -543,6 +593,17 @@ export class CircleRoomEngine {
     this.predictions.clear();
     this.predictionScores.clear();
     this.votes.clear();
+
+    // People who left sit this one out; people who watched the last one take a seat.
+    this.seats = this.seats.filter((s) => s.connected);
+    const waiting = this.spectators.splice(0);
+    this.status = 'waiting';
+    for (const watcher of waiting) {
+      const mascot = this.watcherMascots.get(watcher.playerId) ?? 'owl';
+      this.join({ playerId: watcher.playerId, username: watcher.username, mascot }, watcher.joinedAt);
+    }
+    this.status = 'playing';
+    this.disconnectedAt.clear();
 
     // Reset seats and cached leaderboard
     for (const s of this.seats) {
@@ -655,6 +716,8 @@ export class CircleRoomEngine {
       return { valid: false, reason: 'invalid', retryAllowed: false };
     }
 
+    if (this.checking.has(playerId)) return { valid: false, reason: 'invalid', retryAllowed: false, stale: true };
+    this.checking.add(playerId);
     const turnId = this.turnId;
     const questionId = this.currentQuestion.id;
     const checkStartedAt = Date.now();
@@ -671,6 +734,7 @@ export class CircleRoomEngine {
       });
     } finally {
       this.pendingChecks -= 1;
+      this.checking.delete(playerId);
     }
     if (this.turnId !== turnId || this.currentQuestion.id !== questionId || this.status !== 'playing') {
       return { valid: false, reason: 'invalid', retryAllowed: false, stale: true };
