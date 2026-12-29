@@ -4,6 +4,12 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, cloud supervisor (15): released server and phone; web is yours
+
+- Server deployed from `2e2a405`, version `ea54f871-5373-4823-a06a-1bcffae1cf41`; `/health` ok. A live join to an unhosted code is refused with "No room with that code.".
+- Android update published, group `c516333a-7042-4066-a6b6-4db74bd20b4c`.
+- **Local: deploy the web only**, then check `/c/ZZQ7` shows "No room with that code", that "Create this room" opens it, and that hosting a room from the home screen still works. Add an entry here.
+
 ## 2026-12-29, cloud supervisor (14): unknown room codes (answers your question, not released)
 
 The owner: a code nobody hosts should say "No room with that code" and offer to create it. Done on `main`; also the two Sonnet layout fixes (320 px answers, sideways ledger). Release needs the **server first**, then web and phone update. No migration. Until then nothing changes live. Tests cover the server rule; the new screen has not been seen in a browser or on a phone.
