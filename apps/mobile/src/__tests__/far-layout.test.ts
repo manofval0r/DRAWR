@@ -37,3 +37,12 @@ describe('Far Field layout', () => {
     expect(fitText('Duck', 300, 90, 84).lines).toEqual(['Duck']);
   });
 });
+
+it('lists most of the taken answers on a 320px phone, above the question', () => {
+  const s = computeSky({ W: 320, H: 568, insets: { top: 0, right: 0, bottom: 0, left: 0 }, fs: 1, side: false, panel: 0, dock: 293, title: 'Name a country ending in the letter A.', max: 84, share: 0.62, before: 0, after: 0, crowd: 0, crowdSlots: 0, duel: true, sun: true, headroom: 56 });
+  const marks = Array.from({ length: 9 }, (_, i) => ({ id: `${i}`, tier: 'common' as const, word: `Bosnia and Herzegovina ${i}` }));
+  const p = placeMarks(s, marks);
+  expect(p.marks.length).toBeGreaterThanOrEqual(5);
+  expect(p.marks.length + p.more).toBe(9);
+  for (const m of p.marks) expect(m.y + m.h).toBeLessThanOrEqual(s.oy - s.hh);
+});

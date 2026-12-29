@@ -113,6 +113,15 @@ export function placeMarks(s: Sky, marks: SkyMark[], ladder = true, extra: Box[]
   const lo = s.il + 6, hi = s.FW - s.ir - 6, small = s.step < 25, wide = s.kind === 'wide', boxes: Box[] = [s.hill, ...extra];
   const guides: Placed[] = [], out: Placed[] = [];
   let more = 0;
+  /* a narrow phone has no room for the arcs: newest first, in two columns that leave the middle to the clock */
+  if (s.kind === 'tall' && s.dial && s.W < 360) {
+    const rows = Math.max(0, Math.floor((s.oy - s.hh - s.topB) / 23)), slots = rows * 2, fits = marks.length <= slots ? marks.length : Math.max(0, slots - 1); // the last slot is for "+N more"
+    [...marks].reverse().slice(0, fits).forEach((m, n) => {
+      const label = clip(m.word, F.bold, 13, 76), w = 16 + 6 + textWidth(label, F.bold, 13);
+      out.push({ word: m.word, id: m.id, tier: m.tier, label, x: n % 2 ? hi - w - 8 : lo + 5, y: s.topB + Math.floor(n / 2) * 23, w, h: 22, mark: 16, px: 13 });
+    });
+    return { guides, marks: out, more: marks.length - fits };
+  }
   if (s.dial) { const [x, y] = dialAt(s), o = s.dial * 0.62; boxes.push([x - o, y - o, x + o, y + o]); }
   if (s.hero && s.wing) { const w = s.wing + 6, h = s.hero * 1.95; boxes.push([0, s.oy - h, s.il + w, s.oy], [s.FW - s.ir - w, s.kind === 'wide' ? 0 : s.oy - h, s.FW, s.oy]); }
   if (ladder && s.step >= 14) TIER_ORDER.forEach((tier, i) => {

@@ -149,7 +149,7 @@ export function Stage(p: StageProps) {
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s.FW, height: s.oy }}>
         <Labels items={placed.guides} dark={dark} only={p.flash} />{alarm && !(hit && !hidden) ? null : <Labels items={placed.marks} dark={dark} chip={Boolean(clock)} hit={hit} />}
         {hidden ? <Taken m={hidden} s={s} /> : null}
-        {placed.more && !p.busy && !alarm ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + 2, backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
+        {placed.more && !p.busy && !alarm ? <View style={{ position: 'absolute', right: s.ir + 8, top: s.topB + (s.kind === 'tall' && s.dial && s.W < 360 ? Math.floor(placed.marks.length / 2) * 23 : 2), backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 }}><T s={13} f={F.bold} c={C.paper}>+{placed.more} more</T></View> : null}
       </View>
       {p.strip ?? <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: s.ox - s.hw / 2, width: s.hw, top: s.oy - s.hh, alignItems: 'center' }, clock && scale(1 + heat * 0.06)]}>
         {p.before}
