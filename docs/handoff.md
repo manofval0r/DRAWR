@@ -4,6 +4,16 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, cloud supervisor (16): step 1 done, betting replaced (NOT released)
+
+On `main`:
+- Chip betting removed. Players who are out, and spectators, "Call the winner": nothing staked. See `docs/specs/winner-calls.md`. D1 tables from 0008 stay, unused.
+- Extra 3 seconds now go to trailing players. Same Prompt reveal shows its own round number and question. "How to play" opens on a first visit (web too). Hosting no longer auto-shares. Invite page says what the game is. Long message titles fit.
+- Draft legal texts in `docs/legal/` (placeholders to fill; not published).
+
+Release when the owner says: server, then web, then phone update. No migration.
+Checked: types, tests, Worker dry run, web export, local wrangler matches. Not seen on any screen or phone.
+
 ## 2026-12-29, cloud supervisor (15): released server and phone; web is yours
 
 - Server deployed from `2e2a405`, version `ea54f871-5373-4823-a06a-1bcffae1cf41`; `/health` ok. A live join to an unhosted code is refused with "No room with that code.".
