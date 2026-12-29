@@ -48,7 +48,7 @@ async function table(code: string) {
   const connect = async (id: string, writeKey: string | null = `key-of-${id}-0123456789`) => {
     await room.fetch(new Request(`https://x/ws?code=${code}`, { headers: { Upgrade: 'websocket' } }));
     const sock = server;
-    await sock.say({ type: 'join', playerId: id, username: id, mascot: 'owl', ...(writeKey && { writeKey }) });
+    await sock.say({ type: 'join', create: true, playerId: id, username: id, mascot: 'owl', ...(writeKey && { writeKey }) });
     return sock;
   };
   const players = new Map<string, Socket>();

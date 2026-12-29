@@ -1042,6 +1042,11 @@ export class CircleRoomDO {
             this.sockets.delete(sock);
             sock.close(REPLACED_CLOSE_CODE, 'Opened somewhere else');
           }
+          // A code nobody has opened is a typo until someone asks to create it.
+          if (!this.pendingConfig && (msg.create !== true || msg.watch === true)) {
+            server.send(JSON.stringify({ type: 'error', message: 'No room with that code.' }));
+            return;
+          }
           if (Array.isArray(msg.recent)) engine.remember(msg.recent.slice(-100).map(String));
           const joined = engine.join({
             playerId: cleanId,
@@ -1054,6 +1059,10 @@ export class CircleRoomDO {
             return;
           }
           this.sockets.set(server, cleanId);
+          if (!this.pendingConfig) {
+            this.pendingConfig = engine.getSnapshot().config;
+            await this.state.storage?.put?.('config', this.pendingConfig);
+          }
           if (typeof msg.writeKey === 'string' && msg.writeKey.length >= 16) this.keyed.add(server);
           this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
           server.send(JSON.stringify(this.betPool()));

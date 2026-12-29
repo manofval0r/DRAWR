@@ -4,6 +4,10 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, cloud supervisor (14): unknown room codes (answers your question, not released)
+
+The owner: a code nobody hosts should say "No room with that code" and offer to create it. Done on `main`; also the two Sonnet layout fixes (320 px answers, sideways ledger). Release needs the **server first**, then web and phone update. No migration. Until then nothing changes live. Tests cover the server rule; the new screen has not been seen in a browser or on a phone.
+
 ## 2026-12-28, local supervisor: web released, stopping for the day
 
 - Deployed the web app from `83cc551` (Pages deployment `d2ef1a8a`). No server or database change; `/health` ok, 864 packs.

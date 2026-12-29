@@ -23,7 +23,7 @@ function client(code, name) {
     }
   };
   c.ready = new Promise((ok) => (ws.onopen = () => {
-    c.send({ type: 'join', playerId: id, username: name, mascot: 'owl', writeKey: `key-${id}-0123456789` });
+    c.send({ type: 'join', create: true, playerId: id, username: name, mascot: 'owl', writeKey: `key-${id}-0123456789` });
     ok();
   }));
   return c;

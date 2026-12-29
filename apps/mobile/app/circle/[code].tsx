@@ -113,6 +113,7 @@ export default function CircleBoardScreen() {
     mode?: TurnMode;
     cats?: string;
     spectate?: string;
+    create?: string;
     projector?: string;
     customPackId?: string;
     created?: string;
@@ -419,6 +420,7 @@ export default function CircleBoardScreen() {
               socket.send(
                 JSON.stringify({
                   type: 'join',
+                  create: params.create === '1',
                   playerId: joinAs,
                   username: p.username,
                   mascot: p.mascot,
@@ -701,7 +703,7 @@ export default function CircleBoardScreen() {
       }
       wsRef.current?.close();
     };
-  }, [code, params.practice, params.spectate, params.projector]);
+  }, [code, params.practice, params.spectate, params.projector, params.create]);
 
   // Add another seat while waiting in lobby (lets host test 2 up to 10 players!)
   const handleAddSeat = (picked?: BotLevel) => {

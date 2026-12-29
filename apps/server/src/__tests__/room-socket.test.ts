@@ -50,7 +50,7 @@ async function connect(room: CircleRoomDO) {
 describe('live room identity', () => {
   it('refuses to seat someone as a player claimed by another device', async () => {
     const room = new CircleRoomDO({ id: 'K7M2' }, env);
-    const join = { type: 'join', playerId: 'guest_victim', username: 'V', mascot: 'owl' };
+    const join = { type: 'join', create: true, playerId: 'guest_victim', username: 'V', mascot: 'owl' };
 
     const owner = await connect(room);
     await owner.say({ ...join, writeKey: 'owner-secret-0123456789' });
@@ -67,9 +67,9 @@ describe('live typing', () => {
   it('relays only the active player, capped and rate limited', async () => {
     const room = new CircleRoomDO({ id: 'TYPE' }, env);
     const a = await connect(room);
-    await a.say({ type: 'join', playerId: 'guest_typist_a', username: 'A', mascot: 'owl' });
+    await a.say({ type: 'join', create: true, playerId: 'guest_typist_a', username: 'A', mascot: 'owl' });
     const b = await connect(room);
-    await b.say({ type: 'join', playerId: 'guest_typist_b', username: 'B', mascot: 'owl' });
+    await b.say({ type: 'join', create: true, playerId: 'guest_typist_b', username: 'B', mascot: 'owl' });
     await a.say({ type: 'start_game' });
     const state = [...b.sent].reverse().find((m) => m.type === 'room_state') as unknown as { snapshot: { activePlayerId: string } };
     const [active, idle] = state.snapshot.activePlayerId === 'guest_typist_a' ? [a, b] : [b, a];
@@ -83,5 +83,23 @@ describe('live typing', () => {
     // Clearing the box is never dropped.
     await active.say({ type: 'typing', text: '' });
     expect(typed().at(-1)!.text).toBe('');
+  });
+});
+
+describe('a code nobody hosts', () => {
+  it('is refused until someone asks to create it', async () => {
+    const room = new CircleRoomDO({ id: 'ZZQ7' }, env);
+    const join = { type: 'join', playerId: 'guest_typo', username: 'T', mascot: 'owl' };
+    const lost = await connect(room);
+    await lost.say(join);
+    await lost.say({ ...join, create: true, watch: true });
+    expect(lost.sent.map((m) => m.message)).toEqual(['No room with that code.', 'No room with that code.']);
+
+    const host = await connect(room);
+    await host.say({ ...join, create: true });
+    expect(host.sent[0]!.type).toBe('room_state');
+    const friend = await connect(room);
+    await friend.say({ ...join, playerId: 'guest_friend' });
+    expect(friend.sent[0]!.type).toBe('room_state');
   });
 });
