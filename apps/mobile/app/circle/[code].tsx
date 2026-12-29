@@ -55,7 +55,6 @@ import {
   getCustomPackById,
   type CustomPromptPack,
 } from '../../src/custom-packs';
-import { NO_BETS, onBetMessage } from '../../src/bets';
 import { haptic } from '../../src/haptics';
 import { recordDrawnOnceDiscovery } from '../../src/ledger';
 import { loadMatchHistory, recordMatchHistory, type MatchOutcomeBadge } from '../../src/match-history';
@@ -299,8 +298,7 @@ export default function CircleBoardScreen() {
     if (matchStatus === 'playing') markQuestionSeen(currentPrompt.id);
   }, [matchStatus, currentPrompt.id]);
   const isHost = Boolean(profile && hostId === profile.playerId);
-  const [room, setRoom] = useState<Pick<CircleViewProps, 'round' | 'predictionScores' | 'voted' | 'difficulty' | 'rounds'>>({ round: null, predictionScores: {}, voted: [], difficulty: 'standard', rounds: 5 });
-  const [bets, setBets] = useState(NO_BETS);
+  const [room, setRoom] = useState<Pick<CircleViewProps, 'round' | 'predictionScores' | 'voted' | 'calls' | 'difficulty' | 'rounds'>>({ round: null, predictionScores: {}, voted: [], calls: {}, difficulty: 'standard', rounds: 5 });
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && (room.round ? !room.round.locked.includes(profile.playerId) : activePlayerId === profile.playerId),
   );
@@ -486,7 +484,7 @@ export default function CircleBoardScreen() {
                     setCategories(snap.config.categories);
                   }
                   if (snap.config?.mode) setMode(snap.config.mode);
-                  setRoom({ round: snap.round ?? null, predictionScores: snap.predictionScores ?? {}, voted: snap.voted ?? [], difficulty: snap.config?.difficulty ?? 'standard', rounds: snap.config?.rounds ?? 5 });
+                  setRoom({ round: snap.round ?? null, predictionScores: snap.predictionScores ?? {}, voted: snap.voted ?? [], calls: snap.calls ?? {}, difficulty: snap.config?.difficulty ?? 'standard', rounds: snap.config?.rounds ?? 5 });
                   if (snap.activePlayerId) {
                     activePlayerIdRef.current = snap.activePlayerId;
                     setActivePlayerId(snap.activePlayerId);
@@ -619,8 +617,6 @@ export default function CircleBoardScreen() {
                       showTimedRetryNotice(null);
                     }
                   }
-                } else if (/^(bet_|chips$)/.test(data.type)) {
-                  setBets((b) => onBetMessage(b, data));
                 } else if (data.type === 'error' && (!joined || /^Removed/.test(String(data.message)))) {
                   // Refused at the door, or shown out of it: don't knock again.
                   manualDisconnectRef.current = true;
@@ -1796,10 +1792,6 @@ export default function CircleBoardScreen() {
   }, []);
 
   const myLeaves = seats.find((x) => x.playerId === profile?.playerId)?.leaves ?? 0;
-  // A new match clears the last bet. Asking for chips grants a newcomer their first ones, so only ask people who may bet.
-  const mayBet = wsConnected && matchStatus === 'playing' && !isProjectorMode && !room.round && (isSpectator || (myLeaves < 1 && seats.some((s) => s.playerId === profile?.playerId)));
-  useEffect(() => { if (matchStatus === 'playing') setBets((b) => ({ ...b, mine: null, settled: null, refused: null, sending: false })); }, [matchStatus]);
-  useEffect(() => { if (mayBet) sendRoom({ type: 'get_chips' }); }, [mayBet]);
   const bonusKey = seats.filter((s) => lbRef.current.hasBonusTime(s.playerId)).map((s) => s.playerId).join();
   const bonusIds = useMemo(() => bonusKey.split(',').filter(Boolean), [bonusKey]);
   const inviteUrl = buildWebUrl(`/c/${code}`);
@@ -1810,8 +1802,7 @@ export default function CircleBoardScreen() {
         {...room}
         onRules={(patch) => { if (!isHost) return; if (patch.mode) setMode(patch.mode); sendRoom({ type: 'update_config', config: patch }); }}
         onPredict={(targetId) => sendRoom({ type: 'predict', targetId })}
-        bets={bets}
-        onBet={(targetId, stake) => { setBets((b) => ({ ...b, sending: true, refused: null })); sendRoom({ type: 'place_bet', targetId, stake }); }}
+        onCall={(targetId) => sendRoom({ type: 'call_winner', targetId })}
         onVote={(category) => sendRoom({ type: 'vote_category', category })}
         bonusPlayerIds={bonusIds}
         wsConnected={wsConnected}

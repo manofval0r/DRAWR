@@ -30,8 +30,10 @@ describe('CachedLeaderboard, perks, and living clovers', () => {
 
     const standings = lb.getStandings();
     expect(standings.map((s) => s.playerId).slice(0, 3)).toEqual(['alice', 'kofi', 'bob']);
-    expect(lb.hasBonusTime('alice')).toBe(true);
-    expect(lb.hasBonusTime('kofi')).toBe(true);
+    // Extra time goes to the two furthest behind, not the leaders.
+    expect(lb.hasBonusTime('nadia')).toBe(true);
+    expect(lb.hasBonusTime('bola')).toBe(true);
+    expect(lb.hasBonusTime('alice')).toBe(false);
     expect(lb.hasBonusTime('bob')).toBe(false);
   });
 

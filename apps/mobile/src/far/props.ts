@@ -1,13 +1,12 @@
 import type { BotLevel, BotPersonaId, Difficulty, CuratedQuestion, SoloDeskRelic, CategoryId, CircleSummary, MatchWinners, OlaDeltaResult, PlayerSeat, RarityTier, ReactionId, TurnMode } from '@deepcut/shared';
 
-import type { Bets } from '../bets';
 
-export interface RoundInfo { number: number; of: number; locked: string[]; reveal: Array<{ playerId: string; word: string; tier: RarityTier; points: number; shared?: boolean }> | null }
+export interface RoundInfo { number: number; of: number; locked: string[]; reveal: Array<{ playerId: string; word: string; tier: RarityTier; points: number; shared?: boolean }> | null; revealed?: { number: number; prompt: string } | null }
 export interface CircleViewProps {
   /** Same Prompt only: everyone answers at once. */
   round: RoundInfo | null;
-  bets: Bets;
-  onBet: (targetId: string, stake: number) => void;
+  calls: Record<string, string>;
+  onCall: (targetId: string) => void;
   predictionScores: Record<string, number>;
   voted: string[];
   difficulty: Difficulty;
@@ -153,6 +152,7 @@ export interface HomeViewProps {
   isPublic: boolean;
   onSetIsPublic: (p: boolean) => void;
   creatingCircle: boolean;
+  /** First visit: open How to play once. */ showRules?: boolean;
   onHostCircle: () => void;
   onOpenSettings: () => void;
   onStartSoloBot: (bot: BotPersonaId, playType?: SoloPlayType) => void;

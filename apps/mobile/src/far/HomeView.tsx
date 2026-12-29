@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { BotPersonaId, CategoryId, RarityTier } from '@deepcut/shared';
@@ -40,6 +40,7 @@ export function Field(p: React.ComponentProps<typeof TextInput>) {
 export function HomeView(p: HomeViewProps) {
   const router = useRouter(), panel = usePanel(), { fs, kind } = panel;
   const [view, setView] = useState<'home' | 'room' | 'solo'>(p.start ?? 'home'), [sheet, setSheet] = useState<'menu' | 'join' | 'score' | 'opts' | 'rooms' | null>(null);
+  useEffect(() => { if (p.showRules) setSheet((s) => s ?? 'score'); }, [p.showRules]);
   const go = (href: string) => { setSheet(null); router.push(href as Href); }, shut = () => setSheet(null);
   const all = () => p.onSetSelectedCats(p.selectedCats.length === CAT_ORDER.length ? p.selectedCats.slice(0, 1) : [...CAT_ORDER] as CategoryId[]);
   const sheets = (

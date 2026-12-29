@@ -209,7 +209,7 @@ export function ScoreSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="How to play" onClose={onClose}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{TIER_ORDER.map((t) => <View key={t} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 16 }}><Mark tier={t} size={32} /><T f={F.bold} s={16 * fs} style={{ flex: 1 }}>{TIERS[t].label}</T><T f={F.reg} s={16}>+{TIERS[t].pts}</T></View>)}</View>
       <T s={16 * fs}>The most points wins. If the clock runs out before you answer, you lose a clover leaf; lose them all and you’re out. The last one standing earns an award.</T>
-      <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Leaders get 3 extra seconds. On your last leaf the clock waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>
+      <T s={16 * fs}>Stay near the top for several questions and a leaf grows back, up to five. Players who are behind get 3 extra seconds. On your last leaf the clock waits a little longer. In live rooms, the first turn you miss while disconnected is free.</T>
     </Sheet>
   );
 }

@@ -69,8 +69,10 @@ export interface RoomSnapshot {
   predictionScores: Record<string, number>;
   /** Who has voted for the next category (not what they chose). */
   voted: string[];
+  /** Who each watcher thinks will win. */
+  calls: Record<string, string>;
   /** Same Prompt only. `reveal` is the previous round; this round's words are never sent. */
-  round: { number: number; of: number; locked: string[]; reveal: RoundReveal[] | null } | null;
+  round: { number: number; of: number; locked: string[]; reveal: RoundReveal[] | null; revealed: { number: number; prompt: string } | null } | null;
   config: CircleConfig;
   hostId: string | null;
   status: 'waiting' | 'playing' | 'finished';
@@ -182,10 +184,13 @@ export class CircleRoomEngine {
   private locked = new Map<string, LockedAnswer>();
   /** Knocked-out players' side games. */
   private predictions = new Map<string, string>();
+  private calls = new Map<string, string>();
   private predictionScores = new Map<string, number>();
   private votes = new Map<string, CategoryId>();
   private reveal: RoundReveal[] | null = null;
   private roundNumber = 0;
+  /** Which round the reveal on screen belongs to: the next one has already begun. */
+  private revealed: { number: number; prompt: string } | null = null;
   /** Set while the last round's answers are on show: when the match then ends. */
   private finishAt: number | null = null;
   /** Total time each player took to lock in; breaks point ties. */
@@ -200,7 +205,7 @@ export class CircleRoomEngine {
   private asked = new Set<string>();
   /** Counts matches in this room so each is rated once. */
   matchNumber = 0;
-  /** Unique across restarts, so bets can never settle against the wrong match. */
+  /** Unique across restarts, so one match is never taken for another. */
   matchId = '';
 
   constructor(
@@ -392,6 +397,7 @@ export class CircleRoomEngine {
 
     const uses = new Map<string, number>();
     for (const a of this.locked.values()) uses.set(a.key, (uses.get(a.key) ?? 0) + 1);
+    this.revealed = { number: this.roundNumber, prompt: this.currentQuestion!.text };
     this.reveal = [...this.locked].map(([playerId, a]) => {
       const shared = uses.get(a.key)! > 1;
       // A shared answer keeps half its rarity points and its speed bonus.
@@ -465,23 +471,14 @@ export class CircleRoomEngine {
     this.closeRoundIfDone(now, now >= this.turnEndsAt! + SUBMIT_LENIENCY_MS);
   }
 
-  /** Betting runs while three or more are alive: it closes as the final two start. */
-  bettingOpen(): boolean {
-    return (
-      this.status === 'playing' &&
-      this.config.mode !== 'same_prompt' &&
-      this.seats.filter((s) => s.leaves > 0).length > 2
-    );
-  }
-
-  /** Why this bet isn't allowed, or null. Only people who can't affect the result may bet. */
-  betRefusal(bettorId: string, targetId: string): string | null {
-    if (!this.bettingOpen()) return 'Betting is closed.';
-    const seat = this.seats.find((s) => s.playerId === bettorId);
-    if (seat && seat.leaves > 0) return 'You can’t bet while you’re still playing.';
-    if (!seat && !this.spectators.some((s) => s.playerId === bettorId)) return 'Join the room to bet.';
-    if (!this.seats.some((s) => s.playerId === targetId && s.leaves > 0)) return 'Pick a player who is still in.';
-    return null;
+  /** Friendly calls on who will win: nothing is staked. Only people who aren't playing, until two are left. */
+  callWinner(callerId: string, targetId: string): { ok: boolean } {
+    const seat = this.seats.find((s) => s.playerId === callerId);
+    const open = this.status === 'playing' && this.config.mode !== 'same_prompt' && this.seats.filter((s) => s.leaves > 0).length > 2;
+    const watching = seat ? seat.leaves === 0 : this.spectators.some((s) => s.playerId === callerId);
+    if (!open || !watching || !this.seats.some((s) => s.playerId === targetId)) return { ok: false };
+    this.calls.set(callerId, targetId);
+    return { ok: true };
   }
 
   private reopenLobby(): void {
@@ -618,6 +615,7 @@ export class CircleRoomEngine {
     this.uncheckedTurn = 0;
     this.predictions.clear();
     this.predictionScores.clear();
+    this.calls.clear();
     this.votes.clear();
 
     // People who left sit this one out; people who arrived mid-match take a seat.
@@ -628,7 +626,7 @@ export class CircleRoomEngine {
     for (const watcher of waiting) {
       const mascot = this.watcherMascots.get(watcher.playerId) ?? 'owl';
       const seated = this.join({ playerId: watcher.playerId, username: watcher.username, mascot }, watcher.joinedAt);
-      // Table full: they keep watching (and betting).
+      // Table full: they keep watching (and calling).
       if (!seated.ok) this.spectators.push(watcher);
     }
     this.status = 'playing';
@@ -656,6 +654,7 @@ export class CircleRoomEngine {
       this.activePlayerId = null;
       this.roundNumber = 0;
       this.reveal = null;
+      this.revealed = null;
       this.answerMs.clear();
       this.startRound(now);
       return { ok: true };
@@ -869,6 +868,7 @@ export class CircleRoomEngine {
       config: { ...this.config },
       predictionScores: Object.fromEntries(this.predictionScores),
       voted: [...this.votes.keys()],
+      calls: Object.fromEntries(this.calls),
       round:
         this.config.mode === 'same_prompt' && this.status !== 'waiting'
           ? {
@@ -876,6 +876,7 @@ export class CircleRoomEngine {
               of: Math.max(3, Math.min(10, this.config.rounds ?? 5)),
               locked: [...this.locked.keys()],
               reveal: this.reveal,
+              revealed: this.revealed,
             }
           : null,
       hostId: this.hostId,

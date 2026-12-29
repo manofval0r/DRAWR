@@ -8,7 +8,7 @@ import type { CircleViewProps } from './props';
 import { seatVisors } from './visors';
 import { Clover, Glyph, Head, Mark, Portrait } from './art';
 import { Choice } from './HomeView';
-import { BetBar, Payout } from './BetBar';
+import { CallBar, CallResult } from './Call';
 import { Climb } from './Climb';
 import { Message } from './Message';
 import { Dock, Pick, TopBar, groundH, usePanel } from './Pick';
@@ -28,12 +28,12 @@ export function seatsFor(display: PlayerSeat[], active: string, me?: string, bon
 export function CircleView(p: CircleViewProps & { onKick?: (id: string) => void }) {
   const seats = useMemo(() => seatsFor(p.displaySeats, p.matchStatus === 'playing' ? p.activePlayerId : '', p.myPlayerId, p.bonusPlayerIds), [p.displaySeats, p.activePlayerId, p.matchStatus, p.myPlayerId, p.bonusPlayerIds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const marks = useMemo(() => p.drawnHistory.map((d) => ({ id: d.id, tier: d.tier, word: d.word, fixed: d.fixed, by: d.playerName, points: d.points, i: seats.find((s) => s.name === d.playerName)?.i })), [p.drawnHistory, seats]);
-  /* only people who cannot change the result may bet: players who are out, and spectators */
-  const isOut = seats.some((s) => s.me && s.lives < 1);
-  const canBet = !p.round && !p.isProjectorMode && (p.isSpectator || isOut) && (p.bets.open || Boolean(p.bets.mine));
+  /* only people who cannot change the result may call it: players who are out, and spectators */
+  const isOut = seats.some((s) => s.me && s.lives < 1), stillIn = seats.filter((s) => s.lives > 0).length;
+  const mayCall = !p.round && p.mode !== 'same_prompt' && p.code !== 'DESK' && !p.isProjectorMode && (p.isSpectator || isOut), myCall = p.calls[p.myPlayerId ?? ''];
   /* kept between clock ticks, so the play screen can skip them */
-  const bench = useMemo(() => (isOut && !p.round ? <Bench p={p} seats={seats} bet={canBet} /> : undefined), [isOut, !p.round, seats, canBet, p.voted, p.predictionScores, p.categories]); // eslint-disable-line react-hooks/exhaustive-deps
-  const bar = useMemo(() => (canBet ? <BetBar bets={p.bets} seats={seats} onBet={p.onBet} /> : undefined), [canBet, p.bets, seats]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bench = useMemo(() => (isOut && !p.round ? <Bench p={p} seats={seats} call={mayCall} /> : undefined), [isOut, !p.round, seats, mayCall, p.voted, p.predictionScores, p.categories]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bar = useMemo(() => (mayCall && (stillIn > 2 || myCall) ? <CallBar seats={seats} call={myCall} open={stillIn > 2} onCall={p.onCall} /> : undefined), [mayCall, stillIn, myCall, seats]); // eslint-disable-line react-hooks/exhaustive-deps
   if (p.door) return <Door p={p} door={p.door} />;
   if (p.matchStatus === 'waiting') return <Lobby p={p} seats={seats} />;
   if (p.matchStatus === 'finished') return <Over p={p} seats={seats} />;
@@ -94,7 +94,7 @@ function Lobby({ p, seats }: { p: CircleViewProps & { onKick?: (id: string) => v
 
 function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
   const panel = usePanel(), { W, H, insets, kind, fs } = panel, router = useRouter(), last = p.winners?.survivorWinnerId, best = p.winners?.winnerId ?? p.winners?.rarityWinnerId;
-  const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], foot = 72 + (p.bets.settled ? 40 : 0) + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
+  const top = seats.find((s) => s.id === best) ?? [...seats].sort((a, b) => a.place - b.place)[0], called = Object.values(p.calls), foot = 72 + (called.length ? 40 : 0) + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50;
   const won = Boolean(top?.me);
   useEffect(() => { if (won) haptic('win'); }, [won]);
   const rank = [...seats].sort((a, b) => Number(b === top) - Number(a === top) || a.place - b.place).map((s, i) => ({ ...s, place: i + 1 })), second = rank[1], mine = rank.find((s) => s.me);
@@ -111,18 +111,18 @@ function Over({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
           </View>
         </View>
       ) : <Climb W={areaW} H={areaH} seats={rank} title={title} sub={sub} badges={last ? { [last]: 'Last standing' } : undefined} />}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', gap: 4 }}>{p.bets.settled ? <Payout settled={p.bets.settled} /> : null}<Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : p.isSpectator ? 'Watch next match' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 9, paddingHorizontal: Math.max(10, insets.left) }}><View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', gap: 4 }}>{called.length && top ? <CallResult mine={p.calls[p.myPlayerId ?? '']} winner={top.id} seats={seats} calls={called} /> : null}<Row><Btn grow tone="soft" fs={fs} label="Home" onPress={() => router.replace('/' as Href)} /><Btn grow fs={fs} label={p.isHost ? 'Rematch' : p.isSpectator ? 'Watch next match' : 'Ready again'} onPress={p.onPlayAgain} /></Row></View></View>
       <TopBar p={panel} left={<IconBtn name="back" label="Leave room" onPress={p.onBack} />} />
     </View>
   );
 }
 
 /** Out of leaves, not out of the game: call who falls next, and vote for the next topic. */
-function Bench({ p, seats, bet }: { p: CircleViewProps; seats: Rival[]; bet?: boolean }) {
+function Bench({ p, seats, call }: { p: CircleViewProps; seats: Rival[]; call?: boolean }) {
   const { fs } = usePanel(), [sheet, setSheet] = useState<'who' | 'vote' | null>(null), [pick, setPick] = useState<string | null>(null), voted = Boolean(p.myPlayerId && p.voted.includes(p.myPlayerId)), right = p.predictionScores[p.myPlayerId ?? ''] ?? 0;
   return (
     <>
-      <Row><Btn grow tone={bet ? 'soft' : 'sun'} fs={fs} label={pick ? `Your call: ${seats.find((s) => s.id === pick)?.name ?? ''}` : 'Who falls next?'} onPress={() => setSheet('who')} /><Btn grow tone="soft" fs={fs} label={voted ? 'Voted' : 'Vote next topic'} onPress={() => setSheet('vote')} /></Row>
+      <Row><Btn grow tone={call ? 'soft' : 'sun'} fs={fs} label={pick ? `Your call: ${seats.find((s) => s.id === pick)?.name ?? ''}` : 'Who falls next?'} onPress={() => setSheet('who')} /><Btn grow tone="soft" fs={fs} label={voted ? 'Voted' : 'Vote next topic'} onPress={() => setSheet('vote')} /></Row>
       {sheet === 'who' ? <Sheet title="Who runs out next?" onClose={() => setSheet(null)} foot={<T s={15 * fs} c={C.inkSoft}>{right} right so far</T>}><View>{seats.filter((s) => s.lives > 0).map((s) => <Item key={s.id} art={<Portrait i={s.i} size={60} on={pick === s.id} />} title={s.name} meta={`${s.points} points`} end={<Clover leaves={s.lives} size={36} />} onPress={() => { setPick(s.id); p.onPredict(s.id); setSheet(null); }} />)}</View></Sheet> : null}
       {sheet === 'vote' ? <Sheet title="Next topic" onClose={() => setSheet(null)}><View>{p.categories.map((c) => <Item key={c} art={<Glyph cat={c} size={46} />} title={CAT_LABEL[c]} onPress={() => { p.onVote(c); setSheet(null); }} />)}</View></Sheet> : null}
     </>
@@ -135,7 +135,7 @@ function Together({ p, seats }: { p: CircleViewProps; seats: Rival[] }) {
   const rows = open ? [...round.reveal!].sort((a, b) => b.points - a.points) : [], foot = (open ? Math.min(H * 0.34, 20 + Math.max(1, Math.ceil(rows.length / (W > 700 ? 2 : 1))) * 46) : 74) + Math.max(insets.bottom, 10), bar = kind === 'wide' ? 66 : 50, secs = Math.max(0, Math.ceil(p.remainingMs / 1000));
   return (
     <View style={{ flex: 1, backgroundColor: open ? C.sun : C.sky, paddingTop: insets.top + (kind === 'short' ? 4 : bar), paddingLeft: insets.left, paddingRight: insets.right }}>
-      <Climb crown={false} W={W - insets.left - insets.right} H={H - insets.top - (kind === 'short' ? 4 : bar) - foot} seats={seats} title={open ? `Round ${round.number} of ${round.of}` : p.currentPrompt.text} sub={open ? 'Here’s what everyone said' : wait ? `${wait} still thinking` : 'All in'} done={open ? undefined : round.locked} />
+      <Climb crown={false} W={W - insets.left - insets.right} H={H - insets.top - (kind === 'short' ? 4 : bar) - foot} seats={seats} title={open ? `Round ${round.revealed?.number ?? round.number} of ${round.of}` : p.currentPrompt.text} sub={open ? (round.revealed?.prompt ?? 'Here’s what everyone said') : wait ? `${wait} still thinking` : 'All in'} done={open ? undefined : round.locked} />
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: foot, backgroundColor: C.paper, borderTopWidth: 3, borderColor: C.ink, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: Math.max(12, insets.left) }}>
         {open ? <Scroll><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{rows.length ? rows.map((r) => { const s = seats.find((x) => x.id === r.playerId); return <View key={r.playerId} style={{ width: W > 700 ? '50%' : '100%', height: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingRight: 14 }}>{s ? <Head i={s.i} size={36} /> : null}<Mark tier={r.tier} size={26} /><T s={18 * Math.min(fs, 1.15)} f={F.bold} numberOfLines={1} style={{ flex: 1 }}>{r.word}{r.shared ? ' (shared, half points)' : ''}</T><T s={20} f={F.reg}>+{r.points}</T></View>; }) : <T s={18} f={F.bold}>Nobody found one</T>}</View></Scroll>
           : <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}><T s={40} lh={48} f={F.reg}>{secs}</T><T s={19 * Math.min(fs, 1.2)} f={F.reg}>Locked in</T></View>}

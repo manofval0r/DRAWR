@@ -42,7 +42,6 @@ import {
 import { HomeView } from '../src/far/HomeView';
 import { visorOf } from '../src/far/art';
 import { SettingsDrawer } from '../src/far/SettingsPanel';
-import { buildWebUrl, shareOrCopyText } from '../src/web-share';
 
 
 const CORE_MIX_CATEGORIES: CategoryId[] = [
@@ -66,8 +65,9 @@ export default function HomeDeskScreen() {
   const [joinCode, setJoinCode] = useState('');
   const [publicCircles, setPublicCircles] = useState<CircleSummary[]>([]);
 
+  const [firstVisit, setFirstVisit] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<
-    'none' | 'create' | 'spar' | 'rules' | 'ranks' | 'settings' | 'menu' | 'tables'
+    'none' | 'create' | 'spar' | 'ranks' | 'settings' | 'menu' | 'tables'
   >('none');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [dailyStreak, setDailyStreak] = useState<DailyStreakState>(EMPTY_DAILY_STREAK);
@@ -131,14 +131,12 @@ export default function HomeDeskScreen() {
       void probeServer(s.serverHost);
     });
     void loadDailyStreak(AsyncStorage).then(setDailyStreak);
-    if (Platform.OS !== 'web') {
-      void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
-        if (!seen) {
-          void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
-          setTimeout(() => setActiveDrawer('rules'), 1900);
-        }
-      });
-    }
+    void AsyncStorage.getItem('deepcut.onboarding_seen.v1').then((seen) => {
+      if (!seen) {
+        void AsyncStorage.setItem('deepcut.onboarding_seen.v1', '1');
+        setTimeout(() => setFirstVisit(true), 1900);
+      }
+    });
     void AsyncStorage.getItem(HOST_COACH_KEY).then((hosted) => {
       setHasHostedCircle(Boolean(hosted));
     });
@@ -252,14 +250,6 @@ export default function HomeDeskScreen() {
         },
         settings.serverHost,
       );
-      if (Platform.OS === 'web') {
-        const inviteUrl = buildWebUrl(`/c/${created.code}`);
-        void shareOrCopyText({
-          title: `Join Waywarrd Circle #${created.code}`,
-          text: `Join my Waywarrd Circle #${created.code}`,
-          url: inviteUrl,
-        });
-      }
       setActiveDrawer('none');
       router.push({
         pathname: '/circle/[code]',
@@ -326,6 +316,7 @@ export default function HomeDeskScreen() {
           isPublic={isPublic}
           onSetIsPublic={setIsPublic}
           creatingCircle={creatingCircle}
+          showRules={firstVisit}
           onHostCircle={() => void handleHostCircle()}
           onOpenSettings={() => (Platform.OS === 'web' ? router.push('/settings') : setActiveDrawer('settings'))}
           avatar={visorOf(profile?.mascot)}

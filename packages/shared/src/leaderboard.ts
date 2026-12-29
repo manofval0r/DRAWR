@@ -92,12 +92,13 @@ export class CachedLeaderboard {
     return this.getStandings().filter((e) => !this.out.has(e.playerId));
   }
 
+  /** Extra seconds help whoever is behind, once there is something to be behind. */
   hasBonusTime(playerId: string): boolean {
     const standings = this.contenders();
     const { bonusTimeSlots } = getPerkThresholds(standings.length);
     const entry = this.entries.get(playerId);
     const place = entry ? standings.indexOf(entry) : -1;
-    return Boolean(entry && entry.points > 0 && place >= 0 && place < bonusTimeSlots);
+    return Boolean(entry && place >= standings.length - bonusTimeSlots && entry.points < (standings[0]?.points ?? 0));
   }
 
   /**

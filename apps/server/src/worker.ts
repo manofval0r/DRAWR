@@ -28,7 +28,6 @@ import {
   type DrawnOnceLedger,
   type KnowledgeTierStore,
 } from './validator';
-import { balanceOf, placeBet, refundStale, settleMatch } from './bets';
 import { rateMatch } from './ratings';
 import { createWikipediaVerifier } from './wikipedia-verifier';
 
@@ -861,86 +860,6 @@ export class CircleRoomDO {
   }
 
   private ratedMatch = 0;
-  /** Sockets that proved they own their playerId with a key; only they may touch chips. */
-  private keyed = new WeakSet<WebSocket>();
-  /** Bets on the current match, for the public pool. The database is the record. */
-  private bets = new Map<string, { targetId: string; stake: number }>();
-  private betsMatchId = '';
-  private sentBettingOpen = false;
-  /** Placing and settling run one at a time, so a bet can't slip in behind its own settlement. */
-  private chipQueue: Promise<unknown> = Promise.resolve();
-
-  private inChipOrder<T>(job: () => Promise<T>): Promise<T> {
-    const run = this.chipQueue.then(job);
-    this.chipQueue = run.catch(() => undefined);
-    return run;
-  }
-
-  private sendTo(playerId: string, payload: unknown): void {
-    for (const [sock, pid] of this.sockets) {
-      if (pid === playerId && this.keyed.has(sock)) sock.send(JSON.stringify(payload));
-    }
-  }
-
-  private betPool(): unknown {
-    const byTarget: Record<string, number> = {};
-    let pool = 0;
-    if (this.engine?.matchId === this.betsMatchId) {
-      for (const { targetId, stake } of this.bets.values()) {
-        byTarget[targetId] = (byTarget[targetId] ?? 0) + stake;
-        pool += stake;
-      }
-    }
-    const bettors = this.engine?.matchId === this.betsMatchId ? this.bets.size : 0;
-    return { type: 'bet_pool', open: this.engine?.bettingOpen() ?? false, pool, byTarget, bettors };
-  }
-
-  private async handleChips(server: WebSocket, msg: Extract<ClientMessage, { type: 'place_bet' | 'get_chips' }>) {
-    const engine = this.engine;
-    const playerId = this.sockets.get(server);
-    const db = this.env.DEEPCUT_DB;
-    if (!engine || !playerId) return;
-    const reject = (reason: string) => server.send(JSON.stringify({ type: 'bet_rejected', reason }));
-    if (!db || !this.keyed.has(server)) return reject('Betting isn’t available on this device.');
-
-    await this.inChipOrder(async () => {
-      const matchId = engine.matchId;
-      await refundStale(db, { roomCode: engine.getSnapshot().config.code, keepMatchId: matchId });
-      if (this.betsMatchId !== matchId) {
-        this.betsMatchId = matchId;
-        this.bets.clear();
-      }
-      if (msg.type === 'place_bet') {
-        const targetId = String(msg.targetId);
-        const refusal = engine.betRefusal(playerId, targetId);
-        if (refusal) return reject(refusal);
-        const placed = await placeBet(db, {
-          matchId,
-          roomCode: engine.getSnapshot().config.code,
-          playerId,
-          targetId,
-          stake: msg.stake,
-        });
-        if (!placed.ok) return reject(placed.reason);
-        this.bets.set(playerId, { targetId, stake: msg.stake });
-      }
-      const balance = await balanceOf(db, playerId);
-      server.send(JSON.stringify({ type: 'chips', balance, bet: this.bets.get(playerId) ?? null }));
-      if (msg.type === 'place_bet') this.broadcast(this.betPool());
-    });
-  }
-
-  private async settleBets(winnerId: string | null, matchId: string): Promise<void> {
-    const db = this.env.DEEPCUT_DB;
-    if (!db) return;
-    await this.inChipOrder(async () => {
-      // Settling only touches open bets, so trying again can't pay twice.
-      const results = await settleMatch(db, matchId, winnerId)
-        .catch(() => settleMatch(db, matchId, winnerId))
-        .catch(() => settleMatch(db, matchId, winnerId));
-      for (const { playerId, ...result } of results) this.sendTo(playerId, { type: 'bet_settled', ...result });
-    }).catch((error) => console.error('bets left open, stakes will be refunded', matchId, error));
-  }
   private savedSeen: string | undefined;
   private storedSeen: string[] = [];
 
@@ -950,9 +869,6 @@ export class CircleRoomDO {
     const snap = engine.getSnapshot();
     if (snap.status !== 'finished') return;
     this.ratedMatch = engine.matchNumber;
-    // Nobody left to have played it out: the match was abandoned, so stakes go back.
-    const abandoned = !snap.seats.some((s) => s.connected && !isBotId(s.playerId));
-    await this.settleBets(abandoned ? null : (snap.winners?.survivorWinnerId ?? null), engine.matchId);
     const deltas = await rateMatch(this.env.DEEPCUT_DB, snap).catch(() => []);
     if (deltas.length > 0) this.broadcast({ type: 'rating_update', deltas });
   }
@@ -966,12 +882,7 @@ export class CircleRoomDO {
         this.sockets.delete(ws);
       }
     }
-    // Tell the room whenever betting opens or closes, wherever the change came from.
-    const open = this.engine?.bettingOpen() ?? false;
-    if (open !== this.sentBettingOpen) {
-      this.sentBettingOpen = open;
-      this.broadcast(this.betPool());
-    }
+
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -1063,9 +974,7 @@ export class CircleRoomDO {
             this.pendingConfig = engine.getSnapshot().config;
             await this.state.storage?.put?.('config', this.pendingConfig);
           }
-          if (typeof msg.writeKey === 'string' && msg.writeKey.length >= 16) this.keyed.add(server);
           this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
-          server.send(JSON.stringify(this.betPool()));
           await this.syncLobby();
         } else if (msg.type === 'start_game') {
           const playerId = this.sockets.get(server);
@@ -1090,14 +999,12 @@ export class CircleRoomDO {
             this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
             await this.syncLobby();
           }
-        } else if (msg.type === 'predict' || msg.type === 'vote_category') {
+        } else if (msg.type === 'predict' || msg.type === 'vote_category' || msg.type === 'call_winner') {
           const playerId = this.sockets.get(server);
           if (playerId) {
-            const res = msg.type === 'predict' ? engine.predict(playerId, msg.targetId) : engine.voteCategory(playerId, msg.category);
+            const res = msg.type === 'predict' ? engine.predict(playerId, msg.targetId) : msg.type === 'call_winner' ? engine.callWinner(playerId, msg.targetId) : engine.voteCategory(playerId, msg.category);
             if (res.ok) this.broadcast({ type: 'room_state', snapshot: engine.getSnapshot() });
           }
-        } else if (msg.type === 'place_bet' || msg.type === 'get_chips') {
-          await this.handleChips(server, msg);
         } else if (msg.type === 'sync_clock') {
           server.send(JSON.stringify({ type: 'room_state', snapshot: engine.getSnapshot() }));
         } else if (msg.type === 'typing') {

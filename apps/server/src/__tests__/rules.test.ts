@@ -27,10 +27,11 @@ describe('game rules', () => {
     const board = new CachedLeaderboard(['a', 'b', 'c'].map((playerId, joinedAt) => ({ playerId, joinedAt })));
     board.addPoints('a', 50);
     board.addPoints('b', 10);
-    expect(board.hasBonusTime('b')).toBe(false);
+    expect(board.hasBonusTime('c')).toBe(true);
     board.retire('a');
     expect(board.hasBonusTime('a')).toBe(false);
-    expect(board.hasBonusTime('b')).toBe(true);
+    expect(board.hasBonusTime('c')).toBe(true);
+    expect(board.hasBonusTime('b')).toBe(false);
     for (let i = 0; i < 3; i++) board.completeQuestionAndCheckStreaks();
     expect(board.completeQuestionAndCheckStreaks()).toEqual(['b']);
     expect(board.getStandings()[0]!.playerId).toBe('a'); // points still count for the Rarity Crown

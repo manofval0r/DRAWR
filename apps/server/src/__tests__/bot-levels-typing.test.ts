@@ -50,7 +50,7 @@ describe('bot levels', () => {
 });
 
 describe('streak perks in a live room', () => {
-  it('gives the leader bonus time and, after enough questions on top, a clover', async () => {
+  it('gives the trailing player bonus time and, after enough questions on top, a clover', async () => {
     const validator = new AnswerValidator(ALL_QUESTION_PACKS);
     let n = 0;
     validator.validate = async ({ playerName }) => ({
@@ -78,6 +78,6 @@ describe('streak perks in a live room', () => {
       await engine.submitAnswer(snap.activePlayerId!, 'x', 5_000);
     }
     expect(leaves()).toBe(4);
-    expect(longestLeaderTurn).toBeGreaterThan(longestOtherTurn);
+    expect(longestOtherTurn).toBeGreaterThan(longestLeaderTurn);
   });
 });
