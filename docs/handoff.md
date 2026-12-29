@@ -4,6 +4,12 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, cloud supervisor (17): released server and phone; web is yours
+
+- Server `1ac2bea2-3de9-4871-bc94-72f32e523604` from `8247a77`, `/health` ok. No migration.
+- Android update published, group `85627d88-f31b-4e0c-a74d-ab064bb218a3`.
+- **Local: deploy the web only**, with your check. Until then the live web still shows the old screens (chip betting hides itself against the new server).
+
 ## 2026-12-29, cloud supervisor (16): step 1 done, betting replaced (NOT released)
 
 On `main`:
