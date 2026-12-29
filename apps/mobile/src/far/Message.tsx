@@ -11,7 +11,7 @@ import { IconBtn, Row, T, useReducedMotion } from './ui';
 export function Message({ title, sub, waiting, onBack, children }: { title: string; sub: string; /** Something is on its way: the crowd is still an outline. */ waiting?: boolean; onBack: () => void; children: React.ReactNode }) {
   const panel = { ...usePanel(), side: false, panel: 0 }, { fs, kind } = panel, wide = kind === 'wide', short = kind === 'short', head = wide ? 150 : short ? 62 : 84, px = (wide ? 24 : 18) * fs, room = Math.min(wide ? 800 : 600, panel.W - panel.insets.left - panel.insets.right - 40), lines = Math.ceil(textWidth(sub, F.bold, px) / (room * 0.9)), h = 13 + panel.base + 52 * Math.min(1.25, fs) + 8;
   return (
-    <Stage plain dockH={h} title={title} max={wide ? 130 : 76} share={0.86} beforeH={head + 12}
+    <Stage plain dockH={h} title={title} max={title.length > 16 ? (wide ? 84 : 48) : wide ? 130 : 76} share={0.86} beforeH={head + 12}
       before={<View style={{ height: head + 12, justifyContent: 'flex-end' }}><Breath on={waiting}><Row gap={6}>{[1, 2, 3].map((i) => <Head key={i} i={i} size={head} ghost={waiting} look={2 - i} />)}</Row></Breath></View>}
       after={<View accessibilityLiveRegion="polite" style={{ maxWidth: room }}><T s={px} lh={px * 1.35} f={F.bold} numberOfLines={3} style={{ textAlign: 'center' }}>{sub}</T></View>} afterH={px * 1.35 * lines + (wide ? 24 : 10)}
       top={<TopBar p={panel} left={<IconBtn name="back" label="Back" onPress={onBack} />} />}

@@ -46,3 +46,8 @@ it('lists most of the taken answers on a 320px phone, above the question', () =>
   expect(p.marks.length + p.more).toBe(9);
   for (const m of p.marks) expect(m.y + m.h).toBeLessThanOrEqual(s.oy - s.hh);
 });
+
+it('keeps a long message title to three lines on a phone', async () => {
+  const { fitText } = await import('../far/layout');
+  expect(fitText('No room with that code', 350, 300, 48).lines.length).toBeLessThanOrEqual(3);
+});
