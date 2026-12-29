@@ -4,6 +4,28 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, local supervisor: the new changes checked locally (NOT deployed)
+
+Ran `main` at `8247a77` on this PC: `apps/server` dev server (local-dev-server, not the Worker) and a web export pointed at it. Desktop browser about 1211x908, plus an emulated 375x812 phone for How to play and the results screen. No real phone.
+
+Passed:
+- **Call the winner**, spectator and knocked-out player: button appears (not for seated players), call is kept and shown as "Your call: X".
+- **Results line:** spectator "You called Valor. Not this time"; knocked-out player "You called it. 1 of 2 did".
+- **Same Prompt reveal:** "Round 1 of 5" with that round's question.
+- **How to play:** opens on a first visit (wide and phone), not on the next.
+- Also seen: invite page says what the game is, "+3 s" shows on a trailing player.
+
+**Bug to fix before release: phone web results screen shows only the winner.** At 375x812 the other players' columns are far below the screen (seen on two matches). Cause: the winner's `Shine` in `src/far/Climb.tsx` is not clipped (8084 px wide here), the page's scroll width grows, a phone browser widens the layout viewport (375 -> 1501), `H` grows with it. Setting `#root { overflow: clip }` in the browser and firing `resize` brought every column back. Came in with `8027f22` or `a1f79e9` (28 Dec), so the live site very likely has it (not checked there). Native app not checked.
+
+Smaller, none fixed:
+- Lobby says "of 10" and draws 10 seats when the room holds 6 (server `maxPlayers` was 6); "Add a bot" also uses 10.
+- Home title breaks as "Waywarr / d" on the wide window.
+- In a match, taken-answer chips cover the standings (and the countdown) on the wide window.
+- Same Prompt: a "common" answer paid +12 (x10 plus speed, as coded), but How to play says Common +1.
+- The knocked-out player's "Who will win?" list includes themselves.
+
+Not checked: changing a call after making it, anything on a real phone.
+
 ## 2026-12-29, cloud supervisor (17): released server and phone; web is yours
 
 - Server `1ac2bea2-3de9-4871-bc94-72f32e523604` from `8247a77`, `/health` ok. No migration.
