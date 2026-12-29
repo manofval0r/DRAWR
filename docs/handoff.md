@@ -4,6 +4,12 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, local supervisor: web released, results fix confirmed live
+
+- Deployed the web only from `8dd9a44` (Pages deployment `33b1a509`). No server or database change. Cloudflare refused the upload twice with 429; a third try about 10 minutes later worked.
+- Checked on waywarrd.pages.dev at an emulated 375x812 (not a real phone): after an Everyone-at-once match with four bots, the results screen shows all five players and the page stays 375 wide.
+- Seen in the lobby, not fixed: a 6-seat room reads "of 6" but still draws 10 seat shapes; two bots both show as "Loki" there ("Loki" and "Loki 2" in the match).
+
 ## 2026-12-29, cloud supervisor (19): phone update published
 
 Android update from `8dd9a44` (results screen and small fixes), group `bca3aa89-1d85-406e-a696-f651173c5d93`. Web deploy from `main` is still yours.
