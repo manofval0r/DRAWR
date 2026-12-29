@@ -59,7 +59,7 @@ async function play({ label, config, bots = 0, watchers = 0, humans = 3, answerE
   await sleep(300);
   for (const w of audience) {
     const target = host.snap?.seats.find((s) => s.leaves > 0)?.playerId;
-    w.send({ type: 'place_bet', targetId: target, stake: 100 });
+    w.send({ type: 'call_winner', targetId: target });
   }
 
   const started = Date.now();
@@ -95,11 +95,7 @@ async function play({ label, config, bots = 0, watchers = 0, humans = 3, answerE
   if (s?.status !== 'finished') problems.push(`${label}: not finished after ${maxMs / 1000}s (status ${s?.status}, turn ${s?.turnId}, round ${s?.round?.number})`);
   else if (!s.winners?.winnerId) problems.push(`${label}: finished without a winner`);
   for (const w of audience) {
-    const bet = w.last('chips');
-    const settled = w.last('bet_settled');
-    if (bet?.bet && s?.status === 'finished' && !settled) problems.push(`${label}: bet never settled`);
-    if (!bet && !w.last('bet_rejected')) problems.push(`${label}: bet got no reply`);
-    if (w.last('bet_rejected')) problems.push(`${label}: bet rejected: ${w.last('bet_rejected').reason}`);
+    if (s?.status === 'finished' && !s.round && s.seats.length > 2 && !Object.keys(s.calls ?? {}).length) problems.push(`${label}: no call was recorded`);
   }
   for (const p of players) if (p.sentAt && Date.now() - p.sentAt > 8_000) problems.push(`${label}: ${p.id} never heard back about an answer`);
   console.log(`${label}: ${s?.status} in ${Math.round((Date.now() - started) / 1000)}s, points ${s?.seats.map((x) => x.points).join('/')}, leaves ${s?.seats.map((x) => x.leaves).join('/')}`);
