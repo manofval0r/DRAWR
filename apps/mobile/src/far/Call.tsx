@@ -14,7 +14,7 @@ export function CallBar({ seats, call, open, onCall }: { seats: Rival[]; call?: 
   return <>
     <Btn grow tone="sun" fs={fs} label={call ? `Your call: ${nameOf(seats, call)}` : 'Call the winner'} onPress={() => setSheet(true)} />
     {sheet ? <Sheet title="Who will win?" onClose={() => setSheet(false)} foot={<T s={15 * fs} lh={20 * fs} c={C.inkSoft}>{open ? `${JUST_FOR_FUN} You can change your call until two players are left.` : `Calls are closed. ${JUST_FOR_FUN}`}</T>}>
-      <View>{seats.map((s) => <Item key={s.id} art={<Portrait i={s.i} size={56} on={call === s.id} />} title={s.name} meta={`${s.points} points`} onPress={() => { if (!open) return; onCall(s.id); setSheet(false); }} />)}</View>
+      <View>{seats.filter((s) => !s.me).map((s) => <Item key={s.id} art={<Portrait i={s.i} size={56} on={call === s.id} />} title={s.name} meta={`${s.points} points`} onPress={() => { if (!open) return; onCall(s.id); setSheet(false); }} />)}</View>
     </Sheet> : null}
   </>;
 }

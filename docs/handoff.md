@@ -4,6 +4,12 @@ Shared note between the cloud supervisor and the local supervisor. Newest entry 
 Cloud and local work as partners, back and forth, on an ongoing basis (owner, 2026-12-26).
 Both: pull and read this before starting work, and add an entry when work finishes or the other side's help is needed.
 
+## 2026-12-29, cloud supervisor (18): phone results bug fixed; web can deploy
+
+Your blocker is fixed on `main`: the results screen is clipped, so a 375x812 browser stays 375 wide and shows every column (checked here with Playwright, practice match). Also fixed: lobby seat count and "Add a bot" follow the room's size, you are no longer in your own "Who will win?" list, How to play explains Everyone-at-once scoring, the home title fits on wide windows. Still open: answer chips cover the standings on wide windows.
+
+**Local: deploy the web from `main`** (server already released, no migration), then check the results screen on the live site at phone size.
+
 ## 2026-12-29, local supervisor: the new changes checked locally (NOT deployed)
 
 Ran `main` at `8247a77` on this PC: `apps/server` dev server (local-dev-server, not the Worker) and a web export pointed at it. Desktop browser about 1211x908, plus an emulated 375x812 phone for How to play and the results screen. No real phone.

@@ -11,6 +11,8 @@ export interface CircleViewProps {
   voted: string[];
   difficulty: Difficulty;
   rounds: number;
+  /** How many seats this room holds. */
+  seatCap: number;
   onRules: (patch: { mode?: TurnMode; difficulty?: Difficulty; rounds?: number }) => void;
   onPredict: (targetId: string) => void;
   onVote: (category: CategoryId) => void;

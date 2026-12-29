@@ -70,7 +70,7 @@ export function HomeView(p: HomeViewProps) {
   );
   const bh = 52 * Math.min(1.25, fs), h = 10 + panel.base + 3 + (kind === 'wide' ? bh : bh * 2 + 8), t = panel.side;
   const sky = { w: panel.W - panel.panel - panel.insets.left - (t ? 0 : panel.insets.right), h: panel.H - panel.insets.top - (kind === 'wide' ? 60 : 50) - (t ? 0 : h) };
-  const name = fitText('Waywarrd', kind === 'wide' ? sky.w * 0.42 : sky.w - 40, kind === 'short' ? 46 : 150, 150, 1), text = name.lineHeight + 62 * fs;
+  const name = fitText('Waywarrd', kind === 'wide' ? sky.w * 0.36 : sky.w - 40, kind === 'short' ? 46 : 150, 150, 1), text = name.lineHeight + 62 * fs;
   const room = <Btn grow tall={t} fs={fs} label="Start a room" art={heads(1, 2, 3)} onPress={() => setView('room')} />, join = <Btn grow tall={t} fs={fs} tone="soft" label="Join a room" art={heads(4)} onPress={() => setSheet('join')} />;
   const solo = <Btn grow tall={t} fs={fs} tone="soft" label="Play solo" art={heads(p.avatar ?? 0)} onPress={() => setView('solo')} />, daily = <Btn grow tall={t} fs={fs} tone="sun" label="Today’s five" art={TIER_ORDER.map((x) => <View key={x} style={{ marginBottom: 14, flexShrink: 1 }}><Mark tier={x} size={22} /></View>)} onPress={() => router.push({ pathname: '/solo', params: { mode: 'daily' } } as Href)} />;
   return (

@@ -298,7 +298,7 @@ export default function CircleBoardScreen() {
     if (matchStatus === 'playing') markQuestionSeen(currentPrompt.id);
   }, [matchStatus, currentPrompt.id]);
   const isHost = Boolean(profile && hostId === profile.playerId);
-  const [room, setRoom] = useState<Pick<CircleViewProps, 'round' | 'predictionScores' | 'voted' | 'calls' | 'difficulty' | 'rounds'>>({ round: null, predictionScores: {}, voted: [], calls: {}, difficulty: 'standard', rounds: 5 });
+  const [room, setRoom] = useState<Pick<CircleViewProps, 'round' | 'predictionScores' | 'voted' | 'calls' | 'difficulty' | 'rounds' | 'seatCap'>>({ round: null, predictionScores: {}, voted: [], calls: {}, difficulty: 'standard', rounds: 5, seatCap: 10 });
   const isYourTurn = Boolean(
     matchStatus === 'playing' && !isSpectator && profile && (room.round ? !room.round.locked.includes(profile.playerId) : activePlayerId === profile.playerId),
   );
@@ -484,7 +484,7 @@ export default function CircleBoardScreen() {
                     setCategories(snap.config.categories);
                   }
                   if (snap.config?.mode) setMode(snap.config.mode);
-                  setRoom({ round: snap.round ?? null, predictionScores: snap.predictionScores ?? {}, voted: snap.voted ?? [], calls: snap.calls ?? {}, difficulty: snap.config?.difficulty ?? 'standard', rounds: snap.config?.rounds ?? 5 });
+                  setRoom({ round: snap.round ?? null, predictionScores: snap.predictionScores ?? {}, voted: snap.voted ?? [], calls: snap.calls ?? {}, difficulty: snap.config?.difficulty ?? 'standard', rounds: snap.config?.rounds ?? 5, seatCap: snap.config?.maxPlayers ?? 10 });
                   if (snap.activePlayerId) {
                     activePlayerIdRef.current = snap.activePlayerId;
                     setActivePlayerId(snap.activePlayerId);
